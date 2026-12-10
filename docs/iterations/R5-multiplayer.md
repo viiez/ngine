@@ -292,3 +292,9 @@ Messungen im Release-Build auf dem PC fehlen für R5; sie gehören in die Evalua
    Kandidaten aus diesem Review (`game_server.cppm`, `main.cpp` der Sandbox, Messungen im
    Release-Build auf dem PC) gehen als Befunde dorthin, statt jetzt als Schulden ins Register.
    Alternative: beide Dateien jetzt teilen, in einem kleinen PR vor der Evaluation.
+
+**Ergebnis der Abstimmung** (viiez, 10.12.2026): Der Rendering-Ausbau R6 kommt vor das Review; das
+Review und die Evaluation der ganzen Engine folgen danach als eigener Reifegrad R7 vor der Übergabe
+([Roadmap](../roadmap.md#r7-review-und-evaluation-der-engine)). Weil R6 `game_server.cppm` und
+`main.cpp` der Sandbox anfasst, schlägt der [Plan von R6](R6-rendering-ausbau.md) vor, beide schon
+in R6.1 zu teilen; die Messungen im Release-Build auf dem PC beginnen ebenfalls in R6.1.

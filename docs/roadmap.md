@@ -37,8 +37,9 @@ kam [R5](iterations/R5-multiplayer.md) (Multiplayer); seine fünf Iterationen
 [R5.4](iterations/R5.4-terrain-uebers-netz.md) (Terrain übers Netz) und
 [R5.5](iterations/R5.5-listen-server-und-skripte-im-netz.md) (Listen-Server und Skripte im Netz)
 sind abgeschlossen, das Review des Reifegrads ebenfalls.
-Nach R5 folgt ein Review und eine Evaluation der ganzen Engine; erst danach kommt der
-Rendering-Ausbau als eigener Reifegrad R6.
+Als Nächstes kommt [R6](iterations/R6-rendering-ausbau.md) (Rendering-Ausbau), Plan in
+Abstimmung. Danach folgt als eigener Reifegrad R7 das Review und die Evaluation der ganzen Engine,
+bevor die Übergabe mit dem Spiel-Prototyp beginnt.
 
 ## Phasen und Iterationen
 
@@ -58,10 +59,10 @@ flowchart TB
     subgraph B["Konstruktion: Reifegrade"]
         R1["R1 Rendering-Grundlagen ✓"] --> R2["R2 Welt und Editor ✓"]
         R2 --> R3["R3 Voxel-Terrain ✓"]
-        R3 --> R4["R4 Gameplay-Systeme"]
-        R4 --> R5["R5 Multiplayer"]
-        R5 --> E["Review und Evaluation der Engine"]
-        E --> R6["R6 Rendering-Ausbau"]
+        R3 --> R4["R4 Gameplay-Systeme ✓"]
+        R4 --> R5["R5 Multiplayer ✓"]
+        R5 --> R6["R6 Rendering-Ausbau"]
+        R6 --> R7["R7 Review und Evaluation der Engine"]
     end
     subgraph U["Übergabe"]
         P1["P1 Spiel-Prototyp"]
@@ -96,13 +97,52 @@ Wissen: ein ADR oder eine Anpassung der Architektur.
 | R3 Voxel-Terrain | Chunks, LOD, Streaming, prozedurale Grundwelt, Änderungen als Deltas; dazu Mesh Shader und GPU-Culling aus R1. Iterationen R3.1 Chunks und Meshing in Jobs, R3.2 Prozedurale Welt und Materialien, R3.3 Streaming und LOD, R3.4 Deltas und Voxel-Werkzeuge, R3.5 GPU-getriebenes Zeichnen ([Plan](iterations/R3-voxel-terrain.md)) |
 | R4 Gameplay-Systeme | Spielschleife mit festem Zeitschritt, Physik (Jolt) mit Kollision des Terrains und Spielfigur, C#-Scripting vollständig, Audio, Animation. Iterationen R4.1 Spielschleife und Eingabe, R4.2 Physik mit Jolt, R4.3 Terrain-Kollision und Spielfigur, R4.4 C#-Scripting, R4.5 Audio, R4.6 Animation ([Plan](iterations/R4-gameplay-systeme.md)) |
 | R5 Multiplayer | Listen- und dedizierter Server, Replikation, Vorhersage, Voxel-Deltas übers Netz. Iterationen R5.1 Server mit Spielwelt, R5.2 Replikation, R5.3 Vorhersage der Spielfigur, R5.4 Terrain übers Netz, R5.5 Listen-Server und Skripte im Netz ([Plan](iterations/R5-multiplayer.md), abgeschlossen) |
-| Review und Evaluation | Nach R5 treten wir einen Schritt zurück: viiez und Claude prüfen und bewerten die ganze Engine (Architektur, Code, Leistung, Werkzeuge, Prozess). Je nach Fazit kommen Maßnahmen vor dem Rendering-Ausbau |
-| R6 Rendering-Ausbau | Raytracing (REND-14), globale Beleuchtung, Tag-Nacht und Nebel (REND-12, NAT-03, NAT-05), Vegetation und Wind (NAT-01, NAT-02), Clustered Shading und Schatten für Punkt- und Spotlichter (TD-24, TD-25), Durchsichtiges auf der GPU (TD-43). Schatten der Taschenlampe können vorher als einzelne Iteration kommen, wenn das Gameplay sie braucht |
+| R6 Rendering-Ausbau | Instanzen dauerhaft auf der GPU (TD-46), Durchsichtiges auf der GPU (TD-43), Qualitätsstufen, Kantenglättung (TAA) und Nachbearbeitung, Clustered Shading und Schatten für Punkt- und Spotlichter (TD-24, TD-25) mit Taschenlampe, Himmel und Atmosphäre, Tag-Nacht und volumetrischer Nebel (NAT-03 bis NAT-05), Vegetation und Wind (NAT-01, NAT-02), Raytracing und globale Beleuchtung (REND-14, REND-12). Iterationen R6.1 Instanzen auf der GPU und Aufräumen, R6.2 Bildaufbau, R6.3 Lichter im Dunkeln, R6.4 Himmel, Tag-Nacht und Nebel, R6.5 Vegetation und Wind, R6.6 Raytracing und globale Beleuchtung ([Plan](iterations/R6-rendering-ausbau.md), in Abstimmung) |
+| R7 Review und Evaluation der Engine | Großes Review am Ende der Konstruktion, bevor der Spiel-Prototyp auf der Engine aufbaut (siehe [unten](#r7-review-und-evaluation-der-engine)) |
 
 **Raytracing** (REND-14) stand ursprünglich in R2 und kommt mit dem Rendering-Ausbau in R6. So hat
 viiez es im Review von R3 entschieden: Die GPU ist nach den Messungen nicht der Engpass, und für
-den Prototyp sind Physik, Scripting und Multiplayer dringender. Der Plan sah fünf Reifegrade vor;
-deshalb kommt nach R5 zuerst ein Review und eine Evaluation der ganzen Engine, und erst deren
-Fazit entscheidet, welche Maßnahmen vor R6 nötig sind.
+den Prototyp sind Physik, Scripting und Multiplayer dringender.
+
+**R6 vor dem Review:** Ursprünglich sollte das Review direkt nach R5 kommen und der
+Rendering-Ausbau danach. Nach dem Abschluss von R5 hat viiez die Reihenfolge getauscht
+(10.12.2026): R6 baut den Renderer um (TD-46), ein Review davor würde genau den Teil prüfen, der
+sich danach am stärksten ändert. Ein Benchmark misst vor allem das Rendering, Messwerte vor R6 wären
+schnell veraltet. Und das Review samt Refactoring direkt vor der Übergabe bringt die Engine in den
+Zustand, auf dem das Spiel aufbaut. Große Dateien, die R6 anfasst, teilt R6 selbst, statt sie bis
+zum Review weiter wachsen zu lassen (siehe Plan von R6).
+
+### R7 Review und Evaluation der Engine
+
+R7 ist das größere Review am Ende der Phase Konstruktion ([Prozess](process.md#architektur-review))
+und führt zum Meilenstein M3. viiez und Claude treten einen Schritt zurück und prüfen die ganze
+Engine. Was viiez sich dafür vorstellt:
+
+- **Struktur:** Die gesamte Struktur der Engine reviewen und für jeden gefundenen Mangel ein
+  Refactoring planen (Abhängigkeiten, Schnittstellen, Verantwortungen, Größe von Dateien und
+  Klassen).
+- **Klassen- und Modulstruktur sauber halten:** Module, Partitionen und Klassen haben eine klare
+  Aufgabe und passen zur [Architektur](architecture.md); wo nicht, kommt ein Umbau in den Plan.
+- **Eigener Benchmark:** Ein reproduzierbarer Benchmark ähnlich den Benchmarks von Unigine
+  (Superposition, Valley): feste Szenen mit Kameraflug, wählbare Qualitätsstufen und Auflösung,
+  Ergebnis mit Bildern pro Sekunde (Mittel, Minimum, Perzentile), Zeiten von CPU und GPU je System
+  und Pass und einer Punktzahl, als Bericht in einer Datei zum Vergleichen.
+- **Vorschläge zur Leistung:** Konkrete, gemessene Vorschläge sammeln, wie sich die Leistung
+  verbessern lässt, jeweils mit erwartetem Gewinn und Aufwand.
+- **Schritt für Schritt statt Big Bang:** Ein Modul oder Subsystem pro Iteration, im Detail und
+  strukturiert, jeweils mit Befunden, Refactoring-Plan und Vorschlägen zur Leistung. Kein Review
+  der ganzen Engine auf einmal.
+
+Vorschlag für den Ablauf (der Plan von R7 entsteht nach R6):
+
+1. **R7.1 Benchmark** zuerst, damit jedes spätere Refactoring und jede Optimierung einen Vergleich
+   vorher und nachher hat. Er baut auf den Qualitätsstufen und Messläufen aus R6 auf.
+2. **Danach je ein Subsystem pro Iteration,** in einer Reihenfolge, die der Plan von R7 festlegt,
+   zum Beispiel: Core, Jobs und Speicher; Welt, ECS, Reflection und Serialisierung; RHI und
+   Renderer; Voxel-Terrain; Physik, Animation und Audio; Scripting; Netz und Replikation; Apps und
+   Editor. Jede Iteration liefert Befunde, einen Refactoring-Plan und gemessene Vorschläge; kleine
+   Umbauten setzen wir gleich um, große kommen als Schulden mit Frist ins Register.
+3. **Fazit:** Was vor dem Prototyp umgebaut sein muss, was warten kann, und die Entscheidungen, die
+   bis dahin offen sind (z. B. die Bibliothek der Spiel-UI, UI-01).
 
 Details zu jedem Feature stehen im [Feature-Katalog](features.md).
