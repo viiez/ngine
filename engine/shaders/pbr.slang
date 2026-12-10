@@ -54,7 +54,7 @@ VertexOutput shade_vertex(Instance instance, uint instance_index, uint vertex_in
 [shader("vertex")]
 VertexOutput vertex_main(uint vertex_id : SV_VertexID, uint instance : SV_VulkanInstanceID)
 {
-    return shade_vertex(push.instances[instance], instance, vertex_id);
+    return shade_vertex(load_instance(push.instances, instance, push.frame), instance, vertex_id);
 }
 
 // Mesh-Shader-Pfad: ein Meshlet je Arbeitsgruppe, ausgewählt vom Task-Shader (cull.slang).
@@ -64,7 +64,7 @@ VertexOutput vertex_main(uint vertex_id : SV_VertexID, uint instance : SV_Vulkan
 void mesh_main(uint thread : SV_GroupThreadID, uint group : SV_GroupID, in payload Payload task,
                out vertices VertexOutput vertices[64], out indices uint3 triangles[124])
 {
-    let instance = push.instances[task.instance];
+    let instance = load_instance(push.instances, task.instance, push.frame);
     let m = instance.meshlets[task.meshlets[group]];
     let vertex_count = meshlet_vertex_count(m);
     let triangle_count = meshlet_triangle_count(m);

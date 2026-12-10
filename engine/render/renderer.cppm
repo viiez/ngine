@@ -24,6 +24,7 @@ import :graph;
 import :lights;
 import :materials;
 import :meshes;
+import :settings;
 import :shadows;
 import :terrain;
 
@@ -54,8 +55,10 @@ struct GpuFrame {
     math::Vec4 shadow_params;
     u64 lights = 0;
     u64 reserved = 0;
+    // Anker der Instanzen relativ zur Kamera (xyz, R6.1): Instanzen stehen relativ zum Anker.
+    math::Vec4 anchor_offset;
 };
-static_assert(sizeof(GpuFrame) == 448);
+static_assert(sizeof(GpuFrame) == 464);
 
 // Kamera, wie sie der Renderer in einem Frame benutzt.
 struct CameraView {
@@ -102,6 +105,11 @@ struct RenderStats {
     bool mesh_shaders = false;
     u32 instances = 0;
     u32 meshlets = 0;
+    // Instanzen dauerhaft auf der GPU (R6.1, TD-46): geändert (neu, bewegt, entfernt), in den
+    // Puffer dieses Frames geschrieben, und ob die Gruppen der Meshlets neu entstanden sind.
+    u32 instances_changed = 0;
+    u32 instance_writes = 0;
+    bool groups_rebuilt = false;
     // Was die GPU für die Kamera gezählt hat, einige Frames alt: gezeichnete Meshlets und ihre
     // Dreiecke, aussortiert am Stumpf, am Normalenkegel und durch Verdeckung (Hi-Z).
     u32 meshlets_drawn = 0;
@@ -165,6 +173,11 @@ public:
     // Übersetzt die Shader des Renderers neu aus ihren Quellen und baut die Pipelines neu (Hot
     // Reload). Scheitert ein Shader, bleibt alles beim Alten.
     rhi::Result<void> reload_shaders(const ShaderSource& source);
+
+    // Qualitätsstufe (R6.1): übernimmt die Werte in shadows und occlusion_culling; danach lassen
+    // sich einzelne Werte überschreiben. settings() liefert die zuletzt übernommenen.
+    void apply_settings(const RenderSettings& settings);
+    [[nodiscard]] const RenderSettings& settings() const noexcept;
 
     Lighting lighting;
     ShadowSettings shadows;

@@ -2,7 +2,7 @@
 
 - **Phase:** Konstruktion
 - **Status:** in Arbeit (Plan abgestimmt mit dem Merge von #66)
-- **Pull Requests:** #66 (Plan), Iterationen folgen
+- **Pull Requests:** #66 (Plan); [R6.1](R6.1-instanzen-und-aufraeumen.md) in Arbeit
 
 R6 ist der sechste Reifegrad der Konstruktion. Ursprünglich sollte er nach dem Review der Engine
 kommen; nach dem Abschluss von R5 hat viiez ihn vorgezogen, damit das Review (R7) den umgebauten

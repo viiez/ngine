@@ -69,35 +69,57 @@ bool ensure_buffer(rhi::Device& device, std::unique_ptr<rhi::Buffer>& buffer, u6
 
 void RendererCore::build_groups() {
     NGINE_PROFILE_ZONE("Renderer::build_groups");
+    // Durchsichtiges von hinten nach vorn (TD-20, je Teilnetz seit TD-43), in jedem Frame.
+    std::ranges::stable_sort(blend_draws,
+                             [](const detail::BlendDraw& a, const detail::BlendDraw& b) {
+                                 return a.distance > b.distance;
+                             });
+    stats.meshlets = commands_per_job;
+    if (groups_structure == instance_table.structure()) {
+        return;
+    }
+    groups_structure = instance_table.structure();
+    stats.groups_rebuilt = true;
     groups.clear();
     regions.clear();
     category_groups = {};
     commands_per_job = 0;
+    blend_regions.assign(instance_table.size(), no_region);
 
+    const std::span<const GpuInstance> instances = instance_table.data();
+    const std::span<const InstanceLayout> layouts = instance_table.layouts();
     std::vector<u32> order;
-    order.reserve(instances.size());
+    order.reserve(instance_table.size());
     for (u32 i = 0; i < instances.size(); ++i) {
-        if (!instance_keys[i].blend && instances[i].meshlet_count > 0) {
+        if (instance_table.live(i) && instances[i].meshlet_count > 0) {
             order.push_back(i);
         }
     }
     std::ranges::stable_sort(order, [&](u32 a, u32 b) {
-        const InstanceKey& ka = instance_keys[a];
-        const InstanceKey& kb = instance_keys[b];
+        const InstanceLayout& ka = layouts[a];
+        const InstanceLayout& kb = layouts[b];
         return ka.category != kb.category ? ka.category < kb.category : ka.block < kb.block;
     });
     for (const u32 i : order) {
-        const InstanceKey& key = instance_keys[i];
-        if (regions.empty() || regions.back().category != key.category ||
+        const InstanceLayout& key = layouts[i];
+        const auto category = static_cast<Category>(key.category);
+        // Durchsichtige Instanzen bekommen je einen Bereich: Sie werden einzeln sortiert
+        // gezeichnet.
+        const bool blend = detail::is_blend(category);
+        if (regions.empty() || blend || regions.back().category != category ||
             regions.back().block != key.block) {
-            regions.push_back({.category = key.category,
+            regions.push_back({.category = category,
                                .block = key.block,
                                .index_buffer = key.index_buffer,
-                               .command_start = commands_per_job});
+                               .command_start = commands_per_job,
+                               .first_group = static_cast<u32>(groups.size())});
         }
         detail::Region& region = regions.back();
         const auto region_index = static_cast<u32>(regions.size() - 1);
-        detail::GroupRange& range = category_groups[static_cast<usize>(key.category)];
+        if (blend) {
+            blend_regions[i] = region_index;
+        }
+        detail::GroupRange& range = category_groups[static_cast<usize>(category)];
         if (range.count == 0) {
             range.first = static_cast<u32>(groups.size());
         }
@@ -105,17 +127,12 @@ void RendererCore::build_groups() {
         for (u32 first = 0; first < count; first += group_meshlets) {
             groups.push_back({i, first, region.command_start, region_index});
             ++range.count;
+            ++region.group_count;
         }
         region.max_commands += count;
         commands_per_job += count;
     }
     stats.meshlets = commands_per_job;
-
-    // Durchsichtiges von hinten nach vorn (TD-20).
-    std::ranges::stable_sort(blend_draws,
-                             [](const detail::BlendDraw& a, const detail::BlendDraw& b) {
-                                 return a.distance > b.distance;
-                             });
 }
 
 bool RendererCore::write_driven(usize slot, std::span<const GpuView, detail::job_count> views,
@@ -123,10 +140,14 @@ bool RendererCore::write_driven(usize slot, std::span<const GpuView, detail::job
     DrivenBuffers& b = driven[slot];
     const auto storage = rhi::BufferUsage::Storage;
     const auto indirect = rhi::BufferUsage::Storage | rhi::BufferUsage::Indirect;
+    const std::span<const GpuInstance> instances = instance_table.data();
     const u64 instance_bytes = std::max<usize>(instances.size(), 1) * sizeof(GpuInstance);
     const u64 group_bytes = std::max<usize>(groups.size(), 1) * sizeof(groups[0]);
     const u64 counter_bytes =
         detail::stat_bytes + u64{detail::job_count} * std::max<usize>(regions.size(), 1) * 4;
+    // Ein neuer Puffer (größer oder erstmals) braucht alle Instanzen bzw. Gruppen.
+    const rhi::Buffer* old_instances = b.instances.get();
+    const rhi::Buffer* old_groups = b.groups.get();
     if (!ensure_buffer(*device, b.instances, instance_bytes, storage, rhi::MemoryUsage::CpuWrite,
                        "Instanzen") ||
         !ensure_buffer(*device, b.groups, group_bytes, storage, rhi::MemoryUsage::CpuWrite,
@@ -137,6 +158,8 @@ bool RendererCore::write_driven(usize slot, std::span<const GpuView, detail::job
                        "Zähler") ||
         !ensure_buffer(*device, b.readback, detail::stat_bytes, storage, rhi::MemoryUsage::CpuRead,
                        "Statistik")) {
+        instance_table.invalidate(static_cast<u32>(slot));
+        b.groups_structure.reset();
         return false;
     }
     if (!mesh_shaders) {
@@ -147,11 +170,39 @@ bool RendererCore::write_driven(usize slot, std::span<const GpuView, detail::job
             return false;
         }
     }
-    if (!instances.empty()) {
-        b.instances->write(0, std::as_bytes(std::span{instances}));
+    if (b.instances.get() != old_instances) {
+        instance_table.invalidate(static_cast<u32>(slot));
     }
-    if (!groups.empty()) {
-        b.groups->write(0, std::as_bytes(std::span{groups}));
+    if (b.groups.get() != old_groups) {
+        b.groups_structure.reset();
+    }
+    // Nur, was sich seit der letzten Nutzung dieses Platzes geändert hat (TD-46), in Läufen
+    // aufeinanderfolgender Plätze.
+    const InstanceTable::Dirty dirty = instance_table.take_dirty(static_cast<u32>(slot));
+    if (dirty.all) {
+        if (!instances.empty()) {
+            b.instances->write(0, std::as_bytes(instances));
+        }
+        stats.instance_writes = static_cast<u32>(instances.size());
+    } else {
+        for (usize i = 0; i < dirty.indices.size();) {
+            usize end = i + 1;
+            while (end < dirty.indices.size() && dirty.indices[end] == dirty.indices[end - 1] + 1) {
+                ++end;
+            }
+            const u32 first = dirty.indices[i];
+            const auto count = static_cast<u32>(end - i);
+            b.instances->write(u64{first} * sizeof(GpuInstance),
+                               std::as_bytes(instances.subspan(first, count)));
+            i = end;
+        }
+        stats.instance_writes = static_cast<u32>(dirty.indices.size());
+    }
+    if (b.groups_structure != groups_structure) {
+        if (!groups.empty()) {
+            b.groups->write(0, std::as_bytes(std::span{groups}));
+        }
+        b.groups_structure = groups_structure;
     }
     b.views->write(0, std::as_bytes(views));
     return true;
@@ -317,7 +368,7 @@ void RendererCore::draw_job(rhi::CommandList& commands, const FrameInfo& frame, 
     if (frame.mesh_shaders) {
         for (u32 c = 0; c < detail::category_count; ++c) {
             const detail::GroupRange range = category_groups[c];
-            if (range.count == 0) {
+            if (range.count == 0 || pipelines[c] == nullptr) {
                 continue;
             }
             commands.bind_pipeline(*pipelines[c]);
@@ -334,6 +385,9 @@ void RendererCore::draw_job(rhi::CommandList& commands, const FrameInfo& frame, 
     for (u32 r = 0; r < regions.size(); ++r) {
         const detail::Region& region = regions[r];
         const rhi::Pipeline* pipeline = pipelines[static_cast<usize>(region.category)];
+        if (pipeline == nullptr) {
+            continue;
+        }
         if (bound != pipeline) {
             bound = pipeline;
             commands.bind_pipeline(*bound);
@@ -351,12 +405,74 @@ void RendererCore::draw_job(rhi::CommandList& commands, const FrameInfo& frame, 
     }
 }
 
+void RendererCore::draw_blend(rhi::CommandList& commands, const FrameInfo& frame,
+                              const rhi::Buffer* command_buffer,
+                              const rhi::Buffer* counter_buffer) {
+    if (blend_draws.empty() || groups.empty()) {
+        return;
+    }
+    // Was Phase 1 oder Phase 2 sichtbar fand, zusammen alles nicht Verdeckte. Durchsichtiges
+    // schreibt keine Tiefe und ändert das Hi-Z nicht.
+    const std::array all_jobs{Job::Forward, Job::ForwardLate};
+    const std::span<const Job> jobs = std::span{all_jobs}.first(frame.occlusion ? 2 : 1);
+    std::array<DrivenPush, 2> pushes{};
+    for (usize j = 0; j < jobs.size(); ++j) {
+        pushes[j] = driven_push(frame, jobs[j], 0);
+    }
+    const rhi::Pipeline* bound = nullptr;
+    const rhi::Buffer* indices = nullptr;
+    for (const detail::BlendDraw& draw : blend_draws) {
+        const u32 r =
+            draw.instance < blend_regions.size() ? blend_regions[draw.instance] : no_region;
+        if (r == no_region) {
+            continue;
+        }
+        const detail::Region& region = regions[r];
+        const usize variant = 2 + (region.category == Category::BlendDoubleSided ? 1 : 0);
+        const rhi::Pipeline* pipeline =
+            frame.mesh_shaders ? pbr_meshlets[variant].get() : pbr[variant].get();
+        if (bound != pipeline) {
+            bound = pipeline;
+            commands.bind_pipeline(*bound);
+        }
+        if (!frame.mesh_shaders && indices != region.index_buffer) {
+            indices = region.index_buffer;
+            commands.bind_index_buffer(*indices);
+        }
+        for (usize j = 0; j < jobs.size(); ++j) {
+            DrivenPush push = pushes[j];
+            if (frame.mesh_shaders) {
+                for (u32 offset = 0; offset < region.group_count; offset += max_groups_per_call) {
+                    push.first_group = region.first_group + offset;
+                    commands.push_constants(std::as_bytes(std::span{&push, 1}));
+                    commands.draw_mesh_tasks(
+                        std::min(region.group_count - offset, max_groups_per_call));
+                }
+                continue;
+            }
+            commands.push_constants(std::as_bytes(std::span{&push, 1}));
+            commands.draw_indexed_indirect_count(
+                *command_buffer,
+                u64{push.command_base + region.command_start} * sizeof(rhi::DrawIndexedCommand),
+                *counter_buffer, detail::stat_bytes + u64{push.counter_base + r} * sizeof(u32),
+                region.max_commands);
+        }
+    }
+}
+
 u32 RendererCore::job_draw_calls(bool mesh_shaders) const {
     if (!mesh_shaders) {
-        return static_cast<u32>(regions.size());
+        return static_cast<u32>(std::ranges::count_if(regions, [](const detail::Region& region) {
+            return !detail::is_blend(region.category);
+        }));
     }
-    return static_cast<u32>(std::ranges::count_if(
-        category_groups, [](const detail::GroupRange& range) { return range.count > 0; }));
+    u32 calls = 0;
+    for (u32 c = 0; c < detail::category_count; ++c) {
+        if (category_groups[c].count > 0 && !detail::is_blend(static_cast<Category>(c))) {
+            ++calls;
+        }
+    }
+    return calls;
 }
 
 } // namespace ngine::render

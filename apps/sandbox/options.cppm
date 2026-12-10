@@ -1,0 +1,250 @@
+module;
+
+#include <optional>
+#include <span>
+#include <string>
+#include <string_view>
+
+// Schalter der Sandbox (seit R6.1 aus main.cpp, als Tabelle über app::CommandLine).
+//
+// Optionen:
+//   --model <pfad>  glTF-Modell (.gltf oder .glb) statt des Kugelrasters
+//   --image <pfad>  ohne Fenster offscreen zeichnen und als PPM-Bild speichern (mit Kugelraster,
+//                   Modell oder --voxel-demo)
+//   --debug-draw    Debug-Zeichnen von Anfang an (Hüllquader, Lichter, Achsenkreuz)
+//   --headless      ohne Fenster und GPU starten (wie später der dedizierte Server): rechnet die
+//                   Welt der Szenen-Demo über die Spielschleife (60 Bilder, mit --frames mehr)
+//   --frames <n>    nach n Frames beenden (für automatische Tests)
+//   --no-vsync      ohne vertikale Synchronisation präsentieren
+//   --size <b> <h>  Fenstergröße in Pixeln (Vorgabe 1280 720), z. B. 1920 1080 für Messungen
+//   --quality <stufe> Qualitätsstufe des Renderers: niedrig, mittel, hoch (Vorgabe) oder ultra
+//                   (R6.1); gilt mit Fenster für Szene, Spielplatz, Client und Voxel-Demo
+//   --baseline      optionale GPU-Stufen (Mesh Shader, Raytracing) abschalten, um die
+//                   Rückfallpfade auf starker Hardware zu prüfen
+//   --jobs-demo     Job-System und Speicher vorführen (ohne Fenster; mit --frames die Länge)
+//   --scene-demo    ECS, Systeme und Szenen vorführen: bewegen, speichern, laden, vergleichen
+//   --scene <pfad>  Szenendatei für --scene-demo (sonst im Benutzerordner) bzw. für --server
+//                   (relativ zum Asset-Ordner, z. B. szenen/spielplatz.json)
+//   --voxel-demo    Voxel-Terrain vorführen: prozedurale Welt aus 12 × 4 × 12 Chunks (Hügel,
+//                   Felswände, Höhlen, Überhänge) mit Materialien, Licht und Schatten, mit der
+//                   Maus veränderbar, auch über Chunk-Grenzen (links abtragen, rechts auftragen,
+//                   Mitte glätten, Rad zoomt, Leertaste hält die Kamera an). F schaltet den
+//                   Flugmodus um (rechte Maustaste dreht, W/A/S/D, E/Q, Shift; links abtragen,
+//                   Mitte auftragen), F1 zeigt die Chunks. Mit --frames ändert sich das Terrain
+//                   automatisch; mit --headless ohne GPU, dann misst die Demo Erzeugen und
+//                   Meshing vieler Chunks seriell und parallel.
+//   --seed <n>      Startwert der Welt für --voxel-demo (Standard 1)
+//   --playground    Spielplatz der Physik (R4.2, seit R4.3 auf dem Terrain mit Spielfigur):
+//                   W/A/S/D laufen, Maus schaut (rechte Maustaste nicht nötig, die Maus ist
+//                   gefangen), Shift rennt, Leertaste springt, Strg duckt, V wechselt Ich- und
+//                   Schulterperspektive, rechte Maustaste gräbt (mit Shift trägt sie auf), linke
+//                   Maustaste bzw. X am Gamepad wirft eine Kugel, F4 schaltet in den Flugmodus,
+//                   F3 zeigt die Kollisionsformen. Mit --headless ohne Fenster und GPU: Die Figur
+//                   läuft eine feste Spur, gräbt unter einer Kiste, am Ende eine Prüfsumme
+//   --bodies <n>    auf dem Spielplatz n weitere Körper herabregnen lassen und die Zeiten von
+//                   Physik und update_transforms() messen
+//   --characters <n> auf dem Spielplatz ohne Fenster n Figuren im Kreis laufen lassen und messen
+//   --animators <n> n animierte Puppen (R4.6): mit --headless Zeit des AnimationSystem im
+//                   Hauptthread und in Jobs messen, sonst auf dem Spielplatz aufstellen (Zeit des
+//                   Skinning-Passes in den GPU-Zeiten im Log)
+//   --save-playground <pfad>  Spielplatz aus Code als Szene speichern (für
+//                   assets/szenen/spielplatz.json), ohne Fenster
+//   --far           Szene 10 000 km vom Ursprung: zeigt, dass kamerarelatives Zeichnen mit
+//                   64-Bit-Positionen nicht zittert
+//   --script-demo   C#-Scripting vorführen: .NET starten, Skripte laden, Daten ändern, neu laden
+//   --scripts <n>   n Skript-Komponenten mit Update pro Bild messen (R4.4), ohne Fenster
+//   --no-scripts    ohne C#-Skripte aus assets/skripte (Steuerung der Figur dann in C++)
+//   --net-demo      Netzwerk vorführen: Server und Client im selben Prozess über localhost
+//   --server        dedizierter Server ohne Fenster und GPU (R5.1, Port mit --port, Standard
+//                   27020): rechnet den Spielplatz (oder --scene) mit Physik, Skripten und
+//                   Figuren, pro Client eine Figur; ohne --frames läuft er, bis man ihn beendet
+//   --track         mit --server: Die Figur der Szene läuft die feste Spur von --headless
+//                   --playground, so schnell es geht (gleiche Prüfsumme)
+//   --client <adr>  zu einem Server verbinden, z. B. 127.0.0.1 oder host:27020 (R5.2): zeigt die
+//                   Welt des Servers mit Fenster, W/A/S/D, Maus, Shift, Leertaste, Strg und V wie
+//                   auf dem Spielplatz; F3 zeigt das Fenster „Netzwerk“. Mit --headless ohne
+//                   Fenster, die eigene Figur läuft die feste Spur (R5.1)
+//   --host [port]   Listen-Server (R5.5): Server und Client in einem Prozess, der Host spielt mit
+//                   Fenster wie --client und verbindet sich im Speicher; weitere Clients kommen
+//                   über UDP (Port, Standard 27020) mit --client. Mit --headless ohne Fenster, der
+//                   Client des Hosts läuft die feste Spur (mit --frames die Länge)
+//   --bots <n>      n Clients ohne Fenster in einem Prozess (Messung der Bandbreite, R5.2), zu
+//                   --client oder 127.0.0.1; mit --frames die Länge (Standard 30 s)
+//   --net-sim <ms> <prozent>  Latenz (zusätzliche Rundlaufzeit) und Verlust je Richtung simulieren
+//                   (R5.2), für Server, Client und Bots
+//   --no-cache      Modelle aus den Quellen laden statt gekocht aus dem Cache (Vergleich, R2.5)
+//   --no-audio      ohne Audio-Gerät (Null-Gerät; die Welt klingt, man hört nur nichts)
+//   --mute          Audio stumm schalten (Master-Bus), z. B. für Messungen
+//   --audio-voices <n> n geortete Klangquellen um den Hörer kreisen lassen und messen (R4.5),
+//                   ohne Fenster; mit --headless oder --no-audio über das Null-Gerät
+export module sandbox.options;
+
+import ngine.core;
+import ngine.net;
+import ngine.render;
+import app.command_line;
+
+export namespace sandbox {
+
+// Was die Kommandozeile verlangt; main() wählt daraus den Modus.
+struct Options {
+    bool headless = false;
+    bool vsync = true;
+    // Größe des Fensters in Pixeln (--size).
+    ngine::u32 width = 1280;
+    ngine::u32 height = 720;
+    bool jobs_demo = false;
+    bool scene_demo = false;
+    std::optional<std::string> scene_path;
+    bool voxel_demo = false;
+    ngine::u32 seed = 1;
+    // Sichtweite des endlosen Terrains der Voxel-Demo in Metern (R3.3).
+    float view = 2000.0f;
+    // Autopilot der Voxel-Demo: fliegt so viele Meter, misst und beendet dann die Sandbox.
+    std::optional<double> flight;
+    // Wie --flight, aber die Kamera schwebt so viele Sekunden an der Startstelle (Vergleichswert).
+    std::optional<double> hover;
+    bool script_demo = false;
+    bool net_demo = false;
+    bool server = false;
+    bool track = false;
+    std::optional<ngine::u16> port;
+    std::optional<std::string> client_address;
+    bool host = false;
+    std::optional<ngine::u32> bots;
+    std::optional<ngine::net::NetworkConditions> net_sim;
+    std::optional<std::string> image_path;
+    std::optional<std::string> model_path;
+    bool baseline = false;
+    bool far = false;
+    bool debug_draw = false;
+    bool no_cache = false;
+    bool no_scripts = false;
+    // Audio (R4.5): Null-Gerät, stumm, Messung mit vielen Quellen.
+    bool no_audio = false;
+    bool mute = false;
+    std::optional<ngine::u32> audio_voices;
+    std::optional<ngine::u32> script_count;
+    // Spielplatz der Physik und weitere Körper zum Messen (R4.2).
+    bool playground = false;
+    ngine::u32 bodies = 0;
+    // Viele Figuren messen und Spielplatz als Szene speichern (R4.3).
+    ngine::u32 characters = 0;
+    std::optional<ngine::u32> animators;
+    std::optional<std::string> save_playground;
+    std::optional<ngine::u64> frames;
+    // Qualitätsstufe des Renderers (R6.1); ohne Angabe die Vorgabe des Renderers (hoch).
+    std::optional<ngine::render::Quality> quality;
+};
+
+// Liest die Kommandozeile; Unbekanntes und ungültige Werte meldet das Log als Warnung.
+Options parse_options(std::span<char*> args);
+
+} // namespace sandbox
+
+namespace sandbox {
+
+using namespace ngine;
+
+Options parse_options(std::span<char*> args) {
+    Options o;
+    app::CommandLine cli;
+    // Modi.
+    cli.flag("--headless", o.headless);
+    cli.flag("--jobs-demo", o.jobs_demo);
+    cli.flag("--scene-demo", o.scene_demo);
+    cli.value("--scene", o.scene_path);
+    cli.flag("--script-demo", o.script_demo);
+    cli.flag("--net-demo", o.net_demo);
+    cli.flag("--voxel-demo", o.voxel_demo);
+    cli.flag("--playground", o.playground);
+    cli.value("--save-playground", o.save_playground);
+    cli.value("--model", o.model_path);
+    cli.value("--image", o.image_path);
+    // Netz (R5).
+    cli.flag("--server", o.server);
+    cli.flag("--track", o.track);
+    cli.value("--client", o.client_address);
+    cli.optional("--host", [&o](std::span<const std::string_view> values) {
+        if (values.empty()) {
+            o.host = true;
+            return true;
+        }
+        const auto port = app::parse_number<u16>(values[0]);
+        if (port) {
+            o.host = true;
+            o.port = *port;
+        }
+        return port.has_value();
+    });
+    cli.value("--port", o.port);
+    cli.value("--bots", o.bots);
+    cli.values("--net-sim", 2, [&o](std::span<const std::string_view> values) {
+        const auto lag = app::parse_number<u32>(values[0]);
+        const auto loss = app::parse_number<f32>(values[1]);
+        if (!lag || !loss) {
+            log::warn("--net-sim erwartet Millisekunden und Prozent, z. B. 150 5");
+            return false;
+        }
+        o.net_sim = net::NetworkConditions{.lag_ms = *lag, .loss_percent = *loss};
+        return true;
+    });
+    // Voxel-Demo.
+    cli.value("--seed", o.seed);
+    cli.value("--view", o.view);
+    cli.optional_value("--flight", o.flight, 4000.0);
+    cli.optional_value("--hover", o.hover, 50.0);
+    // Messungen: Zahl n schaltet den Spielplatz ein.
+    const auto playground_count = [&o](u32& target) {
+        return [&o, &target](std::span<const std::string_view> values) {
+            const auto count = app::parse_number<u32>(values[0]);
+            if (count) {
+                target = *count;
+                o.playground = true;
+            }
+            return count.has_value();
+        };
+    };
+    cli.values("--bodies", 1, playground_count(o.bodies));
+    cli.values("--characters", 1, playground_count(o.characters));
+    cli.values("--animators", 1, [&o](std::span<const std::string_view> values) {
+        const auto count = app::parse_number<u32>(values[0]);
+        if (count) {
+            o.animators = *count;
+            o.playground = true;
+        }
+        return count.has_value();
+    });
+    cli.value("--scripts", o.script_count);
+    cli.value("--audio-voices", o.audio_voices);
+    cli.value("--frames", o.frames);
+    // Darstellung und Laufzeit.
+    cli.values("--quality", 1, [&o](std::span<const std::string_view> values) {
+        o.quality = render::parse_quality(values[0]);
+        return o.quality.has_value();
+    });
+    cli.values("--size", 2, [&o](std::span<const std::string_view> values) {
+        const auto width = app::parse_number<u32>(values[0]);
+        const auto height = app::parse_number<u32>(values[1]);
+        if (!width || !height || *width < 64 || *height < 64) {
+            return false;
+        }
+        o.width = *width;
+        o.height = *height;
+        return true;
+    });
+    cli.flag("--no-vsync", o.vsync, false);
+    cli.flag("--baseline", o.baseline);
+    cli.flag("--far", o.far);
+    cli.flag("--debug-draw", o.debug_draw);
+    cli.flag("--no-cache", o.no_cache);
+    cli.flag("--no-scripts", o.no_scripts);
+    cli.flag("--no-audio", o.no_audio);
+    cli.flag("--mute", o.mute);
+    for (const std::string& problem : cli.parse(args)) {
+        log::warn("{}", problem);
+    }
+    return o;
+}
+
+} // namespace sandbox

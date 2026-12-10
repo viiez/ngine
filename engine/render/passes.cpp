@@ -106,24 +106,10 @@ RendererCore::add_forward_passes(RenderGraph& graph, const FrameInfo& frame,
         }
     };
     // Durchsichtiges (von hinten nach vorn) und Debug-Linien kommen nach allem Undurchsichtigen.
-    const auto finish = [this, frame](rhi::CommandList& commands) {
-        const detail::DrivenPush push = blend_draws.empty()
-                                            ? detail::DrivenPush{}
-                                            : driven_push(frame, detail::Job::Forward, 0);
-        const rhi::Pipeline* bound = nullptr;
-        const rhi::Buffer* indices = nullptr;
-        for (const detail::BlendDraw& draw : blend_draws) {
-            if (bound != pbr[draw.pipeline].get()) {
-                bound = pbr[draw.pipeline].get();
-                commands.bind_pipeline(*bound);
-                commands.push_constants(std::as_bytes(std::span{&push, 1}));
-            }
-            if (indices != draw.index_buffer) {
-                indices = draw.index_buffer;
-                commands.bind_index_buffer(*indices);
-            }
-            commands.draw_indexed(draw.index_count, 1, draw.first_index, draw.instance);
-        }
+    // Durchsichtiges geprüft auf der GPU, sortiert je Teilnetz (TD-43).
+    const auto finish = [this, frame](rhi::CommandList& commands, const rhi::Buffer* indirect,
+                                      const rhi::Buffer* counts) {
+        draw_blend(commands, frame, indirect, counts);
         if (line_count > 0) {
             const detail::DebugPush line_push{.lines = frame.lines_address,
                                               .frame = frame.frame_address,
@@ -136,20 +122,21 @@ RendererCore::add_forward_passes(RenderGraph& graph, const FrameInfo& frame,
         }
         // Linien über allem liegen im Puffer hinter den anderen.
         if (top_line_count > 0) {
-            const detail::DebugPush line_push{
-                .lines = frame.lines_address + u64{line_count} * sizeof(GpuDebugLine),
-                .frame = frame.frame_address,
-                .viewport = {static_cast<f32>(frame.extent.width),
-                             static_cast<f32>(frame.extent.height)},
-                .width = debug.width};
+            const detail::DebugPush line_push{.lines = frame.lines_address +
+                                                       u64{line_count} * sizeof(GpuDebugLine),
+                                              .frame = frame.frame_address,
+                                              .viewport = {static_cast<f32>(frame.extent.width),
+                                                           static_cast<f32>(frame.extent.height)},
+                                              .width = debug.width};
             commands.bind_pipeline(*debug_lines_on_top);
             commands.push_constants(std::as_bytes(std::span{&line_push, 1}));
             commands.draw(top_line_count * 6);
         }
     };
 
-    stats.forward_draws += job_draw_calls(frame.mesh_shaders) * (frame.occlusion ? 2u : 1u) +
-                           static_cast<u32>(blend_draws.size());
+    stats.forward_draws +=
+        (job_draw_calls(frame.mesh_shaders) + static_cast<u32>(blend_draws.size())) *
+        (frame.occlusion ? 2u : 1u);
 
     // Phase 1: was im letzten Frame sichtbar war (ohne Hi-Z: alles im Stumpf).
     graph.add_pass(
@@ -177,7 +164,8 @@ RendererCore::add_forward_passes(RenderGraph& graph, const FrameInfo& frame,
                      forward_pipelines(frame.mesh_shaders), 0, command_buffer(context, handles),
                      counter_buffer(context, handles));
             if (!frame.occlusion) {
-                finish(context.commands);
+                finish(context.commands, command_buffer(context, handles),
+                       counter_buffer(context, handles));
             }
             context.commands.end_rendering();
         });
@@ -208,7 +196,8 @@ RendererCore::add_forward_passes(RenderGraph& graph, const FrameInfo& frame,
             draw_job(context.commands, frame, detail::Job::ForwardLate,
                      forward_pipelines(frame.mesh_shaders), 0, command_buffer(context, handles),
                      counter_buffer(context, handles));
-            finish(context.commands);
+            finish(context.commands, command_buffer(context, handles),
+                   counter_buffer(context, handles));
             context.commands.end_rendering();
         });
     return hdr;
@@ -256,23 +245,6 @@ void RendererCore::add_pick_passes(RenderGraph& graph, usize slot, detail::PickR
                                               .clear_depth = 0.0f});
             draw_job(context.commands, frame, detail::Job::Pick, pick_pipelines(frame.mesh_shaders),
                      0, command_buffer(context, handles), counter_buffer(context, handles));
-            // Durchsichtiges zählt bei der Auswahl wie Undurchsichtiges.
-            const detail::DrivenPush push = driven_push(frame, detail::Job::Pick, 0);
-            const rhi::Pipeline* bound = nullptr;
-            const rhi::Buffer* indices = nullptr;
-            for (const detail::BlendDraw& draw : blend_draws) {
-                const rhi::Pipeline* pipeline = id_pipelines[draw.pipeline % 2].get();
-                if (bound != pipeline) {
-                    bound = pipeline;
-                    context.commands.bind_pipeline(*bound);
-                    context.commands.push_constants(std::as_bytes(std::span{&push, 1}));
-                }
-                if (indices != draw.index_buffer) {
-                    indices = draw.index_buffer;
-                    context.commands.bind_index_buffer(*indices);
-                }
-                context.commands.draw_indexed(draw.index_count, 1, draw.first_index, draw.instance);
-            }
             context.commands.end_rendering();
         });
     const BufferHandle readback = graph.import_buffer(

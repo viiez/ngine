@@ -33,12 +33,14 @@ struct Meshlet
     uint counts;
 };
 
-// Wie render::GpuInstance (144 Bytes). V ist die Art der Eckpunkte.
+// Wie render::GpuInstance (144 Bytes). V ist die Art der Eckpunkte. Lage relativ zum Anker
+// (load_instance()).
 struct InstanceT<V>
 {
-    // Zeilen der affinen Matrix von Objekt- in kamerarelative Weltkoordinaten
+    // Zeilen der affinen Matrix von Objekt- in Weltkoordinaten relativ zum Anker (nach
+    // load_instance() kamerarelativ)
     float4 model[3];
-    // xyz: Mittelpunkt der Hüllkugel, kamerarelativ in Metern, w: Radius
+    // xyz: Mittelpunkt der Hüllkugel relativ zum Anker in Metern, w: Radius
     float4 sphere;
     // Nur Terrain: xyz Ecke des Chunks relativ zum Terrain in Metern, w Meter pro Voxel
     float4 offset;
@@ -115,6 +117,20 @@ struct DrivenPushT<V>
     uint reserved2;
     uint reserved3;
 };
+
+// Instanz index mit ihrer Lage relativ zur Kamera (R6.1, TD-46): Der Renderer hält Instanzen
+// dauerhaft relativ zu einem Anker, der der Kamera nur in Sprüngen folgt; der Frame trägt den
+// Versatz des Ankers zur Kamera. Danach rechnet alles kamerarelativ wie bisher.
+InstanceT<V> load_instance<V>(InstanceT<V>* instances, uint index, Frame* frame)
+{
+    var instance = instances[index];
+    let offset = frame.anchor_offset.xyz;
+    instance.model[0].w += offset.x;
+    instance.model[1].w += offset.y;
+    instance.model[2].w += offset.z;
+    instance.sphere.xyz += offset;
+    return instance;
+}
 
 // Was der Task-Shader an die Mesh-Shader seiner Gruppe gibt.
 struct Payload

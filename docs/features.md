@@ -66,7 +66,7 @@ eine Komponente.
 | REND-13 | Mesh Shader | GPU-getriebene Geometrie mit Meshlets und Culling auf der GPU, wo die Stufe vorhanden ist; sonst Vertex-Pipeline mit Compute-Culling (R3.5, [ADR 0043](adr/0043-gpu-driven-meshlets.md)) | R3 | fertig |
 | REND-14 | Raytracing | Schatten, AO und GI über Ray Queries, wo die Stufe vorhanden ist; sonst Shadow Maps und Screen-Space-Verfahren; aus R2 verschoben, kommt mit dem Rendering-Ausbau in R6 (Review von R3, R6.6) | R6 | geplant |
 | REND-15 | Debug-Zeichnen | Linien, Boxen, Kugeln und Achsenkreuze in der Welt (`Renderer::debug()`, R1.4); Text in der Welt über `DebugDraw::text()`, im Editor über die Zeichenliste der UI gezeichnet (R2.3) | R1.4 / R2.3 | fertig |
-| REND-17 | Kantenglättung und Qualitätsstufen | Temporale Kantenglättung (TAA) mit Bewegungsvektoren; Qualitätsstufen Niedrig, Mittel, Hoch, Ultra für alle Effekte (R6.1 und R6.2) | R6 | geplant |
+| REND-17 | Kantenglättung und Qualitätsstufen | Temporale Kantenglättung (TAA) mit Bewegungsvektoren (R6.2); Qualitätsstufen Niedrig, Mittel, Hoch, Ultra für alle Effekte: seit R6.1 `render::Quality` und `RenderSettings` mit Schatten und Prüfung auf Verdeckung, `Renderer::apply_settings()`, `ngine_sandbox --quality` ([ADR 0056](adr/0056-persistent-instances-anchor-quality-levels.md)) | R6.1 und R6.2 | in Arbeit |
 
 ## Welt und ECS
 

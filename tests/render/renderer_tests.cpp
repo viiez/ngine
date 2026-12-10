@@ -546,3 +546,110 @@ TEST_CASE("Renderer culls meshlets hidden inside a cave", "[render][gpu]") {
     CHECK(r.stats().culled_occluded == 0);
     CHECK(device->validation_errors() == 0);
 }
+
+TEST_CASE("Renderer culls and sorts transparent meshes on the GPU", "[render][gpu]") {
+    // Seit R6.1 (TD-43) prüft die GPU durchsichtige Netze wie alle anderen und zeichnet sie je
+    // Teilnetz von hinten nach vorn. Zwei halb durchsichtige Würfel hintereinander: Der vordere
+    // (blau) muss im Bild überwiegen. Ein dritter hinter der Kamera fällt aus dem Stumpf. Ruhende
+    // Instanzen schreibt der Renderer nach den ersten Frames nicht mehr (TD-46).
+    const bool baseline = GENERATE(false, true);
+    auto created = rhi::vulkan::create_device({.application_name = "NGine Tests",
+                                               .enable_validation = true,
+                                               .disabled_features = {.mesh_shader = baseline}});
+    if (!created) {
+        if (gpu_required()) {
+            FAIL("Kein nutzbares Vulkan-Gerät: " + created.error());
+        }
+        SKIP("Kein nutzbares Vulkan-Gerät: " + created.error());
+    }
+    const std::unique_ptr<rhi::Device> device = *std::move(created);
+    constexpr u32 size = 64;
+    auto target = device->create_texture(
+        {.extent = {size, size},
+         .format = rhi::Format::RGBA8Unorm,
+         .usage = rhi::TextureUsage::RenderTarget | rhi::TextureUsage::TransferSrc});
+    REQUIRE(target);
+    auto renderer = render::Renderer::create(*device, rhi::Format::RGBA8Unorm);
+    REQUIRE(renderer);
+    render::Renderer& r = **renderer;
+    r.lighting = {.sky_color = {0.0f, 0.0f, 0.0f}, .ground_color = {0.0f, 0.0f, 0.0f}};
+
+    const asset::Primitive box = asset::make_box({0.5f, 0.5f, 0.5f});
+    // Nur Eigenleuchten, damit das Licht die Farben nicht verschiebt.
+    const auto glass = [&](math::Vec3 color) {
+        return r.materials().add({.base_color = {0.0f, 0.0f, 0.0f, 0.5f},
+                                  .emissive = color,
+                                  .alpha_mode = render::AlphaMode::Blend});
+    };
+    const std::vector<render::SubmeshData> blue_data{
+        {.vertices = box.vertices, .indices = box.indices, .material = glass({0.0f, 0.0f, 1.0f})}};
+    const std::vector<render::SubmeshData> green_data{
+        {.vertices = box.vertices, .indices = box.indices, .material = glass({0.0f, 1.0f, 0.0f})}};
+    const auto blue_mesh = r.meshes().add(blue_data);
+    const auto green_mesh = r.meshes().add(green_data);
+    REQUIRE(blue_mesh);
+    REQUIRE(green_mesh);
+    asset::ResourceManager resources;
+    const asset::AssetRef blue = as_asset(r, resources, *blue_mesh, "test.blau");
+    const asset::AssetRef green = as_asset(r, resources, *green_mesh, "test.gruen");
+
+    const auto types = make_types();
+    world::World world{types};
+    const math::DVec3 origin{-2.0e6, 50.0, 4.0e6};
+    // Vor der Kamera: grün hinten, blau vorn (in der Welt in umgekehrter Reihenfolge angelegt).
+    world::Entity front = world.create("Blau");
+    front.set(world::Transform{.position = origin + math::DVec3{0.0, 0.0, -2.0}})
+        .set(render::MeshRenderer{.mesh = blue});
+    world.create("Grün")
+        .set(world::Transform{.position = origin + math::DVec3{0.0, 0.0, -4.0}})
+        .set(render::MeshRenderer{.mesh = green});
+    world.create("Hinten")
+        .set(world::Transform{.position = origin + math::DVec3{0.0, 0.0, 5.0}})
+        .set(render::MeshRenderer{.mesh = green});
+    world.create("Kamera")
+        .set(world::Transform{.position = origin})
+        .set(render::Camera{.fov_y = math::radians(45.0f)});
+    world::update_transforms(world);
+
+    render::TexturePool pool{*device};
+    const auto render_frames = [&](u32 count) {
+        for (u32 frame = 0; frame < count; ++frame) {
+            render::RenderGraph graph;
+            const auto output = graph.import_texture(
+                "Ziel", **target, rhi::ResourceState::Undefined, rhi::ResourceState::TransferSrc);
+            r.add_passes(graph, world, output);
+            device->execute([&](rhi::CommandList& commands) { graph.execute(commands, pool); });
+            pool.end_frame();
+        }
+    };
+    render_frames(device->frames_in_flight() + 4);
+
+    const render::RenderStats& stats = r.stats();
+    INFO("Meshlets " << stats.meshlets << ", gezeichnet " << stats.meshlets_drawn << ", Stumpf "
+                     << stats.culled_frustum);
+    CHECK(stats.draws == 3);
+    CHECK(stats.culled_frustum > 0);
+    CHECK(stats.meshlets_drawn < stats.meshlets);
+    // Nichts bewegt sich: keine Änderung, nichts geschrieben, Gruppen bleiben.
+    CHECK(stats.instances_changed == 0);
+    CHECK(stats.instance_writes == 0);
+    CHECK_FALSE(stats.groups_rebuilt);
+
+    const auto pixels = device->read_texture(**target, rhi::ResourceState::TransferSrc);
+    const std::size_t i = (static_cast<std::size_t>(size / 2) * size + size / 2) * 4;
+    const int g = pixels[i + 1];
+    const int b = pixels[i + 2];
+    INFO("Mitte grün " << g << ", blau " << b);
+    // Hinten nach vorn: blau liegt zuletzt darüber und überwiegt.
+    CHECK(b > g + 20);
+    CHECK(g > 10);
+
+    // Bewegt sich ein Würfel, schreibt jeder Platz genau ihn, die Gruppen bleiben.
+    front.set(world::Transform{.position = origin + math::DVec3{0.01, 0.0, -2.0}});
+    world::update_transforms(world);
+    render_frames(1);
+    CHECK(stats.instances_changed == 1);
+    CHECK(stats.instance_writes == 1);
+    CHECK_FALSE(stats.groups_rebuilt);
+    CHECK(device->validation_errors() == 0);
+}

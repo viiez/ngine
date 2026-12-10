@@ -38,6 +38,9 @@ struct Submesh {
     // Meshlets des Teilnetzes in den Meshlet-Daten des Netzes.
     u32 first_meshlet = 0;
     u32 meshlet_count = 0;
+    // Mitte der Hülle des Teilnetzes in Objektkoordinaten: Durchsichtiges wird je Teilnetz
+    // sortiert (R6.1, TD-43).
+    math::Vec3 center{};
 };
 
 // Mesh auf der GPU: alle Teilnetze als je ein Bereich für Eckpunkte und Indizes in den

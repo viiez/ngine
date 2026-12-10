@@ -1,0 +1,35 @@
+module;
+
+#include <optional>
+#include <string_view>
+
+// Qualitätsstufen des Renderers (R6.1, REND-17): Eine Stufe gibt Werte für alle Effekte vor;
+// einzelne Werte lassen sich danach überschreiben. Jede Iteration von R6 ordnet ihre Effekte hier
+// ein, der Benchmark in R7 läuft über dieselben Stufen.
+export module ngine.render:settings;
+
+import ngine.core;
+
+export namespace ngine::render {
+
+enum class Quality : u8 { Low, Medium, High, Ultra };
+inline constexpr u32 quality_count = 4;
+
+struct RenderSettings {
+    Quality quality = Quality::High;
+    // Schatten der Sonne: an oder aus, Kantenlänge jeder Kaskade in Texeln.
+    bool shadows = true;
+    u32 shadow_resolution = 2048;
+    // Verdeckte Meshlets über das Hi-Z aussortieren.
+    bool occlusion_culling = true;
+};
+
+// Vorgaben einer Stufe.
+[[nodiscard]] RenderSettings quality_settings(Quality quality);
+// Name der Stufe, wie die Kommandozeile ihn nimmt: niedrig, mittel, hoch, ultra.
+[[nodiscard]] std::string_view quality_name(Quality quality);
+// Stufe aus ihrem Namen (deutsch oder englisch, Groß- und Kleinschreibung egal) oder ihrer Nummer
+// 0 bis 3.
+[[nodiscard]] std::optional<Quality> parse_quality(std::string_view text);
+
+} // namespace ngine::render

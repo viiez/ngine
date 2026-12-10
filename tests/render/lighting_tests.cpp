@@ -1,5 +1,6 @@
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
 
 #include <algorithm>
 #include <array>
@@ -296,9 +297,11 @@ struct Scene {
     u32 models = 0;
     static constexpr u32 size = 96;
 
-    static std::optional<Scene> create() {
-        auto created = rhi::vulkan::create_device(
-            {.application_name = "NGine Tests", .enable_validation = true});
+    // baseline: ohne Mesh Shader (Rückfallpfad).
+    static std::optional<Scene> create(bool baseline = false) {
+        auto created = rhi::vulkan::create_device({.application_name = "NGine Tests",
+                                                   .enable_validation = true,
+                                                   .disabled_features = {.mesh_shader = baseline}});
         if (!created) {
             if (gpu_required()) {
                 FAIL("Kein nutzbares Vulkan-Gerät: " + created.error());
@@ -418,6 +421,54 @@ TEST_CASE("Renderer casts sun shadows onto the ground", "[render][gpu]") {
     const auto unshadowed = scene->render(world);
     CHECK(red_at(unshadowed, world, origin + DVec3{0.0, 0.0, 0.2}) > 150);
     CHECK(scene->renderer->stats().shadow_draws == 0);
+    CHECK(scene->device->validation_errors() == 0);
+}
+
+TEST_CASE("Renderer casts shadows of transparent meshes with their alpha mask", "[render][gpu]") {
+    // Durchsichtiges wirft seit R6.1 Schatten (TD-43): wo Alpha über der Schwelle des Materials
+    // liegt, ganz, darunter nicht. Mit und ohne Mesh Shader.
+    const bool baseline = GENERATE(false, true);
+    auto scene = Scene::create(baseline);
+    if (!scene) {
+        SKIP("Kein nutzbares Vulkan-Gerät");
+    }
+    const asset::AssetRef ground =
+        scene->mesh(asset::make_box({10.0f, 0.1f, 10.0f}),
+                    {.base_color = {0.8f, 0.8f, 0.8f, 1.0f}, .roughness = 0.9f});
+    const asset::AssetRef dense =
+        scene->mesh(asset::make_box({0.5f, 0.5f, 0.5f}), {.base_color = {0.8f, 0.8f, 0.8f, 0.8f},
+                                                          .roughness = 0.9f,
+                                                          .alpha_mode = render::AlphaMode::Blend});
+    const asset::AssetRef faint =
+        scene->mesh(asset::make_box({0.5f, 0.5f, 0.5f}), {.base_color = {0.8f, 0.8f, 0.8f, 0.2f},
+                                                          .roughness = 0.9f,
+                                                          .alpha_mode = render::AlphaMode::Blend});
+
+    const auto types = make_types();
+    world::World world{types};
+    const DVec3 origin{3.0e6, 10.0, -2.0e6};
+    world.create("Boden")
+        .set(world::Transform{.position = origin + DVec3{0.0, -0.1, 0.0}})
+        .set(render::MeshRenderer{.mesh = ground});
+    world.create("Dicht")
+        .set(world::Transform{.position = origin + DVec3{-1.5, 1.5, 0.0}})
+        .set(render::MeshRenderer{.mesh = dense});
+    world.create("Schwach")
+        .set(world::Transform{.position = origin + DVec3{1.5, 1.5, 0.0}})
+        .set(render::MeshRenderer{.mesh = faint});
+    world.create("Sonne")
+        .set(world::Transform{.rotation = math::look_rotation({0, -1, 0}, {0, 0, -1})})
+        .set(render::DirectionalLight{.intensity = 3.0f});
+    look_at(world, origin + DVec3{0.0, 3.0, 6.0}, origin);
+
+    const auto pixels = scene->render(world);
+    const int under_dense = red_at(pixels, world, origin + DVec3{-1.5, 0.0, 0.2});
+    const int under_faint = red_at(pixels, world, origin + DVec3{1.5, 0.0, 0.2});
+    const int lit = red_at(pixels, world, origin + DVec3{0.0, 0.0, 2.5});
+    INFO("unter dicht " << under_dense << ", unter schwach " << under_faint << ", Licht " << lit);
+    CHECK(lit > 150);
+    CHECK(under_dense < 60);
+    CHECK(under_faint > 150);
     CHECK(scene->device->validation_errors() == 0);
 }
 
