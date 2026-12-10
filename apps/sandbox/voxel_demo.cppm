@@ -9,6 +9,7 @@ module;
 #include <cstddef>
 #include <expected>
 #include <format>
+#include <functional>
 #include <memory>
 #include <optional>
 #include <span>
@@ -130,6 +131,7 @@ public:
         // Um die Kamera lädt das Terrain (R3.3).
         camera_.set(world::Transform{})
             .set(render::Camera{.near_plane = 0.2f})
+            .set(render::PostProcess{})
             .set(world::TerrainObserver{});
         // Mitte der Oberfläche: Hier treffen sich vier Chunks, Änderungen kreuzen ihre Grenzen.
         generator_ = voxel::Generator{world::generator_desc(terrain)};
@@ -719,7 +721,8 @@ export int run_voxel_demo_headless(u64 frames, u32 seed, f32 view) {
 // Offscreen auf der GPU zeichnen, ohne Fenster: Szene ändern, zeichnen und als Bild speichern.
 export int run_voxel_demo_offscreen(u64 frames, const std::string& image_path, bool baseline,
                                     bool far, u32 seed, f32 view,
-                                    const asset::AssetDatabase* database) {
+                                    const asset::AssetDatabase* database,
+                                    const std::function<void(render::Renderer&)>& configure) {
     auto device = rhi::vulkan::create_device({
         .application_name = "NGine Voxel-Demo",
 #ifdef NDEBUG
@@ -749,6 +752,11 @@ export int run_voxel_demo_offscreen(u64 frames, const std::string& image_path, b
         if (auto result = scene.create_gpu(**device, rhi::Format::RGBA8Srgb, database); !result) {
             log::fatal("{}", result.error());
             return 1;
+        }
+        // Feste Zeit je Bild: Die Belichtung passt sich in jedem Lauf gleich an (R6.2).
+        scene.renderer()->frame_time = 1.0f / 60.0f;
+        if (configure) {
+            configure(*scene.renderer());
         }
         render::TexturePool pool{**device};
         // Ein Bild mehr als Änderungen, damit auch ohne Änderungen etwas zu sehen ist.

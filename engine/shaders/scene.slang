@@ -46,7 +46,7 @@ struct Light
     float4 spot;
 };
 
-// Wie render::GpuFrame (464 Bytes).
+// Wie render::GpuFrame (624 Bytes).
 struct Frame
 {
     // Zeilen der Matrix von kamerarelativen Welt- in Clip-Koordinaten
@@ -76,6 +76,14 @@ struct Frame
     uint2 reserved;
     // xyz: Anker der Instanzen relativ zur Kamera (R6.1); Instanzen stehen relativ zum Anker
     float4 anchor_offset;
+    // Matrix des letzten Frames ohne Jitter (R6.2) und Umkehrung der Matrix dieses Frames ohne
+    // Jitter
+    float4 previous_view_projection[4];
+    float4 inverse_view_projection[4];
+    // xyz: Kamera dieses Frames minus Kamera des letzten
+    float4 previous_offset;
+    // xy: Jitter dieses Frames in NDC, zw: des letzten
+    float4 jitter;
 };
 
 // Wie render::GpuTerrainMaterial (48 Bytes).

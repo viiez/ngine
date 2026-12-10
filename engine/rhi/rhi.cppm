@@ -28,6 +28,8 @@ enum class Format : u8 {
     RGBA8Srgb,
     BGRA8Srgb,
     RGBA16Float,
+    // Zwei Kanäle mit halber Genauigkeit, z. B. Bewegungsvektoren (R6.2).
+    RG16Float,
     R32Float,
     // Ganzzahl ohne Vorzeichen pro Pixel, z. B. Entity-IDs zur Auswahl im Editor.
     R32Uint,
@@ -407,6 +409,8 @@ struct GraphicsPipelineDesc {
     const Shader* fragment = nullptr;
     // Ohne Farbformat schreibt die Pipeline nur Tiefe; dann braucht sie ein Tiefenformat.
     Format color_format = Format::Unknown;
+    // Format des zweiten Farbziels (RenderingDesc::second_color), sonst Unknown.
+    Format second_color_format = Format::Unknown;
     // Mit Tiefenformat prüft die Pipeline Tiefe mit depth_compare und schreibt sie, wenn
     // depth_write gesetzt ist.
     Format depth_format = Format::Unknown;
@@ -418,6 +422,8 @@ struct GraphicsPipelineDesc {
     f32 depth_bias_slope = 0.0f;
     CullMode cull_mode = CullMode::None;
     BlendMode blend = BlendMode::None;
+    // Ohne schreibt die Pipeline das zweite Farbziel nicht (z. B. Durchsichtiges und Linien).
+    bool second_color_write = true;
 };
 
 struct ComputePipelineDesc {
@@ -443,6 +449,10 @@ struct RenderingDesc {
     Texture* color = nullptr;
     // Ohne Löschfarbe bleibt der alte Inhalt erhalten.
     std::optional<Color> clear_color;
+    // Optionales zweites Farbziel (Fragment-Ausgabe 1, z. B. Bewegungsvektoren, R6.2); nur mit
+    // color, gleiche Größe. Die Pipelines brauchen dann second_color_format.
+    Texture* second_color = nullptr;
+    std::optional<Color> second_clear_color;
     // Optionaler Tiefenpuffer; ohne clear_depth bleibt sein Inhalt erhalten.
     Texture* depth = nullptr;
     std::optional<f32> clear_depth = 1.0f;

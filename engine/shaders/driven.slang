@@ -33,7 +33,7 @@ struct Meshlet
     uint counts;
 };
 
-// Wie render::GpuInstance (144 Bytes). V ist die Art der Eckpunkte. Lage relativ zum Anker
+// Wie render::GpuInstance (192 Bytes). V ist die Art der Eckpunkte. Lage relativ zum Anker
 // (load_instance()).
 struct InstanceT<V>
 {
@@ -59,7 +59,10 @@ struct InstanceT<V>
     // Erster Index des Teilnetzes im Indexpuffer seines Blocks (Rückfallpfad)
     uint first_index;
     uint flags;
-    uint2 reserved;
+    // Eckpunkte und Zeilen der Matrix des letzten Frames (R6.2, Bewegungsvektoren); die Matrix
+    // relativ zum Anker wie model
+    V* previous_vertices;
+    float4 previous_model[3];
 };
 
 // Wie render::GpuView (384 Bytes): eine Sicht, gegen die geprüft wird.
@@ -128,8 +131,49 @@ InstanceT<V> load_instance<V>(InstanceT<V>* instances, uint index, Frame* frame)
     instance.model[0].w += offset.x;
     instance.model[1].w += offset.y;
     instance.model[2].w += offset.z;
+    instance.previous_model[0].w += offset.x;
+    instance.previous_model[1].w += offset.y;
+    instance.previous_model[2].w += offset.z;
     instance.sphere.xyz += offset;
     return instance;
+}
+
+// Clip-Koordinaten eines kamerarelativen Punkts des letzten Frames (R6.2): Lage relativ zur Kamera
+// dieses Frames, Matrix des letzten Frames ohne Jitter.
+float4 previous_clip(Frame* frame, float3 position)
+{
+    let w = float4(position + frame.previous_offset.xyz, 1.0);
+    let vp = frame.previous_view_projection;
+    return float4(dot(vp[0], w), dot(vp[1], w), dot(vp[2], w), dot(vp[3], w));
+}
+
+// Bewegung eines Pixels in Texturkoordinaten von seinem Ort im letzten Frame zum jetzigen (R6.2),
+// aus den Clip-Koordinaten beider Frames; der Jitter dieses Frames fällt heraus.
+float2 motion_of(Frame* frame, float4 current, float4 previous)
+{
+    if (current.w <= 0.0 || previous.w <= 1e-6)
+    {
+        return float2(0.0, 0.0);
+    }
+    let d = (current.xy / current.w - frame.jitter.xy) - previous.xy / previous.w;
+    return float2(d.x * 0.5, -d.y * 0.5);
+}
+
+// Ausgabe der Vorwärts-Pässe: Farbe und Bewegung (R6.2).
+struct ForwardOutput
+{
+    float4 color : SV_Target0;
+    float2 motion : SV_Target1;
+};
+
+// Größter Wert, den das HDR-Ziel (RGBA16F, bis 65504) sicher fasst. Darüber würde ein Pixel
+// unendlich, im Tone Mapping schwarz und in TAA und Bloom zu NaN, das sich ausbreitet (R6.2). Ein
+// NaN aus der Beleuchtung wird schwarz, nicht zum hellsten Wert.
+static const float max_hdr = 60000.0;
+
+float3 clamp_hdr(float3 color)
+{
+    return select(isnan(color), float3(0.0), min(color, float3(max_hdr)));
 }
 
 // Was der Task-Shader an die Mesh-Shader seiner Gruppe gibt.

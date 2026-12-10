@@ -23,6 +23,21 @@ float4 sample_texture(uint texture, uint sampler, float2 uv)
         bindless_samplers[NonUniformResourceIndex(sampler)], uv);
 }
 
+// Mit vorgegebenen Ableitungen der Koordinaten: für Abtastungen in Verzweigungen, die nicht alle
+// Pixel eines 2×2-Blocks nehmen; dort sind die Ableitungen sonst undefiniert (lavapipe: NaN).
+float4 sample_texture_grad(uint texture, uint sampler, float2 uv, float2 dx, float2 dy)
+{
+    return bindless_textures[NonUniformResourceIndex(texture)].SampleGrad(
+        bindless_samplers[NonUniformResourceIndex(sampler)], uv, dx, dy);
+}
+
+// Ohne Ableitungen (Compute-Shader): immer die oberste Stufe.
+float4 sample_texture_level(uint texture, uint sampler, float2 uv)
+{
+    return bindless_textures[NonUniformResourceIndex(texture)].SampleLevel(
+        bindless_samplers[NonUniformResourceIndex(sampler)], uv, 0.0);
+}
+
 RWTexture2D<float4> storage_texture(uint index)
 {
     return bindless_storage[NonUniformResourceIndex(index)];

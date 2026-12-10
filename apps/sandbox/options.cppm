@@ -19,6 +19,8 @@ module;
 //   --size <b> <h>  Fenstergröße in Pixeln (Vorgabe 1280 720), z. B. 1920 1080 für Messungen
 //   --quality <stufe> Qualitätsstufe des Renderers: niedrig, mittel, hoch (Vorgabe) oder ultra
 //                   (R6.1); gilt mit Fenster für Szene, Spielplatz, Client und Voxel-Demo
+//   --no-taa        ohne temporale Kantenglättung (R6.2), z. B. zum Vergleich
+//   --no-post       ohne TAA, Bloom und automatische Belichtung (Bild wie vor R6.2)
 //   --baseline      optionale GPU-Stufen (Mesh Shader, Raytracing) abschalten, um die
 //                   Rückfallpfade auf starker Hardware zu prüfen
 //   --jobs-demo     Job-System und Speicher vorführen (ohne Fenster; mit --frames die Länge)
@@ -135,16 +137,35 @@ struct Options {
     std::optional<ngine::u64> frames;
     // Qualitätsstufe des Renderers (R6.1); ohne Angabe die Vorgabe des Renderers (hoch).
     std::optional<ngine::render::Quality> quality;
+    // Bildaufbau abschalten (R6.2): nur die TAA oder alles.
+    bool no_taa = false;
+    bool no_post = false;
 };
 
 // Liest die Kommandozeile; Unbekanntes und ungültige Werte meldet das Log als Warnung.
 Options parse_options(std::span<char*> args);
+
+// Qualitätsstufe und Schalter des Bildaufbaus (--quality, --no-taa, --no-post) für renderer.
+void apply_render_options(ngine::render::Renderer& renderer, const Options& options);
 
 } // namespace sandbox
 
 namespace sandbox {
 
 using namespace ngine;
+
+void apply_render_options(ngine::render::Renderer& renderer, const Options& options) {
+    if (options.quality) {
+        renderer.apply_settings(ngine::render::quality_settings(*options.quality));
+    }
+    if (options.no_taa || options.no_post) {
+        renderer.temporal_aa = false;
+    }
+    if (options.no_post) {
+        renderer.bloom = false;
+        renderer.auto_exposure = false;
+    }
+}
 
 Options parse_options(std::span<char*> args) {
     Options o;
@@ -234,6 +255,8 @@ Options parse_options(std::span<char*> args) {
         return true;
     });
     cli.flag("--no-vsync", o.vsync, false);
+    cli.flag("--no-taa", o.no_taa);
+    cli.flag("--no-post", o.no_post);
     cli.flag("--baseline", o.baseline);
     cli.flag("--far", o.far);
     cli.flag("--debug-draw", o.debug_draw);

@@ -57,8 +57,15 @@ struct GpuFrame {
     u64 reserved = 0;
     // Anker der Instanzen relativ zur Kamera (xyz, R6.1): Instanzen stehen relativ zum Anker.
     math::Vec4 anchor_offset;
+    // Bewegungsvektoren und TAA (R6.2): Matrix des letzten Frames ohne Jitter, Umkehrung der
+    // Matrix dieses Frames ohne Jitter, Kamera dieses Frames minus die des letzten (xyz), Jitter
+    // dieses und des letzten Frames in NDC (xy, zw).
+    math::Vec4 previous_view_projection[4];
+    math::Vec4 inverse_view_projection[4];
+    math::Vec4 previous_offset;
+    math::Vec4 jitter;
 };
-static_assert(sizeof(GpuFrame) == 464);
+static_assert(sizeof(GpuFrame) == 624);
 
 // Kamera, wie sie der Renderer in einem Frame benutzt.
 struct CameraView {
@@ -66,6 +73,8 @@ struct CameraView {
     // Spalten: rechts, oben, nach hinten (die Kamera blickt entlang -z).
     math::Mat3 rotation;
     Camera camera;
+    // Nachbearbeitung der Kamera (R6.2), wenn ihre Entity sie hat.
+    std::optional<PostProcess> post;
 };
 
 // Erste aktive Kamera der Welt (in der Reihenfolge der Abfrage).
@@ -174,8 +183,9 @@ public:
     // Reload). Scheitert ein Shader, bleibt alles beim Alten.
     rhi::Result<void> reload_shaders(const ShaderSource& source);
 
-    // Qualitätsstufe (R6.1): übernimmt die Werte in shadows und occlusion_culling; danach lassen
-    // sich einzelne Werte überschreiben. settings() liefert die zuletzt übernommenen.
+    // Qualitätsstufe (R6.1): übernimmt die Werte in shadows, occlusion_culling und (R6.2)
+    // temporal_aa, sharpen, bloom, bloom_levels und auto_exposure; danach lassen sich einzelne
+    // Werte überschreiben. settings() liefert die zuletzt übernommenen.
     void apply_settings(const RenderSettings& settings);
     [[nodiscard]] const RenderSettings& settings() const noexcept;
 
@@ -187,6 +197,20 @@ public:
     bool use_mesh_shaders = true;
     // Verdeckte Meshlets über das Hi-Z aussortieren (zwei Phasen im Vorwärts-Pass).
     bool occlusion_culling = true;
+    // Bildaufbau (R6.2): temporale Kantenglättung mit Nachschärfen danach, Bloom mit seiner Zahl
+    // verkleinerter Stufen, automatische Belichtung. Bloom und Belichtung wirken nur, wenn die
+    // Kamera PostProcess hat.
+    bool temporal_aa = true;
+    f32 sharpen = 0.25f;
+    bool bloom = true;
+    u32 bloom_levels = 6;
+    bool auto_exposure = true;
+    // Bewegungsvektoren statt des Bilds zeigen (Prüfung, R6.2): Rot und Grün sind die Bewegung in
+    // x und y, 0,5 heißt still, 0 und 1 heißen 16 Pixel je Frame.
+    bool show_motion = false;
+    // Zeit seit dem letzten add_passes() in Sekunden für die Anpassung der Belichtung; ohne misst
+    // der Renderer sie selbst (Tests setzen sie fest).
+    std::optional<f32> frame_time;
     // Kamera statt der ersten aktiven Kamera der Welt, z. B. die Kamera des Editors, die nicht
     // zur Szene gehört (R2.2).
     std::optional<CameraView> camera_override;

@@ -21,6 +21,7 @@ using detail::depth_format;
 using detail::FrameInfo;
 using detail::hdr_format;
 using detail::id_format;
+using detail::motion_format;
 using rhi::ResourceState;
 
 namespace {
@@ -88,7 +89,7 @@ RendererCore::add_shadow_passes(RenderGraph& graph, const FrameInfo& frame,
     return shadow_maps;
 }
 
-TextureHandle
+RendererCore::ForwardTargets
 RendererCore::add_forward_passes(RenderGraph& graph, const FrameInfo& frame,
                                  const std::array<TextureHandle, cascade_count>& shadow_maps,
                                  const DrivenHandles& handles) {
@@ -96,8 +97,12 @@ RendererCore::add_forward_passes(RenderGraph& graph, const FrameInfo& frame,
         graph.create_texture("HDR", {.extent = frame.extent, .format = hdr_format});
     const TextureHandle depth =
         graph.create_texture("Tiefe", {.extent = frame.extent, .format = depth_format});
+    // Bewegung je Pixel für die TAA (R6.2); der Himmel bleibt 0, die TAA rechnet ihn selbst.
+    const TextureHandle motion =
+        graph.create_texture("Bewegung", {.extent = frame.extent, .format = motion_format});
     const auto targets = [&](PassBuilder& pass) {
         pass.write(hdr, ResourceState::ColorTarget);
+        pass.write(motion, ResourceState::ColorTarget);
         pass.write(depth, ResourceState::DepthTarget);
         if (frame.shadows_on) {
             for (const TextureHandle map : shadow_maps) {
@@ -145,7 +150,7 @@ RendererCore::add_forward_passes(RenderGraph& graph, const FrameInfo& frame,
             targets(pass);
             use_driven(pass, frame, handles, handles.hiz_previous);
         },
-        [this, hdr, depth, frame, shadow_maps, handles, finish](PassContext& context) {
+        [this, hdr, depth, motion, frame, shadow_maps, handles, finish](PassContext& context) {
             if (frame.shadows_on) {
                 std::array<u32, cascade_count> indices{};
                 for (u32 i = 0; i < cascade_count; ++i) {
@@ -157,6 +162,8 @@ RendererCore::add_forward_passes(RenderGraph& graph, const FrameInfo& frame,
             const math::Vec3 sky = frame.sky_color;
             context.commands.begin_rendering({.color = &context.texture(hdr),
                                               .clear_color = rhi::Color{sky.x, sky.y, sky.z, 1.0f},
+                                              .second_color = &context.texture(motion),
+                                              .second_clear_color = rhi::Color{},
                                               .depth = &context.texture(depth),
                                               // Umgekehrte Tiefe: 0 ist unendlich fern.
                                               .clear_depth = 0.0f});
@@ -170,7 +177,7 @@ RendererCore::add_forward_passes(RenderGraph& graph, const FrameInfo& frame,
             context.commands.end_rendering();
         });
     if (!frame.occlusion) {
-        return hdr;
+        return {.hdr = hdr, .depth = depth, .motion = motion};
     }
 
     // Hi-Z aus der Tiefe nach Phase 1, dann Phase 2: was jetzt doch sichtbar ist.
@@ -188,9 +195,11 @@ RendererCore::add_forward_passes(RenderGraph& graph, const FrameInfo& frame,
             targets(pass);
             use_driven(pass, frame, handles, hiz_all);
         },
-        [this, hdr, depth, frame, handles, finish](PassContext& context) {
+        [this, hdr, depth, motion, frame, handles, finish](PassContext& context) {
             context.commands.begin_rendering({.color = &context.texture(hdr),
                                               .clear_color = std::nullopt,
+                                              .second_color = &context.texture(motion),
+                                              .second_clear_color = std::nullopt,
                                               .depth = &context.texture(depth),
                                               .clear_depth = std::nullopt});
             draw_job(context.commands, frame, detail::Job::ForwardLate,
@@ -200,28 +209,7 @@ RendererCore::add_forward_passes(RenderGraph& graph, const FrameInfo& frame,
                    counter_buffer(context, handles));
             context.commands.end_rendering();
         });
-    return hdr;
-}
-
-void RendererCore::add_tonemap_pass(RenderGraph& graph, const FrameInfo& frame, TextureHandle hdr,
-                                    TextureHandle target) {
-    const f32 exposure = frame.exposure;
-    graph.add_pass(
-        "Tone Mapping",
-        [&](PassBuilder& pass) {
-            pass.read(hdr, ResourceState::ShaderRead);
-            pass.write(target, ResourceState::ColorTarget);
-        },
-        [this, hdr, target, exposure](PassContext& context) {
-            const detail::TonemapPush push{.hdr = context.texture(hdr).sampled_index(),
-                                           .exposure = exposure,
-                                           .encode_srgb = rhi::is_srgb(target_format) ? 0u : 1u};
-            context.commands.begin_rendering(context.texture(target), std::nullopt);
-            context.commands.bind_pipeline(*tonemap);
-            context.commands.push_constants(std::as_bytes(std::span{&push, 1}));
-            context.commands.draw(3);
-            context.commands.end_rendering();
-        });
+    return {.hdr = hdr, .depth = depth, .motion = motion};
 }
 
 void RendererCore::add_pick_passes(RenderGraph& graph, usize slot, detail::PickRequest request,

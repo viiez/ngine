@@ -25,6 +25,32 @@ struct Camera {
     bool active = true;
 };
 
+// Nachbearbeitung einer Kamera (R6.2, REND-11): automatische Belichtung, Bloom und Farbkorrektur.
+// Gehört an die Entity der Kamera und wird mit der Szene gespeichert. Ohne die Komponente zeichnet
+// der Renderer ohne automatische Belichtung, ohne Bloom und ohne Farbkorrektur; die Belichtung der
+// Kamera gilt dann allein. Mit ihr ist Camera::exposure ein Faktor auf die automatische.
+struct PostProcess {
+    // Automatische Belichtung aus dem Histogramm, begrenzt auf [exposure_min, exposure_max] in
+    // Blendenstufen (EV, 0 = Faktor 1): So wird eine Grube heller, die Nacht aber nicht zum Tag.
+    // Die Korrektur verschiebt das Ziel in EV (positiv heller); ohne sie sieht Tageslicht aus wie
+    // mit Faktor 1.
+    bool auto_exposure = true;
+    f32 exposure_min = -2.0f;
+    f32 exposure_max = 2.0f;
+    f32 exposure_compensation = 0.0f;
+    // Wie schnell sich die Belichtung anpasst (1 / Sekunden).
+    f32 adaptation_speed = 1.5f;
+    // Anteil des Bloom am Bild (0 schaltet ihn ab).
+    f32 bloom_intensity = 0.04f;
+    // Farbkorrektur nach dem Tone Mapping: Kontrast und Sättigung (1 = unverändert), Farbtemperatur
+    // (negativ kühler, positiv wärmer) und Tönung (negativ grüner, positiv magenta), Filterfarbe.
+    f32 contrast = 1.0f;
+    f32 saturation = 1.0f;
+    f32 temperature = 0.0f;
+    f32 tint = 0.0f;
+    math::Vec3 color_filter{1.0f, 1.0f, 1.0f};
+};
+
 // Zeichnet ein Mesh an der Lage von WorldTransform. Seit R2.4 verweist die Komponente über
 // Asset-Kennungen (ADR 0033): mesh ist das Mesh mit diesem Index im Modell mit dieser Kennung (eine
 // glTF-Datei oder ein erzeugtes Modell wie die Standardszene). Jedes Teilnetz bringt sein Material
@@ -70,7 +96,7 @@ struct SpotLight {
     bool active = true;
 };
 
-// Registriert Camera, MeshRenderer und die Lichter in der Reflection (nach
+// Registriert Camera, PostProcess, MeshRenderer und die Lichter in der Reflection (nach
 // world::register_types()).
 void register_types(reflect::TypeRegistry& types);
 

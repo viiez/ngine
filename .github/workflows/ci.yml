@@ -348,6 +348,8 @@ jobs:
           assert large <= len(a) * 0.003, 'zu viele stark abweichende Bytes'
           PY
           # Rückfallpfad mit indirekten Draws gegen den Mesh-Shader-Pfad (R3.5), wo lavapipe ihn kann.
+          # Seit R6.2 trägt die TAA Rundungsunterschiede (Reihenfolge der Dreiecke) in die
+          # Nachbarpixel, deshalb mehr leicht abweichende Bytes; stark abweichende bleiben selten.
           "$exe" --voxel-demo --frames 40 --view 400 --baseline --image build/${{ matrix.preset }}/voxel-demo-baseline.ppm
           python3 - build/${{ matrix.preset }}/voxel-demo.ppm build/${{ matrix.preset }}/voxel-demo-baseline.ppm <<'PY'
           import sys
@@ -357,7 +359,7 @@ jobs:
           changed = sum(x != y for x, y in zip(a, b))
           large = sum(abs(x - y) > 8 for x, y in zip(a, b))
           print(f'Abweichende Bytes mit --baseline: {changed} von {len(a)}, davon {large} um mehr als 8')
-          assert changed <= len(a) * 0.01, 'zu viele abweichende Bytes'
+          assert changed <= len(a) * 0.03, 'zu viele abweichende Bytes'
           assert large <= len(a) * 0.001, 'zu viele stark abweichende Bytes'
           PY
 

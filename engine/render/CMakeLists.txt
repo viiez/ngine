@@ -20,6 +20,7 @@ target_sources(ngine_render
             instances.cppm
             terrain.cppm
             settings.cppm
+            post.cppm
             renderer.cppm
             renderer_detail.cppm
     PRIVATE
@@ -43,6 +44,8 @@ target_sources(ngine_render
         textures.cpp
         scene.cpp
         settings.cpp
+        post.cpp
+        post_pass.cpp
         models.cpp)
 
 # Laufzeit-Schicht: kennt die RHI (nie Vulkan), die Welt für Kamera und MeshRenderer und die

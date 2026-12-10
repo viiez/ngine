@@ -38,6 +38,30 @@ void register_types(reflect::TypeRegistry& types) {
             .range(0.0, 100.0, 0.01)
             .field("active", &Camera::active);
     }
+    if (types.find<PostProcess>() == nullptr) {
+        types.add<PostProcess>("PostProcess")
+            .field("auto_exposure", &PostProcess::auto_exposure)
+            .field("exposure_min", &PostProcess::exposure_min)
+            .range(-16.0, 16.0, 0.05)
+            .field("exposure_max", &PostProcess::exposure_max)
+            .range(-16.0, 16.0, 0.05)
+            .field("exposure_compensation", &PostProcess::exposure_compensation)
+            .range(-8.0, 8.0, 0.05)
+            .field("adaptation_speed", &PostProcess::adaptation_speed)
+            .range(0.01, 20.0, 0.05)
+            .field("bloom_intensity", &PostProcess::bloom_intensity)
+            .range(0.0, 1.0, 0.002)
+            .field("contrast", &PostProcess::contrast)
+            .range(0.0, 3.0, 0.01)
+            .field("saturation", &PostProcess::saturation)
+            .range(0.0, 3.0, 0.01)
+            .field("temperature", &PostProcess::temperature)
+            .range(-1.0, 1.0, 0.01)
+            .field("tint", &PostProcess::tint)
+            .range(-1.0, 1.0, 0.01)
+            .field("color_filter", &PostProcess::color_filter)
+            .hint(reflect::Hint::Color);
+    }
     if (types.find<DirectionalLight>() == nullptr) {
         types.add<DirectionalLight>("DirectionalLight")
             .replicated()
@@ -93,13 +117,16 @@ void register_types(reflect::TypeRegistry& types) {
 std::optional<CameraView> find_camera(world::World& world) {
     std::optional<CameraView> found;
     world.each<const world::WorldTransform, const Camera>(
-        [&](const world::WorldTransform& transform, const Camera& camera) {
+        [&](world::Entity entity, const world::WorldTransform& transform, const Camera& camera) {
             if (found || !camera.active) {
                 return;
             }
             found = CameraView{.position = transform.position(),
                                .rotation = orthonormal(transform.value.linear),
                                .camera = camera};
+            if (const PostProcess* post = entity.get<PostProcess>()) {
+                found->post = *post;
+            }
         });
     return found;
 }

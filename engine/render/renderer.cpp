@@ -114,6 +114,24 @@ rhi::Result<rhi::Buffer*> RendererCore::line_buffer(usize slot, usize count) {
     return buffer.get();
 }
 
+u32 RendererCore::set_instance(const InstanceKey& key, GpuInstance data,
+                               const InstanceLayout& layout) {
+    if (const std::optional<u32> found = instance_table.find(key)) {
+        const GpuInstance& before = instance_table.data()[*found];
+        for (u32 row = 0; row < 3; ++row) {
+            data.previous_model[row] = before.model[row];
+        }
+        data.previous_model[0].w += anchor_shift.x;
+        data.previous_model[1].w += anchor_shift.y;
+        data.previous_model[2].w += anchor_shift.z;
+    } else {
+        for (u32 row = 0; row < 3; ++row) {
+            data.previous_model[row] = data.model[row];
+        }
+    }
+    return instance_table.set(key, data, layout);
+}
+
 void RendererCore::collect_meshes(world::World& world, math::DVec3 origin, math::DVec3 camera,
                                   usize slot) {
     world.each<const world::WorldTransform, const MeshRenderer>(
@@ -131,7 +149,7 @@ void RendererCore::collect_meshes(world::World& world, math::DVec3 origin, math:
             const auto id = static_cast<u32>(entity.id());
             const Mat4 rows = math::transpose(transform.value.relative_to(origin));
             const auto [center, radius] = bounding_sphere(*found, transform.value, origin);
-            const u64 vertices =
+            const SkinnedVertices vertices =
                 skinned_vertices(world, entity.id(), *found, renderer.mesh.asset, slot);
             for (u32 part = 0; part < found->submeshes.size(); ++part) {
                 const Submesh& submesh = found->submeshes[part];
@@ -152,22 +170,23 @@ void RendererCore::collect_meshes(world::World& world, math::DVec3 origin, math:
                         ? (masked ? detail::Category::MaskedDoubleSided
                                   : detail::Category::OpaqueDoubleSided)
                         : (masked ? detail::Category::Masked : detail::Category::Opaque);
-                const u32 instance_index = instance_table.set(
-                    {.owner = entity.id(), .part = part},
-                    {.model = {rows[0], rows[1], rows[2]},
-                     .sphere = math::extend(center, radius),
-                     .vertices = vertices,
-                     .meshlets = found->meshlet_address,
-                     .words = found->meshlet_address,
-                     .first_meshlet = submesh.first_meshlet,
-                     .meshlet_count = submesh.meshlet_count,
-                     .material = index,
-                     .id = id,
-                     .first_index = submesh.first_index,
-                     .flags = properties.double_sided ? instance_double_sided : 0u},
-                    {.category = static_cast<u8>(category),
-                     .block = found->indices.block,
-                     .index_buffer = found->index_buffer});
+                const u32 instance_index =
+                    set_instance({.owner = entity.id(), .part = part},
+                                 {.model = {rows[0], rows[1], rows[2]},
+                                  .sphere = math::extend(center, radius),
+                                  .vertices = vertices.current,
+                                  .meshlets = found->meshlet_address,
+                                  .words = found->meshlet_address,
+                                  .first_meshlet = submesh.first_meshlet,
+                                  .meshlet_count = submesh.meshlet_count,
+                                  .material = index,
+                                  .id = id,
+                                  .first_index = submesh.first_index,
+                                  .flags = properties.double_sided ? instance_double_sided : 0u,
+                                  .previous_vertices = vertices.previous},
+                                 {.category = static_cast<u8>(category),
+                                  .block = found->indices.block,
+                                  .index_buffer = found->index_buffer});
                 if (blend) {
                     // Je Teilnetz sortiert (TD-43): Mitte des Teilnetzes in der Welt.
                     const math::DVec3 middle =
@@ -215,6 +234,13 @@ rhi::Result<std::unique_ptr<Renderer>> Renderer::create(rhi::Device& device,
         return std::unexpected("Renderer, Sampler des Terrains: " + terrain_sampler.error());
     }
     impl->terrain_sampler = *terrain_sampler;
+    // Nachbearbeitung (R6.2): linear, ohne Wiederholung am Rand.
+    auto linear_clamp = impl->materials.sampler(
+        {.address_u = rhi::AddressMode::ClampToEdge, .address_v = rhi::AddressMode::ClampToEdge});
+    if (!linear_clamp) {
+        return std::unexpected("Renderer, Sampler der Nachbearbeitung: " + linear_clamp.error());
+    }
+    impl->linear_clamp = *linear_clamp;
 
     const auto buffer = [&](u64 size) -> rhi::Result<std::unique_ptr<rhi::Buffer>> {
         return device.create_buffer({.size = size,
@@ -335,6 +361,11 @@ void Renderer::apply_settings(const RenderSettings& settings) {
     shadows.enabled = settings.shadows;
     shadows.resolution = settings.shadow_resolution;
     occlusion_culling = settings.occlusion_culling;
+    temporal_aa = settings.temporal_aa;
+    sharpen = settings.sharpen;
+    bloom = settings.bloom;
+    bloom_levels = settings.bloom_levels;
+    auto_exposure = settings.auto_exposure;
 }
 
 const RenderSettings& Renderer::settings() const noexcept {
@@ -383,10 +414,30 @@ void Renderer::add_passes(RenderGraph& graph, world::World& world, TextureHandle
     const math::DVec3 origin = camera ? camera->position : math::DVec3{};
     const Vec3 forward = camera ? -camera->rotation[2] : Vec3{0.0f, 0.0f, -1.0f};
     // Anker der Instanzen (TD-46): folgt der Kamera nur in Sprüngen, dann ändern sich alle.
+    const std::optional<math::DVec3> previous_anchor = r.anchor;
     if (camera) {
         r.anchor = next_anchor(r.anchor, origin);
     }
     const math::DVec3 anchor = r.anchor.value_or(math::DVec3{});
+    r.anchor_shift = previous_anchor ? math::to_f32(*previous_anchor - anchor) : Vec3{};
+
+    // Bildaufbau (R6.2): Was die Nachbearbeitung tut, Jitter der TAA in der Matrix dieses Frames.
+    // Ohne Kamera gibt es nichts zu glätten.
+    const detail::PostFrame post = r.post_frame(camera, *this);
+    const Mat4 unjittered = camera ? view_projection(*camera, aspect) : Mat4{};
+    const math::Vec2 jitter =
+        post.taa ? taa_jitter(r.frame_number, extent.width, extent.height) : math::Vec2{};
+    Mat4 jittered = unjittered;
+    // clip.xy += jitter * clip.w: Zeilen x und y bekommen das Vielfache der Zeile w.
+    for (u32 column = 0; column < 4; ++column) {
+        jittered[column].x += jitter.x * unjittered[column].w;
+        jittered[column].y += jitter.y * unjittered[column].w;
+    }
+    if (!r.motion_valid || !camera) {
+        r.motion_view_projection = unjittered;
+        r.motion_origin = origin;
+        r.motion_jitter = jitter;
+    }
 
     // Lichter und Sonne.
     const LightList lights = collect_lights(world, origin);
@@ -418,7 +469,7 @@ void Renderer::add_passes(RenderGraph& graph, world::World& world, TextureHandle
 
     // Frame-Daten: Kamera, Licht, Kaskaden. Die Indizes der Schattenkarten kennt erst der Pass.
     {
-        const Mat4 rows = camera ? math::transpose(view_projection(*camera, aspect)) : Mat4{};
+        const Mat4 rows = math::transpose(jittered);
         GpuFrame frame{
             .view_projection = {rows[0], rows[1], rows[2], rows[3]},
             .sun_direction =
@@ -428,7 +479,15 @@ void Renderer::add_passes(RenderGraph& graph, world::World& world, TextureHandle
             .ground_color = math::extend(lighting.ground_color, 1.0f),
             .camera_forward = math::extend(forward, 0.0f),
             .anchor_offset = math::extend(math::to_f32(anchor - origin), 0.0f),
+            .previous_offset = math::extend(math::to_f32(origin - r.motion_origin), 0.0f),
+            .jitter = {jitter.x, jitter.y, r.motion_jitter.x, r.motion_jitter.y},
         };
+        const Mat4 previous_rows = math::transpose(r.motion_view_projection);
+        const Mat4 inverse_rows = math::transpose(camera ? math::inverse(unjittered) : Mat4{});
+        for (u32 i = 0; i < 4; ++i) {
+            frame.previous_view_projection[i] = previous_rows[i];
+            frame.inverse_view_projection[i] = inverse_rows[i];
+        }
         for (u32 i = 0; i < cascade_count; ++i) {
             frame.cascade_far[i] = cascades[i].split_far;
             frame.cascade_blend[i] = cascades[i].blend_start;
@@ -497,7 +556,8 @@ void Renderer::add_passes(RenderGraph& graph, world::World& world, TextureHandle
     const bool mesh_shaders = use_mesh_shaders && r.mesh_capable();
     r.stats.mesh_shaders = mesh_shaders;
     const bool occlusion = camera.has_value() && occlusion_culling && r.ensure_hiz(extent);
-    const Mat4 camera_matrix = camera ? view_projection(*camera, aspect) : Mat4{};
+    // Prüfen mit derselben Matrix, mit der gezeichnet wird (mit Jitter).
+    const Mat4 camera_matrix = jittered;
     const bool previous_hiz = occlusion && r.previous_valid;
     const u32 hiz_current = r.hiz_next;
     const u32 hiz_previous = 1 - hiz_current;
@@ -591,7 +651,7 @@ void Renderer::add_passes(RenderGraph& graph, world::World& world, TextureHandle
     }
 
     std::array<TextureHandle, cascade_count> shadow_maps{};
-    TextureHandle hdr;
+    RendererCore::ForwardTargets drawn;
     // Verformte Eckpunkte vor allem, was sie liest (R4.6).
     r.add_skinning_pass(graph);
     if (have_buffers && driven_ok) {
@@ -609,7 +669,7 @@ void Renderer::add_passes(RenderGraph& graph, world::World& world, TextureHandle
                             handles.hiz_previous);
         }
         shadow_maps = r.add_shadow_passes(graph, frame, handles);
-        hdr = r.add_forward_passes(graph, frame, shadow_maps, handles);
+        drawn = r.add_forward_passes(graph, frame, shadow_maps, handles);
     } else {
         const detail::FrameInfo empty_frame = [&] {
             detail::FrameInfo copy = frame;
@@ -617,9 +677,11 @@ void Renderer::add_passes(RenderGraph& graph, world::World& world, TextureHandle
             copy.occlusion = false;
             return copy;
         }();
-        hdr = r.add_forward_passes(graph, empty_frame, shadow_maps, handles);
+        drawn = r.add_forward_passes(graph, empty_frame, shadow_maps, handles);
     }
-    r.add_tonemap_pass(graph, frame, hdr, target);
+    // TAA, Bloom und Belichtung (R6.2), dann Tone Mapping mit Farbkorrektur.
+    const RendererCore::PostTargets image = r.add_post_passes(graph, frame, post, drawn);
+    r.add_tonemap_pass(graph, frame, post, image, target);
 
     // Auswahl per Klick: ID-Puffer in Größe des Ziels und ein Pixel davon in den Puffer dieses
     // Platzes. Ohne Kamera oder außerhalb des Ziels ist die Antwort sofort „nichts“.
@@ -637,6 +699,12 @@ void Renderer::add_passes(RenderGraph& graph, world::World& world, TextureHandle
     if (have_buffers && driven_ok) {
         r.add_stats_pass(graph, frame, handles.counters);
     }
+
+    // Matrix, Kamera und Jitter dieses Frames gelten im nächsten als die des letzten.
+    r.motion_valid = camera.has_value();
+    r.motion_view_projection = unjittered;
+    r.motion_origin = origin;
+    r.motion_jitter = jitter;
 
     // Hi-Z dieses Frames gilt im nächsten als das des letzten.
     if (frame.occlusion) {

@@ -217,10 +217,7 @@ export int run_windowed(const Options& options) {
                 ngine::log::fatal("Voxel-Demo: {}", result.error());
                 return 1;
             }
-            if (options.quality) {
-                voxels->renderer()->apply_settings(
-                    ngine::render::quality_settings(*options.quality));
-            }
+            apply_render_options(*voxels->renderer(), options);
             // Autopilot mit 80 m/s (R3.3): Messung von Frame-Zeit und Speicher beim Flug.
             if (options.flight) {
                 voxels->start_flight(*options.flight, 80.0f);
@@ -245,9 +242,7 @@ export int run_windowed(const Options& options) {
                 return 1;
             }
             scene = *std::move(created);
-            if (options.quality) {
-                scene->renderer().apply_settings(ngine::render::quality_settings(*options.quality));
-            }
+            apply_render_options(scene->renderer(), options);
             scene->set_debug_draw(options.debug_draw);
             scene->enable_audio(audio_engine);
             if (options.animators) {

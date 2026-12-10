@@ -96,6 +96,9 @@ void for_each_required_feature(FeatureChain& chain, Visitor&& visit) {
     // GPU-getriebenes Zeichnen (R3.5, ADR 0043): Compute-Shader schreiben Befehle und ihre Anzahl.
     visit("Multi Draw Indirect", chain.root.features.multiDrawIndirect);
     visit("Draw Indirect Count", chain.v12.drawIndirectCount);
+    // Zwei Farbziele mit verschiedenem Mischen (R6.2): Durchsichtiges mischt seine Farbe, schreibt
+    // aber keine Bewegung.
+    visit("Independent Blend", chain.root.features.independentBlend);
 }
 
 std::vector<std::string> device_extensions(VkPhysicalDevice device) {

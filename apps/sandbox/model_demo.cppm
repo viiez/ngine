@@ -2,6 +2,7 @@ module;
 
 #include <cstddef>
 #include <format>
+#include <functional>
 #include <optional>
 #include <span>
 #include <string>
@@ -100,7 +101,8 @@ export void report_load(const app::LoadReport& report) {
 // Offscreen auf der GPU zeichnen und als PPM speichern (für die CI): Kugelraster oder Modell.
 export int run_model_offscreen(const std::optional<std::string>& model_path,
                                const std::string& image_path, bool baseline, DVec3 origin,
-                               bool debug_draw, bool no_cache, bool playground = false) {
+                               bool debug_draw, bool no_cache, bool playground,
+                               const std::function<void(render::Renderer&)>& configure) {
     auto device = rhi::vulkan::create_device({
         .application_name = "NGine Sandbox",
 #ifdef NDEBUG
@@ -133,6 +135,11 @@ export int run_model_offscreen(const std::optional<std::string>& model_path,
             return 1;
         }
         (*scene)->set_debug_draw(debug_draw);
+        // Feste Zeit je Bild: Die Belichtung passt sich in jedem Lauf gleich an (R6.2).
+        (*scene)->renderer().frame_time = 1.0f / 60.0f;
+        if (configure) {
+            configure((*scene)->renderer());
+        }
         report_load((*scene)->load_all(**device));
         if (playground) {
             // Zwei Sekunden Physik: Kugeln rollen die Rampe hinab, Kollisionsformen sichtbar.
@@ -152,8 +159,9 @@ export int run_model_offscreen(const std::optional<std::string>& model_path,
         }
         render::TexturePool pool{**device};
         // Das Terrain lädt seine Netze mit begrenztem Budget pro Bild hoch; der Spielplatz braucht
-        // deshalb einige Bilder, bis alles zu sehen ist.
-        const u32 frames = playground ? 30 : 1;
+        // deshalb einige Bilder, bis alles zu sehen ist. Ohne Spielplatz 16 Bilder, damit die TAA
+        // (R6.2) einen Verlauf hat.
+        const u32 frames = playground ? 30 : 16;
         for (u32 frame = 0; frame < frames; ++frame) {
             render::RenderGraph graph;
             const auto output = graph.import_texture(

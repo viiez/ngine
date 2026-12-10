@@ -36,6 +36,9 @@ struct VertexOutput
     // Gewichte der Palettenplätze, interpoliert
     float4 weights_low : COLOR0;
     float4 weights_high : COLOR1;
+    // Clip-Koordinaten dieses und des letzten Frames (R6.2, Bewegungsvektoren)
+    float4 clip : POSITION2;
+    float4 previous : POSITION3;
     nointerpolation uint instance : INSTANCE0;
 };
 
@@ -86,6 +89,10 @@ VertexOutput shade_vertex(Instance instance, uint instance_index, uint vertex_in
     let world = transform_point(instance.model, v.position);
     VertexOutput output;
     output.position = to_clip(world);
+    output.clip = output.position;
+    // Terrain steht still; bewegt hat sich nur die Kamera (und der Anker, previous_model).
+    output.previous =
+        previous_clip(push.frame, transform_point(instance.previous_model, v.position));
     output.world = world;
     output.local = instance.offset.xyz + v.position * instance.offset.w;
     output.normal = world_normal(instance.model, v.normal);
@@ -125,34 +132,52 @@ struct Surface
 
 // Triplanar: drei Projektionen entlang der Achsen, gewichtet nach der Normale. Die Normalen der
 // Texturen kommen über das Verfahren „UDN“ in die Welt (Ben Golus, „Normal Mapping for a
-// Triplanar Shader“), mit gespiegelten Koordinaten auf den abgewandten Seiten.
-Surface sample_material(TerrainMaterial m, float3 p, float3 n, float3 blend)
+// Triplanar Shader“), mit gespiegelten Koordinaten auf den abgewandten Seiten. Der Aufrufer
+// überspringt Materialien mit kleinem Gewicht, deshalb kommen die Ableitungen von außen: dp_dx und
+// dp_dy von p, berechnet, bevor sich die Pixel eines 2×2-Blocks trennen. Sonst sind sie an den
+// Grenzen der Materialien undefiniert; lavapipe gab dort NaN, das TAA und Bloom verbreiten (R6.2).
+struct Triplanar
+{
+    float2 x;
+    float2 y;
+    float2 z;
+};
+
+// Koordinaten der drei Projektionen; linear in p, also gilt dieselbe Abbildung für Ableitungen.
+Triplanar triplanar_uv(float3 p, float3 axis, float scale)
+{
+    Triplanar t;
+    t.x = float2(p.z * axis.x, p.y) / scale;
+    t.y = float2(p.x * axis.y, p.z) / scale;
+    t.z = float2(p.x * -axis.z, p.y) / scale;
+    return t;
+}
+
+Surface sample_material(TerrainMaterial m, float3 p, float3 dp_dx, float3 dp_dy, float3 n,
+                        float3 blend)
 {
     Surface s;
     s.roughness = m.color.w;
     s.normal = n;
-    let uv_x = p.zy / m.params.x;
-    let uv_y = p.xz / m.params.x;
-    let uv_z = p.xy / m.params.x;
     let axis = float3(n.x < 0.0 ? -1.0 : 1.0, n.y < 0.0 ? -1.0 : 1.0, n.z < 0.0 ? -1.0 : 1.0);
-    let ux = float2(uv_x.x * axis.x, uv_x.y);
-    let uy = float2(uv_y.x * axis.y, uv_y.y);
-    let uz = float2(uv_z.x * -axis.z, uv_z.y);
+    let uv = triplanar_uv(p, axis, m.params.x);
+    let dx = triplanar_uv(dp_dx, axis, m.params.x);
+    let dy = triplanar_uv(dp_dy, axis, m.params.x);
 
     var albedo = float3(1.0);
     if (m.textures.x != no_texture)
     {
-        albedo = sample_texture(m.textures.x, m.textures.z, ux).rgb * blend.x +
-                 sample_texture(m.textures.x, m.textures.z, uy).rgb * blend.y +
-                 sample_texture(m.textures.x, m.textures.z, uz).rgb * blend.z;
+        albedo = sample_texture_grad(m.textures.x, m.textures.z, uv.x, dx.x, dy.x).rgb * blend.x +
+                 sample_texture_grad(m.textures.x, m.textures.z, uv.y, dx.y, dy.y).rgb * blend.y +
+                 sample_texture_grad(m.textures.x, m.textures.z, uv.z, dx.z, dy.z).rgb * blend.z;
     }
     s.albedo = albedo * m.color.xyz;
 
     if (m.textures.y != no_texture)
     {
-        var tx = sample_texture(m.textures.y, m.textures.z, ux).xyz * 2.0 - 1.0;
-        var ty = sample_texture(m.textures.y, m.textures.z, uy).xyz * 2.0 - 1.0;
-        var tz = sample_texture(m.textures.y, m.textures.z, uz).xyz * 2.0 - 1.0;
+        var tx = sample_texture_grad(m.textures.y, m.textures.z, uv.x, dx.x, dy.x).xyz * 2.0 - 1.0;
+        var ty = sample_texture_grad(m.textures.y, m.textures.z, uv.y, dx.y, dy.y).xyz * 2.0 - 1.0;
+        var tz = sample_texture_grad(m.textures.y, m.textures.z, uv.z, dx.z, dy.z).xyz * 2.0 - 1.0;
         tx.xy *= m.params.y;
         ty.xy *= m.params.y;
         tz.xy *= m.params.y;
@@ -198,7 +223,7 @@ void mesh_main(uint thread : SV_GroupThreadID, uint group : SV_GroupID, in paylo
 }
 
 [shader("fragment")]
-float4 fragment_main(VertexOutput input) : SV_Target
+ForwardOutput fragment_main(VertexOutput input)
 {
     let n = normalize(input.normal);
     let palette = push.instances[input.instance].palette;
@@ -206,6 +231,9 @@ float4 fragment_main(VertexOutput input) : SV_Target
     var blend = pow(abs(n), float3(4.0));
     blend /= max(blend.x + blend.y + blend.z, 1e-5);
 
+    // Ableitungen vor der Schleife, in der sich die Pixel trennen (sample_material()).
+    let dp_dx = ddx(input.local);
+    let dp_dy = ddy(input.local);
     float weights[8] = {
         input.weights_low.x,  input.weights_low.y,  input.weights_low.z,  input.weights_low.w,
         input.weights_high.x, input.weights_high.y, input.weights_high.z, input.weights_high.w,
@@ -224,7 +252,7 @@ float4 fragment_main(VertexOutput input) : SV_Target
             continue;
         }
         let s = sample_material(push.terrain_materials[palette_material(palette, slot)], input.local,
-                                n, blend);
+                                dp_dx, dp_dy, n, blend);
         albedo += s.albedo * w;
         normal += s.normal * w;
         roughness += s.roughness * w;
@@ -241,7 +269,10 @@ float4 fragment_main(VertexOutput input) : SV_Target
     roughness /= total;
     let shading = dot(normal, normal) > 1e-8 ? normalize(normal) : n;
     let color = shade(input.world, shading, n, albedo, 0.0, clamp(roughness, 0.03, 1.0), 1.0);
-    return float4(color, 1.0);
+    ForwardOutput output;
+    output.color = float4(clamp_hdr(color), 1.0);
+    output.motion = motion_of(push.frame, input.clip, input.previous);
+    return output;
 }
 
 // --- Schattenkarten: nur Tiefe aus der Sicht der Kaskade, ohne Fragment-Shader ---------------

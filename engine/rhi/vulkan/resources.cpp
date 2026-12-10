@@ -308,8 +308,12 @@ Result<std::unique_ptr<Shader>> create_shader(VkDevice device, const ShaderDesc&
 
 Result<std::unique_ptr<Pipeline>> create_pipeline(DeviceContext& context,
                                                   const GraphicsPipelineDesc& desc) {
-    const VkFormat color_format = to_vk(desc.color_format);
+    const std::array<VkFormat, 2> color_formats{to_vk(desc.color_format),
+                                                to_vk(desc.second_color_format)};
+    const VkFormat color_format = color_formats[0];
     const bool with_color = color_format != VK_FORMAT_UNDEFINED;
+    const bool with_second = with_color && color_formats[1] != VK_FORMAT_UNDEFINED;
+    const u32 color_count = with_color ? (with_second ? 2u : 1u) : 0u;
     const bool with_mesh = desc.mesh != nullptr;
     if ((desc.vertex == nullptr) == !with_mesh || (with_color && desc.fragment == nullptr)) {
         return std::unexpected(
@@ -388,7 +392,9 @@ Result<std::unique_ptr<Pipeline>> create_pipeline(DeviceContext& context,
         .depthCompareOp = compare,
     };
     const bool alpha = desc.blend == BlendMode::Alpha;
-    const VkPipelineColorBlendAttachmentState blend_attachment{
+    std::array<VkPipelineColorBlendAttachmentState, 2> blend_attachments{};
+    VkPipelineColorBlendAttachmentState& blend_attachment = blend_attachments[0];
+    blend_attachment = {
         .blendEnable = alpha ? VK_TRUE : VK_FALSE,
         .srcColorBlendFactor = VK_BLEND_FACTOR_SRC_ALPHA,
         .dstColorBlendFactor = VK_BLEND_FACTOR_ONE_MINUS_SRC_ALPHA,
@@ -399,10 +405,19 @@ Result<std::unique_ptr<Pipeline>> create_pipeline(DeviceContext& context,
         .colorWriteMask = VK_COLOR_COMPONENT_R_BIT | VK_COLOR_COMPONENT_G_BIT |
                           VK_COLOR_COMPONENT_B_BIT | VK_COLOR_COMPONENT_A_BIT,
     };
+    // Das zweite Ziel wird nie gemischt, nur geschrieben oder gar nicht angefasst.
+    blend_attachments[1] = {
+        .blendEnable = VK_FALSE,
+        .colorWriteMask =
+            desc.second_color_write
+                ? VkColorComponentFlags{VK_COLOR_COMPONENT_R_BIT | VK_COLOR_COMPONENT_G_BIT |
+                                        VK_COLOR_COMPONENT_B_BIT | VK_COLOR_COMPONENT_A_BIT}
+                : VkColorComponentFlags{0},
+    };
     const VkPipelineColorBlendStateCreateInfo blend{
         .sType = VK_STRUCTURE_TYPE_PIPELINE_COLOR_BLEND_STATE_CREATE_INFO,
-        .attachmentCount = with_color ? 1u : 0u,
-        .pAttachments = with_color ? &blend_attachment : nullptr,
+        .attachmentCount = color_count,
+        .pAttachments = with_color ? blend_attachments.data() : nullptr,
     };
     const std::array dynamic_states{VK_DYNAMIC_STATE_VIEWPORT, VK_DYNAMIC_STATE_SCISSOR};
     const VkPipelineDynamicStateCreateInfo dynamic{
@@ -412,8 +427,8 @@ Result<std::unique_ptr<Pipeline>> create_pipeline(DeviceContext& context,
     };
     const VkPipelineRenderingCreateInfo rendering{
         .sType = VK_STRUCTURE_TYPE_PIPELINE_RENDERING_CREATE_INFO,
-        .colorAttachmentCount = with_color ? 1u : 0u,
-        .pColorAttachmentFormats = with_color ? &color_format : nullptr,
+        .colorAttachmentCount = color_count,
+        .pColorAttachmentFormats = with_color ? color_formats.data() : nullptr,
         .depthAttachmentFormat = depth_format,
     };
 

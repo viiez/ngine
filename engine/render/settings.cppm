@@ -22,6 +22,13 @@ struct RenderSettings {
     u32 shadow_resolution = 2048;
     // Verdeckte Meshlets über das Hi-Z aussortieren.
     bool occlusion_culling = true;
+    // Bildaufbau (R6.2): temporale Kantenglättung und wie stark danach nachgeschärft wird, Bloom
+    // mit seiner Zahl verkleinerter Stufen, automatische Belichtung.
+    bool temporal_aa = true;
+    f32 sharpen = 0.25f;
+    bool bloom = true;
+    u32 bloom_levels = 6;
+    bool auto_exposure = true;
 };
 
 // Vorgaben einer Stufe.
