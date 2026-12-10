@@ -470,6 +470,32 @@ für Skripte braucht es das .NET-SDK wie in R4.4.
 6. **Alles kochen:** Im Editor „Assets > Alles kochen“: Das Log nennt neben den Modellen auch die
    Texturen des Terrains („Gekocht: terrain/… (sRGB)“), beim zweiten Mal sind alle aktuell.
 
+## R5 testen: Szenario des Reifegrads
+
+Ein Durchgang durch alles, was R5 gebracht hat; er schließt den Reifegrad ab. Alles läuft auf einem
+Rechner mit mehreren Fenstern (mit zwei Rechnern statt `127.0.0.1` die Adresse des Servers). Jeder
+Prozess bekommt eine eigene Konsole; fragt die Windows-Firewall, zulassen. Tasten: W/A/S/D laufen,
+Leertaste springen, rechte Maustaste graben, F Laterne, F3 Fenster „Netzwerk“.
+
+1. **Dedizierter Server:** `ngine_sandbox --server`, dann `ngine_sandbox --client 127.0.0.1` und
+   `ngine_sandbox --client 127.0.0.1 --net-sim 150 5`.
+2. **Figuren und Schritte:** In beiden Clients laufen beide Figuren animiert, auch beim Springen.
+   Läuft die Figur des einen Clients, hört man im anderen ihre Schritte.
+3. **Vorhersage:** Im Client mit `--net-sim` läuft die eigene Figur ohne Verzögerung los; nur die
+   fremde Figur ist etwas hinterher.
+4. **Grube und Kiste:** Unter einer Kiste graben: Sie fällt in beiden Clients.
+5. **Laterne:** An der Laterne F drücken: Das Licht geht in beiden Clients an oder aus, in Hörweite
+   klickt es.
+6. **Später Beitritt:** Nach ein paar Minuten einen dritten Client starten. Er sieht Gruben, die
+   gefallene Kiste, den Zustand der Laterne und beide Figuren.
+7. **Listen-Server aus dem Editor:** Szene öffnen, Menü „Spiel“, „Spielen als Listen-Server“,
+   dann Clients mit `ngine_sandbox --client 127.0.0.1` (einer gern mit `--net-sim 150 5`). Schritte
+   2 bis 6 wiederholen. „Spiel“, „Welt des Servers zeigen“ schaltet Szenenbaum und Inspector auf
+   die Welt des Servers. Nach „Stoppen“ ist die Szene wie vorher.
+
+Bekannt und kein Befund: Der Start im Editor hängt kurz (TD-69), die Laterne flackert (TD-67), im
+Debug-Build gibt es ab und zu kleine Korrekturen der eigenen Figur.
+
 ## R4 testen: Szenario des Reifegrads
 
 Ein Durchgang durch alles, was R4 gebracht hat, im Release-Build mit .NET-SDK und Gamepad. Er
