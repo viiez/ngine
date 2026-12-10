@@ -1,8 +1,8 @@
 # R6: Rendering-Ausbau
 
 - **Phase:** Konstruktion
-- **Status:** geplant (Plan in Abstimmung)
-- **Pull Requests:** Plan, Iterationen folgen
+- **Status:** in Arbeit (Plan abgestimmt mit dem Merge von #66)
+- **Pull Requests:** #66 (Plan), Iterationen folgen
 
 R6 ist der sechste Reifegrad der Konstruktion. Ursprünglich sollte er nach dem Review der Engine
 kommen; nach dem Abschluss von R5 hat viiez ihn vorgezogen, damit das Review (R7) den umgebauten
@@ -225,9 +225,12 @@ spielbar. Messungen im Release-Build auf dem PC für alle vier Stufen.
 8. **Globale Beleuchtung über Probes mit Ray Queries,** ohne Raytracing Umgebungslicht aus dem
    Himmel und Verdeckung im Bildraum. Nur Ray Queries, keine Raytracing-Pipelines. Alternative:
    Radiance Cascades im Bildraum, die ohne Raytracing laufen, aber nur sehen, was auf dem Bild ist.
-9. **Budget:** Stufe Hoch unter 8 ms GPU pro Bild auf der RTX 3060 Ti in 2560 × 1440 auf dem Flug
-   und dem Spielplatz; Stufe Niedrig mit mindestens 30 Bildern pro Sekunde auf der Intel-UHD in
-   1280 × 720. viiez bestätigt die Auflösung des Monitors am PC.
+9. **Budget:** Stufe Hoch unter 8 ms GPU pro Bild auf der RTX 3060 Ti in 1920 × 1080 (Auflösung
+   des Monitors am PC) auf dem Flug und dem Spielplatz; Stufe Niedrig mit mindestens 30 Bildern pro
+   Sekunde auf der Intel-UHD in 1280 × 720.
 10. **Schulden:** TD-24, TD-25, TD-43, TD-46 und TD-67 werden in R6 abgebaut. TD-44 (Hi-Z für
     Schatten) und TD-62 (Hülle der Figuren) bleiben „bei Bedarf“; zeigen die Messungen von R6
     sie, kommen sie in die Iteration, in der sie auffallen.
+
+**Ergebnis der Abstimmung** (viiez, 10.12.2026): Alle zehn Punkte passen wie vorgeschlagen. Der
+Monitor am PC hat 1920 × 1080; das Budget gilt für diese Auflösung.

@@ -37,8 +37,8 @@ kam [R5](iterations/R5-multiplayer.md) (Multiplayer); seine fünf Iterationen
 [R5.4](iterations/R5.4-terrain-uebers-netz.md) (Terrain übers Netz) und
 [R5.5](iterations/R5.5-listen-server-und-skripte-im-netz.md) (Listen-Server und Skripte im Netz)
 sind abgeschlossen, das Review des Reifegrads ebenfalls.
-Als Nächstes kommt [R6](iterations/R6-rendering-ausbau.md) (Rendering-Ausbau), Plan in
-Abstimmung. Danach folgt als eigener Reifegrad R7 das Review und die Evaluation der ganzen Engine,
+Als Nächstes kommt [R6](iterations/R6-rendering-ausbau.md) (Rendering-Ausbau); sein Plan
+ist abgestimmt. Danach folgt als eigener Reifegrad R7 das Review und die Evaluation der ganzen Engine,
 bevor die Übergabe mit dem Spiel-Prototyp beginnt.
 
 ## Phasen und Iterationen
@@ -97,7 +97,7 @@ Wissen: ein ADR oder eine Anpassung der Architektur.
 | R3 Voxel-Terrain | Chunks, LOD, Streaming, prozedurale Grundwelt, Änderungen als Deltas; dazu Mesh Shader und GPU-Culling aus R1. Iterationen R3.1 Chunks und Meshing in Jobs, R3.2 Prozedurale Welt und Materialien, R3.3 Streaming und LOD, R3.4 Deltas und Voxel-Werkzeuge, R3.5 GPU-getriebenes Zeichnen ([Plan](iterations/R3-voxel-terrain.md)) |
 | R4 Gameplay-Systeme | Spielschleife mit festem Zeitschritt, Physik (Jolt) mit Kollision des Terrains und Spielfigur, C#-Scripting vollständig, Audio, Animation. Iterationen R4.1 Spielschleife und Eingabe, R4.2 Physik mit Jolt, R4.3 Terrain-Kollision und Spielfigur, R4.4 C#-Scripting, R4.5 Audio, R4.6 Animation ([Plan](iterations/R4-gameplay-systeme.md)) |
 | R5 Multiplayer | Listen- und dedizierter Server, Replikation, Vorhersage, Voxel-Deltas übers Netz. Iterationen R5.1 Server mit Spielwelt, R5.2 Replikation, R5.3 Vorhersage der Spielfigur, R5.4 Terrain übers Netz, R5.5 Listen-Server und Skripte im Netz ([Plan](iterations/R5-multiplayer.md), abgeschlossen) |
-| R6 Rendering-Ausbau | Instanzen dauerhaft auf der GPU (TD-46), Durchsichtiges auf der GPU (TD-43), Qualitätsstufen, Kantenglättung (TAA) und Nachbearbeitung, Clustered Shading und Schatten für Punkt- und Spotlichter (TD-24, TD-25) mit Taschenlampe, Himmel und Atmosphäre, Tag-Nacht und volumetrischer Nebel (NAT-03 bis NAT-05), Vegetation und Wind (NAT-01, NAT-02), Raytracing und globale Beleuchtung (REND-14, REND-12). Iterationen R6.1 Instanzen auf der GPU und Aufräumen, R6.2 Bildaufbau, R6.3 Lichter im Dunkeln, R6.4 Himmel, Tag-Nacht und Nebel, R6.5 Vegetation und Wind, R6.6 Raytracing und globale Beleuchtung ([Plan](iterations/R6-rendering-ausbau.md), in Abstimmung) |
+| R6 Rendering-Ausbau | Instanzen dauerhaft auf der GPU (TD-46), Durchsichtiges auf der GPU (TD-43), Qualitätsstufen, Kantenglättung (TAA) und Nachbearbeitung, Clustered Shading und Schatten für Punkt- und Spotlichter (TD-24, TD-25) mit Taschenlampe, Himmel und Atmosphäre, Tag-Nacht und volumetrischer Nebel (NAT-03 bis NAT-05), Vegetation und Wind (NAT-01, NAT-02), Raytracing und globale Beleuchtung (REND-14, REND-12). Iterationen R6.1 Instanzen auf der GPU und Aufräumen, R6.2 Bildaufbau, R6.3 Lichter im Dunkeln, R6.4 Himmel, Tag-Nacht und Nebel, R6.5 Vegetation und Wind, R6.6 Raytracing und globale Beleuchtung ([Plan](iterations/R6-rendering-ausbau.md)) |
 | R7 Review und Evaluation der Engine | Großes Review am Ende der Konstruktion, bevor der Spiel-Prototyp auf der Engine aufbaut (siehe [unten](#r7-review-und-evaluation-der-engine)) |
 
 **Raytracing** (REND-14) stand ursprünglich in R2 und kommt mit dem Rendering-Ausbau in R6. So hat

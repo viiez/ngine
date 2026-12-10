@@ -62,11 +62,11 @@ eine Komponente.
 | REND-09 | Licht und Schatten | Lichter als Komponenten (`DirectionalLight`, `PointLight`, `SpotLight`); Sonne mit vier Cascaded Shadow Maps, eingerastet gegen Flimmern; Punkt- und Spotlichter ohne Schatten aus einer Liste im GPU-Speicher ([ADR 0028](adr/0028-lights-cascaded-shadows.md)) | R1.4 | fertig |
 | REND-10 | GPU-Culling | Frustum- und Occlusion-Culling auf der GPU: Meshlets gegen Stumpf, Normalenkegel und Hi-Z in zwei Phasen (R3.5, [ADR 0043](adr/0043-gpu-driven-meshlets.md)) | R3 | fertig |
 | REND-11 | Post-Processing | Tone Mapping (Khronos PBR Neutral, Belichtung aus der Kamera, R1.3), Bloom, automatische Belichtung, Farbkorrektur (R6.2) | R1.3 / R6 | in Arbeit |
-| REND-12 | Globale Beleuchtung | Dynamische GI für veränderbare Welten: Probes mit Ray Queries, ohne Raytracing Umgebungslicht aus dem Himmel und Verdeckung im Bildraum (Vorschlag R6.6) | R6 | geplant |
+| REND-12 | Globale Beleuchtung | Dynamische GI für veränderbare Welten: Probes mit Ray Queries, ohne Raytracing Umgebungslicht aus dem Himmel und Verdeckung im Bildraum (R6.6) | R6 | geplant |
 | REND-13 | Mesh Shader | GPU-getriebene Geometrie mit Meshlets und Culling auf der GPU, wo die Stufe vorhanden ist; sonst Vertex-Pipeline mit Compute-Culling (R3.5, [ADR 0043](adr/0043-gpu-driven-meshlets.md)) | R3 | fertig |
-| REND-14 | Raytracing | Schatten, AO und GI über Ray Queries, wo die Stufe vorhanden ist; sonst Shadow Maps und Screen-Space-Verfahren; aus R2 verschoben, kommt mit dem Rendering-Ausbau in R6 (Review von R3, Vorschlag R6.6) | R6 | geplant |
+| REND-14 | Raytracing | Schatten, AO und GI über Ray Queries, wo die Stufe vorhanden ist; sonst Shadow Maps und Screen-Space-Verfahren; aus R2 verschoben, kommt mit dem Rendering-Ausbau in R6 (Review von R3, R6.6) | R6 | geplant |
 | REND-15 | Debug-Zeichnen | Linien, Boxen, Kugeln und Achsenkreuze in der Welt (`Renderer::debug()`, R1.4); Text in der Welt über `DebugDraw::text()`, im Editor über die Zeichenliste der UI gezeichnet (R2.3) | R1.4 / R2.3 | fertig |
-| REND-17 | Kantenglättung und Qualitätsstufen | Temporale Kantenglättung (TAA) mit Bewegungsvektoren; Qualitätsstufen Niedrig, Mittel, Hoch, Ultra für alle Effekte (Vorschlag R6.1 und R6.2) | R6 | geplant |
+| REND-17 | Kantenglättung und Qualitätsstufen | Temporale Kantenglättung (TAA) mit Bewegungsvektoren; Qualitätsstufen Niedrig, Mittel, Hoch, Ultra für alle Effekte (R6.1 und R6.2) | R6 | geplant |
 
 ## Welt und ECS
 
@@ -104,11 +104,11 @@ Aus der Spielidee abgeleitet: faszinierende Natur mit Horror-Elementen.
 
 | ID | Feature | Beschreibung | Wann | Status |
 | --- | --- | --- | --- | --- |
-| NAT-01 | Vegetation | Viele Pflanzen per Instancing, auf dem Voxel-Terrain verteilt (Vorschlag R6.5) | R6 | geplant |
-| NAT-02 | Wind | Bewegung von Gras und Bäumen im Shader (Vorschlag R6.5) | R6 | geplant |
-| NAT-03 | Tag-Nacht-Wechsel | Sonne, Mond, Himmel, Lichtstimmung über Zeit; Tageszeit vom Server (Vorschlag R6.4) | R6 | geplant |
-| NAT-04 | Himmel und Atmosphäre | Physikalisch basierte Atmosphäre mit Luftperspektive (Vorschlag R6.4) | R6 | geplant |
-| NAT-05 | Volumetrischer Nebel | Nebel mit Lichtstreuung, wichtig für Horror-Stimmung (Vorschlag R6.4) | R6 | geplant |
+| NAT-01 | Vegetation | Viele Pflanzen per Instancing, auf dem Voxel-Terrain verteilt (R6.5) | R6 | geplant |
+| NAT-02 | Wind | Bewegung von Gras und Bäumen im Shader (R6.5) | R6 | geplant |
+| NAT-03 | Tag-Nacht-Wechsel | Sonne, Mond, Himmel, Lichtstimmung über Zeit; Tageszeit vom Server (R6.4) | R6 | geplant |
+| NAT-04 | Himmel und Atmosphäre | Physikalisch basierte Atmosphäre mit Luftperspektive (R6.4) | R6 | geplant |
+| NAT-05 | Volumetrischer Nebel | Nebel mit Lichtstreuung, wichtig für Horror-Stimmung (R6.4) | R6 | geplant |
 | NAT-06 | Wetter | Regen, Sturm, Wolken | später | Idee |
 | NAT-07 | Wasser | Flüsse, Seen | später | Idee |
 
