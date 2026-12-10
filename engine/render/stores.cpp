@@ -208,11 +208,20 @@ rhi::Result<u32> MeshStore::add(std::span<const SubmeshData> submeshes, rhi::Upl
         for (const u32 index : local) {
             indices.push_back(base + index);
         }
-        mesh.submeshes.push_back({.first_index = first,
-                                  .index_count = static_cast<u32>(local.size()),
-                                  .material = submesh.material,
-                                  .first_meshlet = meshlet_total,
-                                  .meshlet_count = static_cast<u32>(meshlets[s].size())});
+        math::Vec3 part_low{std::numeric_limits<f32>::max(), std::numeric_limits<f32>::max(),
+                            std::numeric_limits<f32>::max()};
+        math::Vec3 part_high = -part_low;
+        for (const u32 index : local) {
+            part_low = math::min(part_low, submesh.vertices[index].position);
+            part_high = math::max(part_high, submesh.vertices[index].position);
+        }
+        mesh.submeshes.push_back(
+            {.first_index = first,
+             .index_count = static_cast<u32>(local.size()),
+             .material = submesh.material,
+             .first_meshlet = meshlet_total,
+             .meshlet_count = static_cast<u32>(meshlets[s].size()),
+             .center = local.empty() ? math::Vec3{} : (part_low + part_high) * 0.5f});
         meshlet_total += static_cast<u32>(meshlets[s].size());
         for (const asset::Vertex& vertex : submesh.vertices) {
             low = math::min(low, vertex.position);

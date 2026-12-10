@@ -11,7 +11,10 @@
 //   :geometry    gemeinsame Geometriepuffer mit Verwaltung freier Bereiche (TD-23)
 //   :meshes      Geometrie auf der GPU (MeshStore)
 //   :culling     Daten und Rechnungen für das GPU-getriebene Zeichnen mit Meshlets (R3.5)
+//   :instances   Instanzen dauerhaft auf der GPU: feste Plätze, Änderungen je Frame-Platz, Anker
+//                (R6.1, TD-46)
 //   :terrain     Netze der Chunks aller Terrains auf der GPU (R3.1), Materialtabelle (R3.2)
+//   :settings    Qualitätsstufen und ihre Werte (R6.1)
 //   :renderer    zeichnet die Welt: Schatten, PBR vorwärts in ein HDR-Ziel, Tone Mapping; seit R3.1
 //                auch Terrain aus Chunks, seit R3.2 mit Materialien und Texturen, seit R3.5
 //                GPU-getrieben mit Meshlets und Hi-Z
@@ -30,5 +33,7 @@ export import :materials;
 export import :geometry;
 export import :meshes;
 export import :culling;
+export import :instances;
 export import :terrain;
+export import :settings;
 export import :renderer;

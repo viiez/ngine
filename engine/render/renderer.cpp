@@ -38,11 +38,6 @@ using math::Vec3;
 using math::Vec4;
 using rhi::ResourceState;
 
-// Pipeline-Variante je Material: durchsichtig oder nicht, doppelseitig oder nicht.
-usize variant(const Material& material) {
-    return (material.alpha_mode == AlphaMode::Blend ? 2u : 0u) + (material.double_sided ? 1u : 0u);
-}
-
 // Hüllkugel eines Meshes an seiner Lage, relativ zu origin.
 std::pair<Vec3, f32> bounding_sphere(const GpuMesh& mesh, const math::Affine& transform,
                                      math::DVec3 origin) {
@@ -119,7 +114,8 @@ rhi::Result<rhi::Buffer*> RendererCore::line_buffer(usize slot, usize count) {
     return buffer.get();
 }
 
-void RendererCore::collect_meshes(world::World& world, math::DVec3 origin, usize slot) {
+void RendererCore::collect_meshes(world::World& world, math::DVec3 origin, math::DVec3 camera,
+                                  usize slot) {
     world.each<const world::WorldTransform, const MeshRenderer>(
         [&](world::Entity entity, const world::WorldTransform& transform,
             const MeshRenderer& renderer) {
@@ -137,7 +133,8 @@ void RendererCore::collect_meshes(world::World& world, math::DVec3 origin, usize
             const auto [center, radius] = bounding_sphere(*found, transform.value, origin);
             const u64 vertices =
                 skinned_vertices(world, entity.id(), *found, renderer.mesh.asset, slot);
-            for (const Submesh& submesh : found->submeshes) {
+            for (u32 part = 0; part < found->submeshes.size(); ++part) {
+                const Submesh& submesh = found->submeshes[part];
                 if (submesh.meshlet_count == 0) {
                     continue;
                 }
@@ -149,12 +146,14 @@ void RendererCore::collect_meshes(world::World& world, math::DVec3 origin, usize
                 const bool blend = properties.alpha_mode == AlphaMode::Blend;
                 const bool masked = properties.alpha_mode == AlphaMode::Mask;
                 const auto category =
-                    properties.double_sided
+                    blend ? (properties.double_sided ? detail::Category::BlendDoubleSided
+                                                     : detail::Category::Blend)
+                    : properties.double_sided
                         ? (masked ? detail::Category::MaskedDoubleSided
                                   : detail::Category::OpaqueDoubleSided)
                         : (masked ? detail::Category::Masked : detail::Category::Opaque);
-                const auto instance_index = static_cast<u32>(instances.size());
-                instances.push_back(
+                const u32 instance_index = instance_table.set(
+                    {.owner = entity.id(), .part = part},
                     {.model = {rows[0], rows[1], rows[2]},
                      .sphere = math::extend(center, radius),
                      .vertices = vertices,
@@ -165,18 +164,17 @@ void RendererCore::collect_meshes(world::World& world, math::DVec3 origin, usize
                      .material = index,
                      .id = id,
                      .first_index = submesh.first_index,
-                     .flags = properties.double_sided ? instance_double_sided : 0u});
-                instance_keys.push_back({.category = category,
-                                         .block = found->indices.block,
-                                         .index_buffer = found->index_buffer,
-                                         .blend = blend});
+                     .flags = properties.double_sided ? instance_double_sided : 0u},
+                    {.category = static_cast<u8>(category),
+                     .block = found->indices.block,
+                     .index_buffer = found->index_buffer});
                 if (blend) {
-                    blend_draws.push_back({.instance = instance_index,
-                                           .index_buffer = found->index_buffer,
-                                           .first_index = submesh.first_index,
-                                           .index_count = submesh.index_count,
-                                           .pipeline = variant(properties),
-                                           .distance = math::length(center)});
+                    // Je Teilnetz sortiert (TD-43): Mitte des Teilnetzes in der Welt.
+                    const math::DVec3 middle =
+                        transform.value.transform_point(math::to_f64(submesh.center));
+                    blend_draws.push_back(
+                        {.instance = instance_index,
+                         .distance = static_cast<f32>(math::length(middle - camera))});
                 }
                 ++stats.draws;
                 stats.triangles += submesh.index_count / 3;
@@ -248,6 +246,8 @@ rhi::Result<std::unique_ptr<Renderer>> Renderer::create(rhi::Device& device,
         impl->driven.emplace_back();
         impl->palette_buffers.emplace_back();
     }
+    // Jeder Platz merkt sich, was sich seit seiner letzten Nutzung geändert hat (TD-46).
+    impl->instance_table.set_slots(static_cast<u32>(impl->driven.size()));
     return std::unique_ptr<Renderer>{new Renderer{std::move(impl)}};
 }
 
@@ -330,6 +330,17 @@ std::optional<PickResult> Renderer::take_pick(const world::World& world) {
     return result;
 }
 
+void Renderer::apply_settings(const RenderSettings& settings) {
+    impl_->settings = settings;
+    shadows.enabled = settings.shadows;
+    shadows.resolution = settings.shadow_resolution;
+    occlusion_culling = settings.occlusion_culling;
+}
+
+const RenderSettings& Renderer::settings() const noexcept {
+    return impl_->settings;
+}
+
 void Renderer::add_passes(RenderGraph& graph, world::World& world, TextureHandle target) {
     NGINE_PROFILE_ZONE("Renderer::add_passes");
     Impl& r = *impl_;
@@ -371,6 +382,11 @@ void Renderer::add_passes(RenderGraph& graph, world::World& world, TextureHandle
     const std::optional<CameraView> camera = camera_override ? camera_override : find_camera(world);
     const math::DVec3 origin = camera ? camera->position : math::DVec3{};
     const Vec3 forward = camera ? -camera->rotation[2] : Vec3{0.0f, 0.0f, -1.0f};
+    // Anker der Instanzen (TD-46): folgt der Kamera nur in Sprüngen, dann ändern sich alle.
+    if (camera) {
+        r.anchor = next_anchor(r.anchor, origin);
+    }
+    const math::DVec3 anchor = r.anchor.value_or(math::DVec3{});
 
     // Lichter und Sonne.
     const LightList lights = collect_lights(world, origin);
@@ -411,6 +427,7 @@ void Renderer::add_passes(RenderGraph& graph, world::World& world, TextureHandle
             .sky_color = math::extend(lighting.sky_color, 1.0f),
             .ground_color = math::extend(lighting.ground_color, 1.0f),
             .camera_forward = math::extend(forward, 0.0f),
+            .anchor_offset = math::extend(math::to_f32(anchor - origin), 0.0f),
         };
         for (u32 i = 0; i < cascade_count; ++i) {
             frame.cascade_far[i] = cascades[i].split_far;
@@ -433,19 +450,21 @@ void Renderer::add_passes(RenderGraph& graph, world::World& world, TextureHandle
     }
     r.materials.flush();
 
-    // Instanzen sammeln und zu Gruppen von Meshlets ordnen (R3.5).
-    r.instances.clear();
-    r.instance_keys.clear();
+    // Instanzen setzen und zu Gruppen von Meshlets ordnen (R3.5). Seit R6.1 bleiben sie auf der
+    // GPU (TD-46): Die Tabelle merkt sich Änderungen, die Gruppen entstehen nur bei neuer Struktur.
     r.blend_draws.clear();
     r.skin_jobs.clear();
     r.palette_data.clear();
+    r.instance_table.begin_frame();
     if (camera) {
-        r.collect_terrain(world, origin);
-        r.collect_meshes(world, origin, slot);
+        r.collect_terrain(world, anchor);
+        r.collect_meshes(world, anchor, origin, slot);
     }
+    r.instance_table.end_frame();
     r.finish_skinning(slot);
     r.build_groups();
-    r.stats.instances = static_cast<u32>(r.instances.size());
+    r.stats.instances = r.instance_table.size();
+    r.stats.instances_changed = r.instance_table.changed_last_frame();
     const u64 terrain_materials = r.write_terrain_materials(slot, r.stats.terrain_chunks > 0);
 
     // Debug-Linien relativ zur Kamera; die Liste gilt nur für diesen Frame.
@@ -534,11 +553,13 @@ void Renderer::add_passes(RenderGraph& graph, world::World& world, TextureHandle
                                   .hiz_extent = r.hiz_size,
                                   .hiz_levels = hiz_levels};
     if (!driven_ok) {
-        // Ohne Puffer nichts zeichnen; Himmel und Linien bleiben.
+        // Ohne Puffer nichts zeichnen; Himmel und Linien bleiben. Die Gruppen entstehen im
+        // nächsten Frame neu.
         r.groups.clear();
         r.regions.clear();
         r.category_groups = {};
         r.blend_draws.clear();
+        r.groups_structure.reset();
     }
 
     // Puffer und Hi-Z im Graph. Die Stufen des Hi-Z leben über Frames; nach dem ersten Bau sind

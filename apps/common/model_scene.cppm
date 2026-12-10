@@ -63,7 +63,13 @@ module;
 // Seit R5.1 (TD-64) steckt alles ohne GPU in app::GameWorld (Welt, Spielschleife, Physik,
 // Skripte, Animation, Prefabs, Materialtabelle), das auch --headless und der Server nutzen. Die
 // Szene legt Renderer, Audio, Kamera, Steuerung und Debug-Zeichnen darüber.
+//
+// Seit R6.1 in Partitionen: :camera (freie Kamera und ihre Eingabe), :content (Modell und Aufbau
+// der Standardszene, Debug-Zeichnen); hier bleibt der Zusammenbau in ModelScene.
 export module app.model_scene;
+
+export import :camera;
+export import :content;
 
 import ngine.core;
 import ngine.animation;
@@ -100,96 +106,10 @@ terrain_materials(const asset::AssetDatabase* database) {
     return render::terrain_materials_from(library.table());
 }
 
-// Zustand der Eingabe für die freie Kamera, unabhängig von der Plattformschicht.
-export struct FlyInput {
-    // Vor (+) und zurück, rechts (+) und links, hoch (+) und runter; -1 bis 1, analog vom Stick.
-    f32 forward = 0.0f;
-    f32 right = 0.0f;
-    f32 up = 0.0f;
-    bool fast = false;
-    // Drehung seit dem letzten update() in Pixeln der Maus (der Stick liefert dasselbe Maß).
-    f32 look_x = 0.0f;
-    f32 look_y = 0.0f;
-};
-
-// Liest die freie Kamera aus den Aktionen move, up_down, look und fast (R4.1): Tastatur, Maus und
-// Gamepad nach der Belegung in assets/eingabe/standard.input.
-export FlyInput fly_input(const input::ActionState& actions) {
-    const input::ActionValue& move = actions.value("move");
-    const input::ActionValue& look = actions.value("look");
-    return FlyInput{.forward = move.y,
-                    .right = move.x,
-                    .up = actions.value("up_down").x,
-                    .fast = actions.down("fast"),
-                    .look_x = look.x,
-                    .look_y = look.y};
-}
-
 // Game: Kamera als Entity der Welt, Lichter kreisen (Sandbox). Editor: Die Kamera gehört nicht zur
 // Szene, sondern geht als Renderer::camera_override an den Renderer, und nichts bewegt sich von
 // selbst, damit die Szene genau so gespeichert wird, wie sie im Inspector steht (R2.2).
 export enum class SceneMode : u8 { Game, Editor };
-
-namespace {
-
-constexpr u32 grid_size = 7;
-constexpr f32 grid_spacing = 2.5f;
-constexpr u32 light_count = 8;
-// Richtung zur Sonne: links vorn und hoch, Schatten fallen nach rechts hinten.
-constexpr Vec3 to_sun{-0.55f, 0.65f, 0.5f};
-
-// Farbe auf dem Farbkreis (Sättigung und Helligkeit voll).
-Vec3 hue(f32 h) {
-    const auto channel = [&](f32 offset) {
-        const f32 k = std::fmod(h * 6.0f + offset, 6.0f);
-        return 1.0f - std::max(0.0f, std::min({k, 4.0f - k, 1.0f}));
-    };
-    return {channel(5.0f), channel(3.0f), channel(1.0f)};
-}
-
-math::Quat shine_along(Vec3 direction) {
-    const Vec3 d = math::normalize(direction);
-    const Vec3 up = std::abs(d.y) > 0.99f ? Vec3{0.0f, 0.0f, -1.0f} : Vec3{0.0f, 1.0f, 0.0f};
-    return math::look_rotation(d, up);
-}
-
-// Hülle aller MeshRenderer in Weltkoordinaten (relativ zu origin, damit 32 Bit reichen).
-std::optional<std::pair<Vec3, Vec3>> world_bounds(world::World& world, render::Renderer& renderer,
-                                                  DVec3 origin) {
-    constexpr f32 big = std::numeric_limits<f32>::max();
-    Vec3 low{big, big, big};
-    Vec3 high{-big, -big, -big};
-    bool any = false;
-    world.each<const world::WorldTransform, const render::MeshRenderer>(
-        [&](const world::WorldTransform& transform, const render::MeshRenderer& component) {
-            const render::GpuMesh* mesh = renderer.find_mesh(component.mesh);
-            if (mesh == nullptr || mesh->submeshes.empty()) {
-                return;
-            }
-            for (u32 corner = 0; corner < 8; ++corner) {
-                const Vec3 local{(corner & 1) != 0 ? mesh->bounds_max.x : mesh->bounds_min.x,
-                                 (corner & 2) != 0 ? mesh->bounds_max.y : mesh->bounds_min.y,
-                                 (corner & 4) != 0 ? mesh->bounds_max.z : mesh->bounds_min.z};
-                const Vec3 p =
-                    math::to_f32(transform.value.transform_point(math::to_f64(local)) - origin);
-                low = math::min(low, p);
-                high = math::max(high, p);
-                any = true;
-            }
-        });
-    if (!any) {
-        return std::nullopt;
-    }
-    return std::make_pair(low, high);
-}
-
-// Meshes der Standardszene im erzeugten Modell (Index in Model::meshes).
-enum DefaultMesh : u32 { ground_mesh, sphere_mesh, pillar_mesh, bulb_mesh };
-// Materialien: Boden, Stein, acht leuchtende, danach die Kugeln Zeile für Zeile.
-enum DefaultMaterial : u32 { ground_material, stone_material, first_glow_material };
-constexpr u32 first_sphere_material = first_glow_material + light_count;
-
-} // namespace
 
 // Assets der Szene (R2.5): Asset-Ordner und woher Modelle kommen. Ohne Datenbank ist alles erzeugt.
 export struct SceneAssets {
@@ -208,11 +128,6 @@ export struct LoadReport {
     render::ModelLoadCounts counts;
 };
 
-// Kennung des erzeugten Modells der Standardszene.
-export constexpr asset::AssetId default_scene_id = asset::generated_id("app.model_scene.default");
-// Kennung des Bodens unter einem Modell aus --model.
-export constexpr asset::AssetId model_ground_id = asset::generated_id("app.model_scene.ground");
-
 export class ModelScene {
 public:
     // Ohne model_path das Kugelraster. origin verschiebt alles, auch die Kamera (--far).
@@ -226,7 +141,7 @@ public:
         }
         auto scene = std::unique_ptr<ModelScene>{
             new ModelScene{*std::move(renderer), origin, mode, std::move(assets)}};
-        scene->add_sun();
+        add_sun(scene->world_);
         if (model_path) {
             if (auto result = scene->load_model(*model_path); !result) {
                 return std::unexpected(result.error());
@@ -365,11 +280,11 @@ public:
     void toggle_fly() {
         fly_ = !fly_;
         if (fly_) {
-            position_ = view_position_;
+            free_camera_.position = view_position_;
             if (const world::Entity player = active_player()) {
                 const auto* input = player.get<PlayerInput>();
-                yaw_ = input->yaw;
-                pitch_ = input->pitch;
+                free_camera_.yaw = input->yaw;
+                free_camera_.pitch = input->pitch;
             }
         }
         log::info("{}", fly_ ? "Flugmodus" : "Spielfigur");
@@ -396,27 +311,15 @@ public:
         }
         const bool fly = !player || fly_;
         if (fly) {
-            yaw_ -= input.look_x * 0.0025f;
-            pitch_ = std::clamp(pitch_ - input.look_y * 0.0025f, -1.5f, 1.5f);
-            const math::Quat rotation = view_rotation();
-            const Vec3 forward = rotation * Vec3{0.0f, 0.0f, -1.0f};
-            const Vec3 right = rotation * Vec3{1.0f, 0.0f, 0.0f};
-            Vec3 move = forward * input.forward + right * input.right;
-            move.y += input.up;
-            // Länger als 1 nur diagonal mit Tastatur; analog vom Stick bleibt die Länge.
-            if (math::length(move) > 1.0f) {
-                move = math::normalize(move);
-            }
-            const f32 speed = speed_ * (input.fast ? 4.0f : 1.0f);
-            position_ = position_ + math::to_f64(move * (speed * dt));
+            free_camera_.update(dt, input);
         }
         if (mode_ == SceneMode::Game) {
             simulate(dt);
         }
         if (fly) {
-            view_position_ = position_;
-            view_rotation_ = view_rotation();
-            throw_origin_ = position_;
+            view_position_ = free_camera_.position;
+            view_rotation_ = free_camera_.rotation();
+            throw_origin_ = free_camera_.position;
         } else {
             const PlayerView view = app::player_view(player, physics_);
             view_position_ = view.position;
@@ -613,7 +516,7 @@ public:
         (void)world::update_terrains(world_, jobs_, {.observers = std::span{&view_position_, 1}});
         (void)world::update_transforms(world_);
         if (debug_draw_) {
-            draw_debug();
+            draw_scene_debug(world_, *renderer_, origin_);
         }
         if (draw_colliders_) {
             app::draw_colliders(world_, physics_.body_count() > 0 ? &physics_ : nullptr, &shapes_,
@@ -706,10 +609,12 @@ public:
         const render::RenderStats& stats = renderer_->stats();
         return std::format(
             "{} Netze, {} Dreiecke, Draw-Aufrufe {} vorwärts und {} Schatten, {} Lichter, {} "
-            "Meshes, {} Materialien, {} Debug-Linien; GPU ({}): {} von {} Meshlets mit {} "
-            "Dreiecken gezeichnet, aussortiert {} Stumpf, {} Rückseiten, {} verdeckt",
+            "Meshes, {} Materialien, {} Debug-Linien; {} Instanzen ({} geändert, {} geschrieben); "
+            "GPU ({}): {} von {} Meshlets mit {} Dreiecken gezeichnet, aussortiert {} Stumpf, {} "
+            "Rückseiten, {} verdeckt",
             stats.draws, stats.triangles, stats.forward_draws, stats.shadow_draws, stats.lights,
             renderer_->meshes().count(), renderer_->materials().count(), stats.debug_lines,
+            stats.instances, stats.instances_changed, stats.instance_writes,
             stats.mesh_shaders ? "Mesh Shader" : "indirekt", stats.meshlets_drawn, stats.meshlets,
             stats.triangles_drawn, stats.culled_frustum, stats.culled_backface,
             stats.culled_occluded);
@@ -738,7 +643,7 @@ private:
         }
         // Ebenso das Modell der Standardszene: Prefabs wie die Laterne nehmen ihre Netze daraus,
         // auch im Spielplatz ohne Standardszene.
-        if (auto added = add_default_model(); !added) {
+        if (auto added = add_generated(default_scene_id, default_model()); !added) {
             log::warn("Modell der Standardszene: {}", added.error());
         }
         player_enabled_ = mode_ == SceneMode::Game;
@@ -768,27 +673,6 @@ private:
         return {};
     }
 
-    // Mesh mit einem Teilnetz für ein erzeugtes Modell.
-    static asset::Mesh single_mesh(std::string name, asset::Primitive primitive,
-                                   std::optional<u32> material = std::nullopt) {
-        primitive.material = material;
-        asset::Mesh mesh{.name = std::move(name), .primitives = {}};
-        mesh.primitives.push_back(std::move(primitive));
-        return mesh;
-    }
-
-    // Material nach glTF; die Standardwerte von asset::Material (metallisch) passen hier nicht.
-    static asset::Material material(std::string name, math::Vec4 color, f32 roughness,
-                                    f32 metallic = 0.0f, Vec3 emissive = {0.0f, 0.0f, 0.0f}) {
-        asset::Material result;
-        result.name = std::move(name);
-        result.base_color = color;
-        result.metallic = metallic;
-        result.roughness = roughness;
-        result.emissive = emissive;
-        return result;
-    }
-
     // Lädt ein erzeugtes Modell hoch und meldet es unter id an.
     rhi::Result<void> add_generated(asset::AssetId id, const asset::Model& model) {
         auto uploaded = render::upload_model(*renderer_, model);
@@ -799,127 +683,29 @@ private:
         return {};
     }
 
-    void add_sun() {
-        world_.create("Sonne")
-            .set(world::Transform{.rotation = shine_along(-to_sun)})
-            .set(render::DirectionalLight{.color = {1.0f, 0.95f, 0.88f}, .intensity = 3.0f});
+    // Standardszene (build_default_world()) mit Blick von rechts vorn auf Raster und Säulen.
+    rhi::Result<void> build_default() {
+        renderer_->shadows.distance = 100.0f;
+        build_default_world(world_, origin_,
+                            {.ground = asset_id("modelle/boden.gltf"),
+                             .pillar = asset_id("modelle/saeule.gltf"),
+                             .lantern = asset_id("prefabs/laterne.prefab")},
+                            prefabs_);
+        free_camera_.position = origin_ + DVec3{13.0, 9.0, 27.0};
+        free_camera_.look_along(math::normalize(Vec3{-13.0f, -4.0f, -27.0f}));
+        free_camera_.speed = 6.0f;
+        update(0.0f, {});
+        return {};
     }
 
-    static asset::Material ground() {
-        return material("Boden", {0.5f, 0.5f, 0.48f, 1.0f}, 0.9f);
-    }
-
-    // Boden unter einem Modell aus --model: flacher Quader, Oberseite bei height (relativ zu
-    // origin), als eigenes erzeugtes Modell.
+    // Boden unter einem Modell aus --model, Oberseite bei height (relativ zu origin).
     rhi::Result<void> add_ground(f32 half_size, f32 height) {
-        asset::Model model;
-        model.materials.push_back(ground());
-        model.meshes.push_back(
-            single_mesh("Boden", asset::make_box({half_size, 0.1f, half_size}), 0));
-        if (auto result = add_generated(model_ground_id, model); !result) {
+        if (auto result = add_generated(model_ground_id, ground_model(half_size)); !result) {
             return result;
         }
         world_.create("Boden")
             .set(world::Transform{.position = origin_ + DVec3{0.0, height - 0.1, 0.0}})
             .set(render::MeshRenderer{.mesh = {.asset = model_ground_id, .index = 0}});
-        return {};
-    }
-
-    // Erzeugtes Modell der Standardszene: Boden, Kugel, Säule, Leuchtkugel und alle Materialien.
-    rhi::Result<void> add_default_model() {
-        asset::Model model;
-        model.meshes.push_back(
-            single_mesh("Boden", asset::make_box({60.0f, 0.1f, 60.0f}), ground_material));
-        model.meshes.push_back(single_mesh("Kugel", asset::make_sphere(1.0f, 64, 32)));
-        model.meshes.push_back(
-            single_mesh("Säule", asset::make_box({0.5f, 3.0f, 0.5f}), stone_material));
-        model.meshes.push_back(single_mesh("Leuchtkugel", asset::make_sphere(0.12f, 16, 8)));
-        model.materials.push_back(ground());
-        model.materials.push_back(material("Stein", {0.75f, 0.72f, 0.66f, 1.0f}, 0.7f));
-        for (u32 i = 0; i < light_count; ++i) {
-            const Vec3 color = hue(static_cast<f32>(i) / static_cast<f32>(light_count));
-            model.materials.push_back(material(std::format("Leuchten {}", i),
-                                               {0.0f, 0.0f, 0.0f, 1.0f}, 1.0f, 0.0f, color * 4.0f));
-        }
-        for (u32 row = 0; row < grid_size; ++row) {
-            for (u32 column = 0; column < grid_size; ++column) {
-                const f32 metallic = static_cast<f32>(row) / static_cast<f32>(grid_size - 1);
-                const f32 roughness =
-                    std::max(static_cast<f32>(column) / static_cast<f32>(grid_size - 1), 0.05f);
-                model.materials.push_back(material(std::format("Kugel {} {}", row, column),
-                                                   {0.9f, 0.45f, 0.2f, 1.0f}, roughness, metallic));
-            }
-        }
-        return add_generated(default_scene_id, model);
-    }
-
-    static asset::AssetRef default_ref(u32 index) {
-        return {.asset = default_scene_id, .index = index};
-    }
-
-    // Standardszene: Kugelraster auf dem Boden, Säulen bis in 60 m Entfernung, acht kreisende
-    // Punktlichter mit leuchtenden Kugeln und ein Spotlicht.
-    rhi::Result<void> build_default() {
-        renderer_->shadows.distance = 100.0f;
-        // Boden und Säulen aus dem Asset-Ordner (R2.5), sonst erzeugt wie bis R2.4.
-        if (const asset::AssetId ground = asset_id("modelle/boden.gltf"); ground != 0) {
-            world_.create("Boden")
-                .set(world::Transform{.position = origin_})
-                .set(render::MeshRenderer{.mesh = {.asset = ground, .index = 0}});
-        } else {
-            world_.create("Boden")
-                .set(world::Transform{.position = origin_ + DVec3{0.0, -0.1, 0.0}})
-                .set(render::MeshRenderer{.mesh = default_ref(ground_mesh)});
-        }
-        build_spheres();
-
-        const asset::AssetId pillar = asset_id("modelle/saeule.gltf");
-        for (u32 i = 0; i < 16; ++i) {
-            const f64 side = (i % 2 == 0) ? -12.0 : 12.0;
-            const f64 z = -4.0 - static_cast<f64>(i / 2) * 7.0;
-            world_.create(std::format("Säule {}", i))
-                .set(world::Transform{.position = origin_ + DVec3{side, 3.0, z}})
-                .set(render::MeshRenderer{.mesh = pillar != 0
-                                                      ? asset::AssetRef{.asset = pillar, .index = 0}
-                                                      : default_ref(pillar_mesh)});
-        }
-        add_lanterns();
-
-        for (u32 i = 0; i < light_count; ++i) {
-            const Vec3 color = hue(static_cast<f32>(i) / static_cast<f32>(light_count));
-            // Punktlichter kreisen vor dem Kugelraster, jedes auf eigener Höhe.
-            const Orbit orbit{.center = origin_ + DVec3{0.0, 0.8, 5.0},
-                              .radius_x = 7.0f,
-                              .radius_z = 4.0f,
-                              .bob = 1.6f,
-                              .speed = 0.4f,
-                              .bob_speed = 0.9f,
-                              .phase = static_cast<f32>(i) / static_cast<f32>(light_count) * 2.0f *
-                                       math::pi};
-            world_.create(std::format("Licht {}", i))
-                .set(world::Transform{.position = orbit_position(orbit)})
-                .set(orbit)
-                .set(world::Interpolated{})
-                .set(render::PointLight{.color = color, .intensity = 10.0f, .range = 9.0f})
-                .set(render::MeshRenderer{.mesh = default_ref(bulb_mesh),
-                                          .material = default_ref(first_glow_material + i)});
-        }
-        world_.create("Spot")
-            .set(world::Transform{.position = origin_ + DVec3{0.0, 9.0, 9.0},
-                                  .rotation = shine_along({0.0f, -1.0f, -0.35f})})
-            .set(render::SpotLight{.color = {1.0f, 0.85f, 0.6f},
-                                   .intensity = 200.0f,
-                                   .range = 25.0f,
-                                   .inner_angle = 0.15f,
-                                   .outer_angle = 0.35f});
-
-        // Blick von rechts vorn auf Raster und Säulen.
-        position_ = origin_ + DVec3{13.0, 9.0, 27.0};
-        const Vec3 forward = math::normalize(Vec3{-13.0f, -4.0f, -27.0f});
-        yaw_ = std::atan2(-forward.x, -forward.z);
-        pitch_ = std::asin(forward.y);
-        speed_ = 6.0f;
-        update(0.0f, {});
         return {};
     }
 
@@ -929,10 +715,10 @@ private:
         const PlaygroundInfo info = game_.load_playground(origin_, extra_bodies);
         const DVec3 spawn = info.spawn;
         playground_ = true;
-        position_ = spawn + DVec3{0.0, 4.0, 8.0};
-        yaw_ = 0.0f;
-        pitch_ = -0.3f;
-        speed_ = 6.0f;
+        free_camera_.position = spawn + DVec3{0.0, 4.0, 8.0};
+        free_camera_.yaw = 0.0f;
+        free_camera_.pitch = -0.3f;
+        free_camera_.speed = 6.0f;
         update(0.0f, {});
         return {};
     }
@@ -973,93 +759,10 @@ private:
         }
     }
 
-    [[nodiscard]] math::Quat view_rotation() const noexcept {
-        return math::angle_axis(yaw_, {0.0f, 1.0f, 0.0f}) *
-               math::angle_axis(pitch_, {1.0f, 0.0f, 0.0f});
-    }
-
     // Kennung eines Assets im Asset-Ordner, 0 ohne Datenbank oder wenn es fehlt.
     [[nodiscard]] asset::AssetId asset_id(std::string_view path) const {
         const asset::AssetInfo* info = database_ != nullptr ? database_->find_path(path) : nullptr;
         return info != nullptr ? info->id : 0;
-    }
-
-    // Vier Laternen als Instanzen von prefabs/laterne.prefab (WORLD-04) an den Ecken des Rasters;
-    // die letzte leuchtet zur Probe der Überschreibungen kalt.
-    void add_lanterns() {
-        const asset::AssetId id = asset_id("prefabs/laterne.prefab");
-        const world::Prefab* prefab = id != 0 ? prefabs_.get(id) : nullptr;
-        if (prefab == nullptr) {
-            return;
-        }
-        constexpr DVec3 places[] = {
-            {-10.0, 0.0, 6.0}, {10.0, 0.0, 6.0}, {-10.0, 0.0, -6.0}, {10.0, 0.0, -6.0}};
-        for (u32 i = 0; i < 4; ++i) {
-            auto lantern = world::instantiate(world_, *prefab, id);
-            if (!lantern) {
-                log::warn("Laterne: {}", lantern.error());
-                return;
-            }
-            world::Transform transform = *lantern->get<world::Transform>();
-            transform.position = origin_ + places[i];
-            lantern->set(transform);
-            lantern->set(world::Name{std::format("Laterne {}", i + 1)});
-            if (i == 3) {
-                for (const auto& [node, entity] : world::instance_nodes(world_, lantern->id())) {
-                    world::Entity member = world_.entity(entity);
-                    if (const auto* light = member.get<render::PointLight>()) {
-                        render::PointLight cold = *light;
-                        cold.color = {0.45f, 0.65f, 1.0f};
-                        member.set(cold);
-                    }
-                }
-            }
-        }
-    }
-
-    // Hüllquader aller Meshes, Lichter als Kugeln, Spotlichter mit Linie, Achsenkreuz im Ursprung.
-    void draw_debug() {
-        render::DebugDraw& debug = renderer_->debug();
-        world_.each<const world::WorldTransform, const render::MeshRenderer>(
-            [&](const world::WorldTransform& transform, const render::MeshRenderer& component) {
-                if (const render::GpuMesh* mesh = renderer_->find_mesh(component.mesh)) {
-                    debug.box(transform.value, mesh->bounds_min, mesh->bounds_max,
-                              {0.9f, 0.8f, 0.2f});
-                }
-            });
-        world_.each<const world::WorldTransform, const render::PointLight>(
-            [&](const world::WorldTransform& transform, const render::PointLight& light) {
-                debug.sphere(transform.position(), 0.35f, light.color, 16);
-            });
-        world_.each<const world::WorldTransform, const render::SpotLight>(
-            [&](const world::WorldTransform& transform, const render::SpotLight& light) {
-                const Vec3 direction = -math::normalize(transform.value.linear[2]);
-                debug.sphere(transform.position(), 0.35f, light.color, 16);
-                debug.line(transform.position(),
-                           transform.position() + math::to_f64(direction * light.range),
-                           light.color);
-            });
-        debug.axes(math::Affine::from(origin_, math::quat_identity(), {1.0f, 1.0f, 1.0f}), 2.0f);
-    }
-
-    // 7 × 7 Kugeln: Roughness wächst nach rechts, Metallic nach oben.
-    void build_spheres() {
-        world::Entity root = world_.create("Kugelraster");
-        root.set(world::Transform{.position = origin_});
-        const f32 half = static_cast<f32>(grid_size - 1) * grid_spacing * 0.5f;
-        for (u32 row = 0; row < grid_size; ++row) {
-            for (u32 column = 0; column < grid_size; ++column) {
-                world::Entity entity = world_.create(std::format("Kugel {} {}", row, column));
-                entity
-                    .set(world::Transform{
-                        .position = {static_cast<f64>(column) * grid_spacing - half,
-                                     static_cast<f64>(row) * grid_spacing + 1.2, 0.0}})
-                    .set(render::MeshRenderer{
-                        .mesh = default_ref(sphere_mesh),
-                        .material = default_ref(first_sphere_material + row * grid_size + column)});
-                entity.set_parent(root);
-            }
-        }
     }
 
     // Kamera vor die Szene stellen, sodass alles ins Bild passt.
@@ -1082,8 +785,8 @@ private:
         renderer_->shadows.distance = std::max(radius * 8.0f, 20.0f);
         const f32 fov = render::Camera{}.fov_y;
         const f32 distance = radius / std::tan(fov * 0.5f);
-        position_ = origin_ + math::to_f64(center + Vec3{0.0f, 0.0f, distance});
-        speed_ = std::max(radius, 0.5f);
+        free_camera_.position = origin_ + math::to_f64(center + Vec3{0.0f, 0.0f, distance});
+        free_camera_.speed = std::max(radius, 0.5f);
         camera_settings_.near_plane = std::max(radius * 0.01f, 0.01f);
         if (mode_ == SceneMode::Game) {
             camera_.get_mut<render::Camera>()->near_plane = camera_settings_.near_plane;
@@ -1110,10 +813,8 @@ private:
     TerrainMaterialLibrary& terrain_materials_;
     world::Entity camera_;
     render::Camera camera_settings_;
-    DVec3 position_{0.0, 0.0, 0.0};
-    f32 yaw_ = 0.0f;
-    f32 pitch_ = 0.0f;
-    f32 speed_ = 3.0f;
+    // Freie Kamera (Flugmodus, Editor, ohne Spielfigur).
+    FreeCamera free_camera_;
     bool debug_draw_ = false;
     bool draw_colliders_ = false;
     bool playground_ = false;

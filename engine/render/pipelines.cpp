@@ -144,6 +144,7 @@ rhi::Result<void> RendererCore::create_pipelines() {
     }
     const bool meshlets = mesh_capable();
     for (usize i = 0; meshlets && i < pbr_meshlets.size(); ++i) {
+        const bool blend = i >= 2;
         auto pipeline = device->create_pipeline({
             .task = cull_task.get(),
             .mesh = pbr_mesh.get(),
@@ -151,7 +152,9 @@ rhi::Result<void> RendererCore::create_pipelines() {
             .color_format = hdr_format,
             .depth_format = depth_format,
             .depth_compare = rhi::CompareOp::Greater,
-            .cull_mode = i == 1 ? rhi::CullMode::None : rhi::CullMode::Back,
+            .depth_write = !blend,
+            .cull_mode = (i % 2 == 1) ? rhi::CullMode::None : rhi::CullMode::Back,
+            .blend = blend ? rhi::BlendMode::Alpha : rhi::BlendMode::None,
         });
         if (!pipeline) {
             return std::unexpected("Renderer, PBR-Pipeline (Mesh Shader): " + pipeline.error());
@@ -343,30 +346,42 @@ rhi::Result<void> RendererCore::create_shadow_pipelines(f32 constant, f32 slope)
     return {};
 }
 
+// Durchsichtiges zeichnet draw_blend() sortiert, nicht draw_job() (keine Pipeline).
 detail::CategoryPipelines RendererCore::forward_pipelines(bool mesh_shaders) const {
     if (mesh_shaders) {
-        return {terrain_meshlets.get(), pbr_meshlets[0].get(), pbr_meshlets[0].get(),
-                pbr_meshlets[1].get(), pbr_meshlets[1].get()};
+        return {terrain_meshlets.get(),
+                pbr_meshlets[0].get(),
+                pbr_meshlets[0].get(),
+                pbr_meshlets[1].get(),
+                pbr_meshlets[1].get(),
+                nullptr,
+                nullptr};
     }
-    return {terrain.get(), pbr[0].get(), pbr[0].get(), pbr[1].get(), pbr[1].get()};
+    return {terrain.get(), pbr[0].get(), pbr[0].get(), pbr[1].get(),
+            pbr[1].get(),  nullptr,      nullptr};
 }
 
 detail::CategoryPipelines RendererCore::shadow_pipelines(bool mesh_shaders) const {
     if (mesh_shaders) {
         return {terrain_shadow_meshlets.get(), shadow_opaque_meshlets.get(),
-                shadow_masked_meshlets.get(), shadow_opaque_meshlets.get(),
+                shadow_masked_meshlets.get(),  shadow_opaque_meshlets.get(),
+                shadow_masked_meshlets.get(),  shadow_masked_meshlets.get(),
                 shadow_masked_meshlets.get()};
     }
+    // Durchsichtiges wirft Schatten mit der Alpha-Maske seines Materials (TD-43).
     return {terrain_shadow.get(), shadow_opaque.get(), shadow_masked.get(), shadow_opaque.get(),
-            shadow_masked.get()};
+            shadow_masked.get(),  shadow_masked.get(), shadow_masked.get()};
 }
 
 detail::CategoryPipelines RendererCore::pick_pipelines(bool mesh_shaders) const {
     if (mesh_shaders) {
         return {terrain_id_meshlets.get(), id_meshlets[0].get(), id_meshlets[0].get(),
-                id_meshlets[1].get(), id_meshlets[1].get()};
+                id_meshlets[1].get(),      id_meshlets[1].get(), id_meshlets[0].get(),
+                id_meshlets[1].get()};
     }
-    return {terrain_id.get(), id_pipelines[0].get(), id_pipelines[0].get(), id_pipelines[1].get(),
+    // Durchsichtiges zählt bei der Auswahl wie Undurchsichtiges.
+    return {terrain_id.get(),      id_pipelines[0].get(), id_pipelines[0].get(),
+            id_pipelines[1].get(), id_pipelines[1].get(), id_pipelines[0].get(),
             id_pipelines[1].get()};
 }
 

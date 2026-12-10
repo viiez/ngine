@@ -46,7 +46,7 @@ struct Light
     float4 spot;
 };
 
-// Wie render::GpuFrame (448 Bytes).
+// Wie render::GpuFrame (464 Bytes).
 struct Frame
 {
     // Zeilen der Matrix von kamerarelativen Welt- in Clip-Koordinaten
@@ -74,6 +74,8 @@ struct Frame
     float4 shadow_params;
     Light* lights;
     uint2 reserved;
+    // xyz: Anker der Instanzen relativ zur Kamera (R6.1); Instanzen stehen relativ zum Anker
+    float4 anchor_offset;
 };
 
 // Wie render::GpuTerrainMaterial (48 Bytes).

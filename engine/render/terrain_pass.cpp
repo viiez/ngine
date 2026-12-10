@@ -85,10 +85,16 @@ void RendererCore::collect_terrain(world::World& world, math::DVec3 origin) {
                     .palette = {chunk.palette[0], chunk.palette[1]},
                     .first_index = chunk.first_index,
                 };
-                instances.push_back(instance);
-                instance_keys.push_back({.category = detail::Category::Terrain,
-                                         .block = chunk.indices.block,
-                                         .index_buffer = chunk.index_buffer});
+                // Schlüssel: Terrain, Koordinate und Stufe des Chunks; das hohe Bit trennt Chunks
+                // von Teilnetzen derselben Entity.
+                const InstanceKey key{
+                    .owner = entity.id(),
+                    .part = (u64{static_cast<u32>(coord.x)} << 32) | static_cast<u32>(coord.z),
+                    .detail = (u64{1} << 63) | (u64{static_cast<u32>(coord.y)} << 8) | coord.level};
+                (void)instance_table.set(key, instance,
+                                         {.category = static_cast<u8>(detail::Category::Terrain),
+                                          .block = chunk.indices.block,
+                                          .index_buffer = chunk.index_buffer});
                 ++stats.terrain_chunks;
                 ++stats.draws;
                 stats.triangles += chunk.index_count / 3;

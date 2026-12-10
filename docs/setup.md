@@ -470,6 +470,22 @@ für Skripte braucht es das .NET-SDK wie in R4.4.
 6. **Alles kochen:** Im Editor „Assets > Alles kochen“: Das Log nennt neben den Modellen auch die
    Texturen des Terrains („Gekocht: terrain/… (sRGB)“), beim zweiten Mal sind alle aktuell.
 
+## R6.1 testen: Instanzen, Durchsichtiges und Qualitätsstufen
+
+Am besten im Release-Build (`cmake --preset windows-msvc-release` bzw. `linux-clang-release`).
+
+1. **Messlauf:** `ngine_sandbox --voxel-demo --flight --no-vsync --size 1920 1080`. Nach dem Flug
+   steht in der Konsole ein Bericht mit Bildzeiten, Pässen im 99. Perzentil und der neuen Zeile
+   „Instanzen geschrieben im Mittel … je Frame, Gruppen neu in … Frames“. Den ganzen Bericht in
+   den Thread kopieren; zum Vergleich denselben Lauf einmal mit `main` vor R6.1 (dort ohne
+   `--size`, das Fenster auf 1920 × 1080 ziehen).
+2. **Ruhende Körper:** `ngine_sandbox --playground --bodies 2000`. Die Konsole zeigt alle drei
+   Sekunden „Szene: … Instanzen (… geändert, … geschrieben)“. Liegen die Körper still, ist
+   „geschrieben“ fast 0.
+3. **Stufen:** `ngine_sandbox --voxel-demo --quality niedrig` und `--quality ultra`: Die Schatten
+   werden unscharf bzw. schärfer, sonst sieht alles gleich aus.
+4. **Ohne Mesh Shader:** dieselben Schritte mit `--baseline` sehen genauso aus.
+
 ## R5 testen: Szenario des Reifegrads
 
 Ein Durchgang durch alles, was R5 gebracht hat; er schließt den Reifegrad ab. Alles läuft auf einem

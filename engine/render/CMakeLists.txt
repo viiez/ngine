@@ -17,7 +17,9 @@ target_sources(ngine_render
             geometry.cppm
             meshes.cppm
             culling.cppm
+            instances.cppm
             terrain.cppm
+            settings.cppm
             renderer.cppm
             renderer_detail.cppm
     PRIVATE
@@ -27,6 +29,7 @@ target_sources(ngine_render
         stores.cpp
         geometry.cpp
         culling.cpp
+        instances.cpp
         driven.cpp
         terrain.cpp
         lights.cpp
@@ -39,6 +42,7 @@ target_sources(ngine_render
         terrain_pass.cpp
         textures.cpp
         scene.cpp
+        settings.cpp
         models.cpp)
 
 # Laufzeit-Schicht: kennt die RHI (nie Vulkan), die Welt für Kamera und MeshRenderer und die

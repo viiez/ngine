@@ -335,6 +335,11 @@ public:
 
     // --- GPU ----------------------------------------------------------------------------------
 
+    // Renderer nach create_gpu(), z. B. für die Qualitätsstufe; vorher nullptr.
+    [[nodiscard]] render::Renderer* renderer() noexcept {
+        return renderer_.get();
+    }
+
     // database: Asset-Ordner mit den Texturen der Materialien (nullptr: nur Farben).
     rhi::Result<void> create_gpu(rhi::Device& device, rhi::Format color_format,
                                  const asset::AssetDatabase* database = nullptr) {
@@ -383,6 +388,8 @@ public:
         if (flight_) {
             flight_->passes_ms.push_back(elapsed_ms(start));
             flight_->uploads = std::max(flight_->uploads, renderer_->stats().terrain_uploads);
+            flight_->instance_writes += renderer_->stats().instance_writes;
+            flight_->group_rebuilds += renderer_->stats().groups_rebuilt ? 1 : 0;
         }
     }
 
@@ -445,7 +452,8 @@ private:
             "Chunks erzeugt; Chunks {:.0f} bis {:.0f}, Samples {:.1f} bis {:.1f} MiB, Netze {:.1f} "
             "bis {:.1f} MiB, Geometrie auf der GPU {:.1f} bis {:.1f} MiB; update_terrains() 99. "
             "Perzentil {:.2f} ms, höchstens {:.2f} ms; Pässe 99. Perzentil {:.2f} ms, höchstens "
-            "{:.2f} ms, bis {} Netze in einem Frame hochgeladen",
+            "{:.2f} ms, bis {} Netze in einem Frame hochgeladen; Instanzen geschrieben im Mittel "
+            "{:.1f} je Frame, Gruppen neu in {} Frames",
             f.speed > 0.0f ? "Flug" : "Schweben", f.travelled / 1000.0, f.seconds,
             f.travelled / std::max(f.seconds, 1e-3), f.frame_ms.size(), percentile(f.frame_ms, 0.5),
             percentile(f.frame_ms, 0.99), percentile(f.frame_ms, 1.0), st.commits - f.commits,
@@ -453,7 +461,10 @@ private:
             f.samples.min, f.samples.max, f.meshes.min, f.meshes.max, renderer_ ? f.gpu.min : 0.0,
             renderer_ ? f.gpu.max : 0.0, percentile(f.update_ms, 0.99),
             percentile(f.update_ms, 1.0), percentile(f.passes_ms, 0.99),
-            percentile(f.passes_ms, 1.0), f.uploads);
+            percentile(f.passes_ms, 1.0), f.uploads,
+            static_cast<f64>(f.instance_writes) /
+                static_cast<f64>(std::max<usize>(f.passes_ms.size(), 1)),
+            f.group_rebuilds);
         log::info("{}", flight_report_);
         flight_.reset();
         const Vec3 forward = math::to_mat3(rotation_) * Vec3{0.0f, 0.0f, -1.0f};
@@ -495,6 +506,9 @@ private:
         std::vector<f64> update_ms;
         std::vector<f64> passes_ms;
         u32 uploads = 0;
+        // Instanzen auf der GPU (R6.1, TD-46): geschriebene je Frame, Frames mit neuen Gruppen.
+        u64 instance_writes = 0;
+        u64 group_rebuilds = 0;
     };
 
     // Das Job-System lebt länger als die Welt: Der Streamer des Terrains wartet beim Zerstören auf

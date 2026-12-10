@@ -1,14 +1,14 @@
 module;
 
 #include <array>
-#include <map>
-#include <utility>
 #include <cstddef>
+#include <map>
 #include <memory>
 #include <optional>
 #include <span>
 #include <string_view>
 #include <unordered_map>
+#include <utility>
 #include <vector>
 
 // Innenleben des Renderers (TD-36, R3.2): RendererCore (Zustand hinter Renderer::Impl) und die
@@ -32,7 +32,9 @@ import :graph;
 import :materials;
 import :meshes;
 import :culling;
+import :instances;
 import :renderer;
+import :settings;
 import :shadows;
 import :terrain;
 
@@ -64,9 +66,23 @@ struct PickRequest {
 // --- GPU-getriebenes Zeichnen (R3.5, ADR 0043) -----------------------------------------------
 
 // Kategorien der Gruppen von Meshlets. Jede hat eigene Pipelines: Vorwärts, Schatten, ID-Puffer.
-// Durchsichtige Netze gehören zu keiner; sie zeichnet die CPU sortiert (BlendDraw).
-enum class Category : u8 { Terrain, Opaque, Masked, OpaqueDoubleSided, MaskedDoubleSided };
-inline constexpr u32 category_count = 5;
+// Durchsichtige Teilnetze (seit R6.1, TD-43) haben je Instanz einen eigenen Bereich: Geprüft werden
+// sie wie alle anderen, gezeichnet nach dem Undurchsichtigen sortiert von hinten nach vorn
+// (BlendDraw); Schatten werfen sie mit Alpha-Maske.
+enum class Category : u8 {
+    Terrain,
+    Opaque,
+    Masked,
+    OpaqueDoubleSided,
+    MaskedDoubleSided,
+    Blend,
+    BlendDoubleSided
+};
+inline constexpr u32 category_count = 7;
+
+[[nodiscard]] constexpr bool is_blend(Category category) {
+    return category == Category::Blend || category == Category::BlendDoubleSided;
+}
 
 // Push Constants aller Stufen des GPU-getriebenen Zeichnens, wie driven.slang sie liest.
 struct DrivenPush {
@@ -134,6 +150,9 @@ struct Region {
     const rhi::Buffer* index_buffer = nullptr;
     u32 command_start = 0;
     u32 max_commands = 0;
+    // Gruppen des Bereichs (für durchsichtige im Mesh-Shader-Pfad ein eigener Aufruf).
+    u32 first_group = 0;
+    u32 group_count = 0;
 };
 
 // Gruppen einer Kategorie (im Mesh-Shader-Pfad ein Aufruf von draw_mesh_tasks()).
@@ -142,13 +161,10 @@ struct GroupRange {
     u32 count = 0;
 };
 
-// Ein durchsichtiges Teilnetz, gezeichnet von der CPU mit seiner Instanz.
+// Ein durchsichtiges Teilnetz dieses Frames: seine Instanz und der Abstand der Mitte des
+// Teilnetzes zur Kamera (Reihenfolge beim Zeichnen).
 struct BlendDraw {
     u32 instance = 0;
-    const rhi::Buffer* index_buffer = nullptr;
-    u32 first_index = 0;
-    u32 index_count = 0;
-    usize pipeline = 0;
     f32 distance = 0.0f;
 };
 
@@ -166,6 +182,8 @@ struct DrivenBuffers {
     // CPU: Kopie der Statistik.
     std::unique_ptr<rhi::Buffer> readback;
     bool readback_pending = false;
+    // Struktur der Instanzen, deren Gruppen in groups stehen (TD-46); leer: neu schreiben.
+    std::optional<u64> groups_structure;
 };
 
 // Eine Tiefenpyramide (Hi-Z): je Stufe eine Textur.
@@ -265,7 +283,7 @@ struct RendererCore {
     std::unique_ptr<rhi::Pipeline> hiz;
     std::unique_ptr<rhi::Pipeline> skinning;
     // Mesh-Shader-Pfad: dieselben Pipelines mit Task- und Mesh-Shader statt Vertex-Shader.
-    std::array<std::unique_ptr<rhi::Pipeline>, 2> pbr_meshlets;
+    std::array<std::unique_ptr<rhi::Pipeline>, 4> pbr_meshlets;
     std::unique_ptr<rhi::Pipeline> shadow_opaque_meshlets;
     std::unique_ptr<rhi::Pipeline> shadow_masked_meshlets;
     std::array<std::unique_ptr<rhi::Pipeline>, 2> id_meshlets;
@@ -282,22 +300,20 @@ struct RendererCore {
     std::vector<detail::DrivenBuffers> driven;
     usize next_frame = 0;
 
-    // Instanzen und Gruppen dieses Frames (R3.5).
-    std::vector<GpuInstance> instances;
-    // Je Instanz: Kategorie und Block der Indizes; für durchsichtige Instanzen ungenutzt.
-    struct InstanceKey {
-        detail::Category category = detail::Category::Terrain;
-        u32 block = 0;
-        const rhi::Buffer* index_buffer = nullptr;
-        bool blend = false;
-    };
-    std::vector<InstanceKey> instance_keys;
+    // Instanzen auf der GPU (R3.5, seit R6.1 dauerhaft, TD-46): fester Platz je Instanz, Lage
+    // relativ zum Anker. Die Gruppen entstehen nur neu, wenn sich die Struktur der Tabelle ändert.
+    InstanceTable instance_table;
+    std::optional<math::DVec3> anchor;
+    std::optional<u64> groups_structure;
     std::vector<std::array<u32, 4>> groups;
     std::vector<detail::Region> regions;
     std::array<detail::GroupRange, detail::category_count> category_groups{};
     // Befehle je Aufgabe im Rückfallpfad (Summe der max_commands aller Bereiche).
     u32 commands_per_job = 0;
     std::vector<detail::BlendDraw> blend_draws;
+    // Bereich jeder durchsichtigen Instanz (Index der Tabelle), sonst no_region.
+    static constexpr u32 no_region = ~0u;
+    std::vector<u32> blend_regions;
     // Skinning (R4.6): Posen aus dem AnimationSystem, Aufträge und Paletten dieses Frames,
     // Bereiche für verformte Eckpunkte je Entity und Netz (einer pro Frame im Flug).
     const animation::AnimationSystem* animation = nullptr;
@@ -323,6 +339,8 @@ struct RendererCore {
     u32 line_count = 0;
     u32 top_line_count = 0;
     RenderStats stats;
+    // Zuletzt übernommene Qualitätsstufe (Renderer::apply_settings()).
+    RenderSettings settings;
     // Modelle, die MeshRenderer brauchen (R2.4). Ein Eintrag hält das Handle, solange ihn ein
     // Frame benutzt; danach gibt der Ressourcen-Manager das Modell nach einer Weile frei.
     struct ModelUse {
@@ -378,8 +396,9 @@ struct RendererCore {
 
     // Puffer für Debug-Linien dieses Frames, mindestens count Linien groß.
     rhi::Result<rhi::Buffer*> line_buffer(usize slot, usize count);
-    // Sammelt die Teilnetze aller MeshRenderer als Instanzen.
-    void collect_meshes(world::World& world, math::DVec3 origin, usize slot);
+    // Setzt die Teilnetze aller MeshRenderer als Instanzen (Lage relativ zum Anker origin);
+    // durchsichtige kommen mit dem Abstand ihrer Mitte zu camera in blend_draws.
+    void collect_meshes(world::World& world, math::DVec3 origin, math::DVec3 camera, usize slot);
     // Adresse der verformten Eckpunkte eines Netzes an entity in diesem Frame (R4.6): reiht einen
     // Auftrag für den Skinning-Pass ein. Ohne Pose die Ruhe-Eckpunkte.
     [[nodiscard]] u64 skinned_vertices(world::World& world, u64 entity, const GpuMesh& mesh,
@@ -390,7 +409,8 @@ struct RendererCore {
 
     // --- terrain_pass.cpp ------------------------------------------------------------------
 
-    // Lädt geänderte Netze aller Terrains hoch und sammelt ihre Chunks als Instanzen.
+    // Lädt geänderte Netze aller Terrains hoch und setzt ihre Chunks als Instanzen (Lage relativ
+    // zum Anker origin).
     void collect_terrain(world::World& world, math::DVec3 origin);
     // Schreibt die Materialtabelle des Terrains in den Puffer dieses Frames; Texturen, die noch
     // laden, fehlen bis dahin (Farbe allein). Liefert die Adresse.
@@ -399,10 +419,12 @@ struct RendererCore {
     // --- driven.cpp ------------------------------------------------------------------------
 
     // Bildet aus den Instanzen Gruppen zu je 32 Meshlets, sortiert nach Kategorie und Block,
-    // dazu die Bereiche der Befehle; sortiert durchsichtige Teilnetze von hinten nach vorn.
+    // dazu die Bereiche der Befehle; nur, wenn sich die Struktur der Instanzen geändert hat.
+    // Sortiert durchsichtige Teilnetze in jedem Frame von hinten nach vorn (je Teilnetz).
     void build_groups();
-    // Schreibt Instanzen, Gruppen und Sichten in die Puffer des Platzes und legt die Puffer für
-    // Befehle und Zähler an. Liefert false, wenn das nicht ging (dann wird nichts gezeichnet).
+    // Schreibt geänderte Instanzen, bei neuer Struktur die Gruppen, und die Sichten in die Puffer
+    // des Platzes und legt die Puffer für Befehle und Zähler an. Liefert false, wenn das nicht ging
+    // (dann wird nichts gezeichnet).
     bool write_driven(usize slot, std::span<const GpuView, detail::job_count> views,
                       bool mesh_shaders);
     // Liest die Statistik des Platzes, wenn die GPU sie geschrieben hat.
@@ -425,7 +447,11 @@ struct RendererCore {
     void draw_job(rhi::CommandList& commands, const detail::FrameInfo& frame, detail::Job job,
                   const detail::CategoryPipelines& pipelines, u32 cascade,
                   const rhi::Buffer* command_buffer, const rhi::Buffer* counter_buffer);
-    // Wie viele Draw-Aufrufe draw_job() macht.
+    // Zeichnet die durchsichtigen Teilnetze in der Reihenfolge von blend_draws, jedes mit allem,
+    // was die Prüfung beider Phasen der Kamera übrig ließ.
+    void draw_blend(rhi::CommandList& commands, const detail::FrameInfo& frame,
+                    const rhi::Buffer* command_buffer, const rhi::Buffer* counter_buffer);
+    // Wie viele Draw-Aufrufe draw_job() für das Undurchsichtige macht.
     [[nodiscard]] u32 job_draw_calls(bool mesh_shaders) const;
 
     // --- passes.cpp ------------------------------------------------------------------------

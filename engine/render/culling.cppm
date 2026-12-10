@@ -43,9 +43,10 @@ inline constexpr u32 instance_double_sided = 1;
 // Ein Netz, das der Renderer in diesem Frame zeichnet: ein Teilnetz eines MeshRenderers oder ein
 // Chunk eines Terrains, wie driven.slang es liest.
 struct GpuInstance {
-    // Zeilen der affinen Matrix von Objekt- in kamerarelative Weltkoordinaten.
+    // Zeilen der affinen Matrix von Objekt- in Weltkoordinaten relativ zum Anker der Instanzen
+    // (R6.1, TD-46; die Shader addieren den Versatz des Ankers zur Kamera).
     math::Vec4 model[3];
-    // Hüllkugel (kamerarelativ, für durchsichtige Netze zum Sortieren).
+    // Hüllkugel relativ zum Anker.
     math::Vec4 sphere;
     // Nur Terrain: Ecke des Chunks relativ zum Terrain in Metern (xyz), Meter pro Voxel (w).
     math::Vec4 offset;

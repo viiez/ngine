@@ -29,6 +29,8 @@ add_executable(ngine_tests
     render/lighting_tests.cpp
     render/geometry_tests.cpp
     render/culling_tests.cpp
+    render/instances_tests.cpp
+    render/settings_tests.cpp
     editor_ui/editor_ui_tests.cpp
     editor_ui/editor_ui_gpu_tests.cpp
     asset/gltf_tests.cpp
@@ -70,7 +72,7 @@ ngine_set_compiler_options(ngine_tests)
 # Simulation der Apps ohne GPU (R5.1, app::GameWorld); nur wenn apps/common gebaut wird.
 if(TARGET ngine_app_common)
     target_sources(ngine_tests PRIVATE app/game_world_tests.cpp app/prediction_tests.cpp
-        app/terrain_net_tests.cpp app/listen_server_tests.cpp)
+        app/terrain_net_tests.cpp app/listen_server_tests.cpp app/command_line_tests.cpp)
     target_link_libraries(ngine_tests PRIVATE ngine_app_common)
 endif()
 # Quellen der Renderer-Shader für den Test des Hot Reload (R2.4).

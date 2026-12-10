@@ -152,7 +152,7 @@ void count(uint stat, uint amount)
 // Prüft das Meshlet dieses Threads und zählt; liefert, ob es gezeichnet wird.
 bool cull_thread(uint4 group, uint thread, out Instance instance, out Meshlet m, out uint index)
 {
-    instance = push.instances[group.x];
+    instance = load_instance(push.instances, group.x, push.frame);
     let local = group.y + thread;
     // Die letzte Gruppe einer Instanz hat weniger als 32 Meshlets.
     index = instance.first_meshlet + min(local, instance.meshlet_count - 1);
