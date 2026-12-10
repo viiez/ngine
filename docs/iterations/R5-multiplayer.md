@@ -1,7 +1,7 @@
 # R5: Multiplayer
 
 - **Phase:** Konstruktion
-- **Status:** in Arbeit (Plan abgestimmt mit dem Merge von #59, R5.1 bis R5.4 abgeschlossen)
+- **Status:** abgeschlossen (Plan abgestimmt mit dem Merge von #59, Szenario am 10.12.2026 bestanden)
 - **Pull Requests:** #59 (Plan), Iterationen siehe Review
 
 R5 ist der fünfte und letzte Reifegrad der Konstruktion vor dem Review und der Evaluation der
@@ -190,7 +190,16 @@ passen wie vorgeschlagen; TD-46 hat damit die Frist R6.
 
 ## Review
 
-Folgt nach der letzten Iteration. Bisher:
+**Ergebnis:** Aus dem Spiel für einen ist ein Spiel für mehrere geworden. Die Simulation wird
+einmal ohne GPU zusammengesetzt (`app::GameWorld`) und läuft gleich in Sandbox, Editor,
+`--headless`, dediziertem Server und Listen-Server. Der Server ist die Wahrheit: Er rechnet Welt,
+Physik, Skripte und Automaten im festen Takt, nimmt nummerierte Befehle der Spieler an und schickt
+Deltas gegen den bestätigten Stand, nur aus der Umgebung jeder Figur und im Budget pro Client.
+Clients interpolieren das Fremde rund 100 ms in der Vergangenheit, sagen die eigene Figur voraus
+und gleichen sie ab, bekommen geänderte Chunks des Terrains zuverlässig und zeigen den eigenen
+Pinsel sofort. Ein Spieler hostet im selben Prozess über eine Verbindung im Speicher, auch aus dem
+Editor; Skripte wissen, ob sie auf Server oder Client laufen, und Ereignisse und Einmal-Klänge des
+Servers kommen im Takt der Bilder an.
 
 | Iteration | Pull Requests | Ergebnis |
 | --- | --- | --- |
@@ -198,3 +207,88 @@ Folgt nach der letzten Iteration. Bisher:
 | [R5.2](R5.2-replikation.md) Replikation | #62 | Markierung in der Reflection, Deltas gegen den bestätigten Stand, Relevanz und Budget pro Client, Interpolation, Client mit Fenster und Fenster „Netzwerk“ |
 | [R5.3](R5.3-vorhersage.md) Vorhersage der Spielfigur | #63 | Nummerierte Befehle mit Warteschlange, Vorhersage der eigenen Figur mit Abgleich und Glättung, Physik auf dem Client im Modus `remote`, Korrekturen nach Ursache |
 | [R5.4](R5.4-terrain-uebers-netz.md) Terrain übers Netz | #64 | Graben über den Befehl beim Server, Deltas geänderter Chunks zuverlässig nach Abstand, vorhergesagter Pinsel mit Bestätigung, Index der Deltas für grobe Stufen |
+| [R5.5](R5.5-listen-server-und-skripte-im-netz.md) Listen-Server und Skripte im Netz | #65 | Host über ein Paar im Speicher, Server als Baustein in `apps/common`, Skript-Domänen mit Rollen, Ereignisse und Einmal-Klänge vom Server, Schritte auf jedem Client, Editor spielt als Listen-Server |
+
+Abnahme: Alle fünf Iterationen sind abgenommen, jede mit grüner CI auf Linux, unter
+ThreadSanitizer und auf Windows sowie einem Test auf dem PC. Das Szenario für den ganzen Reifegrad
+(Schritte in der [Einrichtung](../setup.md#r5-testen-szenario-des-reifegrads)) hat viiez am
+10.12.2026 auf dem PC bestanden, mit dediziertem Server und mit einem Listen-Server aus dem Editor;
+damit ist R5 abgeschlossen.
+
+Abweichungen vom Plan:
+
+- **Nur der PC statt PC und Notebook:** Das Notebook ist für einen echten Test zu schwach. Das
+  Szenario lief mit mehreren Fenstern auf dem PC; ein echtes Netz zwischen zwei Rechnern hat keine
+  Abnahme gezeigt. Verzögerung und Verlust kamen aus `--net-sim` und den Tests.
+- **Graben als Aktion im Befehl** statt als Wunsch mit Zielpunkt (R5.4): Der Server wirft den
+  Strahl selbst aus seiner Figur ([ADR 0054](../adr/0054-terrain-deltas-over-network.md)).
+- **Der Server wartet nach Pinseln nicht mehr** auf neue Netze und Formen (R5.4); Läufe mit Pinseln
+  sind auf dem Server nicht mehr bitgleich, Läufe ohne schon.
+- **Skript-Welten heißen Domänen,** und Klassen, die auf Clients laufen, sind immer repliziert
+  (R5.5, [ADR 0055](../adr/0055-listen-server-script-worlds-net-events.md)).
+- Wie abgestimmt blieben draußen: Suche, Lobby und Spiel-UI zum Verbinden, Vorhersage von Körpern
+  und Skripten, Ereignisse vom Client außer den Befehlen, Wechsel des Hosts.
+
+**Erkenntnisse:**
+
+- `app::GameWorld` als erster Schritt (TD-64) hat sich in jeder Iteration bezahlt gemacht:
+  Replikation, Vorhersage, Terrain und Listen-Server mussten nur an einer Stelle eingehängt werden.
+- Ein Host, der ein gewöhnlicher Client ist (Paar im Speicher), und ein Server als Baustein, den
+  dedizierter Server, Listen-Server und Tests gleich nutzen, halten die Zahl der Wege klein. Fehler
+  im Client-Pfad zeigen sich schon beim Hosten.
+- Tests mit Netz im selben Prozess über localhost, mit simulierter Verzögerung und Verlust, haben
+  die meisten Fehler gefunden, bevor ein Mensch spielte. Wer Zeit braucht (Verbinden unter
+  Verlust), muss im Takt der Uhr laufen, sonst werden die Tests wackelig.
+- Die Last zeigt erst die Sichtprüfung: Dauergraben (R5.4) überlastete den Server, und aus dem
+  Stau fand die Warteschlange der Befehle nicht heraus. Ein Client ohne Fenster, der die Last
+  nachstellt, war das wichtigste Werkzeug zur Fehlersuche.
+- Bitgleichheit bleibt wertvoll für Tests und Prüfsummen, aber der Server darf für flüssiges Spiel
+  davon abweichen, wo nur Zeitpunkte sich verschieben (Formen nach Pinseln).
+- Bandbreite war nie knapp: Schnappschüsse mit 8 Bots im Mittel 16,6 KB/s pro Client bei 64 KB/s
+  Budget, eine kleine Grube rund 1 KB, Schritte kosten nichts, weil jeder Client sie selbst erzeugt.
+
+**Architektur-Review des Reifegrads:**
+
+- Schichten wie geplant: `ngine.net` hängt nur an Core, GameNetworkingSockets steht nur in
+  `transport_gns.cpp`. `ngine.replication` hängt an Netz, Welt, Reflection, Eingabe und
+  Serialisierung, nicht an Skripten, Renderer oder Audio. `ngine.script` kennt das Netz nicht: Die
+  Apps binden `Net.Broadcast()` und `Audio.Play` auf dem Server an die `ServerSession`. Server und
+  Clients ohne Fenster laufen ohne GPU.
+- Die Apps sind jetzt sauber zusammengesetzt (TD-64 abgebaut): `app::GameWorld` für die
+  Simulation, `ModelScene` mit Renderer, Audio und Kamera darüber, `app::GameServer`,
+  `app::ServerSession`, `app::ListenServer` und `app::NetClient` in `apps/common`.
+- Neue ADRs: 0051 (`GameWorld` und dedizierter Server), 0052 (Replikation mit Deltas und
+  Relevanz), 0053 (Befehle, Vorhersage, Abgleich), 0054 (Terrain als Deltas übers Netz), 0055
+  (Listen-Server, Skript-Domänen, Ereignisse).
+- Größte Dateien: `apps/common/model_scene.cppm` (rund 1 140 Zeilen), `apps/editor/main.cpp` (rund
+  990), `apps/sandbox/main.cpp` (rund 950), `engine/world/prefab.cpp` und
+  `engine/voxel/surface_nets.cpp` (je rund 940). `jolt_world.cpp` ist von rund 2 260 auf rund 860
+  Zeilen geschrumpft. Neu groß sind `apps/common/game_server.cppm` (rund 770, vier Klassen und die
+  Bindung der Skripte) und `main.cpp` der Sandbox mit über 30 Schaltern für Demos, Spielplatz,
+  Server, Client, Host und Bots. Beides sind Kandidaten für die Evaluation, keine neuen Schulden.
+- Schulden: Alle mit Frist R5 sind abgebaut (TD-13, TD-14, TD-41, TD-47, TD-51, TD-54, TD-57,
+  TD-58, TD-63, TD-64, TD-66) oder umgeplant (TD-46 nach R6, TD-61 „mit dem ersten Kampf“). Neu aus
+  R5 und offen sind TD-65 und TD-67 bis TD-69, keine davon mit Frist R5.
+- 478 Testfälle (432 am Ende von R4), dazu zwei Prozesse über localhost in der CI unter Linux und
+  Windows: dedizierter Server mit Client, Listen-Server ohne Fenster mit Client und der Editor als
+  Listen-Server.
+
+**Leistung** (Debug-Build, Linux, Spielplatz), gemessen in den Iterationen:
+
+| Größe | Wert |
+| --- | --- |
+| Server-Schritt, dedizierter Server mit einem Client | 1,0 bis 2,1 ms |
+| Server-Schritt mit 8 Bots und Host (12 Figuren) | 21,9 ms im Mittel |
+| Schnappschüsse pro Client mit 8 Bots | 16,6 KB/s im Mittel, höchstens 30,3 KB/s (Budget 64 KB/s) |
+| Zwei kleine Gruben an einen Client, ebenso ein Beitritt mit ihnen | 1 943 B |
+| Bild mit Pinsel auf dem Server | 30 bis 50 ms (vorher rund 350 ms) |
+| Speicher: dedizierter Server / Client ohne Fenster / Listen-Server | 203 MB / 208 MB / 404 MB |
+
+Messungen im Release-Build auf dem PC fehlen für R5; sie gehören in die Evaluation der Engine.
+
+### Zur Abstimmung des Reviews
+
+1. **Weiter mit dem Review und der Evaluation der ganzen Engine** ([Roadmap](../roadmap.md)): Die
+   Kandidaten aus diesem Review (`game_server.cppm`, `main.cpp` der Sandbox, Messungen im
+   Release-Build auf dem PC) gehen als Befunde dorthin, statt jetzt als Schulden ins Register.
+   Alternative: beide Dateien jetzt teilen, in einem kleinen PR vor der Evaluation.
