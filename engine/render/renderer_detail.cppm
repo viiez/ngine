@@ -35,6 +35,7 @@ import :culling;
 import :instances;
 import :renderer;
 import :settings;
+import :components;
 import :shadows;
 import :terrain;
 
@@ -43,11 +44,94 @@ namespace ngine::render::detail {
 inline constexpr rhi::Format hdr_format = rhi::Format::RGBA16Float;
 inline constexpr rhi::Format depth_format = rhi::Format::D32Float;
 inline constexpr rhi::Format id_format = rhi::Format::R32Uint;
+// Bewegung je Pixel in Texturkoordinaten (R6.2).
+inline constexpr rhi::Format motion_format = rhi::Format::RG16Float;
 
+// Wie PushConstants in tonemap.slang (64 Bytes).
 struct TonemapPush {
+    u64 exposure_state = 0;
     u32 hdr = 0;
+    u32 bloom = 0;
+    u32 lut = 0;
+    u32 sampler = 0;
     f32 exposure = 1.0f;
+    f32 bloom_intensity = 0.0f;
+    f32 sharpen = 0.0f;
     u32 encode_srgb = 0;
+    u32 size[2] = {};
+    u32 lut_size = 0;
+    u32 auto_exposure = 0;
+    // Bewegungsvektoren statt des Bilds zeigen (Renderer::show_motion), ihr Index.
+    u32 show_motion = 0;
+    u32 motion = 0;
+};
+static_assert(sizeof(TonemapPush) == 64);
+
+// Wie TaaPush in taa.slang (48 Bytes).
+struct TaaPush {
+    u64 frame = 0;
+    u32 color = 0;
+    u32 depth = 0;
+    u32 motion = 0;
+    u32 history = 0;
+    u32 target = 0;
+    u32 sampler = 0;
+    u32 size[2] = {};
+    u32 valid = 0;
+    f32 current_weight = 0.1f;
+};
+static_assert(sizeof(TaaPush) == 48);
+
+// Wie BloomPush in bloom.slang (32 Bytes).
+struct BloomPush {
+    u32 source = 0;
+    u32 detail = 0;
+    u32 target = 0;
+    u32 sampler = 0;
+    u32 size[2] = {};
+    u32 first = 0;
+    f32 scatter = 0.7f;
+};
+static_assert(sizeof(BloomPush) == 32);
+
+// Wie ExposurePush in exposure.slang (64 Bytes).
+struct ExposurePush {
+    u64 histogram = 0;
+    u64 state = 0;
+    u32 size[2] = {};
+    u32 source = 0;
+    f32 log_min = -10.0f;
+    f32 log_range = 20.0f;
+    f32 exposure_min = 1.0f;
+    f32 exposure_max = 1.0f;
+    f32 adapt = 1.0f;
+    f32 low_percent = 0.5f;
+    f32 high_percent = 0.95f;
+    // Mittlere Helligkeit, auf die die Belichtung zielt.
+    f32 key = 0.4f;
+    u32 reserved = 0;
+};
+static_assert(sizeof(ExposurePush) == 64);
+
+// Was die Nachbearbeitung in einem Frame tut (R6.2), aus Renderer und PostProcess der Kamera.
+struct PostFrame {
+    bool taa = false;
+    f32 sharpen = 0.0f;
+    bool bloom = false;
+    u32 bloom_levels = 0;
+    f32 bloom_intensity = 0.0f;
+    bool auto_exposure = false;
+    f32 exposure_min = 1.0f;
+    f32 exposure_max = 1.0f;
+    // Mittlere Helligkeit, auf die die Belichtung zielt (mit der Korrektur der Kamera).
+    f32 exposure_key = 0.4f;
+    // Anteil, um den sich die Belichtung in diesem Frame dem Ziel nähert.
+    f32 adapt = 1.0f;
+    bool grading = false;
+    // Bewegungsvektoren statt des Bilds zeigen.
+    bool show_motion = false;
+    // Einstellungen der Kamera, wenn sie welche hat (für die Farbtabelle).
+    std::optional<PostProcess> settings;
 };
 
 struct DebugPush {
@@ -248,6 +332,12 @@ struct RendererCore {
     std::unique_ptr<rhi::Shader> cull_compute;
     std::unique_ptr<rhi::Shader> hiz_compute;
     std::unique_ptr<rhi::Shader> skinning_compute;
+    // Bildaufbau (R6.2).
+    std::unique_ptr<rhi::Shader> taa_compute;
+    std::unique_ptr<rhi::Shader> bloom_downsample;
+    std::unique_ptr<rhi::Shader> bloom_upsample;
+    std::unique_ptr<rhi::Shader> exposure_histogram;
+    std::unique_ptr<rhi::Shader> exposure_average;
     // Nur mit der Stufe Mesh Shader (R3.5).
     std::unique_ptr<rhi::Shader> cull_task;
     std::unique_ptr<rhi::Shader> pbr_mesh;
@@ -282,6 +372,11 @@ struct RendererCore {
     std::unique_ptr<rhi::Pipeline> cull;
     std::unique_ptr<rhi::Pipeline> hiz;
     std::unique_ptr<rhi::Pipeline> skinning;
+    std::unique_ptr<rhi::Pipeline> taa;
+    std::unique_ptr<rhi::Pipeline> bloom_down;
+    std::unique_ptr<rhi::Pipeline> bloom_up;
+    std::unique_ptr<rhi::Pipeline> histogram;
+    std::unique_ptr<rhi::Pipeline> exposure;
     // Mesh-Shader-Pfad: dieselben Pipelines mit Task- und Mesh-Shader statt Vertex-Shader.
     std::array<std::unique_ptr<rhi::Pipeline>, 4> pbr_meshlets;
     std::unique_ptr<rhi::Pipeline> shadow_opaque_meshlets;
@@ -291,6 +386,29 @@ struct RendererCore {
     std::unique_ptr<rhi::Pipeline> terrain_shadow_meshlets;
     std::unique_ptr<rhi::Pipeline> terrain_id_meshlets;
     std::unique_ptr<rhi::Sampler> shadow_sampler;
+    // Linear, am Rand geklemmt: Verlauf der TAA, Bloom, Farbtabelle (Index im MaterialStore).
+    u32 linear_clamp = 0;
+
+    // Bildaufbau (R6.2). Verlauf der TAA im Wechsel: einen schreibt dieser Frame, den anderen
+    // schrieb der letzte. Zustand der automatischen Belichtung und das Histogramm leben auf der
+    // GPU.
+    std::array<std::unique_ptr<rhi::Texture>, 2> history;
+    rhi::Extent2D history_extent;
+    u32 history_next = 0;
+    bool history_valid = false;
+    std::unique_ptr<rhi::Buffer> exposure_state;
+    std::unique_ptr<rhi::Buffer> exposure_histogram_buffer;
+    bool exposure_valid = false;
+    // Farbtabelle und die Werte, aus denen sie entstand.
+    std::unique_ptr<rhi::Texture> lut;
+    std::optional<PostProcess> lut_source;
+    // Bewegung (R6.2): Matrix ohne Jitter, Kamera und Jitter des letzten Frames.
+    bool motion_valid = false;
+    math::Mat4 motion_view_projection{};
+    math::DVec3 motion_origin{};
+    math::Vec2 motion_jitter{};
+    // Zeitpunkt des letzten Frames in Sekunden (steady_clock) für die Anpassung der Belichtung.
+    std::optional<f64> last_frame_seconds;
     // Je ein Puffer pro Frame im Flug, reihum benutzt: Frame-Daten, Lichter, Debug-Linien,
     // Materialien des Terrains, Puffer des GPU-getriebenen Zeichnens.
     std::vector<std::unique_ptr<rhi::Buffer>> frames;
@@ -304,6 +422,9 @@ struct RendererCore {
     // relativ zum Anker. Die Gruppen entstehen nur neu, wenn sich die Struktur der Tabelle ändert.
     InstanceTable instance_table;
     std::optional<math::DVec3> anchor;
+    // Anker des letzten Frames minus Anker dieses Frames (R6.2): verschiebt die Matrizen des
+    // letzten Frames in den Anker dieses.
+    math::Vec3 anchor_shift{};
     std::optional<u64> groups_structure;
     std::vector<std::array<u32, 4>> groups;
     std::vector<detail::Region> regions;
@@ -399,10 +520,19 @@ struct RendererCore {
     // Setzt die Teilnetze aller MeshRenderer als Instanzen (Lage relativ zum Anker origin);
     // durchsichtige kommen mit dem Abstand ihrer Mitte zu camera in blend_draws.
     void collect_meshes(world::World& world, math::DVec3 origin, math::DVec3 camera, usize slot);
-    // Adresse der verformten Eckpunkte eines Netzes an entity in diesem Frame (R4.6): reiht einen
-    // Auftrag für den Skinning-Pass ein. Ohne Pose die Ruhe-Eckpunkte.
-    [[nodiscard]] u64 skinned_vertices(world::World& world, u64 entity, const GpuMesh& mesh,
-                                       asset::AssetId model, usize slot);
+    // Adressen der verformten Eckpunkte eines Netzes an entity in diesem und im letzten Frame
+    // (R4.6, seit R6.2 mit dem letzten für Bewegungsvektoren): reiht einen Auftrag für den
+    // Skinning-Pass ein. Ohne Pose die Ruhe-Eckpunkte, ohne Ausgabe im letzten Frame dieselben.
+    struct SkinnedVertices {
+        u64 current = 0;
+        u64 previous = 0;
+    };
+    [[nodiscard]] SkinnedVertices skinned_vertices(world::World& world, u64 entity,
+                                                   const GpuMesh& mesh, asset::AssetId model,
+                                                   usize slot);
+    // Setzt eine Instanz und trägt ihre Lage des letzten Frames ein (R6.2): die Matrix, die sie
+    // damals hatte, verschoben um den Sprung des Ankers; neue Instanzen haben keine Bewegung.
+    u32 set_instance(const InstanceKey& key, GpuInstance data, const InstanceLayout& layout);
     // Paletten in den Puffer dieses Frames, Aufträge vervollständigen; Ausgaben ohne Nutzer frei.
     void finish_skinning(usize slot);
     void add_skinning_pass(RenderGraph& graph);
@@ -463,16 +593,47 @@ struct RendererCore {
         std::vector<TextureHandle> hiz_previous;
         std::vector<TextureHandle> hiz_current;
     };
+    // Ziele des Vorwärts-Passes (R6.2: dazu Tiefe und Bewegung für die TAA).
+    struct ForwardTargets {
+        TextureHandle hdr;
+        TextureHandle depth;
+        TextureHandle motion;
+    };
+
     // Eine Schattenkarte pro Kaskade; liefert ihre Texturen.
     std::array<TextureHandle, cascade_count> add_shadow_passes(RenderGraph& graph,
                                                                const detail::FrameInfo& frame,
                                                                const DrivenHandles& handles);
     // Vorwärts in ein HDR-Ziel in zwei Phasen mit Hi-Z dazwischen: Terrain, Meshes, durchsichtige
-    // Meshes, Debug-Linien. Liefert das HDR-Ziel.
-    TextureHandle add_forward_passes(RenderGraph& graph, const detail::FrameInfo& frame,
-                                     const std::array<TextureHandle, cascade_count>& shadow_maps,
-                                     const DrivenHandles& handles);
-    void add_tonemap_pass(RenderGraph& graph, const detail::FrameInfo& frame, TextureHandle hdr,
+    // Meshes, Debug-Linien. Liefert HDR-Ziel, Tiefe und Bewegung.
+    ForwardTargets add_forward_passes(RenderGraph& graph, const detail::FrameInfo& frame,
+                                      const std::array<TextureHandle, cascade_count>& shadow_maps,
+                                      const DrivenHandles& handles);
+    // --- post_pass.cpp (R6.2) --------------------------------------------------------------
+
+    // Was die Nachbearbeitung in diesem Frame tut; misst die Zeit seit dem letzten Frame.
+    [[nodiscard]] detail::PostFrame post_frame(const std::optional<CameraView>& camera,
+                                               const Renderer& renderer);
+    // Verlauf der TAA in der Größe dieses Frames (neu und ungültig, wenn sie sich ändert).
+    bool ensure_history(rhi::Extent2D extent);
+    // Puffer der automatischen Belichtung und die Farbtabelle zu post.
+    bool ensure_exposure();
+    void ensure_lut(const PostProcess& post);
+    // TAA, Bloom und Belichtung; liefert das geglättete HDR-Bild und die oberste Stufe des Bloom
+    // (oder ein leeres Handle).
+    struct PostTargets {
+        TextureHandle hdr;
+        TextureHandle bloom;
+        bool bloom_on = false;
+        // Zustand der automatischen Belichtung, wenn sie in diesem Frame läuft.
+        std::optional<BufferHandle> exposure;
+        // Bewegung des Vorwärts-Passes (für Renderer::show_motion).
+        TextureHandle motion;
+    };
+    PostTargets add_post_passes(RenderGraph& graph, const detail::FrameInfo& frame,
+                                const detail::PostFrame& post, const ForwardTargets& forward);
+    void add_tonemap_pass(RenderGraph& graph, const detail::FrameInfo& frame,
+                          const detail::PostFrame& post, const PostTargets& image,
                           TextureHandle target);
     // ID-Puffer mit allen Instanzen dieses Frames und Kopie eines Pixels in pick_buffers[slot].
     void add_pick_passes(RenderGraph& graph, usize slot, detail::PickRequest request,

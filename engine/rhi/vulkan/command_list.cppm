@@ -3,6 +3,7 @@ module;
 #include "vk.hpp"
 
 #include <algorithm>
+#include <array>
 #include <cstddef>
 #include <optional>
 #include <span>
@@ -123,8 +124,12 @@ public:
         const auto& texture =
             static_cast<const VulkanTexture&>(desc.color != nullptr ? *desc.color : *desc.depth);
 
+        verify(desc.second_color == nullptr || desc.color != nullptr,
+               "begin_rendering: zweites Farbziel nur mit erstem");
         const Color color = desc.clear_color.value_or(Color{});
-        const VkRenderingAttachmentInfo attachment{
+        const Color second = desc.second_clear_color.value_or(Color{});
+        std::array<VkRenderingAttachmentInfo, 2> attachments{};
+        attachments[0] = VkRenderingAttachmentInfo{
             .sType = VK_STRUCTURE_TYPE_RENDERING_ATTACHMENT_INFO,
             .imageView = desc.color != nullptr ? texture.view() : VK_NULL_HANDLE,
             .imageLayout = VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL,
@@ -132,6 +137,17 @@ public:
             .storeOp = VK_ATTACHMENT_STORE_OP_STORE,
             .clearValue = {.color = {.float32 = {color.r, color.g, color.b, color.a}}},
         };
+        if (desc.second_color != nullptr) {
+            attachments[1] = VkRenderingAttachmentInfo{
+                .sType = VK_STRUCTURE_TYPE_RENDERING_ATTACHMENT_INFO,
+                .imageView = static_cast<const VulkanTexture&>(*desc.second_color).view(),
+                .imageLayout = VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL,
+                .loadOp = desc.second_clear_color ? VK_ATTACHMENT_LOAD_OP_CLEAR
+                                                  : VK_ATTACHMENT_LOAD_OP_LOAD,
+                .storeOp = VK_ATTACHMENT_STORE_OP_STORE,
+                .clearValue = {.color = {.float32 = {second.r, second.g, second.b, second.a}}},
+            };
+        }
 
         VkRenderingAttachmentInfo depth_attachment{.sType =
                                                        VK_STRUCTURE_TYPE_RENDERING_ATTACHMENT_INFO};
@@ -150,8 +166,9 @@ public:
             .sType = VK_STRUCTURE_TYPE_RENDERING_INFO,
             .renderArea = {{0, 0}, extent},
             .layerCount = 1,
-            .colorAttachmentCount = desc.color != nullptr ? 1u : 0u,
-            .pColorAttachments = desc.color != nullptr ? &attachment : nullptr,
+            .colorAttachmentCount =
+                desc.color != nullptr ? (desc.second_color != nullptr ? 2u : 1u) : 0u,
+            .pColorAttachments = desc.color != nullptr ? attachments.data() : nullptr,
             .pDepthAttachment = desc.depth != nullptr ? &depth_attachment : nullptr,
         };
         vkCmdBeginRendering(cmd_, &rendering);

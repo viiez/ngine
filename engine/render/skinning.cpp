@@ -29,20 +29,27 @@ namespace ngine::render {
 
 using rhi::ResourceState;
 
-u64 RendererCore::skinned_vertices(world::World& world, u64 entity, const GpuMesh& mesh,
-                                   asset::AssetId model, usize slot) {
+RendererCore::SkinnedVertices RendererCore::skinned_vertices(world::World& world, u64 entity,
+                                                             const GpuMesh& mesh,
+                                                             asset::AssetId model, usize slot) {
+    static_cast<void>(slot);
+    const SkinnedVertices rest{.current = mesh.vertex_address, .previous = mesh.vertex_address};
     if (animation == nullptr || mesh.skin_address == 0 || !mesh.skin_index) {
-        return mesh.vertex_address;
+        return rest;
     }
     const std::span<const animation::JointMatrix> palette =
         animation->palette(world, entity, model, *mesh.skin_index);
     if (palette.size() < mesh.joint_count || mesh.joint_count == 0) {
-        return mesh.vertex_address;
+        return rest;
     }
     SkinnedOutput& output = skinned_outputs[{entity, mesh.vertex_address}];
+    // Ausgabe im letzten Frame? Dann liest die Bewegung dessen Bereich (R6.2).
+    const bool continued = !output.ranges.empty() && output.last_used + 1 == frame_number;
     output.last_used = frame_number;
     if (output.ranges.empty()) {
-        for (usize i = 0; i < frames.size(); ++i) {
+        // Ein Bereich mehr als Frames im Flug: Der Bereich, den dieser Frame schreibt, liest kein
+        // Frame im Flug mehr, auch nicht als letzten Frame.
+        for (usize i = 0; i < frames.size() + 1; ++i) {
             auto range = geometry.allocate(u64{mesh.vertex_count} * sizeof(asset::Vertex));
             if (!range) {
                 log::error("Renderer, Skinning: {}", range.error());
@@ -50,12 +57,14 @@ u64 RendererCore::skinned_vertices(world::World& world, u64 entity, const GpuMes
                     geometry.free(allocated);
                 }
                 output.ranges.clear();
-                return mesh.vertex_address;
+                return rest;
             }
             output.ranges.push_back(*range);
         }
     }
-    const GeometryRange& target = output.ranges[slot % output.ranges.size()];
+    const usize count = output.ranges.size();
+    const GeometryRange& target = output.ranges[frame_number % count];
+    const GeometryRange& before = output.ranges[(frame_number + count - 1) % count];
     detail::SkinJob job;
     job.push.source = mesh.vertex_address;
     job.push.skin = mesh.skin_address;
@@ -69,7 +78,8 @@ u64 RendererCore::skinned_vertices(world::World& world, u64 entity, const GpuMes
     skin_jobs.push_back(job);
     ++stats.skinned;
     stats.skinned_vertices += mesh.vertex_count;
-    return job.push.target;
+    return {.current = job.push.target,
+            .previous = continued ? geometry.address(before) : job.push.target};
 }
 
 void RendererCore::finish_skinning(usize slot) {

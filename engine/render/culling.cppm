@@ -65,9 +65,13 @@ struct GpuInstance {
     // Erster Index des Teilnetzes im Indexpuffer seines Blocks.
     u32 first_index = 0;
     u32 flags = 0;
-    u32 reserved[2] = {};
+    // Eckpunkte des letzten Frames (R6.2, Bewegungsvektoren): bei verformten Netzen die Ausgabe
+    // des Skinnings davor, sonst dieselben wie vertices.
+    u64 previous_vertices = 0;
+    // Zeilen der Matrix des letzten Frames, relativ zum Anker dieses Frames (R6.2).
+    math::Vec4 previous_model[3];
 };
-static_assert(sizeof(GpuInstance) == 144);
+static_assert(sizeof(GpuInstance) == 192);
 
 // Schalter einer Sicht (GpuView::params[0]).
 inline constexpr u32 view_cone = 1;

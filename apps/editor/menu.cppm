@@ -52,6 +52,8 @@ export struct Panels {
     bool audio = false;
     // Automat und Parameter der gewählten Figur (R4.6), anfangs zu.
     bool animation = false;
+    // Qualität und Bildaufbau des Renderers (R6.2), anfangs zu.
+    bool rendering = false;
 };
 
 export ui::DockLayout default_layout() {
@@ -309,6 +311,7 @@ public:
             ui::menu_item("Skripte", {}, &panels.scripts);
             ui::menu_item("Audio", {}, &panels.audio);
             ui::menu_item("Animation", {}, &panels.animation);
+            ui::menu_item("Rendering", {}, &panels.rendering);
             ui::separator();
             if (ui::menu_item("Layout zurücksetzen")) {
                 panels = {};

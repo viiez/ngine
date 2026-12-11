@@ -470,6 +470,29 @@ für Skripte braucht es das .NET-SDK wie in R4.4.
 6. **Alles kochen:** Im Editor „Assets > Alles kochen“: Das Log nennt neben den Modellen auch die
    Texturen des Terrains („Gekocht: terrain/… (sRGB)“), beim zweiten Mal sind alle aktuell.
 
+## R6.2 testen: Bildaufbau
+
+Am besten im Release-Build (`cmake --preset windows-msvc-release` bzw. `linux-clang-release`).
+
+1. **Flug:** `ngine_sandbox --voxel-demo --flight --no-vsync --size 1920 1080`. Kanten und
+   Felswände flimmern nicht, das Bild bleibt scharf. Den Bericht am Ende in den Thread kopieren; er
+   nennt die GPU-Zeiten der neuen Pässe (TAA, Bloom abwärts und aufwärts, Histogramm, Belichtung,
+   Tone Mapping). Zum Vergleich denselben Lauf mit `--no-post` (Bild wie vor R6.2) und mit
+   `--no-taa`. Steht unter „Pässe“ wieder ein einzelner Wert um 20 ms wie in R6.1, bitte notieren.
+2. **Spielplatz:** `ngine_sandbox --playground`. Hinter laufenden Figuren und geworfenen Kugeln
+   (linke Maustaste) bleiben keine Schlieren, auch nicht beim Drehen der Kamera. Die Laterne (F)
+   und die Leuchtkugeln strahlen leicht. In eine Grube graben (rechte Maustaste) und hineinspringen:
+   Die Belichtung wird in rund einer Sekunde heller, beim Herausklettern wieder dunkler.
+3. **Editor:** Menü „Ansicht“, „Rendering“. TAA aus- und einschalten (die Kanten flimmern bzw.
+   nicht), Nachschärfen, Bloom, Stufen, automatische Belichtung, „Bewegungsvektoren zeigen“ (beim
+   Fliegen der Kamera färbt sich das Bild, stehende Dinge sind grau). Unten stehen die Kosten der
+   Pässe.
+4. **Nacht bleibt Nacht:** Im Editor eine Entity „Kamera“ mit `Camera` und `PostProcess` anlegen
+   und die Sonne im Inspector auf Intensität 0,05 stellen. Mit `exposure_max` 2 wird es etwas
+   heller, mit 0 bleibt es dunkel. `saturation` 0 macht das Bild grau, `temperature` wärmer.
+5. **Stufen und Rückfall:** `--quality niedrig` (weniger Stufen im Bloom) und `--baseline` sehen
+   sonst gleich aus.
+
 ## R6.1 testen: Instanzen, Durchsichtiges und Qualitätsstufen
 
 Am besten im Release-Build (`cmake --preset windows-msvc-release` bzw. `linux-clang-release`).

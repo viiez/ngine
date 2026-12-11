@@ -20,6 +20,9 @@ struct VertexOutput
     float3 normal : NORMAL0;
     float4 tangent : TANGENT0;
     float2 uv : TEXCOORD0;
+    // Clip-Koordinaten dieses und des letzten Frames (R6.2, Bewegungsvektoren)
+    float4 clip : POSITION1;
+    float4 previous : POSITION2;
     nointerpolation uint instance : INSTANCE0;
 };
 
@@ -41,6 +44,10 @@ VertexOutput shade_vertex(Instance instance, uint instance_index, uint vertex_in
     VertexOutput output;
     let vp = push.frame.view_projection;
     output.position = float4(dot(vp[0], w), dot(vp[1], w), dot(vp[2], w), dot(vp[3], w));
+    output.clip = output.position;
+    let p = instance.previous_vertices[vertex_index];
+    output.previous =
+        previous_clip(push.frame, transform_point(instance.previous_model, float3(p.px, p.py, p.pz)));
     output.world = world;
     output.normal = cross(c1, c2) * n.x + cross(c2, c0) * n.y + cross(c0, c1) * n.z;
     output.tangent = float4(c0 * t.x + c1 * t.y + c2 * t.z, v.tw);
@@ -85,7 +92,7 @@ float4 sample_or(uint texture, uint sampler, float2 uv, float4 fallback)
 }
 
 [shader("fragment")]
-float4 fragment_main(VertexOutput input, bool front : SV_IsFrontFace) : SV_Target
+ForwardOutput fragment_main(VertexOutput input, bool front : SV_IsFrontFace)
 {
     let m = push.materials[push.instances[input.instance].material];
     let uv = input.uv;
@@ -122,5 +129,8 @@ float4 fragment_main(VertexOutput input, bool front : SV_IsFrontFace) : SV_Targe
     let geometric = normalize(input.normal) * (front ? 1.0 : -1.0);
     var color = shade(input.world, n, geometric, base.rgb, metallic, roughness, occlusion);
     color += emissive;
-    return float4(color, base.a);
+    ForwardOutput output;
+    output.color = float4(clamp_hdr(color), base.a);
+    output.motion = motion_of(push.frame, input.clip, input.previous);
+    return output;
 }

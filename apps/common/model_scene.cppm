@@ -335,7 +335,8 @@ public:
             renderer_->camera_override =
                 render::CameraView{.position = view_position_,
                                    .rotation = math::to_mat3(view_rotation_),
-                                   .camera = camera_settings_};
+                                   .camera = camera_settings_,
+                                   .post = edit_post_process()};
         }
         update_animation(dt);
         update_audio(dt);
@@ -360,7 +361,8 @@ public:
             renderer_->camera_override =
                 render::CameraView{.position = view_position_,
                                    .rotation = math::to_mat3(view_rotation_),
-                                   .camera = camera_settings_};
+                                   .camera = camera_settings_,
+                                   .post = edit_post_process()};
         }
         update_animation(dt);
         update_audio(dt);
@@ -649,7 +651,7 @@ private:
         player_enabled_ = mode_ == SceneMode::Game;
         if (mode_ == SceneMode::Game) {
             camera_ = world_.create("Kamera");
-            camera_.set(world::Transform{}).set(render::Camera{});
+            camera_.set(world::Transform{}).set(render::Camera{}).set(render::PostProcess{});
         }
     }
 
@@ -792,6 +794,13 @@ private:
             camera_.get_mut<render::Camera>()->near_plane = camera_settings_.near_plane;
         }
         update(0.0f, {});
+    }
+
+    // Nachbearbeitung der Kamera des Editors (R6.2): die der ersten Kamera der Szene, sonst die
+    // Vorgaben, damit Bloom und Belichtung auch im Editor zu sehen sind.
+    render::PostProcess edit_post_process() {
+        const std::optional<render::CameraView> scene_camera = render::find_camera(world_);
+        return scene_camera && scene_camera->post ? *scene_camera->post : render::PostProcess{};
     }
 
     std::unique_ptr<render::Renderer> renderer_;

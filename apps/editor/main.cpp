@@ -104,6 +104,7 @@ import editor.overlay;
 import editor.scene_tree;
 import editor.scripts;
 import editor.audio;
+import editor.rendering;
 import editor.animation;
 import ngine.audio;
 import editor.terrain_materials;
@@ -408,6 +409,7 @@ int run(const Options& options, const std::shared_ptr<log::RingSink>& log_ring) 
         editor::ScriptsPanel scripts_panel;
         editor::AudioPanel audio_panel;
         editor::AnimationPanel animation_panel;
+        editor::RenderingPanel rendering_panel;
         Panels panels;
         FrameTimes times;
         bool running = true;
@@ -609,6 +611,8 @@ int run(const Options& options, const std::shared_ptr<log::RingSink>& log_ring) 
             animation_panel.draw((*scene)->animation(), document.world(),
                                  document.entity_of(selection.current()), document.playing(),
                                  panels.animation);
+            rendering_panel.draw((*scene)->renderer(), document.world(), gpu_profiler,
+                                 panels.rendering);
             if (panels.stats) {
                 if (ui::begin_window(stats_window, &panels.stats)) {
                     const render::RenderStats& stats = (*scene)->renderer().stats();

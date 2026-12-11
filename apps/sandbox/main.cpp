@@ -18,6 +18,7 @@
 import ngine.core;
 import ngine.filesystem;
 import ngine.net;
+import ngine.render;
 import sandbox.options;
 import sandbox.windowed;
 import sandbox.jobs_demo;
@@ -99,12 +100,17 @@ int main(int argc, char** argv) {
         const sandbox::SandboxAssets sandbox_assets{options.no_cache};
         exit_code = sandbox::run_voxel_demo_offscreen(
             options.frames.value_or(60), *options.image_path, options.baseline, options.far,
-            options.seed, options.view, sandbox_assets.database());
+            options.seed, options.view, sandbox_assets.database(),
+            [&options](ngine::render::Renderer& renderer) {
+                sandbox::apply_render_options(renderer, options);
+            });
     } else if (options.image_path && !options.voxel_demo) {
-        exit_code =
-            sandbox::run_model_offscreen(options.model_path, *options.image_path, options.baseline,
-                                         sandbox::voxel_origin(options.far), options.debug_draw,
-                                         options.no_cache, options.playground);
+        exit_code = sandbox::run_model_offscreen(
+            options.model_path, *options.image_path, options.baseline,
+            sandbox::voxel_origin(options.far), options.debug_draw, options.no_cache,
+            options.playground, [&options](ngine::render::Renderer& renderer) {
+                sandbox::apply_render_options(renderer, options);
+            });
     } else if (options.scene_demo) {
         exit_code = sandbox::run_scene_demo(options.frames.value_or(120), options.scene_path);
     } else if (options.save_playground) {

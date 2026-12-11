@@ -14,10 +14,16 @@ namespace ngine::render {
 RenderSettings quality_settings(Quality quality) {
     RenderSettings settings{.quality = quality};
     switch (quality) {
-    case Quality::Low: settings.shadow_resolution = 1024; break;
+    case Quality::Low:
+        settings.shadow_resolution = 1024;
+        settings.bloom_levels = 4;
+        break;
     case Quality::Medium: settings.shadow_resolution = 1536; break;
     case Quality::High: settings.shadow_resolution = 2048; break;
-    case Quality::Ultra: settings.shadow_resolution = 4096; break;
+    case Quality::Ultra:
+        settings.shadow_resolution = 4096;
+        settings.bloom_levels = 7;
+        break;
     }
     return settings;
 }

@@ -142,6 +142,26 @@ constexpr u32 skinning_compute[] = {
 #include "skinning_compute.spv.inc"
 };
 
+constexpr u32 taa_compute[] = {
+#include "taa_compute.spv.inc"
+};
+
+constexpr u32 bloom_downsample[] = {
+#include "bloom_downsample.spv.inc"
+};
+
+constexpr u32 bloom_upsample[] = {
+#include "bloom_upsample.spv.inc"
+};
+
+constexpr u32 exposure_histogram[] = {
+#include "exposure_histogram.spv.inc"
+};
+
+constexpr u32 exposure_average[] = {
+#include "exposure_average.spv.inc"
+};
+
 } // namespace ngine::shaders::detail
 
 export namespace ngine::shaders {
@@ -307,6 +327,31 @@ rhi::ShaderDesc hiz_compute() {
 // eigenen Bereich, Gruppen zu 64 Eckpunkten. Push Constants wie render::detail::SkinningPush.
 rhi::ShaderDesc skinning_compute() {
     return {rhi::ShaderStage::Compute, detail::skinning_compute, "compute_main"};
+}
+
+// Bildaufbau (R6.2), alle in Gruppen zu 8×8 außer dem Histogramm (16×16) und dem Mittel (eine
+// Gruppe zu 256). Push Constants wie render::detail::TaaPush, BloomPush und ExposurePush.
+// TAA (taa.slang): neues Bild und Verlauf zum geglätteten Bild.
+rhi::ShaderDesc taa_compute() {
+    return {rhi::ShaderStage::Compute, detail::taa_compute, "compute_main"};
+}
+
+// Bloom (bloom.slang): eine Stufe kleiner und eine Stufe größer.
+rhi::ShaderDesc bloom_downsample() {
+    return {rhi::ShaderStage::Compute, detail::bloom_downsample, "downsample_main"};
+}
+
+rhi::ShaderDesc bloom_upsample() {
+    return {rhi::ShaderStage::Compute, detail::bloom_upsample, "upsample_main"};
+}
+
+// Automatische Belichtung (exposure.slang): Histogramm der Helligkeit und Anpassung.
+rhi::ShaderDesc exposure_histogram() {
+    return {rhi::ShaderStage::Compute, detail::exposure_histogram, "histogram_main"};
+}
+
+rhi::ShaderDesc exposure_average() {
+    return {rhi::ShaderStage::Compute, detail::exposure_average, "average_main"};
 }
 
 } // namespace ngine::shaders

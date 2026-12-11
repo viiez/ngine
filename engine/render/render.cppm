@@ -36,4 +36,6 @@ export import :culling;
 export import :instances;
 export import :terrain;
 export import :settings;
+// Jitter der TAA, Belichtung und Farbtabelle ohne GPU (R6.2).
+export import :post;
 export import :renderer;

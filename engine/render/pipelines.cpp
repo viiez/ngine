@@ -28,6 +28,7 @@ namespace ngine::render {
 using detail::depth_format;
 using detail::hdr_format;
 using detail::id_format;
+using detail::motion_format;
 
 std::span<const RendererCore::ShaderSpec> RendererCore::shader_specs() {
     static constexpr std::array specs{
@@ -52,6 +53,12 @@ std::span<const RendererCore::ShaderSpec> RendererCore::shader_specs() {
         ShaderSpec{"cull.slang", shaders::cull_compute, &RendererCore::cull_compute},
         ShaderSpec{"hiz.slang", shaders::hiz_compute, &RendererCore::hiz_compute},
         ShaderSpec{"skinning.slang", shaders::skinning_compute, &RendererCore::skinning_compute},
+        ShaderSpec{"taa.slang", shaders::taa_compute, &RendererCore::taa_compute},
+        ShaderSpec{"bloom.slang", shaders::bloom_downsample, &RendererCore::bloom_downsample},
+        ShaderSpec{"bloom.slang", shaders::bloom_upsample, &RendererCore::bloom_upsample},
+        ShaderSpec{"exposure.slang", shaders::exposure_histogram,
+                   &RendererCore::exposure_histogram},
+        ShaderSpec{"exposure.slang", shaders::exposure_average, &RendererCore::exposure_average},
         ShaderSpec{"cull.slang", shaders::cull_task, &RendererCore::cull_task, true},
         ShaderSpec{"pbr.slang", shaders::pbr_mesh, &RendererCore::pbr_mesh, true},
         ShaderSpec{"shadow.slang", shaders::shadow_mesh, &RendererCore::shadow_mesh, true},
@@ -130,12 +137,16 @@ rhi::Result<void> RendererCore::create_pipelines() {
             .vertex = pbr_vertex.get(),
             .fragment = pbr_fragment.get(),
             .color_format = hdr_format,
+
+            .second_color_format = motion_format,
             .depth_format = depth_format,
             // Umgekehrte Tiefe: näher heißt größer.
             .depth_compare = rhi::CompareOp::Greater,
             .depth_write = !blend,
             .cull_mode = (i % 2 == 1) ? rhi::CullMode::None : rhi::CullMode::Back,
             .blend = blend ? rhi::BlendMode::Alpha : rhi::BlendMode::None,
+            // Durchsichtiges lässt die Bewegung des Undurchsichtigen dahinter stehen.
+            .second_color_write = !blend,
         });
         if (!pipeline) {
             return std::unexpected("Renderer, PBR-Pipeline: " + pipeline.error());
@@ -150,11 +161,15 @@ rhi::Result<void> RendererCore::create_pipelines() {
             .mesh = pbr_mesh.get(),
             .fragment = pbr_fragment.get(),
             .color_format = hdr_format,
+
+            .second_color_format = motion_format,
             .depth_format = depth_format,
             .depth_compare = rhi::CompareOp::Greater,
             .depth_write = !blend,
             .cull_mode = (i % 2 == 1) ? rhi::CullMode::None : rhi::CullMode::Back,
             .blend = blend ? rhi::BlendMode::Alpha : rhi::BlendMode::None,
+            // Durchsichtiges lässt die Bewegung des Undurchsichtigen dahinter stehen.
+            .second_color_write = !blend,
         });
         if (!pipeline) {
             return std::unexpected("Renderer, PBR-Pipeline (Mesh Shader): " + pipeline.error());
@@ -167,9 +182,12 @@ rhi::Result<void> RendererCore::create_pipelines() {
     auto lines_pipeline = device->create_pipeline({.vertex = debug_vertex.get(),
                                                    .fragment = debug_fragment.get(),
                                                    .color_format = hdr_format,
+
+                                                   .second_color_format = motion_format,
                                                    .depth_format = depth_format,
                                                    .depth_compare = rhi::CompareOp::GreaterOrEqual,
-                                                   .depth_write = false});
+                                                   .depth_write = false,
+                                                   .second_color_write = false});
     if (!lines_pipeline) {
         return std::unexpected("Renderer, Debug-Linien: " + lines_pipeline.error());
     }
@@ -177,9 +195,12 @@ rhi::Result<void> RendererCore::create_pipelines() {
     auto top_lines_pipeline = device->create_pipeline({.vertex = debug_vertex.get(),
                                                        .fragment = debug_fragment.get(),
                                                        .color_format = hdr_format,
+
+                                                       .second_color_format = motion_format,
                                                        .depth_format = depth_format,
                                                        .depth_compare = rhi::CompareOp::Always,
-                                                       .depth_write = false});
+                                                       .depth_write = false,
+                                                       .second_color_write = false});
     if (!top_lines_pipeline) {
         return std::unexpected("Renderer, Debug-Linien über allem: " + top_lines_pipeline.error());
     }
@@ -221,6 +242,8 @@ rhi::Result<void> RendererCore::create_pipelines() {
     auto terrain_pipeline = device->create_pipeline({.vertex = terrain_vertex.get(),
                                                      .fragment = terrain_fragment.get(),
                                                      .color_format = hdr_format,
+
+                                                     .second_color_format = motion_format,
                                                      .depth_format = depth_format,
                                                      .depth_compare = rhi::CompareOp::Greater,
                                                      .cull_mode = rhi::CullMode::Back});
@@ -243,6 +266,8 @@ rhi::Result<void> RendererCore::create_pipelines() {
                                                 .mesh = terrain_mesh.get(),
                                                 .fragment = terrain_fragment.get(),
                                                 .color_format = hdr_format,
+
+                                                .second_color_format = motion_format,
                                                 .depth_format = depth_format,
                                                 .depth_compare = rhi::CompareOp::Greater,
                                                 .cull_mode = rhi::CullMode::Back});
@@ -275,6 +300,26 @@ rhi::Result<void> RendererCore::create_pipelines() {
         return std::unexpected("Renderer, Skinning: " + skinning_pipeline.error());
     }
     skinning = *std::move(skinning_pipeline);
+    // Bildaufbau (R6.2): TAA, Bloom abwärts und aufwärts, Histogramm und Belichtung.
+    struct ComputeSpec {
+        const char* name;
+        rhi::Shader* shader;
+        std::unique_ptr<rhi::Pipeline>* pipeline;
+    };
+    const std::array post_specs{
+        ComputeSpec{"TAA", taa_compute.get(), &taa},
+        ComputeSpec{"Bloom abwärts", bloom_downsample.get(), &bloom_down},
+        ComputeSpec{"Bloom aufwärts", bloom_upsample.get(), &bloom_up},
+        ComputeSpec{"Histogramm", exposure_histogram.get(), &histogram},
+        ComputeSpec{"Belichtung", exposure_average.get(), &exposure},
+    };
+    for (const ComputeSpec& spec : post_specs) {
+        auto pipeline = device->create_compute_pipeline({.compute = spec.shader});
+        if (!pipeline) {
+            return std::unexpected(std::format("Renderer, {}: {}", spec.name, pipeline.error()));
+        }
+        *spec.pipeline = *std::move(pipeline);
+    }
     return {};
 }
 
