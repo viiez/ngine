@@ -39,6 +39,7 @@ import :renderer;
 import :settings;
 import :components;
 import :shadows;
+import :sky;
 import :terrain;
 
 namespace ngine::render::detail {
@@ -151,6 +152,72 @@ struct ClusterPush {
 };
 static_assert(sizeof(ClusterPush) == 112);
 static_assert(sizeof(ClusterPush) <= rhi::max_push_constant_size);
+
+// Himmel und Nebel eines Frames (R6.4), wie Sky in scene.slang (352 Bytes). Strecken der
+// Atmosphäre in km, des Nebels in m.
+struct GpuSky {
+    math::Vec4 planet;
+    math::Vec4 rayleigh;
+    math::Vec4 mie;
+    math::Vec4 ozone;
+    math::Vec4 ground;
+    math::Vec4 sun;
+    math::Vec4 sun_illuminance;
+    math::Vec4 moon;
+    math::Vec4 moon_illuminance;
+    math::Vec4 star_rows[3];
+    math::Vec4 fog;
+    math::Vec4 fog_noise;
+    math::Vec4 fog_albedo;
+    math::Vec4 fog_grid;
+    u32 fog_cells[4] = {};
+    u32 textures[4] = {};
+    u32 volumes[4] = {};
+    math::Vec4 aerial;
+    math::Vec4 screen;
+    u64 sh = 0;
+    u64 reserved = 0;
+};
+static_assert(sizeof(GpuSky) == 352);
+
+// Schalter in GpuSky::fog_cells[3] (wie in scene.slang).
+inline constexpr u32 sky_fog = 1;
+inline constexpr u32 sky_aerial = 2;
+inline constexpr u32 sky_fog_lights = 4;
+inline constexpr u32 sky_fog_history = 8;
+inline constexpr u32 sky_ambient_sh = 16;
+
+// Größen der Tabellen und Gitter der Atmosphäre (Hillaire 2020).
+inline constexpr rhi::Extent2D transmittance_size{256, 64};
+inline constexpr rhi::Extent2D multiscatter_size{32, 32};
+inline constexpr rhi::Extent2D sky_view_size{192, 108};
+inline constexpr u32 aerial_cells = 32;
+// Tiefe der Luftperspektive in km.
+inline constexpr f32 aerial_distance = 32.0f;
+
+// Wie SkyPush in atmosphere.slang und FogPush in fog.slang (je 32 Bytes).
+struct SkyPush {
+    u64 frame = 0;
+    u32 target = 0;
+    u32 source = 0;
+    u32 size[2] = {};
+    u32 reserved[2] = {};
+};
+static_assert(sizeof(SkyPush) == 32);
+
+// Was Himmel und Nebel in einem Frame tun (R6.4), festgelegt in Renderer::add_passes().
+struct SkyFrame {
+    // Die Welt hat Tageszeit und Atmosphäre, und der Himmel ist an.
+    bool active = false;
+    // Tabellen der Durchlässigkeit und Mehrfachstreuung neu rechnen.
+    bool tables = false;
+    bool aerial = false;
+    bool fog = false;
+    bool fog_history = false;
+    u32 fog_cells[3] = {};
+    // Streuung dieses Frames und des letzten im Wechsel (Index in RendererCore::fog_scatter).
+    u32 fog_current = 0;
+};
 
 // Eine Kachel im Atlas der lokalen Schatten in diesem Frame (R6.3): ihre Aufgabe beim Prüfen und
 // Zeichnen, ihr Blick in GpuFrame::shadow_views und ihr Rechteck.
@@ -333,6 +400,8 @@ struct FrameInfo {
     u32 atlas_resolution = 0;
     u32 cluster_count = 0;
     ClusterPush clusters;
+    // Himmel und Nebel (R6.4).
+    SkyFrame sky;
 };
 
 // Lader für ColorTexture und DataTexture (textures.cpp), aus register_loaders().
@@ -377,6 +446,16 @@ struct RendererCore {
     std::unique_ptr<rhi::Shader> exposure_average;
     // Lichter in Zellen (R6.3).
     std::unique_ptr<rhi::Shader> cluster_compute;
+    // Himmel, Tag-Nacht und Nebel (R6.4).
+    std::unique_ptr<rhi::Shader> transmittance_compute;
+    std::unique_ptr<rhi::Shader> multiscatter_compute;
+    std::unique_ptr<rhi::Shader> sky_view_compute;
+    std::unique_ptr<rhi::Shader> aerial_compute;
+    std::unique_ptr<rhi::Shader> sky_sh_compute;
+    std::unique_ptr<rhi::Shader> sky_vertex;
+    std::unique_ptr<rhi::Shader> sky_fragment;
+    std::unique_ptr<rhi::Shader> fog_inject_compute;
+    std::unique_ptr<rhi::Shader> fog_integrate_compute;
     // Nur mit der Stufe Mesh Shader (R3.5).
     std::unique_ptr<rhi::Shader> cull_task;
     std::unique_ptr<rhi::Shader> pbr_mesh;
@@ -417,6 +496,15 @@ struct RendererCore {
     std::unique_ptr<rhi::Pipeline> histogram;
     std::unique_ptr<rhi::Pipeline> exposure;
     std::unique_ptr<rhi::Pipeline> cluster;
+    // R6.4: Tabellen, Himmelsansicht, Luftperspektive, Umgebungslicht, Himmel, Nebel.
+    std::unique_ptr<rhi::Pipeline> transmittance;
+    std::unique_ptr<rhi::Pipeline> multiscatter;
+    std::unique_ptr<rhi::Pipeline> sky_view;
+    std::unique_ptr<rhi::Pipeline> aerial;
+    std::unique_ptr<rhi::Pipeline> sky_sh;
+    std::unique_ptr<rhi::Pipeline> sky_draw;
+    std::unique_ptr<rhi::Pipeline> fog_inject;
+    std::unique_ptr<rhi::Pipeline> fog_integrate;
     // Mesh-Shader-Pfad: dieselben Pipelines mit Task- und Mesh-Shader statt Vertex-Shader.
     std::array<std::unique_ptr<rhi::Pipeline>, 4> pbr_meshlets;
     std::unique_ptr<rhi::Pipeline> shadow_opaque_meshlets;
@@ -428,6 +516,28 @@ struct RendererCore {
     std::unique_ptr<rhi::Sampler> shadow_sampler;
     // Linear, am Rand geklemmt: Verlauf der TAA, Bloom, Farbtabelle (Index im MaterialStore).
     u32 linear_clamp = 0;
+    // Linear, in u wiederholt (Himmelsansicht, R6.4).
+    u32 linear_wrap_u = 0;
+
+    // Himmel und Nebel (R6.4). Tabellen und Gitter leben über Frames; ihre Indizes stehen in
+    // GpuSky. Die Tabellen der Atmosphäre entstehen nur neu, wenn sich die Luft ändert
+    // (table_source). Die Streuung des Nebels im Wechsel: eine schreibt dieser Frame, die andere
+    // schrieb der letzte (Glätten über Bilder).
+    std::unique_ptr<rhi::Texture> transmittance_lut;
+    std::unique_ptr<rhi::Texture> multiscatter_lut;
+    std::unique_ptr<rhi::Texture> sky_view_lut;
+    std::unique_ptr<rhi::Texture> aerial_volume;
+    std::array<std::unique_ptr<rhi::Texture>, 2> fog_scatter;
+    std::unique_ptr<rhi::Texture> fog_volume;
+    std::array<u32, 3> fog_volume_cells{};
+    u32 fog_next = 0;
+    bool fog_valid = false;
+    // Ob die Texturen gültigen Inhalt haben (im Zustand ShaderRead sind).
+    bool tables_valid = false;
+    bool sky_textures_valid = false;
+    std::optional<std::array<f32, 16>> table_source;
+    std::unique_ptr<rhi::Buffer> sky_sh_buffer;
+    std::vector<std::unique_ptr<rhi::Buffer>> sky_buffers;
 
     // Bildaufbau (R6.2). Verlauf der TAA im Wechsel: einen schreibt dieser Frame, den anderen
     // schrieb der letzte. Zustand der automatischen Belichtung und das Histogramm leben auf der
@@ -653,6 +763,33 @@ struct RendererCore {
     std::array<TextureHandle, cascade_count> add_shadow_passes(RenderGraph& graph,
                                                                const detail::FrameInfo& frame,
                                                                const DrivenHandles& handles);
+    // --- sky_pass.cpp (R6.4) ---------------------------------------------------------------
+
+    // Tabellen und Gitter von Himmel und Nebel anlegen (Gitter neu, wenn sich die Zellen ändern).
+    rhi::Result<void> create_sky_resources();
+    // Was Himmel und Nebel in diesem Frame tun; schreibt GpuSky in den Puffer des Platzes (auch
+    // ohne Atmosphäre, dann mit allen Schaltern aus). time ist die Zeit der Welt (Wind).
+    detail::SkyFrame prepare_sky(world::World& world, const std::optional<CameraView>& camera,
+                                 const Renderer& renderer, rhi::Extent2D extent, usize slot,
+                                 f64 time);
+    bool ensure_fog_volumes(const std::array<u32, 3>& cells);
+    // Was Himmel und Nebel lesen: Handles im Graph dieses Frames.
+    struct SkyHandles {
+        TextureHandle transmittance;
+        TextureHandle sky_view;
+        TextureHandle aerial;
+        TextureHandle fog;
+        BufferHandle sh;
+    };
+    // Tabellen (wenn nötig), Himmelsansicht, Luftperspektive, Umgebungslicht und Nebel. Der Nebel
+    // liest Kaskaden, Atlas und Zellen der Lichter.
+    SkyHandles add_sky_passes(RenderGraph& graph, const detail::FrameInfo& frame,
+                              const std::array<TextureHandle, cascade_count>& shadow_maps,
+                              TextureHandle atlas, BufferHandle clusters);
+    // Himmel als Vollbild in das HDR-Ziel, vor dem Vorwärts-Pass.
+    void add_sky_draw(RenderGraph& graph, const detail::FrameInfo& frame, const SkyHandles& sky,
+                      TextureHandle hdr);
+
     // Lokale Lichter (R6.3, lights_pass.cpp): Bitmasken der Zellen (Compute) und Atlas der
     // Schatten mit einer Kachel je Blick aus local_tiles; ohne Kacheln ein leeres Handle.
     BufferHandle add_cluster_pass(RenderGraph& graph, const detail::FrameInfo& frame, usize slot);
@@ -664,6 +801,8 @@ struct RendererCore {
         std::array<TextureHandle, cascade_count> shadow_maps;
         TextureHandle atlas;
         BufferHandle clusters;
+        // Himmel und Nebel (R6.4), wenn sky.active.
+        SkyHandles sky;
     };
     ForwardTargets add_forward_passes(RenderGraph& graph, const detail::FrameInfo& frame,
                                       const LightInputs& inputs, const DrivenHandles& handles);

@@ -59,6 +59,64 @@ struct ShadowView
     float4 params;
 };
 
+// Wie render::detail::GpuSky (R6.4): Atmosphäre, Sonne und Mond, Nebel und die Texturen von
+// Himmel und Nebel. Strecken der Atmosphäre in km, des Nebels in m.
+struct Sky
+{
+    // x: Radius des Planeten, y: Radius der Oberkante der Luft, z: Skalenhöhe Rayleigh, w: Mie
+    float4 planet;
+    // rgb: Streuung Rayleigh je km, w: Anisotropie des Dunsts
+    float4 rayleigh;
+    // x: Streuung Mie je km, y: Absorption Mie je km, z: Höhe der Kamera über dem Meer in km
+    float4 mie;
+    // rgb: Absorption Ozon je km
+    float4 ozone;
+    // rgb: Albedo des Bodens, w: Mindestmaß des Umgebungslichts (Strahldichte)
+    float4 ground;
+    // xyz: Richtung zur Sonne, w: Sonne über dem Horizont sichtbar (0 bis 1)
+    float4 sun;
+    // rgb: Sonne über der Atmosphäre (Farbe mal Stärke), w: Helligkeit der Sterne
+    float4 sun_illuminance;
+    // xyz: Richtung zum Mond, w: sichtbar (0 bis 1)
+    float4 moon;
+    // rgb: Mond über der Atmosphäre
+    float4 moon_illuminance;
+    // Zeilen der Drehung von der Welt in den Raum der Sterne
+    float4 star_rows[3];
+    // x: Dichte des Nebels unterhalb seiner Höhe (1/m, mit Morgennebel), y: Höhe des Nebels
+    // relativ zur Kamera (m), z: Abfall je m darüber, w: Anteil des Rauschens
+    float4 fog;
+    // xyz: Versatz des Rauschens (m, kamerarelativ, eingerastet), w: 1 / Größe der Schwaden
+    float4 fog_noise;
+    // rgb: Albedo des Nebels, w: Anisotropie
+    float4 fog_albedo;
+    // Gitter des Nebels: x nahe Grenze, y Z / ln(far / near), z ferne Grenze, w Anteil des neuen
+    // Bilds beim Glätten über Bilder
+    float4 fog_grid;
+    // xyz: Zellen des Nebels, w: Schalter (sky_fog, sky_aerial, sky_fog_lights, sky_fog_history,
+    // sky_ambient_sh)
+    uint4 fog_cells;
+    // Bindlose Indizes: Durchlässigkeit, Mehrfachstreuung, Himmelsansicht, Sampler linear
+    // geklemmt
+    uint4 textures;
+    // Bindlose Indizes (3D): integrierter Nebel, Luftperspektive, Streuung des letzten Bilds;
+    // w: Sampler der Himmelsansicht (linear, wiederholt in u)
+    uint4 volumes;
+    // x: Tiefe der Luftperspektive in km, yz: 1 / Größe des Bilds, w: frei
+    float4 aerial;
+    // xy: Größe des Bilds, z: Nummer des Bilds (Jitter), w: frei
+    float4 screen;
+    // Bestrahlung aus dem Himmel als sphärische Harmonische (neun float4) für das Umgebungslicht
+    float4* sh;
+    uint2 reserved;
+};
+
+static const uint sky_fog = 1;
+static const uint sky_aerial = 2;
+static const uint sky_fog_lights = 4;
+static const uint sky_fog_history = 8;
+static const uint sky_ambient_sh = 16;
+
 // Wie render::GpuFrame (688 Bytes).
 struct Frame
 {
@@ -108,7 +166,8 @@ struct Frame
     uint4 local_shadows;
     // Bitmasken der Zellen, cluster_words Wörter je Zelle
     uint* cluster_masks;
-    uint2 reserved;
+    // Himmel und Nebel (R6.4); null ohne Atmosphäre in der Welt
+    Sky* sky;
 };
 
 static const uint cluster_words = 8;

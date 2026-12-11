@@ -315,6 +315,9 @@ public:
         }
         if (mode_ == SceneMode::Game) {
             simulate(dt);
+        } else {
+            // Im Editor läuft keine Uhr; Sonne und Mond folgen aber der Uhrzeit im Inspector.
+            render::apply_time_of_day(world_);
         }
         if (fly) {
             view_position_ = free_camera_.position;
@@ -354,6 +357,8 @@ public:
     // ihr, damit alle Clients dasselbe Flackern sehen (R6.3).
     void update_predicted(f32 dt, u64 figure, f64 server_time) {
         renderer_->world_time = server_time;
+        // Die Uhr der Tageszeit zählt der Server; NetClient glättet sie (R6.4).
+        game_.set_clock(false);
         simulate(dt);
         const world::Entity player = figure != 0 ? world_.entity(figure) : world::Entity{};
         if (player && player.alive() && player.has<PlayerInput>()) {
@@ -411,9 +416,13 @@ public:
         log::info("Animation: {} Puppen aufgestellt", count);
     }
 
-    // Nacht zum Prüfen der Lichter (--night, R6.3), bis R6.4 die Tageszeit bringt: Sonnen höchstens
-    // 0,02 hell, Himmel und Boden fast schwarz.
+    // Nacht zum Prüfen der Lichter (--night, R6.3) in Szenen ohne Himmel (TimeOfDay und
+    // Atmosphere): Sonnen höchstens 0,02 hell, Himmel und Boden fast schwarz. Mit Himmel stellt
+    // die Sandbox stattdessen die Uhr (R6.4), hier passiert dann nichts.
     void apply_night() {
+        if (render::find_sky(world_)) {
+            return;
+        }
         world_.each<render::DirectionalLight>(
             [](world::Entity entity, render::DirectionalLight& sun) {
                 if (sun.intensity > 0.02f) {

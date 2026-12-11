@@ -60,6 +60,18 @@ std::span<const RendererCore::ShaderSpec> RendererCore::shader_specs() {
                    &RendererCore::exposure_histogram},
         ShaderSpec{"exposure.slang", shaders::exposure_average, &RendererCore::exposure_average},
         ShaderSpec{"clusters.slang", shaders::cluster_compute, &RendererCore::cluster_compute},
+        ShaderSpec{"atmosphere.slang", shaders::transmittance_compute,
+                   &RendererCore::transmittance_compute},
+        ShaderSpec{"atmosphere.slang", shaders::multiscatter_compute,
+                   &RendererCore::multiscatter_compute},
+        ShaderSpec{"atmosphere.slang", shaders::sky_view_compute, &RendererCore::sky_view_compute},
+        ShaderSpec{"atmosphere.slang", shaders::aerial_compute, &RendererCore::aerial_compute},
+        ShaderSpec{"atmosphere.slang", shaders::sky_sh_compute, &RendererCore::sky_sh_compute},
+        ShaderSpec{"atmosphere.slang", shaders::sky_vertex, &RendererCore::sky_vertex},
+        ShaderSpec{"atmosphere.slang", shaders::sky_fragment, &RendererCore::sky_fragment},
+        ShaderSpec{"fog.slang", shaders::fog_inject_compute, &RendererCore::fog_inject_compute},
+        ShaderSpec{"fog.slang", shaders::fog_integrate_compute,
+                   &RendererCore::fog_integrate_compute},
         ShaderSpec{"cull.slang", shaders::cull_task, &RendererCore::cull_task, true},
         ShaderSpec{"pbr.slang", shaders::pbr_mesh, &RendererCore::pbr_mesh, true},
         ShaderSpec{"shadow.slang", shaders::shadow_mesh, &RendererCore::shadow_mesh, true},
@@ -213,6 +225,13 @@ rhi::Result<void> RendererCore::create_pipelines() {
         return std::unexpected("Renderer, Tone Mapping: " + tonemap_pipeline.error());
     }
     tonemap = *std::move(tonemap_pipeline);
+    // Himmel als Vollbild in das HDR-Ziel (R6.4).
+    auto sky_pipeline = device->create_pipeline(
+        {.vertex = sky_vertex.get(), .fragment = sky_fragment.get(), .color_format = hdr_format});
+    if (!sky_pipeline) {
+        return std::unexpected("Renderer, Himmel: " + sky_pipeline.error());
+    }
+    sky_draw = *std::move(sky_pipeline);
     for (usize i = 0; i < id_pipelines.size(); ++i) {
         auto pipeline = device->create_pipeline(
             {.vertex = id_vertex.get(),
@@ -315,6 +334,14 @@ rhi::Result<void> RendererCore::create_pipelines() {
         ComputeSpec{"Belichtung", exposure_average.get(), &exposure},
         // Lichter im Dunkeln (R6.3).
         ComputeSpec{"Lichter einsortieren", cluster_compute.get(), &cluster},
+        // Himmel, Tag-Nacht und Nebel (R6.4).
+        ComputeSpec{"Durchlässigkeit", transmittance_compute.get(), &transmittance},
+        ComputeSpec{"Mehrfachstreuung", multiscatter_compute.get(), &multiscatter},
+        ComputeSpec{"Himmelsansicht", sky_view_compute.get(), &sky_view},
+        ComputeSpec{"Luftperspektive", aerial_compute.get(), &aerial},
+        ComputeSpec{"Umgebungslicht", sky_sh_compute.get(), &sky_sh},
+        ComputeSpec{"Nebel streuen", fog_inject_compute.get(), &fog_inject},
+        ComputeSpec{"Nebel integrieren", fog_integrate_compute.get(), &fog_integrate},
     };
     for (const ComputeSpec& spec : post_specs) {
         auto pipeline = device->create_compute_pipeline({.compute = spec.shader});

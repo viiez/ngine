@@ -46,6 +46,7 @@ entsteht vor dem ersten PR, das Review nach dem letzten Merge.
 | [R6.1](R6.1-instanzen-und-aufraeumen.md) | Konstruktion | Instanzen auf der GPU und Aufräumen | abgeschlossen |
 | [R6.2](R6.2-bildaufbau.md) | Konstruktion | Bildaufbau | abgeschlossen |
 | [R6.3](R6.3-lichter-im-dunkeln.md) | Konstruktion | Lichter im Dunkeln | abgeschlossen |
+| [R6.4](R6.4-himmel-tag-nacht-und-nebel.md) | Konstruktion | Himmel, Tag-Nacht und Nebel | in Arbeit |
 
 ## Vorlage
 

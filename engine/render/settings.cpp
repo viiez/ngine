@@ -23,6 +23,9 @@ RenderSettings quality_settings(Quality quality) {
         settings.shadow_atlas = 2048;
         settings.spot_shadows = 2;
         settings.point_shadows = 1;
+        settings.fog_x = 80;
+        settings.fog_y = 45;
+        settings.fog_z = 32;
         break;
     case Quality::Medium:
         settings.shadow_resolution = 1536;
@@ -32,6 +35,9 @@ RenderSettings quality_settings(Quality quality) {
         settings.shadow_atlas = 2048;
         settings.spot_shadows = 4;
         settings.point_shadows = 1;
+        settings.fog_x = 120;
+        settings.fog_y = 68;
+        settings.fog_z = 48;
         break;
     case Quality::High: settings.shadow_resolution = 2048; break;
     case Quality::Ultra:
@@ -41,6 +47,9 @@ RenderSettings quality_settings(Quality quality) {
         settings.cluster_y = 27;
         settings.cluster_z = 64;
         settings.point_shadows = 4;
+        settings.fog_x = 240;
+        settings.fog_y = 135;
+        settings.fog_z = 96;
         break;
     }
     return settings;

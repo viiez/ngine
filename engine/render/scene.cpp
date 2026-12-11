@@ -108,6 +108,86 @@ void register_types(reflect::TypeRegistry& types) {
             .field("flicker", &SpotLight::flicker)
             .range(0.0, 1.0, 0.01);
     }
+    // Himmel, Tag-Nacht und Nebel (R6.4): Uhrzeit, Atmosphäre und welches DirectionalLight Sonne
+    // oder Mond ist. Alle drei gehen an die Clients; die Uhr zählt nur der Server.
+    if (types.find<TimeOfDay>() == nullptr) {
+        types.add<TimeOfDay>("TimeOfDay")
+            .replicated()
+            .field("hours", &TimeOfDay::hours)
+            .range(0.0, 24.0, 0.01)
+            .field("speed", &TimeOfDay::speed)
+            .range(0.0, 100000.0, 1.0)
+            .field("day_of_year", &TimeOfDay::day_of_year)
+            .range(1.0, 365.0, 1.0)
+            .field("latitude", &TimeOfDay::latitude)
+            .hint(reflect::Hint::Angle)
+            .range(-1.5707963267948966, 1.5707963267948966, 0.005)
+            .field("north", &TimeOfDay::north)
+            .hint(reflect::Hint::Angle);
+    }
+    if (types.find<Atmosphere>() == nullptr) {
+        types.add<Atmosphere>("Atmosphere")
+            .replicated()
+            .field("sun_intensity", &Atmosphere::sun_intensity)
+            .range(0.0, 1000.0, 0.05)
+            .field("sun_color", &Atmosphere::sun_color)
+            .hint(reflect::Hint::Color)
+            .field("moon_intensity", &Atmosphere::moon_intensity)
+            .range(0.0, 10.0, 0.001)
+            .field("moon_color", &Atmosphere::moon_color)
+            .hint(reflect::Hint::Color)
+            .field("star_brightness", &Atmosphere::star_brightness)
+            .range(0.0, 10.0, 0.001)
+            .field("min_ambient", &Atmosphere::min_ambient)
+            .range(0.0, 1.0, 0.0001)
+            .field("planet_radius", &Atmosphere::planet_radius)
+            .range(100.0, 100000.0, 1.0)
+            .field("atmosphere_height", &Atmosphere::atmosphere_height)
+            .range(1.0, 1000.0, 0.5)
+            .field("rayleigh_scattering", &Atmosphere::rayleigh_scattering)
+            .field("rayleigh_height", &Atmosphere::rayleigh_height)
+            .range(0.01, 100.0, 0.05)
+            .field("mie_scattering", &Atmosphere::mie_scattering)
+            .range(0.0, 1000.0, 0.05)
+            .field("mie_absorption", &Atmosphere::mie_absorption)
+            .range(0.0, 1000.0, 0.05)
+            .field("mie_height", &Atmosphere::mie_height)
+            .range(0.01, 100.0, 0.05)
+            .field("mie_anisotropy", &Atmosphere::mie_anisotropy)
+            .range(-0.99, 0.99, 0.01)
+            .field("ozone_absorption", &Atmosphere::ozone_absorption)
+            .field("ground_albedo", &Atmosphere::ground_albedo)
+            .hint(reflect::Hint::Color)
+            .field("sea_level", &Atmosphere::sea_level)
+            .field("aerial_perspective", &Atmosphere::aerial_perspective)
+            .field("fog", &Atmosphere::fog)
+            .field("fog_density", &Atmosphere::fog_density)
+            .range(0.0, 1.0, 0.0005)
+            .field("fog_height", &Atmosphere::fog_height)
+            .field("fog_falloff", &Atmosphere::fog_falloff)
+            .range(0.0, 10.0, 0.005)
+            .field("morning_fog", &Atmosphere::morning_fog)
+            .range(0.0, 100.0, 0.1)
+            .field("fog_noise", &Atmosphere::fog_noise)
+            .range(0.0, 1.0, 0.01)
+            .field("fog_noise_size", &Atmosphere::fog_noise_size)
+            .range(0.1, 1000.0, 0.1)
+            .field("fog_wind", &Atmosphere::fog_wind)
+            .field("fog_albedo", &Atmosphere::fog_albedo)
+            .hint(reflect::Hint::Color)
+            .field("fog_anisotropy", &Atmosphere::fog_anisotropy)
+            .range(-0.95, 0.95, 0.01)
+            .field("fog_distance", &Atmosphere::fog_distance)
+            .range(10.0, 5000.0, 1.0);
+    }
+    if (types.find<CelestialBody>() == nullptr) {
+        types.add<CelestialBody>("CelestialBody")
+            .value("Sun", CelestialBody::Sun)
+            .value("Moon", CelestialBody::Moon);
+    }
+    if (types.find<Celestial>() == nullptr) {
+        types.add<Celestial>("Celestial").replicated().field("body", &Celestial::body);
+    }
     if (types.find<asset::AssetRef>() == nullptr) {
         types.add<asset::AssetRef>("AssetRef")
             .field("asset", &asset::AssetRef::asset)
