@@ -106,10 +106,9 @@ DepthOutput shadow_vertex(Instance instance, uint vertex_index)
 {
     let v = instance.vertices[vertex_index];
     let p = float4(transform_point(instance.model, v.position), 1.0);
-    let base = push.cascade * 3;
-    let rows = push.frame.cascade_rows;
+    let rows = push.frame.shadow_views[push.cascade].rows;
     DepthOutput output;
-    output.position = float4(dot(rows[base], p), dot(rows[base + 1], p), dot(rows[base + 2], p), 1.0);
+    output.position = float4(dot(rows[0], p), dot(rows[1], p), dot(rows[2], p), dot(rows[3], p));
     return output;
 }
 
@@ -268,7 +267,8 @@ ForwardOutput fragment_main(VertexOutput input)
     albedo /= total;
     roughness /= total;
     let shading = dot(normal, normal) > 1e-8 ? normalize(normal) : n;
-    let color = shade(input.world, shading, n, albedo, 0.0, clamp(roughness, 0.03, 1.0), 1.0);
+    let color = shade(input.world, shading, n, albedo, 0.0, clamp(roughness, 0.03, 1.0), 1.0,
+                      input.position.xy);
     ForwardOutput output;
     output.color = float4(clamp_hdr(color), 1.0);
     output.motion = motion_of(push.frame, input.clip, input.previous);

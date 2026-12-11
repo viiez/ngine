@@ -139,6 +139,19 @@ DeviceSupport query_support(VkPhysicalDevice device, const VkPhysicalDevicePrope
     for_each_required_feature(chain, [&](std::string_view name, const VkBool32& value) {
         support.required_features.push_back({.name = name, .supported = value == VK_TRUE});
     });
+    // Wellen-Operationen im Fragment-Shader (R6.3): Die Pixel einer Welle gehen die Lichter ihrer
+    // Zellen gemeinsam durch (WaveActiveBitOr in lighting.slang). Eine Eigenschaft, kein Feature;
+    // Intel-, AMD- und NVIDIA-Treiber und lavapipe können es.
+    VkPhysicalDeviceVulkan11Properties v11_properties{
+        .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_1_PROPERTIES};
+    VkPhysicalDeviceProperties2 properties2{.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PROPERTIES_2,
+                                            .pNext = &v11_properties};
+    vkGetPhysicalDeviceProperties2(device, &properties2);
+    support.required_features.push_back({.name = "Subgroup Arithmetic im Fragment-Shader",
+                                         .supported = (v11_properties.subgroupSupportedStages &
+                                                       VK_SHADER_STAGE_FRAGMENT_BIT) != 0 &&
+                                                      (v11_properties.subgroupSupportedOperations &
+                                                       VK_SUBGROUP_FEATURE_ARITHMETIC_BIT) != 0});
     support.task_shader = has_mesh && chain.mesh.taskShader == VK_TRUE;
     support.mesh_shader = has_mesh && chain.mesh.meshShader == VK_TRUE;
     support.acceleration_structure =

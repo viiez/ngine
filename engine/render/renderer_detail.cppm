@@ -29,6 +29,8 @@ import ngine.animation;
 import :debug_draw;
 import :geometry;
 import :graph;
+import :clusters;
+import :local_shadows;
 import :materials;
 import :meshes;
 import :culling;
@@ -134,6 +136,30 @@ struct PostFrame {
     std::optional<PostProcess> settings;
 };
 
+// Wie ClusterPush in clusters.slang (112 Bytes, R6.3).
+struct ClusterPush {
+    u64 frame = 0;
+    u64 masks = 0;
+    math::Vec4 right;
+    math::Vec4 up;
+    math::Vec4 forward;
+    // tan der halben Breite und Höhe, nahe Grenze, ln(far / near).
+    math::Vec4 params;
+    // Zellen in x, y, z und Zahl der Lichter.
+    u32 grid[4] = {};
+    u32 reserved[4] = {};
+};
+static_assert(sizeof(ClusterPush) == 112);
+static_assert(sizeof(ClusterPush) <= rhi::max_push_constant_size);
+
+// Eine Kachel im Atlas der lokalen Schatten in diesem Frame (R6.3): ihre Aufgabe beim Prüfen und
+// Zeichnen, ihr Blick in GpuFrame::shadow_views und ihr Rechteck.
+struct LocalShadowTile {
+    u32 job = 0;
+    u32 view = 0;
+    AtlasTile tile;
+};
+
 struct DebugPush {
     u64 lines = 0;
     u64 frame = 0;
@@ -217,8 +243,14 @@ struct HizPush {
 };
 
 // Wer Meshlets prüft und zeichnet: jede Aufgabe mit eigener Sicht, eigenen Befehlen und Zählern.
+// Hinter den festen Aufgaben folgen seit R6.3 die Kacheln der lokalen Schatten (first_local_job +
+// Nummer der Kachel); RendererCore::job_total zählt alle eines Frames.
 enum class Job : u8 { Forward, ForwardLate, Shadow0, Shadow1, Shadow2, Shadow3, Pick };
 inline constexpr u32 job_count = 7;
+inline constexpr u32 first_local_job = job_count;
+// Blicke in GpuFrame::shadow_views: vier Kaskaden, dann die Kacheln (höchstens 8 Spots und
+// 5 Punktlichter zu je 6 Seiten).
+inline constexpr u32 max_shadow_views = 4 + atlas_spot_tiles + atlas_point_lights * 6;
 
 // Blöcke der Statistik (je stat_words Zähler): Kamera, Schatten (alle Kaskaden), ID-Puffer. Die
 // Zähler eines Blocks wie in cull.slang: geprüft, Stumpf, Kegel, verdeckt, gezeichnet, Dreiecke.
@@ -296,6 +328,11 @@ struct FrameInfo {
     u32 hiz_current = 0;
     rhi::Extent2D hiz_extent;
     u32 hiz_levels = 0;
+    // Lichter im Dunkeln (R6.3): Atlas der lokalen Schatten (Kantenlänge, 0 ohne Kacheln), Zellen
+    // der Lichter (0: kein Pass) und die Werte ihres Compute-Passes.
+    u32 atlas_resolution = 0;
+    u32 cluster_count = 0;
+    ClusterPush clusters;
 };
 
 // Lader für ColorTexture und DataTexture (textures.cpp), aus register_loaders().
@@ -338,6 +375,8 @@ struct RendererCore {
     std::unique_ptr<rhi::Shader> bloom_upsample;
     std::unique_ptr<rhi::Shader> exposure_histogram;
     std::unique_ptr<rhi::Shader> exposure_average;
+    // Lichter in Zellen (R6.3).
+    std::unique_ptr<rhi::Shader> cluster_compute;
     // Nur mit der Stufe Mesh Shader (R3.5).
     std::unique_ptr<rhi::Shader> cull_task;
     std::unique_ptr<rhi::Shader> pbr_mesh;
@@ -377,6 +416,7 @@ struct RendererCore {
     std::unique_ptr<rhi::Pipeline> bloom_up;
     std::unique_ptr<rhi::Pipeline> histogram;
     std::unique_ptr<rhi::Pipeline> exposure;
+    std::unique_ptr<rhi::Pipeline> cluster;
     // Mesh-Shader-Pfad: dieselben Pipelines mit Task- und Mesh-Shader statt Vertex-Shader.
     std::array<std::unique_ptr<rhi::Pipeline>, 4> pbr_meshlets;
     std::unique_ptr<rhi::Pipeline> shadow_opaque_meshlets;
@@ -416,7 +456,17 @@ struct RendererCore {
     std::vector<std::unique_ptr<rhi::Buffer>> lines;
     std::vector<std::unique_ptr<rhi::Buffer>> terrain_material_buffers;
     std::vector<detail::DrivenBuffers> driven;
+    // R6.3: Blicke der Schattenkarten (CPU) und Bitmasken der Zellen (GPU) je Platz.
+    std::vector<std::unique_ptr<rhi::Buffer>> shadow_view_buffers;
+    std::vector<std::unique_ptr<rhi::Buffer>> cluster_buffers;
     usize next_frame = 0;
+    // Aufgaben dieses Frames (feste und Kacheln, R6.3) und die Kacheln im Atlas.
+    u32 job_total = detail::job_count;
+    std::vector<detail::LocalShadowTile> local_tiles;
+    // Zeit der Welt, wenn Renderer::world_time sie nicht vorgibt (Flackern, R6.3), und die Uhr
+    // beim letzten Frame.
+    f64 own_world_time = 0.0;
+    std::optional<f64> last_world_clock;
 
     // Instanzen auf der GPU (R3.5, seit R6.1 dauerhaft, TD-46): fester Platz je Instanz, Lage
     // relativ zum Anker. Die Gruppen entstehen nur neu, wenn sich die Struktur der Tabelle ändert.
@@ -555,8 +605,7 @@ struct RendererCore {
     // Schreibt geänderte Instanzen, bei neuer Struktur die Gruppen, und die Sichten in die Puffer
     // des Platzes und legt die Puffer für Befehle und Zähler an. Liefert false, wenn das nicht ging
     // (dann wird nichts gezeichnet).
-    bool write_driven(usize slot, std::span<const GpuView, detail::job_count> views,
-                      bool mesh_shaders);
+    bool write_driven(usize slot, std::span<const GpuView> views, bool mesh_shaders);
     // Liest die Statistik des Platzes, wenn die GPU sie geschrieben hat.
     void read_driven_stats(usize slot);
     // Hi-Z-Sätze für die Größe dieses Frames (neu, wenn sie sich ändert).
@@ -604,11 +653,20 @@ struct RendererCore {
     std::array<TextureHandle, cascade_count> add_shadow_passes(RenderGraph& graph,
                                                                const detail::FrameInfo& frame,
                                                                const DrivenHandles& handles);
+    // Lokale Lichter (R6.3, lights_pass.cpp): Bitmasken der Zellen (Compute) und Atlas der
+    // Schatten mit einer Kachel je Blick aus local_tiles; ohne Kacheln ein leeres Handle.
+    BufferHandle add_cluster_pass(RenderGraph& graph, const detail::FrameInfo& frame, usize slot);
+    TextureHandle add_local_shadow_pass(RenderGraph& graph, const detail::FrameInfo& frame,
+                                        const DrivenHandles& handles);
     // Vorwärts in ein HDR-Ziel in zwei Phasen mit Hi-Z dazwischen: Terrain, Meshes, durchsichtige
-    // Meshes, Debug-Linien. Liefert HDR-Ziel, Tiefe und Bewegung.
+    // Meshes, Debug-Linien. Liefert HDR-Ziel, Tiefe und Bewegung. Liest Kaskaden, Atlas und Zellen.
+    struct LightInputs {
+        std::array<TextureHandle, cascade_count> shadow_maps;
+        TextureHandle atlas;
+        BufferHandle clusters;
+    };
     ForwardTargets add_forward_passes(RenderGraph& graph, const detail::FrameInfo& frame,
-                                      const std::array<TextureHandle, cascade_count>& shadow_maps,
-                                      const DrivenHandles& handles);
+                                      const LightInputs& inputs, const DrivenHandles& handles);
     // --- post_pass.cpp (R6.2) --------------------------------------------------------------
 
     // Was die Nachbearbeitung in diesem Frame tut; misst die Zeit seit dem letzten Frame.

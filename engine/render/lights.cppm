@@ -4,7 +4,8 @@ module;
 #include <vector>
 
 // Lichter der Welt in GPU-Daten (REND-09): Sonne für Schatten und Grundlicht, alle übrigen
-// Lichter als Liste, die der Vorwärts-Pass für jedes Pixel durchgeht.
+// Lichter als Liste. Seit R6.3 liest der Vorwärts-Pass pro Pixel nur die Lichter seiner Zelle
+// (:clusters), und Spot- und Punktlichter können Schatten werfen (:local_shadows).
 export module ngine.render:lights;
 
 import ngine.core;
@@ -27,7 +28,8 @@ struct GpuLight {
     math::Vec4 color_type;
     // xyz: Richtung, in die das Licht leuchtet (normiert), w: unbenutzt
     math::Vec4 direction;
-    // x: Faktor, y: Versatz für den weichen Rand des Spotkegels (wie in KHR_lights_punctual)
+    // x: Faktor, y: Versatz für den weichen Rand des Spotkegels (wie in KHR_lights_punctual),
+    // z: erster Blick des Schattens im Atlas (R6.3, −1 ohne Schatten), w: unbenutzt
     math::Vec4 spot;
 };
 static_assert(sizeof(GpuLight) == 64);
@@ -40,14 +42,29 @@ struct Sun {
     bool cast_shadows = false;
 };
 
+// Ein Spot- oder Punktlicht mit cast_shadows (R6.3), für die Auswahl der Schatten.
+struct ShadowRequest {
+    // Index in LightList::lights.
+    u32 light = 0;
+    LightType type = LightType::Point;
+    // Kamerarelativ; Richtung nur beim Spot.
+    math::Vec3 position;
+    math::Vec3 direction{0.0f, 0.0f, -1.0f};
+    f32 range = 0.0f;
+    f32 outer_angle = 0.0f;
+    bool priority = false;
+};
+
 struct LightList {
     // Das erste aktive DirectionalLight; ohne eines gibt es kein Sonnenlicht und keine Schatten.
     std::optional<Sun> sun;
     std::vector<GpuLight> lights;
+    // Lichter, die Schatten werfen möchten (R6.3).
+    std::vector<ShadowRequest> shadows;
 };
 
 // Sammelt die aktiven Lichter der Welt; Positionen relativ zu origin (der Kamera). WorldTransform
-// muss aktuell sein.
-[[nodiscard]] LightList collect_lights(world::World& world, math::DVec3 origin);
+// muss aktuell sein. time ist die Zeit der Welt in Sekunden für flackernde Lichter (R6.3).
+[[nodiscard]] LightList collect_lights(world::World& world, math::DVec3 origin, f64 time = 0.0);
 
 } // namespace ngine::render

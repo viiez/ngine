@@ -92,6 +92,14 @@
         { "source": "Key.F" },
         { "source": "Gamepad.North" }
       ]
+    },
+    {
+      "name": "flashlight",
+      "kind": "Button",
+      "bindings": [
+        { "source": "Key.T" },
+        { "source": "Gamepad.DpadUp" }
+      ]
     }
   ]
 }

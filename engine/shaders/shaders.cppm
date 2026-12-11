@@ -162,6 +162,10 @@ constexpr u32 exposure_average[] = {
 #include "exposure_average.spv.inc"
 };
 
+constexpr u32 cluster_compute[] = {
+#include "cluster_compute.spv.inc"
+};
+
 } // namespace ngine::shaders::detail
 
 export namespace ngine::shaders {
@@ -352,6 +356,12 @@ rhi::ShaderDesc exposure_histogram() {
 
 rhi::ShaderDesc exposure_average() {
     return {rhi::ShaderStage::Compute, detail::exposure_average, "average_main"};
+}
+
+// Lichter in Zellen des Sichtstumpfs (clusters.slang, R6.3): ein Thread je Zelle, Gruppen zu 64.
+// Push Constants wie render::detail::ClusterPush.
+rhi::ShaderDesc cluster_compute() {
+    return {rhi::ShaderStage::Compute, detail::cluster_compute, "compute_main"};
 }
 
 } // namespace ngine::shaders

@@ -21,7 +21,9 @@ import :components;
 import :debug_draw;
 import :geometry;
 import :graph;
+import :clusters;
 import :lights;
+import :local_shadows;
 import :materials;
 import :meshes;
 import :settings;
@@ -54,7 +56,9 @@ struct GpuFrame {
     u32 options[4] = {};
     math::Vec4 shadow_params;
     u64 lights = 0;
-    u64 reserved = 0;
+    // Blicke aller Schattenkarten (R6.3, GpuShadowView): vier Kaskaden, dahinter die Kacheln des
+    // Atlas der lokalen Lichter.
+    u64 shadow_views = 0;
     // Anker der Instanzen relativ zur Kamera (xyz, R6.1): Instanzen stehen relativ zum Anker.
     math::Vec4 anchor_offset;
     // Bewegungsvektoren und TAA (R6.2): Matrix des letzten Frames ohne Jitter, Umkehrung der
@@ -64,8 +68,18 @@ struct GpuFrame {
     math::Vec4 inverse_view_projection[4];
     math::Vec4 previous_offset;
     math::Vec4 jitter;
+    // Lichter im Dunkeln (R6.3): Zellen in x, y und z, Schalter (1: Zellen lesen statt aller
+    // Lichter, 2: Zahl der Lichter je Pixel zeigen); nahe Grenze, Z / ln(far / near), Zellen je
+    // Pixel in x und y; Atlas der lokalen Schatten (bindloser Index, Kantenlänge, Versatz entlang
+    // der Normale in Texeln als Bits eines f32, Zahl der Blicke in shadow_views); Bitmasken der
+    // Zellen.
+    u32 cluster_grid[4] = {};
+    math::Vec4 cluster_params;
+    u32 local_shadows[4] = {};
+    u64 cluster_masks = 0;
+    u64 reserved = 0;
 };
-static_assert(sizeof(GpuFrame) == 624);
+static_assert(sizeof(GpuFrame) == 688);
 
 // Kamera, wie sie der Renderer in einem Frame benutzt.
 struct CameraView {
@@ -129,6 +143,12 @@ struct RenderStats {
     // Skinning (R4.6): verformte Netze und ihre Eckpunkte in diesem Frame.
     u32 skinned = 0;
     u32 skinned_vertices = 0;
+    // Lichter im Dunkeln (R6.3): Zellen des Gitters, Lichter mit Schatten im Atlas (Spot und Punkt)
+    // und ihre Draw-Aufrufe.
+    u32 clusters = 0;
+    u32 shadow_spots = 0;
+    u32 shadow_points = 0;
+    u32 local_shadow_draws = 0;
 };
 
 // Liefert SPIR-V für einen Einstiegspunkt einer Shader-Datei (z. B. „pbr.slang“), für Hot Reload
@@ -183,9 +203,10 @@ public:
     // Reload). Scheitert ein Shader, bleibt alles beim Alten.
     rhi::Result<void> reload_shaders(const ShaderSource& source);
 
-    // Qualitätsstufe (R6.1): übernimmt die Werte in shadows, occlusion_culling und (R6.2)
-    // temporal_aa, sharpen, bloom, bloom_levels und auto_exposure; danach lassen sich einzelne
-    // Werte überschreiben. settings() liefert die zuletzt übernommenen.
+    // Qualitätsstufe (R6.1): übernimmt die Werte in shadows, occlusion_culling, (R6.2)
+    // temporal_aa, sharpen, bloom, bloom_levels und auto_exposure sowie (R6.3) clusters und
+    // local_shadows; danach lassen sich einzelne Werte überschreiben. settings() liefert die
+    // zuletzt übernommenen.
     void apply_settings(const RenderSettings& settings);
     [[nodiscard]] const RenderSettings& settings() const noexcept;
 
@@ -211,6 +232,17 @@ public:
     // Zeit seit dem letzten add_passes() in Sekunden für die Anpassung der Belichtung; ohne misst
     // der Renderer sie selbst (Tests setzen sie fest).
     std::optional<f32> frame_time;
+    // Lichter im Dunkeln (R6.3): Froxel-Gitter der Lichter; clustered_lights false geht wie vor
+    // R6.3 für jedes Pixel alle Lichter durch (Vergleich). show_light_count färbt das Bild nach der
+    // Zahl der Lichter je Zelle (blau wenige, rot viele). Schatten der Spot- und Punktlichter im
+    // Atlas.
+    ClusterGrid clusters;
+    bool clustered_lights = true;
+    bool show_light_count = false;
+    LocalShadowSettings local_shadows;
+    // Zeit der Welt in Sekunden für flackernde Lichter (R6.3). Clients setzen die Zeit des Servers,
+    // damit alle dasselbe Flackern sehen; ohne zählt der Renderer die Zeit seiner Frames.
+    std::optional<f64> world_time;
     // Kamera statt der ersten aktiven Kamera der Welt, z. B. die Kamera des Editors, die nicht
     // zur Szene gehört (R2.2).
     std::optional<CameraView> camera_override;

@@ -59,6 +59,7 @@ std::span<const RendererCore::ShaderSpec> RendererCore::shader_specs() {
         ShaderSpec{"exposure.slang", shaders::exposure_histogram,
                    &RendererCore::exposure_histogram},
         ShaderSpec{"exposure.slang", shaders::exposure_average, &RendererCore::exposure_average},
+        ShaderSpec{"clusters.slang", shaders::cluster_compute, &RendererCore::cluster_compute},
         ShaderSpec{"cull.slang", shaders::cull_task, &RendererCore::cull_task, true},
         ShaderSpec{"pbr.slang", shaders::pbr_mesh, &RendererCore::pbr_mesh, true},
         ShaderSpec{"shadow.slang", shaders::shadow_mesh, &RendererCore::shadow_mesh, true},
@@ -312,6 +313,8 @@ rhi::Result<void> RendererCore::create_pipelines() {
         ComputeSpec{"Bloom aufwärts", bloom_upsample.get(), &bloom_up},
         ComputeSpec{"Histogramm", exposure_histogram.get(), &histogram},
         ComputeSpec{"Belichtung", exposure_average.get(), &exposure},
+        // Lichter im Dunkeln (R6.3).
+        ComputeSpec{"Lichter einsortieren", cluster_compute.get(), &cluster},
     };
     for (const ComputeSpec& spec : post_specs) {
         auto pipeline = device->create_compute_pipeline({.compute = spec.shader});

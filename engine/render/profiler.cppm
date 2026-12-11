@@ -46,6 +46,22 @@ public:
     }
     // Summe der Zonen der obersten Ebene in Millisekunden.
     [[nodiscard]] f64 total_ms() const noexcept;
+    // Mittel über alle Frames seit dem Start oder reset_averages() (R6.3): je Pass (gleichnamige
+    // eines Frames zusammen, wie grouped_pass_times()) und der ganze Frame, dazu die Zahl der
+    // Frames. Ein einzelner Bericht ist nur ein Momentwert und schwankt um mehr als die Kosten
+    // kleiner Pässe (Erkenntnis aus R6.2).
+    struct Average {
+        std::string name;
+        f64 milliseconds = 0.0;
+        // Pässe dieses Namens je Frame (im letzten Frame).
+        u32 count = 0;
+    };
+    [[nodiscard]] std::vector<Average> average_pass_times() const;
+    [[nodiscard]] f64 average_total_ms() const noexcept;
+    [[nodiscard]] u64 averaged_frames() const noexcept {
+        return averaged_frames_;
+    }
+    void reset_averages() noexcept;
 
     // Zu Beginn jedes Frames, vor dem Aufzeichnen: meldet die Zeiten des letzten Frames mit
     // demselben Platz.
@@ -80,6 +96,11 @@ private:
     std::vector<std::vector<Zone>> recorded_;
     std::vector<PassTime> times_;
     bool in_frame_ = false;
+    // Summen für die Mittel (R6.3).
+    std::vector<Average> sums_;
+    f64 total_sum_ = 0.0;
+    u64 averaged_frames_ = 0;
+    void accumulate();
 };
 
 // Zeiten der obersten Ebene, gleichnamige Pässe (Kaskaden, Stufen des Hi-Z) zusammengefasst, in
@@ -94,5 +115,8 @@ struct PassGroup {
 // Zeiten je Pass als eine Zeile für das Log, z. B. „GPU 2.10 ms: Skinning 0.02, Schatten 0.80,
 // …“; ohne Zeiten ein Hinweis.
 [[nodiscard]] std::string pass_report(const GpuProfiler& profiler);
+// Dasselbe mit den Mitteln über alle Frames (R6.3), z. B. „GPU im Mittel über 1200 Frames
+// 2.10 ms: …“.
+[[nodiscard]] std::string average_pass_report(const GpuProfiler& profiler);
 
 } // namespace ngine::render

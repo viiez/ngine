@@ -48,6 +48,18 @@ export struct PlayerInput {
     f32 look_speed = 0.0025f;
 };
 
+// Taschenlampe einer Spielfigur (R6.3): gehört an ein Kind der Figur mit SpotLight. Sie hängt
+// neben dem Auge und folgt dem Blick nach oben und unten (aim_flashlights()); die Drehung um die
+// Hochachse erbt sie von der Figur. An und aus schaltet das Skript Taschenlampe über
+// SpotLight::active, das mit der Figur repliziert ist.
+export struct Flashlight {
+    // Höhe über dem Fußpunkt (stehend; geduckt im selben Verhältnis wie die Kapsel), nach rechts
+    // und nach vorn in Metern.
+    f32 height = 1.35f;
+    f32 side = 0.3f;
+    f32 forward = 0.4f;
+};
+
 export void register_player_types(reflect::TypeRegistry& types) {
     if (types.find<CameraView>() == nullptr) {
         types.add<CameraView>("CameraView")
@@ -80,6 +92,16 @@ export void register_player_types(reflect::TypeRegistry& types) {
             .field("look_speed", &PlayerInput::look_speed)
             .range(0.0001, 0.05, 0.0001)
             .local();
+    }
+    if (types.find<Flashlight>() == nullptr) {
+        types.add<Flashlight>("Flashlight")
+            .replicated()
+            .field("height", &Flashlight::height)
+            .range(0.0, 3.0, 0.01)
+            .field("side", &Flashlight::side)
+            .range(-1.0, 1.0, 0.01)
+            .field("forward", &Flashlight::forward)
+            .range(-1.0, 1.0, 0.01);
     }
 }
 
@@ -196,6 +218,32 @@ export void apply_motion(world::Entity player, f32 yaw, const PlayerControls& co
     motion->run = controls.run;
     motion->crouch = controls.crouch;
     motion->jump = motion->jump || controls.jump;
+}
+
+// Richtet die Taschenlampen aller Figuren nach ihrem Blick aus (R6.3): Lage neben dem Auge,
+// Neigung nach pitch. Server und Clients rechnen es selbst aus PlayerInput, auch für fremde
+// Figuren; so folgt der Kegel der eigenen Figur ohne Verzögerung durch das Netz. Vor
+// update_transforms() aufrufen.
+export void aim_flashlights(world::World& world) {
+    world.each<const Flashlight>([](world::Entity entity, const Flashlight& lamp) {
+        const world::Entity figure = entity.parent();
+        const auto* input = figure ? figure.get<PlayerInput>() : nullptr;
+        auto* transform = entity.get_mut<world::Transform>();
+        if (input == nullptr || transform == nullptr) {
+            return;
+        }
+        f32 height = lamp.height;
+        const auto* controller = figure.get<physics::CharacterController>();
+        const auto* motion = figure.get<physics::CharacterMotion>();
+        if (controller != nullptr && motion != nullptr && motion->crouched &&
+            controller->height > 0) {
+            height *= controller->crouch_height / controller->height;
+        }
+        transform->position = DVec3{static_cast<f64>(lamp.side), static_cast<f64>(height),
+                                    -static_cast<f64>(lamp.forward)};
+        transform->rotation = math::angle_axis(input->pitch, {1.0f, 0.0f, 0.0f});
+        entity.modified<world::Transform>();
+    });
 }
 
 // Lage der Kamera einer Figur.

@@ -39,6 +39,8 @@ static_assert(sizeof(GpuMeshlet) == 48);
 
 // Instanz ohne Kegeltest (doppelseitiges Material).
 inline constexpr u32 instance_double_sided = 1;
+// Instanz wirft keine Schatten (MeshRenderer::cast_shadows, R6.3).
+inline constexpr u32 instance_no_shadow = 2;
 
 // Ein Netz, das der Renderer in diesem Frame zeichnet: ein Teilnetz eines MeshRenderers oder ein
 // Chunk eines Terrains, wie driven.slang es liest.
@@ -77,6 +79,8 @@ static_assert(sizeof(GpuInstance) == 192);
 inline constexpr u32 view_cone = 1;
 inline constexpr u32 view_previous_hiz = 2;
 inline constexpr u32 view_phase_two = 4;
+// Sicht einer Schattenkarte: Instanzen mit instance_no_shadow fallen heraus (R6.3).
+inline constexpr u32 view_shadow = 8;
 
 // Eine Sicht, gegen die die GPU Meshlets prüft: Kamera, Kaskade der Schatten oder ID-Puffer.
 struct GpuView {

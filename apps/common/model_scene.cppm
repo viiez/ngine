@@ -338,14 +338,22 @@ public:
                                    .camera = camera_settings_,
                                    .post = edit_post_process()};
         }
+        // Taschenlampen folgen dem Blick ihrer Figur (R6.3), nur im Spiel: Im Editor bleibt die
+        // Szene, wie sie gespeichert ist.
+        if (mode_ == SceneMode::Game) {
+            app::aim_flashlights(world_);
+        }
         update_animation(dt);
         update_audio(dt);
     }
 
     // Ein Bild als Client mit Vorhersage (R5.3): Die Spielschleife rechnet die eigene Figur
     // (app::PlayerPrediction hängt sich in die festen Schritte), die Kamera folgt ihr wie im Spiel.
-    // Fremdes kommt vom Server. Ohne Figur bleibt die Kamera, wo sie war.
-    void update_predicted(f32 dt, u64 figure) {
+    // Fremdes kommt vom Server. Ohne Figur bleibt die Kamera, wo sie war. server_time ist die
+    // gezeichnete Zeit des Servers in Sekunden (Mirror::render_tick()); flackernde Lichter folgen
+    // ihr, damit alle Clients dasselbe Flackern sehen (R6.3).
+    void update_predicted(f32 dt, u64 figure, f64 server_time) {
+        renderer_->world_time = server_time;
         simulate(dt);
         const world::Entity player = figure != 0 ? world_.entity(figure) : world::Entity{};
         if (player && player.alive() && player.has<PlayerInput>()) {
@@ -364,6 +372,7 @@ public:
                                    .camera = camera_settings_,
                                    .post = edit_post_process()};
         }
+        app::aim_flashlights(world_);
         update_animation(dt);
         update_audio(dt);
     }
@@ -400,6 +409,46 @@ public:
             animation_.set_bool(id, "AmBoden", true);
         }
         log::info("Animation: {} Puppen aufgestellt", count);
+    }
+
+    // Nacht zum Prüfen der Lichter (--night, R6.3), bis R6.4 die Tageszeit bringt: Sonnen höchstens
+    // 0,02 hell, Himmel und Boden fast schwarz.
+    void apply_night() {
+        world_.each<render::DirectionalLight>(
+            [](world::Entity entity, render::DirectionalLight& sun) {
+                if (sun.intensity > 0.02f) {
+                    sun.intensity = 0.02f;
+                    entity.modified<render::DirectionalLight>();
+                }
+            });
+        renderer_->lighting.sky_color = {0.004f, 0.005f, 0.008f};
+        renderer_->lighting.ground_color = {0.002f, 0.002f, 0.002f};
+    }
+
+    // Schaltet die Taschenlampen aller Figuren (R6.3), z. B. für Bilder (--flashlight).
+    void switch_flashlights(bool on) {
+        world_.each<const app::Flashlight, render::SpotLight>(
+            [on](world::Entity entity, const app::Flashlight&, render::SpotLight& light) {
+                light.active = on;
+                entity.modified<render::SpotLight>();
+            });
+    }
+
+    // Viele Punktlichter vor der Spielfigur (bzw. der Kamera) zum Messen des Clustered Shading
+    // (--lights, R6.3). Zusammen mit den Lichtern der Szene höchstens render::max_lights.
+    void add_light_field(u32 count) {
+        DVec3 base = view_position_;
+        if (const world::Entity player = app::find_player(world_)) {
+            base = player.get<world::Transform>()->position;
+        }
+        u32 existing = 0;
+        world_.each<const render::PointLight>([&](const render::PointLight&) { ++existing; });
+        world_.each<const render::SpotLight>([&](const render::SpotLight&) { ++existing; });
+        const u32 room = render::max_lights > existing ? render::max_lights - existing : 0u;
+        const u32 placed = std::min(count, room);
+        app::add_light_field(world_, base, placed);
+        log::info("Lichter: {} Punktlichter aufgestellt, mit denen der Szene {}", placed,
+                  placed + existing);
     }
 
     // Animation der Szene (R4.6), z. B. für das Fenster „Animation“ des Editors.

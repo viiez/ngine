@@ -33,6 +33,7 @@ add_executable(ngine_tests
     render/settings_tests.cpp
     render/post_tests.cpp
     render/post_gpu_tests.cpp
+    render/clusters_tests.cpp
     editor_ui/editor_ui_tests.cpp
     editor_ui/editor_ui_gpu_tests.cpp
     asset/gltf_tests.cpp

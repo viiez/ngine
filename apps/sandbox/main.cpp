@@ -33,6 +33,7 @@ import sandbox.playground;
 import sandbox.animation_bench;
 import sandbox.audio_bench;
 import app.scripting;
+import app.model_scene;
 
 int main(int argc, char** argv) {
     const sandbox::Options options =
@@ -108,9 +109,11 @@ int main(int argc, char** argv) {
         exit_code = sandbox::run_model_offscreen(
             options.model_path, *options.image_path, options.baseline,
             sandbox::voxel_origin(options.far), options.debug_draw, options.no_cache,
-            options.playground, [&options](ngine::render::Renderer& renderer) {
+            options.playground, options.night,
+            [&options](ngine::render::Renderer& renderer) {
                 sandbox::apply_render_options(renderer, options);
-            });
+            },
+            [&options](app::ModelScene& scene) { sandbox::prepare_scene(scene, options); });
     } else if (options.scene_demo) {
         exit_code = sandbox::run_scene_demo(options.frames.value_or(120), options.scene_path);
     } else if (options.save_playground) {

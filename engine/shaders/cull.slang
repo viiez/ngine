@@ -95,6 +95,11 @@ static const uint cull_done = 4;
 
 uint test_meshlet(Instance instance, Meshlet m, View view)
 {
+    // Leuchtkörper und anderes ohne Schatten zählen in Schattenkarten wie außerhalb (R6.3).
+    if ((view.params.x & view_shadow) != 0 && (instance.flags & instance_no_shadow) != 0)
+    {
+        return cull_frustum;
+    }
     let c0 = float3(instance.model[0].x, instance.model[1].x, instance.model[2].x);
     let c1 = float3(instance.model[0].y, instance.model[1].y, instance.model[2].y);
     let c2 = float3(instance.model[0].z, instance.model[1].z, instance.model[2].z);

@@ -470,6 +470,45 @@ für Skripte braucht es das .NET-SDK wie in R4.4.
 6. **Alles kochen:** Im Editor „Assets > Alles kochen“: Das Log nennt neben den Modellen auch die
    Texturen des Terrains („Gekocht: terrain/… (sRGB)“), beim zweiten Mal sind alle aktuell.
 
+## R6.3 testen: Lichter im Dunkeln
+
+Am besten im Release-Build (`cmake --preset windows-msvc-release` bzw. `linux-clang-release`).
+`--night` dunkelt Sonne und Himmel ab, bis R6.4 die Tageszeit bringt. Am Ende jedes Laufs stehen
+in der Konsole zwei Berichte der GPU: der letzte Frame und neu das Mittel über den ganzen Lauf
+(„GPU im Mittel über … Frames“).
+
+1. **Messung (Abnahme):** Drei Läufe mit je 3 000 Frames, Figur nicht bewegen:
+   - Stand vor R6.3 mit 32 Lichtern (alle Lichter je Pixel, keine lokalen Schatten):
+     `ngine_sandbox --playground --night --lights 32 --no-clusters --no-local-shadows --no-vsync --size 1920 1080 --frames 3000`
+   - 256 Lichter mit Zellen: `ngine_sandbox --playground --night --lights 256 --no-vsync --size 1920 1080 --frames 3000`
+   - 256 Lichter ohne Zellen zum Vergleich: wie davor mit `--no-clusters`.
+
+   `--lights` stellt ein Feld aus Punktlichtern vor die Figur, zusammen mit den Lichtern der Szene
+   höchstens 256 (das Log nennt die Zahl). Aus den Berichten „GPU im Mittel“ bitte die Zeilen mit
+   „Vorwärts“, „Vorwärts (Phase 2)“, „Lichter einsortieren“ und „Schatten (Lichter)“ in den Thread
+   kopieren. Abnahme: Vorwärts mit 256 Lichtern und Zellen höchstens so teuer wie mit 32 ohne.
+2. **Zellen sehen:** `ngine_sandbox --playground --night --lights 256 --show-lights`. Das Bild
+   färbt sich nach der Zahl der Lichter je Pixel (blau wenige, rot ab 32); um jedes Licht ein Fleck,
+   kein Rechteck über das ganze Bild.
+3. **Taschenlampe:** `ngine_sandbox --playground --night`. T schaltet die Taschenlampe an und aus
+   (am Gamepad Steuerkreuz hoch). Der Kegel folgt dem Blick nach oben und unten, auch geduckt.
+   Kisten, Kugeln und die Spaziergänger werfen Schatten in den Kegel; mit V (Schulterkamera) wirft
+   auch die eigene Figur einen auf den Boden davor. Die Schatten haben keine Streifen
+   („Akne“) und lösen sich nicht von den Kisten ab.
+4. **Laterne:** Zur Laterne gehen (F schaltet sie). Sie flackert leicht, Kisten und Figuren in
+   ihrer Nähe werfen Schatten rundum. Glas und Pfahl werfen keinen, weil das Licht direkt auf dem
+   Pfahl sitzt (sonst läge ein dunkles Quadrat unter der Laterne). Mit `--no-local-shadows` sind
+   alle lokalen Schatten weg, sonst sieht alles gleich aus. `--flashlight` schaltet die
+   Taschenlampe gleich beim Start an.
+5. **Zwei Clients:** `ngine_sandbox --server --scene szenen/spielplatz.json` und zweimal
+   `ngine_sandbox --client 127.0.0.1 --night`. Ein Client schaltet seine Taschenlampe an: Der andere
+   sieht den Kegel samt Schatten und wie er dem Blick folgt. Beide Clients nebeneinander stellen:
+   Die Laterne flackert in beiden gleich, obwohl der Server ihr Licht nur beim Schalten ändert.
+6. **Stufen und Rückfall:** `--quality niedrig` (gröbere Zellen, Atlas 2 048², weniger Schatten)
+   und `--baseline` (ohne Mesh Shader) zeigen dieselben Schatten, `--quality niedrig` etwas
+   weicher. Im Editor (Menü „Ansicht“, „Rendering“) lassen sich Zellen, Wärmekarte, lokale Schatten
+   und die Budgets umschalten; unten stehen die Kosten der Pässe der Lichter.
+
 ## R6.2 testen: Bildaufbau
 
 Am besten im Release-Build (`cmake --preset windows-msvc-release` bzw. `linux-clang-release`).
@@ -532,7 +571,7 @@ Leertaste springen, rechte Maustaste graben, F Laterne, F3 Fenster „Netzwerk�
    2 bis 6 wiederholen. „Spiel“, „Welt des Servers zeigen“ schaltet Szenenbaum und Inspector auf
    die Welt des Servers. Nach „Stoppen“ ist die Szene wie vorher.
 
-Bekannt und kein Befund: Der Start im Editor hängt kurz (TD-69), die Laterne flackert (TD-67), im
+Bekannt und kein Befund: Der Start im Editor hängt kurz (TD-69), die Laterne flackert (bis R6.3: TD-67), im
 Debug-Build gibt es ab und zu kleine Korrekturen der eigenen Figur.
 
 ## R4 testen: Szenario des Reifegrads

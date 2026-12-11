@@ -127,7 +127,8 @@ ForwardOutput fragment_main(VertexOutput input, bool front : SV_IsFrontFace)
     let emissive = m.emissive_cutoff.xyz * sample_or(m.extra.x, m.extra.y, uv, float4(1.0)).rgb;
 
     let geometric = normalize(input.normal) * (front ? 1.0 : -1.0);
-    var color = shade(input.world, n, geometric, base.rgb, metallic, roughness, occlusion);
+    var color = shade(input.world, n, geometric, base.rgb, metallic, roughness, occlusion,
+                      input.position.xy);
     color += emissive;
     ForwardOutput output;
     output.color = float4(clamp_hdr(color), base.a);

@@ -332,6 +332,10 @@ ActionMap ActionMap::standard() {
         Action{.name = "light",
                .kind = ActionKind::Button,
                .bindings = {key("Key.F"), key("Gamepad.North")}},
+        // Taschenlampe der Spielfigur an und aus (R6.3, Skript Taschenlampe.cs).
+        Action{.name = "flashlight",
+               .kind = ActionKind::Button,
+               .bindings = {key("Key.T"), key("Gamepad.DpadUp")}},
     };
     for (const Action& action : actions) {
         const auto added = map.add(action);

@@ -7,8 +7,9 @@ module;
 #include <vector>
 
 // Fenster „Rendering“ des Editors (R6.2): Qualitätsstufe, Schalter und Regler des Bildaufbaus
-// (TAA, Nachschärfen, Bloom, automatische Belichtung) und weitere Schalter des Renderers, dazu die
-// Kosten der Pässe des Bildaufbaus auf der GPU. Die Werte der Kamera (Grenzen der Belichtung,
+// (TAA, Nachschärfen, Bloom, automatische Belichtung), seit R6.3 der Lichter (Zellen, Schatten der
+// Spot- und Punktlichter) und weitere Schalter des Renderers, dazu die Kosten der Pässe des
+// Bildaufbaus und der Lichter auf der GPU. Die Werte der Kamera (Grenzen der Belichtung,
 // Bloom, Farbkorrektur) stehen in ihrer Komponente PostProcess im Inspector.
 export module editor.rendering;
 
@@ -35,6 +36,8 @@ public:
             draw_quality(renderer);
             ui::separator();
             draw_post(renderer, world);
+            ui::separator();
+            draw_lights(renderer);
             ui::separator();
             draw_other(renderer);
             ui::separator();
@@ -92,6 +95,31 @@ private:
         ui::text_disabled("Grenzen, Bloom und Farbkorrektur: PostProcess der Kamera (Inspector).");
     }
 
+    static void draw_lights(render::Renderer& renderer) {
+        ui::text("Lichter");
+        ui::checkbox("Lichter in Zellen (Clustered Shading)", renderer.clustered_lights);
+        ui::checkbox("Zahl der Lichter zeigen", renderer.show_light_count);
+        if (renderer.show_light_count) {
+            ui::text_disabled("Blau: wenige Lichter je Pixel, Rot: 32 und mehr.");
+        }
+        ui::checkbox("Schatten der Spot- und Punktlichter", renderer.local_shadows.enabled);
+        ui::begin_disabled(!renderer.local_shadows.enabled);
+        constexpr f64 min_count = 0.0;
+        constexpr f64 max_spots = render::atlas_spot_tiles;
+        constexpr f64 max_points = render::atlas_point_lights;
+        ui::set_next_item_width(160.0f);
+        ui::drag_scalars("Spotlichter mit Schatten", ui::DataType::U32,
+                         &renderer.local_shadows.max_spot, 1, 0.05f, &min_count, &max_spots);
+        ui::set_next_item_width(160.0f);
+        ui::drag_scalars("Punktlichter mit Schatten", ui::DataType::U32,
+                         &renderer.local_shadows.max_point, 1, 0.05f, &min_count, &max_points);
+        ui::end_disabled();
+        const render::RenderStats& stats = renderer.stats();
+        ui::text_disabled(std::format("{} Lichter, {} Zellen, Schatten: {} Spot, {} Punkt",
+                                      stats.lights, stats.clusters, stats.shadow_spots,
+                                      stats.shadow_points));
+    }
+
     static void draw_other(render::Renderer& renderer) {
         ui::text("Weiteres");
         ui::checkbox("Schatten der Sonne", renderer.shadows.enabled);
@@ -122,6 +150,12 @@ private:
         }
         ui::text(std::format("  {:<20} {:7.3f} ms von {:.3f} ms", "Bildaufbau", sum,
                              profiler.total_ms()));
+        // Lichter (R6.3): Zellen, Atlas und die Vorwärts-Pässe, die sie lesen.
+        for (const render::PassGroup& group : render::grouped_pass_times(profiler)) {
+            if (render::is_light_pass(group.name)) {
+                ui::text(std::format("  {:<20} {:7.3f} ms", group.name, group.milliseconds));
+            }
+        }
     }
 };
 

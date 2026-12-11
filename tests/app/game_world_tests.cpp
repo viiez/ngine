@@ -5,8 +5,10 @@ import ngine.input;
 import ngine.math;
 import ngine.physics;
 import ngine.platform;
+import ngine.render;
 import ngine.world;
 import app.game_world;
+import app.player;
 
 using namespace ngine;
 
@@ -89,4 +91,44 @@ TEST_CASE("Orbit moves along its path in fixed steps", "[game]") {
     CHECK(moved->time > 0.9f);
     const math::DVec3 at = moon.get<world::Transform>()->position;
     CHECK(math::length(at - app::orbit_position(*moved)) < 1e-6);
+}
+
+TEST_CASE("Flashlight follows the view of its figure", "[game]") {
+    // Die Taschenlampe (R6.3) zeigt dorthin, wohin die Figur blickt, und sitzt neben dem Auge.
+    app::GameWorld game{{.worker_count = 1}};
+    world::Entity figure = game.spawn_figure({10.0, 2.0, -4.0});
+    world::Entity lamp;
+    game.world().each<const app::Flashlight>(
+        [&](world::Entity entity, const app::Flashlight&) { lamp = entity; });
+    REQUIRE(lamp);
+    REQUIRE(lamp.parent() == figure);
+    auto* spot = lamp.get_mut<render::SpotLight>();
+    REQUIRE(spot != nullptr);
+    CHECK_FALSE(spot->active);
+    CHECK(spot->cast_shadows);
+    CHECK(spot->shadow_priority);
+    spot->active = true;
+    lamp.modified<render::SpotLight>();
+
+    auto* input = figure.get_mut<app::PlayerInput>();
+    input->yaw = 1.0f;
+    input->pitch = -0.4f;
+    figure.modified<app::PlayerInput>();
+    world::Transform root = *figure.get<world::Transform>();
+    root.rotation = math::angle_axis(input->yaw, {0.0f, 1.0f, 0.0f});
+    figure.set(root);
+
+    app::aim_flashlights(game.world());
+    (void)world::update_transforms(game.world());
+    const render::LightList lights = render::collect_lights(game.world(), root.position);
+    REQUIRE(lights.shadows.size() == 1);
+    const render::ShadowRequest& request = lights.shadows.front();
+    CHECK(request.priority);
+    const math::Vec3 forward = app::view_rotation(*input) * math::Vec3{0.0f, 0.0f, -1.0f};
+    CHECK(math::near(request.direction, forward, 1e-4f));
+    // Etwas unter dem Auge, rechts und vor der Figur.
+    CHECK(request.position.y > 1.0f);
+    CHECK(request.position.y < input->eye_height);
+    const math::Vec3 right = app::view_rotation(*input) * math::Vec3{1.0f, 0.0f, 0.0f};
+    CHECK(math::dot(math::Vec3{request.position.x, 0.0f, request.position.z}, right) > 0.1f);
 }

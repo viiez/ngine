@@ -4,6 +4,9 @@ module;
 
 #include <algorithm>
 #include <array>
+#include <bit>
+#include <chrono>
+#include <cmath>
 #include <cstddef>
 #include <expected>
 #include <iterator>
@@ -49,6 +52,11 @@ std::pair<Vec3, f32> bounding_sphere(const GpuMesh& mesh, const math::Affine& tr
     const Vec3 center =
         math::to_f32(transform.transform_point(math::to_f64(local_center)) - origin);
     return {center, local_radius * scale};
+}
+
+// Sekunden einer monotonen Uhr (Zeit der Welt ohne Vorgabe, R6.3).
+f64 seconds_now() {
+    return std::chrono::duration<f64>(std::chrono::steady_clock::now().time_since_epoch()).count();
 }
 
 } // namespace
@@ -182,7 +190,8 @@ void RendererCore::collect_meshes(world::World& world, math::DVec3 origin, math:
                                   .material = index,
                                   .id = id,
                                   .first_index = submesh.first_index,
-                                  .flags = properties.double_sided ? instance_double_sided : 0u,
+                                  .flags = (properties.double_sided ? instance_double_sided : 0u) |
+                                           (renderer.cast_shadows ? 0u : instance_no_shadow),
                                   .previous_vertices = vertices.previous},
                                  {.category = static_cast<u8>(category),
                                   .block = found->indices.block,
@@ -257,6 +266,18 @@ rhi::Result<std::unique_ptr<Renderer>> Renderer::create(rhi::Device& device,
                                                                      ? lights.error()
                                                                      : terrain_materials.error()));
         }
+        // Blicke der Schattenkarten und Bitmasken der Zellen (R6.3); die Zellen wachsen mit dem
+        // Gitter, ein kleiner Puffer hält den Zeiger im Frame immer gültig.
+        auto shadow_views = buffer(u64{detail::max_shadow_views} * sizeof(GpuShadowView));
+        auto clusters = device.create_buffer({.size = u64{cluster_words} * sizeof(u32) * 64,
+                                              .usage = rhi::BufferUsage::Storage,
+                                              .memory = rhi::MemoryUsage::Gpu});
+        if (!shadow_views || !clusters) {
+            return std::unexpected("Renderer, Puffer der Lichter: " +
+                                   (!shadow_views ? shadow_views.error() : clusters.error()));
+        }
+        impl->shadow_view_buffers.push_back(*std::move(shadow_views));
+        impl->cluster_buffers.push_back(*std::move(clusters));
         impl->frames.push_back(*std::move(frame));
         impl->lights.push_back(*std::move(lights));
         impl->terrain_material_buffers.push_back(*std::move(terrain_materials));
@@ -366,6 +387,13 @@ void Renderer::apply_settings(const RenderSettings& settings) {
     bloom = settings.bloom;
     bloom_levels = settings.bloom_levels;
     auto_exposure = settings.auto_exposure;
+    clusters.x = settings.cluster_x;
+    clusters.y = settings.cluster_y;
+    clusters.z = settings.cluster_z;
+    local_shadows.enabled = settings.local_shadows;
+    local_shadows.atlas_resolution = settings.shadow_atlas;
+    local_shadows.max_spot = settings.spot_shadows;
+    local_shadows.max_point = settings.point_shadows;
 }
 
 const RenderSettings& Renderer::settings() const noexcept {
@@ -439,11 +467,20 @@ void Renderer::add_passes(RenderGraph& graph, world::World& world, TextureHandle
         r.motion_jitter = jitter;
     }
 
-    // Lichter und Sonne.
-    const LightList lights = collect_lights(world, origin);
-    if (!lights.lights.empty()) {
-        light_buffer.write(0, std::as_bytes(std::span{lights.lights}));
+    // Zeit der Welt für flackernde Lichter (R6.3): vorgegeben (Clients: Zeit des Servers) oder
+    // aus den eigenen Frames.
+    {
+        const f64 now = seconds_now();
+        if (r.last_world_clock && !world_time) {
+            r.own_world_time += frame_time ? static_cast<f64>(*frame_time)
+                                           : std::clamp(now - *r.last_world_clock, 0.0, 0.25);
+        }
+        r.last_world_clock = now;
     }
+    const f64 time = world_time.value_or(r.own_world_time);
+
+    // Lichter und Sonne.
+    LightList lights = collect_lights(world, origin, time);
     r.stats.lights = static_cast<u32>(lights.lights.size()) + (lights.sun ? 1u : 0u);
     const bool shadows_on = camera && shadows.enabled && lights.sun && lights.sun->cast_shadows;
     const u32 resolution = std::clamp(shadows.resolution, 16u, 8192u);
@@ -466,6 +503,85 @@ void Renderer::add_passes(RenderGraph& graph, world::World& world, TextureHandle
             }
         }
     }
+
+    // Schatten der Spot- und Punktlichter (R6.3): Auswahl nach Budget, Kacheln im Atlas, Blicke
+    // für Zeichnen und Lesen. Die Lichter erfahren ihren ersten Blick in spot.z.
+    const u32 atlas_resolution = std::clamp(local_shadows.atlas_resolution, 256u, 8192u);
+    std::vector<GpuShadowView> shadow_views(cascade_count);
+    std::vector<Mat4> local_matrices;
+    r.local_tiles.clear();
+    if (camera && local_shadows.enabled && !lights.shadows.empty()) {
+        const std::array<Vec4, 6> planes = frustum_planes(unjittered);
+        const std::vector<ShadowAssignment> chosen =
+            select_shadow_lights(lights.shadows, planes, local_shadows);
+        for (const ShadowAssignment& assignment : chosen) {
+            const auto request =
+                std::ranges::find(lights.shadows, assignment.light, &ShadowRequest::light);
+            const auto first = static_cast<u32>(shadow_views.size());
+            const u32 faces = assignment.type == LightType::Spot ? 1u : 6u;
+            for (u32 face = 0; face < faces; ++face) {
+                const AtlasTile tile = assignment.type == LightType::Spot
+                                           ? spot_tile(atlas_resolution, assignment.slot)
+                                           : point_tile(atlas_resolution, assignment.slot, face);
+                const Mat4 matrix = assignment.type == LightType::Spot
+                                        ? spot_shadow_matrix(*request)
+                                        : point_shadow_matrix(*request, face, tile.size);
+                const f32 fov = assignment.type == LightType::Spot ? spot_shadow_fov(*request)
+                                                                   : point_shadow_fov(tile.size);
+                r.local_tiles.push_back(
+                    {.job = detail::first_local_job + static_cast<u32>(r.local_tiles.size()),
+                     .view = static_cast<u32>(shadow_views.size()),
+                     .tile = tile});
+                shadow_views.push_back(
+                    shadow_view(matrix, tile, atlas_resolution, fov, shadow_near(*request)));
+                local_matrices.push_back(matrix);
+            }
+            lights.lights[assignment.light].spot.z = static_cast<f32>(first);
+            if (assignment.type == LightType::Spot) {
+                ++r.stats.shadow_spots;
+            } else {
+                ++r.stats.shadow_points;
+            }
+        }
+    }
+    r.job_total = detail::first_local_job + static_cast<u32>(r.local_tiles.size());
+    if (!lights.lights.empty()) {
+        light_buffer.write(0, std::as_bytes(std::span{lights.lights}));
+    }
+
+    // Zellen der Lichter (R6.3): Gitter in Größe des Bilds, Bitmasken auf der GPU.
+    ClusterGrid grid = clusters;
+    grid.x = std::clamp(grid.x, 1u, 128u);
+    grid.y = std::clamp(grid.y, 1u, 128u);
+    grid.z = std::clamp(grid.z, 1u, 128u);
+    grid.near = std::max(grid.near, 0.01f);
+    grid.far = std::max(grid.far, grid.near * 2.0f);
+    const bool clustered = camera && clustered_lights && !lights.lights.empty();
+    const u64 mask_bytes = u64{grid.count()} * cluster_words * sizeof(u32);
+    if (clustered && r.cluster_buffers[slot]->size() < mask_bytes) {
+        // Der alte Puffer wird erst freigegeben, wenn die GPU fertig ist (Löschliste).
+        auto created = r.device->create_buffer({.size = mask_bytes,
+                                                .usage = rhi::BufferUsage::Storage,
+                                                .memory = rhi::MemoryUsage::Gpu});
+        if (created) {
+            r.cluster_buffers[slot] = *std::move(created);
+        } else {
+            log::error("Renderer, Zellen der Lichter: {}", created.error());
+        }
+    }
+    const bool clusters_ready = clustered && r.cluster_buffers[slot]->size() >= mask_bytes;
+    const f32 log_ratio = std::log(grid.far / grid.near);
+    const f32 tan_y = camera ? std::tan(camera->camera.fov_y * 0.5f) : 1.0f;
+    detail::ClusterPush cluster_push{
+        .frame = frame_buffer.device_address(),
+        .masks = r.cluster_buffers[slot]->device_address(),
+        .right = math::extend(camera ? camera->rotation[0] : Vec3{1.0f, 0.0f, 0.0f}, 0.0f),
+        .up = math::extend(camera ? camera->rotation[1] : Vec3{0.0f, 1.0f, 0.0f}, 0.0f),
+        .forward = math::extend(forward, 0.0f),
+        .params = {tan_y * aspect, tan_y, grid.near, log_ratio},
+        .grid = {grid.x, grid.y, grid.z, static_cast<u32>(lights.lights.size())},
+    };
+    r.stats.clusters = clusters_ready ? grid.count() : 0;
 
     // Frame-Daten: Kamera, Licht, Kaskaden. Die Indizes der Schattenkarten kennt erst der Pass.
     {
@@ -496,8 +612,26 @@ void Renderer::add_passes(RenderGraph& graph, world::World& world, TextureHandle
             for (u32 row = 0; row < 3; ++row) {
                 frame.cascade_rows[i * 3 + row] = cascade_rows[row];
             }
+            // Dieselbe Matrix als Blick für das Zeichnen der Kaskade (R6.3).
+            for (u32 row = 0; row < 4; ++row) {
+                shadow_views[i].rows[row] = cascade_rows[row];
+            }
             frame.shadow_maps[i] = rhi::invalid_index;
         }
+        r.shadow_view_buffers[slot]->write(0, std::as_bytes(std::span{shadow_views}));
+        frame.shadow_views = r.shadow_view_buffers[slot]->device_address();
+        frame.cluster_grid[0] = grid.x;
+        frame.cluster_grid[1] = grid.y;
+        frame.cluster_grid[2] = grid.z;
+        frame.cluster_grid[3] = (clusters_ready ? 1u : 0u) | (show_light_count ? 2u : 0u);
+        frame.cluster_params = {grid.near, static_cast<f32>(grid.z) / log_ratio,
+                                static_cast<f32>(grid.x) / static_cast<f32>(extent.width),
+                                static_cast<f32>(grid.y) / static_cast<f32>(extent.height)};
+        frame.cluster_masks = r.cluster_buffers[slot]->device_address();
+        frame.local_shadows[0] = rhi::invalid_index;
+        frame.local_shadows[1] = atlas_resolution;
+        frame.local_shadows[2] = std::bit_cast<u32>(local_shadows.normal_offset);
+        frame.local_shadows[3] = static_cast<u32>(shadow_views.size());
         frame.options[0] = static_cast<u32>(lights.lights.size());
         frame.options[1] = shadows_on ? 1u : 0u;
         frame.options[2] = show_cascades ? 1u : 0u;
@@ -563,8 +697,8 @@ void Renderer::add_passes(RenderGraph& graph, world::World& world, TextureHandle
     const u32 hiz_previous = 1 - hiz_current;
     const u32 hiz_levels = occlusion ? static_cast<u32>(r.hiz_sets[hiz_current].levels.size()) : 0;
 
-    // Sichten: Kamera (zwei Phasen), Kaskaden, ID-Puffer.
-    std::array<GpuView, detail::job_count> views{};
+    // Sichten: Kamera (zwei Phasen), Kaskaden, ID-Puffer, Kacheln der lokalen Schatten (R6.3).
+    std::vector<GpuView> views(r.job_total);
     const auto fill_view = [&](GpuView& view, const Mat4& matrix, u32 flags) {
         const std::array<Vec4, 6> planes = frustum_planes(matrix);
         std::ranges::copy(planes, std::begin(view.planes));
@@ -592,9 +726,12 @@ void Renderer::add_passes(RenderGraph& graph, world::World& world, TextureHandle
     views[1] = views[0];
     views[1].params[0] |= view_phase_two;
     for (u32 i = 0; i < cascade_count; ++i) {
-        fill_view(views[2 + i], cascades[i].view_projection, 0);
+        fill_view(views[2 + i], cascades[i].view_projection, view_shadow);
     }
     fill_view(views[6], camera_matrix, view_cone);
+    for (usize i = 0; i < local_matrices.size(); ++i) {
+        fill_view(views[detail::first_local_job + i], local_matrices[i], view_shadow);
+    }
     const bool driven_ok = r.write_driven(slot, views, mesh_shaders);
 
     const detail::FrameInfo frame{.frame_buffer = &frame_buffer,
@@ -611,10 +748,14 @@ void Renderer::add_passes(RenderGraph& graph, world::World& world, TextureHandle
                                   .occlusion = occlusion && driven_ok,
                                   .hiz_current = hiz_current,
                                   .hiz_extent = r.hiz_size,
-                                  .hiz_levels = hiz_levels};
+                                  .hiz_levels = hiz_levels,
+                                  .atlas_resolution = atlas_resolution,
+                                  .cluster_count = clusters_ready ? grid.count() : 0,
+                                  .clusters = cluster_push};
     if (!driven_ok) {
         // Ohne Puffer nichts zeichnen; Himmel und Linien bleiben. Die Gruppen entstehen im
-        // nächsten Frame neu.
+        // nächsten Frame neu. Ohne Kacheln liest auch niemand den Atlas.
+        r.local_tiles.clear();
         r.groups.clear();
         r.regions.clear();
         r.category_groups = {};
@@ -662,6 +803,9 @@ void Renderer::add_passes(RenderGraph& graph, world::World& world, TextureHandle
                 jobs.insert(jobs.end(), {detail::Job::Shadow0, detail::Job::Shadow1,
                                          detail::Job::Shadow2, detail::Job::Shadow3});
             }
+            for (const detail::LocalShadowTile& tile : r.local_tiles) {
+                jobs.push_back(static_cast<detail::Job>(tile.job));
+            }
             if (r.pick_requested) {
                 jobs.push_back(detail::Job::Pick);
             }
@@ -669,7 +813,11 @@ void Renderer::add_passes(RenderGraph& graph, world::World& world, TextureHandle
                             handles.hiz_previous);
         }
         shadow_maps = r.add_shadow_passes(graph, frame, handles);
-        drawn = r.add_forward_passes(graph, frame, shadow_maps, handles);
+        const TextureHandle atlas = r.add_local_shadow_pass(graph, frame, handles);
+        const BufferHandle cluster_masks = r.add_cluster_pass(graph, frame, slot);
+        drawn = r.add_forward_passes(
+            graph, frame, {.shadow_maps = shadow_maps, .atlas = atlas, .clusters = cluster_masks},
+            handles);
     } else {
         const detail::FrameInfo empty_frame = [&] {
             detail::FrameInfo copy = frame;
@@ -677,7 +825,10 @@ void Renderer::add_passes(RenderGraph& graph, world::World& world, TextureHandle
             copy.occlusion = false;
             return copy;
         }();
-        drawn = r.add_forward_passes(graph, empty_frame, shadow_maps, handles);
+        const BufferHandle cluster_masks = r.add_cluster_pass(graph, empty_frame, slot);
+        drawn = r.add_forward_passes(
+            graph, empty_frame,
+            {.shadow_maps = shadow_maps, .atlas = {}, .clusters = cluster_masks}, handles);
     }
     // TAA, Bloom und Belichtung (R6.2), dann Tone Mapping mit Farbkorrektur.
     const RendererCore::PostTargets image = r.add_post_passes(graph, frame, post, drawn);

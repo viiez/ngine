@@ -29,6 +29,15 @@ struct RenderSettings {
     bool bloom = true;
     u32 bloom_levels = 6;
     bool auto_exposure = true;
+    // Lichter im Dunkeln (R6.3): Zellen des Froxel-Gitters für die Lichter (über das Bild und in
+    // der Tiefe), Schatten der Spot- und Punktlichter mit Kantenlänge des Atlas und Budget.
+    u32 cluster_x = 32;
+    u32 cluster_y = 18;
+    u32 cluster_z = 48;
+    bool local_shadows = true;
+    u32 shadow_atlas = 4096;
+    u32 spot_shadows = 8;
+    u32 point_shadows = 2;
 };
 
 // Vorgaben einer Stufe.

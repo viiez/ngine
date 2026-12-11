@@ -1,7 +1,8 @@
 // Schattenkarten der Sonne (REND-09, R1.4): nur Tiefe, aus der Sicht der Kaskade. Der
 // Fragment-Shader läuft nur für Materialien mit Alpha-Maske; undurchsichtige zeichnet eine
 // Pipeline ohne Fragment-Shader. Seit R3.5 GPU-getrieben (driven.slang): Meshlets außerhalb der
-// Kaskade sortiert cull.slang aus.
+// Kaskade sortiert cull.slang aus. Seit R6.3 auch die Kacheln im Atlas der Spot- und Punktlichter
+// (perspektivisch, push.cascade ist der Blick in Frame::shadow_views).
 
 #include "driven.slang"
 
@@ -22,11 +23,11 @@ VertexOutput shade_vertex(Instance instance, uint instance_index, uint vertex_in
     let v = instance.vertices[vertex_index];
     let world = transform_point(instance.model, float3(v.px, v.py, v.pz));
     let p = float4(world, 1.0);
-    let base = push.cascade * 3;
-    let rows = push.frame.cascade_rows;
+    // Kaskade der Sonne oder Kachel im Atlas der lokalen Lichter (R6.3).
+    let rows = push.frame.shadow_views[push.cascade].rows;
 
     VertexOutput output;
-    output.position = float4(dot(rows[base], p), dot(rows[base + 1], p), dot(rows[base + 2], p), 1.0);
+    output.position = float4(dot(rows[0], p), dot(rows[1], p), dot(rows[2], p), dot(rows[3], p));
     output.uv = float2(v.u, v.v);
     output.instance = instance_index;
     return output;

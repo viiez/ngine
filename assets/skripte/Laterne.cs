@@ -1,4 +1,3 @@
-using System;
 using System.Collections.Generic;
 using NGine;
 
@@ -9,6 +8,9 @@ namespace Spiel;
 // die Laterne selbst oder ein Kind mit PointLight (prefabs/laterne.prefab: „Leuchte“).
 // Im Netz (R5.5) läuft sie auf dem Server: Sie fragt die Taste jeder Figur in Reichweite ab
 // (Input.For), das Licht sehen alle mit dem nächsten Schnappschuss, der Klick kommt als Einmal-Klang.
+// Seit R6.3 (TD-67) flackert der Renderer: Das Skript setzt nur PointLight.Flicker und Active, wenn
+// sich etwas ändert. Jeder Client rechnet das Flackern aus der Zeit der Welt und der Lage des
+// Lichts, so sehen alle dasselbe, ohne dass der Server jedes Bild eine Helligkeit schickt.
 public class Laterne : Script
 {
     public bool An = true;
@@ -22,66 +24,49 @@ public class Laterne : Script
     private static readonly List<Laterne> running = new();
 
     private Entity light;
-    private float intensity;
-    private float time;
 
     public override void Start()
     {
         running.Add(this);
         light = FindLight(Entity);
-        if (light != Entity.None)
-        {
-            intensity = light.Read<PointLight>().Intensity;
-        }
-        Apply();
+        Apply(light);
     }
 
     public override void Update()
     {
-        if (PressedNearby())
+        if (!PressedNearby())
         {
-            An = !An;
-            Log.Info($"{Entity.Name}: {(An ? "an" : "aus")}");
-            if (Klick != 0)
-            {
-                Audio.Play(Klick, Read<Transform>().Position, AudioBus.Effects, 0.8f);
-            }
+            return;
         }
-        time += Time.Delta;
-        Apply();
+        An = !An;
+        Log.Info($"{Entity.Name}: {(An ? "an" : "aus")}");
+        if (Klick != 0)
+        {
+            Audio.Play(Klick, Read<Transform>().Position, AudioBus.Effects, 0.8f);
+        }
+        Apply(light);
     }
 
-    // Im Editor außerhalb des Spiels: Das Licht folgt dem Feld An, ohne Flackern.
+    // Im Editor außerhalb des Spiels: Das Licht folgt den Feldern An und Flackern.
     public override void OnValidate()
     {
-        Entity found = FindLight(Entity);
-        if (found != Entity.None)
-        {
-            found.Get<PointLight>().Active = An;
-        }
+        Apply(FindLight(Entity));
     }
 
     public override void Stop()
     {
         running.Remove(this);
-        // Ruhiges Licht wie im Prefab, wenn das Skript endet.
-        if (light.Alive && light.Has<PointLight>())
-        {
-            light.Get<PointLight>().Intensity = intensity;
-        }
     }
 
-    private void Apply()
+    private void Apply(Entity target)
     {
-        if (!light.Alive || !light.Has<PointLight>())
+        if (!target.Alive || !target.Has<PointLight>())
         {
             return;
         }
-        ref PointLight point = ref light.Get<PointLight>();
+        ref PointLight point = ref target.Get<PointLight>();
         point.Active = An;
-        // Zwei Sinusse mit krummem Verhältnis wirken unregelmäßig und bleiben reproduzierbar.
-        float wobble = 0.6f * MathF.Sin(time * 7.3f) + 0.4f * MathF.Sin(time * 13.1f + 1.7f);
-        point.Intensity = intensity * (1.0f + Flackern * wobble);
+        point.Flicker = Flackern;
     }
 
     // Ob eine Spielfigur, für die diese Laterne die nächste in Reichweite ist, light gedrückt hat;

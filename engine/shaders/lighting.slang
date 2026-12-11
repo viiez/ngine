@@ -1,6 +1,8 @@
 // Beleuchtung der Szenen-Shader (pbr.slang, terrain.slang): Sonne mit Schatten aus Kaskaden,
-// Liste weiterer Lichter, Umgebung aus Himmel und Boden (ADR 0028). Wer die Datei einbindet,
-// braucht vorher eine globale Variable push mit einem Feld frame (Frame*).
+// Liste weiterer Lichter, Umgebung aus Himmel und Boden (ADR 0028). Seit R6.3 liest jedes Pixel
+// nur die Lichter seiner Zelle im Froxel-Gitter (clusters.slang), und Spot- und Punktlichter
+// werfen Schatten aus dem Atlas (ADR 0058). Wer die Datei einbindet, braucht vorher eine globale
+// Variable push mit einem Feld frame (Frame*).
 
 static const float pi = 3.14159265359;
 
@@ -52,7 +54,8 @@ float3 direct(float3 n, float3 v, float3 l, float n_dot_v, float3 f0, float3 dif
 }
 
 // Bilinear gefilterter Vergleich mit der Schattenkarte über Gather: 1 beleuchtet, 0 im Schatten.
-float compare_bilinear(uint map, float2 uv, float depth)
+// size ist die Kantenlänge der Karte in Texeln.
+float compare_bilinear(uint map, float2 uv, float depth, float size)
 {
     let frame = push.frame;
     let texels = bindless_textures[NonUniformResourceIndex(map)].Gather(
@@ -60,7 +63,7 @@ float compare_bilinear(uint map, float2 uv, float depth)
     // Gather liefert w = oben links, z = oben rechts, x = unten links, y = unten rechts.
     let lit = float4(depth <= texels.x ? 1.0 : 0.0, depth <= texels.y ? 1.0 : 0.0,
                      depth <= texels.z ? 1.0 : 0.0, depth <= texels.w ? 1.0 : 0.0);
-    let f = frac(uv * frame.shadow_params.z - 0.5);
+    let f = frac(uv * size - 0.5);
     let top = lerp(lit.w, lit.z, f.x);
     let bottom = lerp(lit.x, lit.y, f.x);
     return lerp(top, bottom, f.y);
@@ -89,7 +92,7 @@ float cascade_shadow(uint cascade, float3 world, float3 normal, float n_dot_l)
     {
         for (int x = -1; x <= 1; ++x)
         {
-            sum += compare_bilinear(map, uv + float2(x, y) * step, s.z);
+            sum += compare_bilinear(map, uv + float2(x, y) * step, s.z, frame.shadow_params.z);
         }
     }
     return sum / 9.0;
@@ -124,10 +127,129 @@ float sun_shadow(float3 world, float3 normal, float3 l, float view_depth, out ui
     return shadow;
 }
 
+// Zelle des Froxel-Gitters an einem Pixel (Pixelkoordinaten) in einer Tiefe entlang der
+// Blickrichtung, wie render::cluster_slice() und cluster_index().
+uint cluster_of(float2 pixel, float view_depth)
+{
+    let frame = push.frame;
+    let grid = frame.cluster_grid;
+    let params = frame.cluster_params;
+    let x = min(uint(max(pixel.x * params.z, 0.0)), grid.x - 1);
+    let y = min(uint(max(pixel.y * params.w, 0.0)), grid.y - 1);
+    var z = 0u;
+    if (view_depth > params.x)
+    {
+        z = min(uint(max(floor(log(view_depth / params.x) * params.y), 0.0)), grid.z - 1);
+    }
+    return x + grid.x * (y + grid.y * z);
+}
+
+// Schatten eines Spot- oder Punktlichts aus seiner Kachel im Atlas (R6.3): 1 beleuchtet, 0 im
+// Schatten. Der Punkt wird entlang der Normale um einige Texel verschoben; ein Texel wächst mit
+// dem Abstand zum Licht.
+float local_shadow(uint view, float3 world, float3 normal, float n_dot_l, float distance)
+{
+    let frame = push.frame;
+    let sv = frame.shadow_views[min(view, frame.local_shadows.w - 1)];
+    let offset_texels = asfloat(frame.local_shadows.z);
+    let texel = sv.params.x * distance;
+    let p = float4(world + normal * (texel * offset_texels * (1.0 - 0.5 * n_dot_l)), 1.0);
+    let clip = float4(dot(sv.rows[0], p), dot(sv.rows[1], p), dot(sv.rows[2], p), dot(sv.rows[3], p));
+    if (clip.w <= 1e-6)
+    {
+        return 1.0;
+    }
+    let s = clip.xyz / clip.w;
+    if (s.z <= 0.0 || s.z >= 1.0)
+    {
+        return 1.0;
+    }
+    let size = float(frame.local_shadows.y);
+    let step = 1.0 / size;
+    // Proben bleiben in der Kachel, damit Nachbarn im Atlas nicht durchscheinen.
+    let low = sv.rect.xy + 1.5 * step;
+    let high = sv.rect.zw - 1.5 * step;
+    let uv = clamp(float2(s.x * 0.5 + 0.5, 0.5 - s.y * 0.5), low, high);
+    var sum = 0.0;
+    for (int y = -1; y <= 1; ++y)
+    {
+        for (int x = -1; x <= 1; ++x)
+        {
+            sum += compare_bilinear(frame.local_shadows.x, clamp(uv + float2(x, y) * step, low, high),
+                                    s.z, size);
+        }
+    }
+    return sum / 9.0;
+}
+
+// Seite eines Punktlichts, in der ein Punkt liegt (d: vom Licht zum Punkt), in der Reihenfolge
+// +x, −x, +y, −y, +z, −z wie render::point_shadow_matrix().
+uint cube_face(float3 d)
+{
+    let a = abs(d);
+    if (a.x >= a.y && a.x >= a.z)
+    {
+        return d.x >= 0.0 ? 0 : 1;
+    }
+    if (a.y >= a.z)
+    {
+        return d.y >= 0.0 ? 2 : 3;
+    }
+    return d.z >= 0.0 ? 4 : 5;
+}
+
+// Beitrag eines Lichts der Liste: Abfall mit der Entfernung, weiches Ende an der Reichweite, Kegel
+// des Spots, Schatten aus dem Atlas.
+float3 local_light(Light light, float3 world, float3 n, float3 geometric, float3 v, float n_dot_v,
+                   float3 f0, float3 diffuse_color, float alpha)
+{
+    let type = uint(light.color_type.w + 0.5);
+    var l = -light.direction.xyz;
+    var attenuation = 1.0;
+    var distance = 0.0;
+    if (type != 0)
+    {
+        let to_light = light.position_range.xyz - world;
+        let d2 = max(dot(to_light, to_light), 1e-8);
+        distance = sqrt(d2);
+        l = to_light / distance;
+        attenuation = 1.0 / max(d2, 1e-4);
+        let range = light.position_range.w;
+        if (range > 0.0)
+        {
+            // Weiches Ende an der Reichweite wie in KHR_lights_punctual.
+            let ratio2 = d2 / (range * range);
+            let window = saturate(1.0 - ratio2 * ratio2);
+            attenuation *= window * window;
+        }
+        if (type == 2)
+        {
+            let cone = saturate(dot(light.direction.xyz, -l) * light.spot.x + light.spot.y);
+            attenuation *= cone * cone;
+        }
+    }
+    if (attenuation <= 0.0)
+    {
+        return float3(0.0);
+    }
+    let n_dot_l = saturate(dot(geometric, l));
+    if (light.spot.z >= 0.0 && n_dot_l > 0.0 && push.frame.local_shadows.x != no_texture)
+    {
+        var view = uint(light.spot.z + 0.5);
+        if (type == 1)
+        {
+            view += cube_face(-l);
+        }
+        attenuation *= local_shadow(view, world, geometric, n_dot_l, distance);
+    }
+    return direct(n, v, l, n_dot_v, f0, diffuse_color, alpha) * light.color_type.rgb * attenuation;
+}
+
 // Licht am Punkt world (relativ zur Kamera) einer Oberfläche mit Normale n (nach Normalenkarte)
-// und geometrischer Normale geometric, Grundfarbe base und Metallic-Roughness-Werten.
+// und geometrischer Normale geometric, Grundfarbe base und Metallic-Roughness-Werten. pixel ist
+// die Lage im Bild (SV_Position) für die Zelle der Lichter.
 float3 shade(float3 world, float3 n, float3 geometric, float3 base, float metallic, float roughness,
-             float occlusion)
+             float occlusion, float2 pixel)
 {
     let alpha = roughness * roughness;
     let v = normalize(-world);
@@ -144,37 +266,36 @@ float3 shade(float3 world, float3 n, float3 geometric, float3 base, float metall
     let shadow = sun_shadow(world, geometric, sun, view_depth, cascade);
     color += direct(n, v, sun, n_dot_v, f0, diffuse_color, alpha) * frame.sun_color.rgb * shadow;
 
-    // Weitere Lichter aus der Liste, ohne Schatten.
-    for (uint i = 0; i < frame.options.x; ++i)
+    // Weitere Lichter: nur die der Zelle dieses Pixels (R6.3), sonst alle der Liste.
+    let grid = frame.cluster_grid;
+    var lights_here = 0u;
+    if ((grid.w & clusters_on) != 0)
     {
-        let light = frame.lights[i];
-        let type = uint(light.color_type.w + 0.5);
-        var l = -light.direction.xyz;
-        var attenuation = 1.0;
-        if (type != 0)
+        let cell = cluster_of(pixel, view_depth);
+        for (uint word = 0; word < cluster_words; ++word)
         {
-            let to_light = light.position_range.xyz - world;
-            let d2 = max(dot(to_light, to_light), 1e-8);
-            l = to_light * rsqrt(d2);
-            attenuation = 1.0 / max(d2, 1e-4);
-            let range = light.position_range.w;
-            if (range > 0.0)
+            let own = frame.cluster_masks[cell * cluster_words + word];
+            lights_here += countbits(own);
+            // Alle Pixel einer Welle gehen dieselben Lichter durch (Vereinigung ihrer Zellen):
+            // gleichförmige Schleife und gleiche Lesezugriffe statt Verzweigung je Pixel. Lichter
+            // fremder Zellen erreichen das Pixel nicht und tragen nichts bei.
+            var bits = WaveActiveBitOr(own);
+            while (bits != 0)
             {
-                // Weiches Ende an der Reichweite wie in KHR_lights_punctual.
-                let ratio2 = d2 / (range * range);
-                let window = saturate(1.0 - ratio2 * ratio2);
-                attenuation *= window * window;
-            }
-            if (type == 2)
-            {
-                let cone = saturate(dot(light.direction.xyz, -l) * light.spot.x + light.spot.y);
-                attenuation *= cone * cone;
+                let i = word * 32 + firstbitlow(bits);
+                bits &= bits - 1;
+                color += local_light(frame.lights[i], world, n, geometric, v, n_dot_v, f0,
+                                     diffuse_color, alpha);
             }
         }
-        if (attenuation > 0.0)
+    }
+    else
+    {
+        for (uint i = 0; i < frame.options.x; ++i)
         {
-            color += direct(n, v, l, n_dot_v, f0, diffuse_color, alpha) * light.color_type.rgb *
-                     attenuation;
+            color += local_light(frame.lights[i], world, n, geometric, v, n_dot_v, f0, diffuse_color,
+                                 alpha);
+            ++lights_here;
         }
     }
 
@@ -192,6 +313,14 @@ float3 shade(float3 world, float3 n, float3 geometric, float3 base, float metall
             float3(1.0, 1.0, 0.35),
         };
         color = color * tints[cascade] + tints[cascade] * 0.02;
+    }
+    if ((grid.w & clusters_show_count) != 0)
+    {
+        // Zahl der Lichter an diesem Pixel (R6.3): schwarz keine, blau wenige, über Grün und Gelb
+        // bis Rot ab 32.
+        let t = saturate(float(lights_here) / 32.0);
+        let heat = saturate(float3(t * 3.0 - 1.0, 1.0 - abs(t * 3.0 - 1.5), 1.5 - t * 3.0));
+        color = lights_here == 0 ? color * 0.25 : color * 0.25 + heat;
     }
     return color;
 }
