@@ -81,7 +81,11 @@ void register_types(reflect::TypeRegistry& types) {
             .range(0.0, 100000.0, 0.1)
             .field("range", &PointLight::range)
             .range(0.0, 10000.0, 0.05)
-            .field("active", &PointLight::active);
+            .field("active", &PointLight::active)
+            .field("cast_shadows", &PointLight::cast_shadows)
+            .field("shadow_priority", &PointLight::shadow_priority)
+            .field("flicker", &PointLight::flicker)
+            .range(0.0, 1.0, 0.01);
     }
     if (types.find<SpotLight>() == nullptr) {
         types.add<SpotLight>("SpotLight")
@@ -98,7 +102,11 @@ void register_types(reflect::TypeRegistry& types) {
             .field("outer_angle", &SpotLight::outer_angle)
             .hint(reflect::Hint::Angle)
             .range(0.0, 1.5707963267948966, 0.005)
-            .field("active", &SpotLight::active);
+            .field("active", &SpotLight::active)
+            .field("cast_shadows", &SpotLight::cast_shadows)
+            .field("shadow_priority", &SpotLight::shadow_priority)
+            .field("flicker", &SpotLight::flicker)
+            .range(0.0, 1.0, 0.01);
     }
     if (types.find<asset::AssetRef>() == nullptr) {
         types.add<asset::AssetRef>("AssetRef")
@@ -110,7 +118,8 @@ void register_types(reflect::TypeRegistry& types) {
         types.add<MeshRenderer>("MeshRenderer")
             .replicated()
             .field("mesh", &MeshRenderer::mesh)
-            .field("material", &MeshRenderer::material);
+            .field("material", &MeshRenderer::material)
+            .field("cast_shadows", &MeshRenderer::cast_shadows);
     }
 }
 

@@ -379,6 +379,8 @@ jobs:
           "$exe" --baseline --image $out/scene-baseline.ppm
           "$exe" --debug-draw --image $out/scene-debug.ppm
           "$exe" --playground --image $out/spielplatz.ppm
+          # Seit R6.3: Spielplatz bei Nacht mit Taschenlampe, Laterne und einem Feld aus Lichtern.
+          "$exe" --playground --night --flashlight --lights 64 --image $out/spielplatz-nacht.ppm
           # 10 000 km vom Ursprung rasten die Schattenkarten auf ein anderes Texelgitter ein:
           # Schattenkanten verschieben sich um Bruchteile eines Texels, sonst bleibt das Bild gleich.
           python3 - $out/scene.ppm $out/scene-far.ppm <<'PY'
@@ -414,5 +416,6 @@ jobs:
           path: |
             build/${{ matrix.preset }}/scene.ppm
             build/${{ matrix.preset }}/scene-debug.ppm
+            build/${{ matrix.preset }}/spielplatz-nacht.ppm
             build/${{ matrix.preset }}/voxel-demo.ppm
           if-no-files-found: error

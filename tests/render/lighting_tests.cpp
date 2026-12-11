@@ -568,3 +568,185 @@ TEST_CASE("Renderer draws on-top debug lines through surfaces", "[render][gpu]")
     CHECK(on_top > 150);
     CHECK(scene->device->validation_errors() == 0);
 }
+
+// --- Lichter im Dunkeln (R6.3) ---------------------------------------------------------------
+
+namespace {
+
+// Ohne TAA, Bloom und automatische Belichtung: zwei Bilder derselben Szene sind vergleichbar.
+void steady_image(render::Renderer& renderer) {
+    renderer.temporal_aa = false;
+    renderer.bloom = false;
+    renderer.auto_exposure = false;
+    renderer.local_shadows.atlas_resolution = 1024;
+}
+
+} // namespace
+
+TEST_CASE("Clustered lights shade like a loop over all lights", "[render][gpu]") {
+    const bool baseline = GENERATE(false, true);
+    auto scene = Scene::create(baseline);
+    if (!scene) {
+        SKIP("Kein nutzbares Vulkan-Gerät");
+    }
+    steady_image(*scene->renderer);
+    const asset::AssetRef ground =
+        scene->mesh(asset::make_box({20.0f, 0.1f, 20.0f}),
+                    {.base_color = {0.8f, 0.8f, 0.8f, 1.0f}, .roughness = 0.6f});
+    const auto types = make_types();
+    world::World world{types};
+    const DVec3 origin{-7.0e5, 4.0, 3.0e5};
+    world.create("Boden")
+        .set(world::Transform{.position = origin + DVec3{0.0, -0.1, 0.0}})
+        .set(render::MeshRenderer{.mesh = ground});
+    // 96 kleine Lichter in einem Raster, dazu zwei Spots: mehr, als je eine Zelle trägt.
+    u32 count = 0;
+    for (int z = 0; z < 8; ++z) {
+        for (int x = 0; x < 12; ++x) {
+            const f32 hue = static_cast<f32>(count++ % 7) / 7.0f;
+            world.create("Licht")
+                .set(world::Transform{.position =
+                                          origin + DVec3{-8.25 + 1.5 * x, 0.4, -9.0 + 1.5 * z}})
+                .set(render::PointLight{.color = {0.5f + 0.5f * hue, 1.0f - hue, 0.3f + hue * 0.5f},
+                                        .intensity = 1.5f,
+                                        .range = 1.8f});
+        }
+    }
+    for (const f64 x : {-3.0, 3.0}) {
+        world.create("Spot")
+            .set(world::Transform{.position = origin + DVec3{x, 4.0, 0.0},
+                                  .rotation = math::look_rotation({0, -1, 0}, {0, 0, -1})})
+            .set(render::SpotLight{.color = {0.2f, 0.4f, 1.0f},
+                                   .intensity = 30.0f,
+                                   .range = 8.0f,
+                                   .inner_angle = 0.2f,
+                                   .outer_angle = 0.5f});
+    }
+    look_at(world, origin + DVec3{0.0, 7.0, 7.0}, origin + DVec3{0.0, 0.0, -2.0});
+
+    const auto clustered = scene->render(world);
+    CHECK(scene->renderer->stats().clusters > 0);
+    CHECK(scene->renderer->stats().lights == 98);
+    scene->renderer->clustered_lights = false;
+    const auto all = scene->render(world);
+    CHECK(scene->renderer->stats().clusters == 0);
+    REQUIRE(clustered.size() == all.size());
+    int largest = 0;
+    usize lit = 0;
+    for (usize i = 0; i < all.size(); ++i) {
+        largest = std::max(largest, std::abs(int{clustered[i]} - int{all[i]}));
+        if (all[i] > 40) {
+            ++lit;
+        }
+    }
+    INFO("größte Abweichung " << largest << ", helle Kanäle " << lit);
+    CHECK(largest <= 2);
+    // Die Lichter sind auch wirklich zu sehen.
+    CHECK(lit > all.size() / 10);
+
+    // Die Wärmekarte der Lichter je Zelle färbt das Bild.
+    scene->renderer->clustered_lights = true;
+    scene->renderer->show_light_count = true;
+    const auto heat = scene->render(world);
+    const bool colored = heat != clustered;
+    CHECK(colored);
+    CHECK(scene->device->validation_errors() == 0);
+}
+
+TEST_CASE("Spot light casts a shadow from the atlas", "[render][gpu]") {
+    const bool baseline = GENERATE(false, true);
+    auto scene = Scene::create(baseline);
+    if (!scene) {
+        SKIP("Kein nutzbares Vulkan-Gerät");
+    }
+    steady_image(*scene->renderer);
+    const asset::AssetRef ground =
+        scene->mesh(asset::make_box({10.0f, 0.1f, 10.0f}),
+                    {.base_color = {0.8f, 0.8f, 0.8f, 1.0f}, .roughness = 0.9f});
+    const asset::AssetRef cube =
+        scene->mesh(asset::make_box({0.5f, 0.5f, 0.5f}),
+                    {.base_color = {0.8f, 0.8f, 0.8f, 1.0f}, .roughness = 0.9f});
+    const auto types = make_types();
+    world::World world{types};
+    const DVec3 origin{1.5e6, -20.0, 2.5e6};
+    world.create("Boden")
+        .set(world::Transform{.position = origin + DVec3{0.0, -0.1, 0.0}})
+        .set(render::MeshRenderer{.mesh = ground});
+    world.create("Kiste")
+        .set(world::Transform{.position = origin + DVec3{0.0, 1.5, 0.0}})
+        .set(render::MeshRenderer{.mesh = cube});
+    // Taschenlampe von oben, ohne Sonne: nur sie macht Licht und Schatten.
+    world.create("Taschenlampe")
+        .set(world::Transform{.position = origin + DVec3{0.0, 5.0, 0.0},
+                              .rotation = math::look_rotation({0, -1, 0}, {0, 0, -1})})
+        .set(render::SpotLight{.intensity = 120.0f,
+                               .range = 12.0f,
+                               .inner_angle = 0.3f,
+                               .outer_angle = 0.6f,
+                               .cast_shadows = true,
+                               .shadow_priority = true});
+    look_at(world, origin + DVec3{0.0, 3.0, 6.0}, origin);
+
+    const auto pixels = scene->render(world);
+    const int shadow = red_at(pixels, world, origin + DVec3{0.0, 0.0, 0.2});
+    const int lit = red_at(pixels, world, origin + DVec3{1.6, 0.0, 0.8});
+    INFO("Schatten " << shadow << ", Licht " << lit);
+    CHECK(lit > 100);
+    CHECK(shadow < 40);
+    CHECK(scene->renderer->stats().shadow_spots == 1);
+    CHECK(scene->renderer->stats().local_shadow_draws >= 1);
+
+    // Ohne lokale Schatten ist dieselbe Stelle hell.
+    scene->renderer->local_shadows.enabled = false;
+    const auto unshadowed = scene->render(world);
+    CHECK(red_at(unshadowed, world, origin + DVec3{0.0, 0.0, 0.2}) > 100);
+    CHECK(scene->renderer->stats().shadow_spots == 0);
+    CHECK(scene->renderer->stats().local_shadow_draws == 0);
+    CHECK(scene->device->validation_errors() == 0);
+}
+
+TEST_CASE("Point light casts shadows but not of its own bulb", "[render][gpu]") {
+    const bool baseline = GENERATE(false, true);
+    auto scene = Scene::create(baseline);
+    if (!scene) {
+        SKIP("Kein nutzbares Vulkan-Gerät");
+    }
+    steady_image(*scene->renderer);
+    const render::Material grey{.base_color = {0.8f, 0.8f, 0.8f, 1.0f}, .roughness = 0.9f};
+    const asset::AssetRef ground = scene->mesh(asset::make_box({10.0f, 0.1f, 10.0f}), grey);
+    const asset::AssetRef cube = scene->mesh(asset::make_box({0.5f, 0.5f, 0.5f}), grey);
+    const asset::AssetRef glass = scene->mesh(asset::make_box({0.2f, 0.2f, 0.2f}), grey);
+    const auto types = make_types();
+    world::World world{types};
+    const DVec3 origin{-2.0e6, 50.0, -3.0e6};
+    world.create("Boden")
+        .set(world::Transform{.position = origin + DVec3{0.0, -0.1, 0.0}})
+        .set(render::MeshRenderer{.mesh = ground});
+    world.create("Kiste")
+        .set(world::Transform{.position = origin + DVec3{0.0, 1.5, 0.0}})
+        .set(render::MeshRenderer{.mesh = cube});
+    world.create("Laterne")
+        .set(world::Transform{.position = origin + DVec3{0.0, 3.0, 0.0}})
+        .set(render::PointLight{.intensity = 40.0f, .range = 10.0f, .cast_shadows = true});
+    // Glas der Laterne um das Licht: wirft keinen Schatten, sonst bliebe alles dunkel.
+    world::Entity bulb = world.create("Glas")
+                             .set(world::Transform{.position = origin + DVec3{0.0, 3.0, 0.0}})
+                             .set(render::MeshRenderer{.mesh = glass, .cast_shadows = false});
+    look_at(world, origin + DVec3{0.0, 3.0, 6.0}, origin);
+
+    const auto pixels = scene->render(world);
+    const int shadow = red_at(pixels, world, origin + DVec3{0.0, 0.0, 0.2});
+    const int lit = red_at(pixels, world, origin + DVec3{2.0, 0.0, 0.5});
+    INFO("Schatten " << shadow << ", Licht " << lit);
+    CHECK(lit > 100);
+    CHECK(shadow < 40);
+    CHECK(scene->renderer->stats().shadow_points == 1);
+    CHECK(scene->renderer->stats().local_shadow_draws >= 1);
+
+    // Wirft das Glas doch Schatten, schließt es das Licht ein.
+    bulb.get_mut<render::MeshRenderer>()->cast_shadows = true;
+    bulb.modified<render::MeshRenderer>();
+    const auto enclosed = scene->render(world);
+    CHECK(red_at(enclosed, world, origin + DVec3{2.0, 0.0, 0.5}) < 40);
+    CHECK(scene->device->validation_errors() == 0);
+}

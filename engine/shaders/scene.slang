@@ -46,7 +46,20 @@ struct Light
     float4 spot;
 };
 
-// Wie render::GpuFrame (624 Bytes).
+// Wie render::GpuShadowView (96 Bytes, R6.3): Blick einer Schattenkarte, Kaskade oder Kachel des
+// Atlas.
+struct ShadowView
+{
+    // Zeilen der Matrix von kamerarelativen Welt- in Clip-Koordinaten (bei Kacheln in den Atlas
+    // abgebildet)
+    float4 rows[4];
+    // Kachel im Atlas in Texturkoordinaten: min (xy), max (zw)
+    float4 rect;
+    // x: Kantenlänge eines Texels in Metern je Meter Abstand, y: nahe Ebene
+    float4 params;
+};
+
+// Wie render::GpuFrame (688 Bytes).
 struct Frame
 {
     // Zeilen der Matrix von kamerarelativen Welt- in Clip-Koordinaten
@@ -73,7 +86,8 @@ struct Frame
     // x: Versatz entlang der Normale in Texeln, y: 1 / Auflösung, z: Auflösung
     float4 shadow_params;
     Light* lights;
-    uint2 reserved;
+    // Blicke aller Schattenkarten (R6.3): vier Kaskaden, dahinter die Kacheln des Atlas
+    ShadowView* shadow_views;
     // xyz: Anker der Instanzen relativ zur Kamera (R6.1); Instanzen stehen relativ zum Anker
     float4 anchor_offset;
     // Matrix des letzten Frames ohne Jitter (R6.2) und Umkehrung der Matrix dieses Frames ohne
@@ -84,7 +98,22 @@ struct Frame
     float4 previous_offset;
     // xy: Jitter dieses Frames in NDC, zw: des letzten
     float4 jitter;
+    // Lichter im Dunkeln (R6.3). xyz: Zellen des Gitters, w: Schalter (1 Zellen lesen, 2 Zahl der
+    // Lichter zeigen)
+    uint4 cluster_grid;
+    // x: nahe Grenze, y: Z / ln(far / near), zw: Zellen je Pixel in x und y
+    float4 cluster_params;
+    // x: Atlas der lokalen Schatten (Index), y: seine Kantenlänge, z: Versatz entlang der Normale in
+    // Texeln (Bits eines float), w: Zahl der Blicke in shadow_views
+    uint4 local_shadows;
+    // Bitmasken der Zellen, cluster_words Wörter je Zelle
+    uint* cluster_masks;
+    uint2 reserved;
 };
+
+static const uint cluster_words = 8;
+static const uint clusters_on = 1;
+static const uint clusters_show_count = 2;
 
 // Wie render::GpuTerrainMaterial (48 Bytes).
 struct TerrainMaterial

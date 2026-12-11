@@ -1,6 +1,6 @@
 # 0028: Lichter als Komponenten, Cascaded Shadow Maps mit eingerasteten Kugeln, Lichtliste vorwärts
 
-- **Status:** angenommen
+- **Status:** angenommen, ergänzt durch [ADR 0058](0058-froxel-grid-shadow-atlas.md) (Zellen für die Lichtliste, Schatten von Spot- und Punktlichtern im Atlas)
 - **Datum:** 2026-11-04
 
 ## Kontext

@@ -94,6 +94,7 @@ void GpuProfiler::begin_frame(const rhi::Frame& frame) {
                               .milliseconds = ticks * period_ns_ / 1.0e6,
                               .depth = zone.depth});
         }
+        accumulate();
     }
     zones.clear();
     if (tracy_) {
@@ -139,6 +140,70 @@ void GpuProfiler::end_zone(rhi::CommandList& commands) {
         profile::gpu_zone_end(context_, query(next_));
     }
     commands.write_timestamp(next_++);
+}
+
+void GpuProfiler::accumulate() {
+    if (times_.empty()) {
+        return;
+    }
+    // Pässe, die es nicht in jedem Frame gibt, zählen in Frames ohne sie mit 0.
+    for (Average& sum : sums_) {
+        sum.count = 0;
+    }
+    for (const PassTime& time : times_) {
+        if (time.depth != 0) {
+            continue;
+        }
+        auto sum = std::ranges::find(sums_, time.name, &Average::name);
+        if (sum == sums_.end()) {
+            sums_.push_back({.name = time.name});
+            sum = sums_.end() - 1;
+        }
+        sum->milliseconds += time.milliseconds;
+        ++sum->count;
+        total_sum_ += time.milliseconds;
+    }
+    ++averaged_frames_;
+}
+
+std::vector<GpuProfiler::Average> GpuProfiler::average_pass_times() const {
+    std::vector<Average> averages = sums_;
+    const f64 frames = static_cast<f64>(std::max<u64>(averaged_frames_, 1));
+    for (Average& average : averages) {
+        average.milliseconds /= frames;
+    }
+    return averages;
+}
+
+f64 GpuProfiler::average_total_ms() const noexcept {
+    return averaged_frames_ > 0 ? total_sum_ / static_cast<f64>(averaged_frames_) : 0.0;
+}
+
+void GpuProfiler::reset_averages() noexcept {
+    sums_.clear();
+    total_sum_ = 0.0;
+    averaged_frames_ = 0;
+}
+
+std::string average_pass_report(const GpuProfiler& profiler) {
+    if (!profiler.active()) {
+        return "GPU-Zeiten: keine Zeitstempel auf diesem Gerät";
+    }
+    if (profiler.averaged_frames() == 0) {
+        return "GPU-Zeiten: noch keine";
+    }
+    std::string text =
+        std::format("GPU im Mittel über {} Frames {:.3f} ms:", profiler.averaged_frames(),
+                    profiler.average_total_ms());
+    bool first = true;
+    for (const GpuProfiler::Average& average : profiler.average_pass_times()) {
+        text += std::format("{} {} {:.3f}", first ? "" : ",", average.name, average.milliseconds);
+        if (average.count > 1) {
+            text += std::format(" ({}×)", average.count);
+        }
+        first = false;
+    }
+    return text;
 }
 
 std::vector<PassGroup> grouped_pass_times(const GpuProfiler& profiler) {

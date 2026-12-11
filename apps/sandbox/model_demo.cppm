@@ -23,6 +23,7 @@ import app.model_scene;
 import app.player;
 import app.paths;
 import ngine.asset;
+import sandbox.options;
 
 namespace sandbox {
 
@@ -98,11 +99,23 @@ export void report_load(const app::LoadReport& report) {
               report.counts.source, report.failed);
 }
 
+// Lichter im Dunkeln (R6.3): Lichtfeld (--lights) und Taschenlampe an (--flashlight), für Fenster
+// und Bild gleich. --night wirkt in jedem Bild (ModelScene::apply_night()).
+export void prepare_scene(ModelScene& scene, const Options& options) {
+    if (options.lights) {
+        scene.add_light_field(*options.lights);
+    }
+    if (options.flashlight) {
+        scene.switch_flashlights(true);
+    }
+}
+
 // Offscreen auf der GPU zeichnen und als PPM speichern (für die CI): Kugelraster oder Modell.
 export int run_model_offscreen(const std::optional<std::string>& model_path,
                                const std::string& image_path, bool baseline, DVec3 origin,
-                               bool debug_draw, bool no_cache, bool playground,
-                               const std::function<void(render::Renderer&)>& configure) {
+                               bool debug_draw, bool no_cache, bool playground, bool night,
+                               const std::function<void(render::Renderer&)>& configure,
+                               const std::function<void(ModelScene&)>& prepare = {}) {
     auto device = rhi::vulkan::create_device({
         .application_name = "NGine Sandbox",
 #ifdef NDEBUG
@@ -140,6 +153,9 @@ export int run_model_offscreen(const std::optional<std::string>& model_path,
         if (configure) {
             configure((*scene)->renderer());
         }
+        if (prepare) {
+            prepare(**scene);
+        }
         report_load((*scene)->load_all(**device));
         if (playground) {
             // Zwei Sekunden Physik: Kugeln rollen die Rampe hinab, Kollisionsformen sichtbar.
@@ -166,6 +182,9 @@ export int run_model_offscreen(const std::optional<std::string>& model_path,
             render::RenderGraph graph;
             const auto output = graph.import_texture(
                 "Bild", **target, rhi::ResourceState::Undefined, rhi::ResourceState::TransferSrc);
+            if (night) {
+                (*scene)->apply_night();
+            }
             (*scene)->add_passes(graph, output);
             (*device)->execute([&](rhi::CommandList& commands) { graph.execute(commands, pool); });
             pool.end_frame();

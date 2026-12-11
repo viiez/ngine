@@ -60,6 +60,9 @@ struct PostProcess {
 struct MeshRenderer {
     asset::AssetRef mesh;
     asset::AssetRef material;
+    // Wirft Schatten (Sonne und lokale Lichter). Aus für Leuchtkörper, in denen ein Licht sitzt,
+    // damit sie dessen Schatten nicht ganz verdecken (R6.3).
+    bool cast_shadows = true;
 };
 
 // Lichter (REND-09), angelehnt an glTF KHR_lights_punctual. Lage und Richtung kommen aus
@@ -77,12 +80,19 @@ struct DirectionalLight {
 };
 
 // Punktlicht: Abfall mit dem Quadrat der Entfernung, am Rand der Reichweite weich auf null.
-// Reichweite 0 heißt unbegrenzt. Wirft keine Schatten.
+// Reichweite 0 heißt unbegrenzt. Seit R6.3 mit Schatten (cast_shadows, sechs Kacheln im Atlas)
+// und Flackern als Darstellung (flicker: Anteil, um den die Stärke schwankt; der Renderer rechnet
+// es aus der Zeit der Welt und dem Ort des Lichts, ohne dass jemand intensity schreibt).
 struct PointLight {
     math::Vec3 color{1.0f, 1.0f, 1.0f};
     f32 intensity = 10.0f;
     f32 range = 10.0f;
     bool active = true;
+    // Schatten im Atlas, wenn das Budget der Qualitätsstufe reicht (R6.3); shadow_priority geht
+    // vor allen anderen (z. B. die Taschenlampe).
+    bool cast_shadows = false;
+    bool shadow_priority = false;
+    f32 flicker = 0.0f;
 };
 
 // Spotlicht: wie ein Punktlicht, aber auf einen Kegel um -z begrenzt. Innerhalb von inner_angle
@@ -94,6 +104,10 @@ struct SpotLight {
     f32 inner_angle = 0.0f;
     f32 outer_angle = std::numbers::pi_v<f32> / 4.0f;
     bool active = true;
+    // Wie bei PointLight (R6.3): Schatten in einer Kachel des Atlas, Vorrang, Flackern.
+    bool cast_shadows = false;
+    bool shadow_priority = false;
+    f32 flicker = 0.0f;
 };
 
 // Registriert Camera, PostProcess, MeshRenderer und die Lichter in der Reflection (nach

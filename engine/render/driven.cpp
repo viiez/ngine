@@ -37,7 +37,7 @@ namespace {
 // Größte Zahl von Arbeitsgruppen in einem Aufruf (Vulkan garantiert 65535 je Achse).
 constexpr u32 max_groups_per_call = 65535;
 
-// Block der Statistik einer Aufgabe.
+// Block der Statistik einer Aufgabe; Kaskaden und Kacheln der lokalen Schatten zählen zusammen.
 u32 stat_block(Job job) {
     switch (job) {
     case Job::Forward:
@@ -135,8 +135,7 @@ void RendererCore::build_groups() {
     stats.meshlets = commands_per_job;
 }
 
-bool RendererCore::write_driven(usize slot, std::span<const GpuView, detail::job_count> views,
-                                bool mesh_shaders) {
+bool RendererCore::write_driven(usize slot, std::span<const GpuView> views, bool mesh_shaders) {
     DrivenBuffers& b = driven[slot];
     const auto storage = rhi::BufferUsage::Storage;
     const auto indirect = rhi::BufferUsage::Storage | rhi::BufferUsage::Indirect;
@@ -144,7 +143,7 @@ bool RendererCore::write_driven(usize slot, std::span<const GpuView, detail::job
     const u64 instance_bytes = std::max<usize>(instances.size(), 1) * sizeof(GpuInstance);
     const u64 group_bytes = std::max<usize>(groups.size(), 1) * sizeof(groups[0]);
     const u64 counter_bytes =
-        detail::stat_bytes + u64{detail::job_count} * std::max<usize>(regions.size(), 1) * 4;
+        detail::stat_bytes + u64{job_total} * std::max<usize>(regions.size(), 1) * 4;
     // Ein neuer Puffer (größer oder erstmals) braucht alle Instanzen bzw. Gruppen.
     const rhi::Buffer* old_instances = b.instances.get();
     const rhi::Buffer* old_groups = b.groups.get();
@@ -152,7 +151,7 @@ bool RendererCore::write_driven(usize slot, std::span<const GpuView, detail::job
                        "Instanzen") ||
         !ensure_buffer(*device, b.groups, group_bytes, storage, rhi::MemoryUsage::CpuWrite,
                        "Gruppen") ||
-        !ensure_buffer(*device, b.views, sizeof(GpuView) * detail::job_count, storage,
+        !ensure_buffer(*device, b.views, sizeof(GpuView) * views.size(), storage,
                        rhi::MemoryUsage::CpuWrite, "Sichten") ||
         !ensure_buffer(*device, b.counters, counter_bytes, indirect, rhi::MemoryUsage::Gpu,
                        "Zähler") ||
@@ -163,8 +162,8 @@ bool RendererCore::write_driven(usize slot, std::span<const GpuView, detail::job
         return false;
     }
     if (!mesh_shaders) {
-        const u64 command_bytes = u64{detail::job_count} * std::max<u32>(commands_per_job, 1) *
-                                  sizeof(rhi::DrawIndexedCommand);
+        const u64 command_bytes =
+            u64{job_total} * std::max<u32>(commands_per_job, 1) * sizeof(rhi::DrawIndexedCommand);
         if (!ensure_buffer(*device, b.commands, command_bytes, indirect, rhi::MemoryUsage::Gpu,
                            "Befehle")) {
             return false;

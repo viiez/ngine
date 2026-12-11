@@ -1,3 +1,4 @@
+#include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
 
 #include <chrono>
@@ -884,7 +885,8 @@ TEST_CASE("Game scripts steer the player and switch the lantern", "[script]") {
     }
     INFO(status.last_build->output);
     REQUIRE(status.last_build->ok);
-    CHECK(status.classes == std::vector<std::string>{"Laterne", "Schritte", "Spaziergang", "Spielersteuerung"});
+    CHECK(status.classes == std::vector<std::string>{"Laterne", "Schritte", "Spaziergang",
+                                                     "Spielersteuerung", "Taschenlampe"});
     system->add_to(simulation);
     simulation.set_after_fixed_step([&] { actions.end_fixed_step(); });
 
@@ -902,6 +904,12 @@ TEST_CASE("Game scripts steer the player and switch the lantern", "[script]") {
         .set(physics::CharacterController{})
         .set(physics::CharacterMotion{});
     (void)w.ensure(player.id(), w.component(*types.find("Spielersteuerung")));
+    // Taschenlampe (R6.3) als Kind wie in prefabs/spielfigur.prefab, aus.
+    (void)w.ensure(player.id(), w.component(*types.find("Taschenlampe")));
+    world::Entity flashlight = w.create("Taschenlampe");
+    flashlight.set(world::Transform{.position = {0.3, 1.35, -0.4}})
+        .set(render::SpotLight{.active = false, .cast_shadows = true, .shadow_priority = true});
+    w.set_parent(flashlight.id(), player.id());
     const reflect::TypeInfo* steps = types.find("Schritte");
     REQUIRE(steps != nullptr);
     field<u64>(w.ensure(player.id(), w.component(*steps)), *steps, "AufKoerpern") = 4343;
@@ -916,16 +924,31 @@ TEST_CASE("Game scripts steer the player and switch the lantern", "[script]") {
     };
     frame();
     frame();
+    // Die Laterne flackert seit R6.3 im Renderer (TD-67): Das Skript setzt nur Flicker und Active,
+    // die Helligkeit bleibt.
     const auto* point = light.get<render::PointLight>();
     CHECK(point->active);
-    CHECK(point->intensity > 6.0f * 0.85f);
-    CHECK(point->intensity < 6.0f * 1.15f);
+    CHECK(point->intensity == 6.0f);
+    CHECK(point->flicker == Catch::Approx(0.15f));
+    frame();
+    CHECK(light.get<render::PointLight>()->intensity == 6.0f);
 
     // F schaltet die Laterne in Reichweite aus.
     frame({platform::event::KeyPressed{platform::Key::F}});
     CHECK_FALSE(light.get<render::PointLight>()->active);
     frame({platform::event::KeyReleased{platform::Key::F}});
     CHECK(capture()->contains("Laterne: aus"));
+
+    // T schaltet die Taschenlampe an und wieder aus.
+    CHECK_FALSE(flashlight.get<render::SpotLight>()->active);
+    frame({platform::event::KeyPressed{platform::Key::T}});
+    CHECK(flashlight.get<render::SpotLight>()->active);
+    frame({platform::event::KeyReleased{platform::Key::T}});
+    CHECK(flashlight.get<render::SpotLight>()->active);
+    CHECK(capture()->contains("Spielfigur: Taschenlampe an"));
+    frame({platform::event::KeyPressed{platform::Key::T}});
+    frame({platform::event::KeyReleased{platform::Key::T}});
+    CHECK_FALSE(flashlight.get<render::SpotLight>()->active);
 
     // W vorwärts, die Maus dreht um 100 Pixel nach rechts, Leertaste springt.
     frame({platform::event::KeyPressed{platform::Key::W},
@@ -952,10 +975,11 @@ TEST_CASE("Game scripts steer the player and switch the lantern", "[script]") {
     sounds.update(w, 1.0 / 60.0);
     CHECK(sounds.stats().one_shots == 2);
 
-    // Ohne die Laterne kommt das ruhige Licht zurück (Stop).
+    // Ohne das Skript bleibt das Licht, wie es war.
     w.remove(lantern.id(), w.component(*types.find("Laterne")));
     frame();
     CHECK(light.get<render::PointLight>()->intensity == 6.0f);
+    CHECK_FALSE(light.get<render::PointLight>()->active);
 
     system->bind_audio(nullptr, nullptr);
     system->bind(nullptr);

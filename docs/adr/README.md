@@ -36,7 +36,7 @@ betroffene Code einreichen.
 | [0025](0025-own-math-mixed-precision.md) | Eigene Mathematik in `ngine.math`, Weltlage mit gemischter Genauigkeit | angenommen |
 | [0026](0026-render-graph-bindless.md) | Render-Graph über explizite Zustände, ein bindloser Descriptor-Satz | angenommen |
 | [0027](0027-gltf-assets-material-store.md) | glTF über fastgltf, Bilder über stb_image, Materialien als Feld im GPU-Speicher | angenommen |
-| [0028](0028-lights-cascaded-shadows.md) | Lichter als Komponenten, Cascaded Shadow Maps mit eingerasteten Kugeln, Lichtliste vorwärts | angenommen |
+| [0028](0028-lights-cascaded-shadows.md) | Lichter als Komponenten, Cascaded Shadow Maps mit eingerasteten Kugeln, Lichtliste vorwärts | angenommen, ergänzt durch 0058 |
 | [0029](0029-editor-imgui-over-rhi.md) | Editor als eigene Anwendung, Dear ImGui hinter `ngine.editor_ui`, gezeichnet über die RHI | angenommen |
 | [0030](0030-undo-commands-reflected-values.md) | Undo über Befehle mit reflektierten Werten und stabilen Entity-Kennungen | angenommen |
 | [0031](0031-gizmos-own-math-ui-draw-list.md) | Gizmos selbst gebaut, Treffertests über Strahlen, gezeichnet über die Zeichenliste der UI | angenommen |
@@ -66,3 +66,4 @@ betroffene Code einreichen.
 | [0055](0055-listen-server-script-worlds-net-events.md) | Listen-Server über ein Paar im Speicher (`Transport::connect_local`), Server als Baustein in `apps/common`; Skript-Domänen mit Rollen (`[Client]`, `[Everywhere]`) in einer Laufzeit, `[Replicated]`/`[Local]`; Ereignisse und Einmal-Klänge vom Server im Takt der Interpolation, Protokoll 5 | angenommen |
 | [0056](0056-persistent-instances-anchor-quality-levels.md) | Dauerhafte Instanzen in `InstanceTable` mit Änderungen je Frame im Flug und Gruppen nur bei neuer Struktur, Lage relativ zu einem Anker; Durchsichtiges als eigene Kategorien im GPU-getriebenen Weg, je Teilnetz sortiert, mit Schatten; Qualitätsstufen in `RenderSettings` | angenommen |
 | [0057](0057-taa-motion-vectors-post-chain.md) | TAA mit Bewegungsvektoren als zweites Farbziel des Vorwärts-Passes und Lage des letzten Frames je Instanz; Bloom, automatische Belichtung ganz auf der GPU und Farbkorrektur über eine Tabelle als Kette von Compute-Pässen; `PostProcess` als Komponente der Kamera | angenommen |
+| [0058](0058-froxel-grid-shadow-atlas.md) | Froxel-Gitter mit Bitmaske der Lichter je Zelle aus einem Compute-Pass, Vorwärts-Pass liest nur die Zelle; Schatten von Spot- und Punktlichtern in einem Atlas mit fester Aufteilung, Budget je Stufe und Vorrang; Flackern als Darstellung aus der Zeit der Welt (ergänzt 0028) | angenommen |

@@ -15,6 +15,8 @@ static const uint max_meshlet_triangles = 124;
 
 // Instanz ohne Kegeltest (doppelseitiges Material).
 static const uint instance_double_sided = 1;
+// Instanz wirft keine Schatten (R6.3).
+static const uint instance_no_shadow = 2;
 
 // Wie render::GpuMeshlet (48 Bytes).
 struct Meshlet
@@ -85,6 +87,8 @@ struct View
 static const uint view_cone = 1;
 static const uint view_previous_hiz = 2;
 static const uint view_phase_two = 4;
+// Sicht einer Schattenkarte (R6.3).
+static const uint view_shadow = 8;
 
 // Wie rhi::DrawIndexedCommand (20 Bytes).
 struct DrawCommand

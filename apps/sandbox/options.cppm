@@ -21,6 +21,14 @@ module;
 //                   (R6.1); gilt mit Fenster für Szene, Spielplatz, Client und Voxel-Demo
 //   --no-taa        ohne temporale Kantenglättung (R6.2), z. B. zum Vergleich
 //   --no-post       ohne TAA, Bloom und automatische Belichtung (Bild wie vor R6.2)
+//   --lights <n>    n Punktlichter vor der Spielfigur aufstellen (R6.3, mit denen der Szene
+//                   höchstens 256), schaltet den Spielplatz ein; zum Messen des Clustered Shading
+//   --no-clusters   jedes Pixel geht alle Lichter durch wie vor R6.3 (Vergleich)
+//   --no-local-shadows ohne Schatten der Spot- und Punktlichter (R6.3)
+//   --show-lights   Zahl der Lichter je Pixel als Farbe zeigen (R6.3)
+//   --night         Sonne und Himmel fast dunkel, zum Prüfen der Lichter (R6.3, bis R6.4 die
+//                   Tageszeit bringt); T schaltet die Taschenlampe der Figur
+//   --flashlight    Taschenlampe der Figur von Anfang an an (R6.3)
 //   --baseline      optionale GPU-Stufen (Mesh Shader, Raytracing) abschalten, um die
 //                   Rückfallpfade auf starker Hardware zu prüfen
 //   --jobs-demo     Job-System und Speicher vorführen (ohne Fenster; mit --frames die Länge)
@@ -140,12 +148,23 @@ struct Options {
     // Bildaufbau abschalten (R6.2): nur die TAA oder alles.
     bool no_taa = false;
     bool no_post = false;
+    // Lichter im Dunkeln (R6.3): Lichtfeld zum Messen, Vergleich ohne Zellen, ohne lokale
+    // Schatten, Zahl der Lichter zeigen.
+    std::optional<ngine::u32> lights;
+    bool no_clusters = false;
+    bool no_local_shadows = false;
+    bool show_lights = false;
+    // Nacht zum Prüfen der Lichter, bis R6.4 die Tageszeit bringt: Sonne und Himmel fast dunkel.
+    bool night = false;
+    // Taschenlampen der Figuren von Anfang an an (für Bilder und Messungen).
+    bool flashlight = false;
 };
 
 // Liest die Kommandozeile; Unbekanntes und ungültige Werte meldet das Log als Warnung.
 Options parse_options(std::span<char*> args);
 
-// Qualitätsstufe und Schalter des Bildaufbaus (--quality, --no-taa, --no-post) für renderer.
+// Qualitätsstufe und Schalter des Bildaufbaus (--quality, --no-taa, --no-post) und der Lichter
+// (--no-clusters, --no-local-shadows, --show-lights) für renderer.
 void apply_render_options(ngine::render::Renderer& renderer, const Options& options);
 
 } // namespace sandbox
@@ -165,6 +184,13 @@ void apply_render_options(ngine::render::Renderer& renderer, const Options& opti
         renderer.bloom = false;
         renderer.auto_exposure = false;
     }
+    if (options.no_clusters) {
+        renderer.clustered_lights = false;
+    }
+    if (options.no_local_shadows) {
+        renderer.local_shadows.enabled = false;
+    }
+    renderer.show_light_count = options.show_lights;
 }
 
 Options parse_options(std::span<char*> args) {
@@ -236,6 +262,14 @@ Options parse_options(std::span<char*> args) {
         }
         return count.has_value();
     });
+    cli.values("--lights", 1, [&o](std::span<const std::string_view> values) {
+        const auto count = app::parse_number<u32>(values[0]);
+        if (count) {
+            o.lights = *count;
+            o.playground = true;
+        }
+        return count.has_value();
+    });
     cli.value("--scripts", o.script_count);
     cli.value("--audio-voices", o.audio_voices);
     cli.value("--frames", o.frames);
@@ -257,6 +291,11 @@ Options parse_options(std::span<char*> args) {
     cli.flag("--no-vsync", o.vsync, false);
     cli.flag("--no-taa", o.no_taa);
     cli.flag("--no-post", o.no_post);
+    cli.flag("--no-clusters", o.no_clusters);
+    cli.flag("--no-local-shadows", o.no_local_shadows);
+    cli.flag("--show-lights", o.show_lights);
+    cli.flag("--night", o.night);
+    cli.flag("--flashlight", o.flashlight);
     cli.flag("--baseline", o.baseline);
     cli.flag("--far", o.far);
     cli.flag("--debug-draw", o.debug_draw);

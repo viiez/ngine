@@ -248,6 +248,7 @@ export int run_windowed(const Options& options) {
             if (options.animators) {
                 scene->add_animated_crowd(*options.animators);
             }
+            sandbox::prepare_scene(*scene, options);
             if (!networked) {
                 sandbox::report_load(scene->load_all(**device));
             }
@@ -386,7 +387,9 @@ export int run_windowed(const Options& options) {
                 net->client().mirror().interpolate(dt);
                 net->deliver();
                 prediction->look(actions);
-                scene->update_predicted(dt, prediction->figure());
+                scene->update_predicted(dt, prediction->figure(),
+                                        net->client().mirror().render_tick() /
+                                            ngine::replication::snapshot_rate);
                 prediction->update(dt);
             } else {
                 if (options.playground && actions.pressed("throw")) {
@@ -420,6 +423,11 @@ export int run_windowed(const Options& options) {
                 if (voxels) {
                     voxels->add_passes(**device, graph, backbuffer);
                 } else {
+                    if (options.night) {
+                        // Jedes Bild, damit auch die Sonne aus dem Spiegel eines Clients dunkel
+                        // bleibt.
+                        scene->apply_night();
+                    }
                     scene->add_passes(graph, backbuffer);
                 }
                 if (ui) {
@@ -549,6 +557,8 @@ export int run_windowed(const Options& options) {
             ngine::log::info("Szene: {}", scene->stats());
         }
         ngine::log::info("{}", ngine::render::pass_report(gpu_profiler));
+        // Mittel über den ganzen Lauf (R6.3); der Bericht davor ist nur der letzte Frame.
+        ngine::log::info("{}", ngine::render::average_pass_report(gpu_profiler));
         ngine::log::info("{} Frames gezeichnet", frame_count);
     }
 

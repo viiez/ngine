@@ -37,6 +37,8 @@ ngine_compile_shader(ngine_shaders SOURCE cull.slang ENTRY cull_task STAGE ampli
 ngine_compile_shader(ngine_shaders SOURCE cull.slang ENTRY cull_compute STAGE compute NAME cull_compute DEPENDS bindless.slang scene.slang driven.slang)
 # Skinning auf der GPU (R4.6).
 ngine_compile_shader(ngine_shaders SOURCE skinning.slang ENTRY compute_main STAGE compute NAME skinning_compute DEPENDS bindless.slang scene.slang)
+# Lichter in Zellen des Sichtstumpfs (R6.3).
+ngine_compile_shader(ngine_shaders SOURCE clusters.slang ENTRY compute_main STAGE compute NAME cluster_compute DEPENDS bindless.slang scene.slang)
 ngine_compile_shader(ngine_shaders SOURCE hiz.slang ENTRY compute_main STAGE compute NAME hiz_compute DEPENDS bindless.slang)
 ngine_compile_shader(ngine_shaders SOURCE tonemap.slang ENTRY fragment_main STAGE fragment NAME tonemap_fragment DEPENDS bindless.slang)
 ngine_compile_shader(ngine_shaders SOURCE taa.slang ENTRY compute_main STAGE compute NAME taa_compute DEPENDS bindless.slang scene.slang)

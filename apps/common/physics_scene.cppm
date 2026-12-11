@@ -433,8 +433,9 @@ export void add_playground_audio(world::World& world, const PlaygroundLayout& la
     }
 }
 
-// Spielfigur aus Code: Kapsel mit CharacterController, PlayerInput und TerrainObserver, Körper als
-// Kind. Dasselbe steht im Prefab prefabs/spielfigur.prefab, das Szenen verwenden.
+// Spielfigur aus Code: Kapsel mit CharacterController, PlayerInput und TerrainObserver, Körper und
+// Taschenlampe als Kinder. Dasselbe steht im Prefab prefabs/spielfigur.prefab, das Szenen
+// verwenden.
 export world::Entity add_player(world::World& world, DVec3 position, f32 yaw = 0.0f) {
     world::Entity player = world.create("Spielfigur");
     player.set(world::Transform{.position = position})
@@ -446,6 +447,19 @@ export world::Entity add_player(world::World& world, DVec3 position, f32 yaw = 0
     body.set(world::Transform{})
         .set(render::MeshRenderer{.mesh = playground_ref(playground_figure)});
     body.set_parent(player);
+    // Taschenlampe (R6.3), aus wie im Prefab; dort schaltet sie das Skript Taschenlampe.
+    world::Entity lamp = world.create("Taschenlampe");
+    lamp.set(world::Transform{})
+        .set(Flashlight{})
+        .set(render::SpotLight{.color = {1.0f, 0.9f, 0.75f},
+                               .intensity = 60.0f,
+                               .range = 18.0f,
+                               .inner_angle = 0.22f,
+                               .outer_angle = 0.42f,
+                               .active = false,
+                               .cast_shadows = true,
+                               .shadow_priority = true});
+    lamp.set_parent(player);
     return player;
 }
 

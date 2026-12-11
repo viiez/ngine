@@ -113,7 +113,8 @@
           "material": {
             "asset": 0,
             "index": 0
-          }
+          },
+          "cast_shadows": true
         },
         "RigidBody": {
           "motion": "Static",
@@ -214,7 +215,8 @@
           "material": {
             "asset": 0,
             "index": 0
-          }
+          },
+          "cast_shadows": true
         },
         "RigidBody": {
           "motion": "Dynamic",
@@ -289,7 +291,8 @@
           "material": {
             "asset": 0,
             "index": 0
-          }
+          },
+          "cast_shadows": true
         },
         "RigidBody": {
           "motion": "Dynamic",
@@ -364,7 +367,8 @@
           "material": {
             "asset": 0,
             "index": 0
-          }
+          },
+          "cast_shadows": true
         },
         "RigidBody": {
           "motion": "Dynamic",
@@ -439,7 +443,8 @@
           "material": {
             "asset": 0,
             "index": 0
-          }
+          },
+          "cast_shadows": true
         },
         "RigidBody": {
           "motion": "Dynamic",
@@ -514,7 +519,8 @@
           "material": {
             "asset": 0,
             "index": 0
-          }
+          },
+          "cast_shadows": true
         },
         "RigidBody": {
           "motion": "Dynamic",
@@ -589,7 +595,8 @@
           "material": {
             "asset": 0,
             "index": 0
-          }
+          },
+          "cast_shadows": true
         },
         "RigidBody": {
           "motion": "Dynamic",
@@ -664,7 +671,8 @@
           "material": {
             "asset": 0,
             "index": 0
-          }
+          },
+          "cast_shadows": true
         },
         "RigidBody": {
           "motion": "Dynamic",
@@ -739,7 +747,8 @@
           "material": {
             "asset": 0,
             "index": 0
-          }
+          },
+          "cast_shadows": true
         },
         "RigidBody": {
           "motion": "Dynamic",
@@ -814,7 +823,8 @@
           "material": {
             "asset": 0,
             "index": 0
-          }
+          },
+          "cast_shadows": true
         },
         "RigidBody": {
           "motion": "Dynamic",
@@ -889,7 +899,8 @@
           "material": {
             "asset": 0,
             "index": 0
-          }
+          },
+          "cast_shadows": true
         },
         "RigidBody": {
           "motion": "Dynamic",
@@ -964,7 +975,8 @@
           "material": {
             "asset": 0,
             "index": 0
-          }
+          },
+          "cast_shadows": true
         },
         "RigidBody": {
           "motion": "Dynamic",
@@ -1039,7 +1051,8 @@
           "material": {
             "asset": 0,
             "index": 0
-          }
+          },
+          "cast_shadows": true
         },
         "RigidBody": {
           "motion": "Dynamic",
@@ -1114,7 +1127,8 @@
           "material": {
             "asset": 0,
             "index": 0
-          }
+          },
+          "cast_shadows": true
         },
         "RigidBody": {
           "motion": "Dynamic",
@@ -1189,7 +1203,8 @@
           "material": {
             "asset": 0,
             "index": 0
-          }
+          },
+          "cast_shadows": true
         },
         "RigidBody": {
           "motion": "Dynamic",
@@ -1264,7 +1279,8 @@
           "material": {
             "asset": 0,
             "index": 0
-          }
+          },
+          "cast_shadows": true
         },
         "RigidBody": {
           "motion": "Dynamic",
@@ -1339,7 +1355,8 @@
           "material": {
             "asset": 0,
             "index": 0
-          }
+          },
+          "cast_shadows": true
         },
         "RigidBody": {
           "motion": "Dynamic",
@@ -1414,7 +1431,8 @@
           "material": {
             "asset": 0,
             "index": 0
-          }
+          },
+          "cast_shadows": true
         },
         "RigidBody": {
           "motion": "Dynamic",
@@ -1489,7 +1507,8 @@
           "material": {
             "asset": 0,
             "index": 0
-          }
+          },
+          "cast_shadows": true
         },
         "RigidBody": {
           "motion": "Dynamic",
@@ -1564,7 +1583,8 @@
           "material": {
             "asset": 0,
             "index": 0
-          }
+          },
+          "cast_shadows": true
         },
         "RigidBody": {
           "motion": "Dynamic",
@@ -1639,7 +1659,8 @@
           "material": {
             "asset": 0,
             "index": 0
-          }
+          },
+          "cast_shadows": true
         },
         "RigidBody": {
           "motion": "Dynamic",
@@ -1714,7 +1735,8 @@
           "material": {
             "asset": 0,
             "index": 0
-          }
+          },
+          "cast_shadows": true
         },
         "RigidBody": {
           "motion": "Dynamic",
@@ -1789,7 +1811,8 @@
           "material": {
             "asset": 0,
             "index": 0
-          }
+          },
+          "cast_shadows": true
         },
         "RigidBody": {
           "motion": "Dynamic",
@@ -1864,7 +1887,8 @@
           "material": {
             "asset": 0,
             "index": 0
-          }
+          },
+          "cast_shadows": true
         },
         "RigidBody": {
           "motion": "Dynamic",
@@ -1939,7 +1963,8 @@
           "material": {
             "asset": 0,
             "index": 0
-          }
+          },
+          "cast_shadows": true
         },
         "RigidBody": {
           "motion": "Dynamic",
@@ -2014,7 +2039,8 @@
           "material": {
             "asset": 0,
             "index": 0
-          }
+          },
+          "cast_shadows": true
         },
         "RigidBody": {
           "motion": "Dynamic",
@@ -2089,7 +2115,8 @@
           "material": {
             "asset": 0,
             "index": 0
-          }
+          },
+          "cast_shadows": true
         },
         "RigidBody": {
           "motion": "Dynamic",
@@ -2164,7 +2191,8 @@
           "material": {
             "asset": 0,
             "index": 0
-          }
+          },
+          "cast_shadows": true
         },
         "RigidBody": {
           "motion": "Dynamic",
@@ -2239,7 +2267,8 @@
           "material": {
             "asset": 0,
             "index": 0
-          }
+          },
+          "cast_shadows": true
         },
         "RigidBody": {
           "motion": "Dynamic",
@@ -2314,7 +2343,8 @@
           "material": {
             "asset": 0,
             "index": 0
-          }
+          },
+          "cast_shadows": true
         },
         "RigidBody": {
           "motion": "Dynamic",
@@ -2389,7 +2419,8 @@
           "material": {
             "asset": 0,
             "index": 0
-          }
+          },
+          "cast_shadows": true
         },
         "RigidBody": {
           "motion": "Dynamic",
@@ -2464,7 +2495,8 @@
           "material": {
             "asset": 0,
             "index": 0
-          }
+          },
+          "cast_shadows": true
         },
         "RigidBody": {
           "motion": "Dynamic",
@@ -2539,7 +2571,8 @@
           "material": {
             "asset": 0,
             "index": 0
-          }
+          },
+          "cast_shadows": true
         },
         "RigidBody": {
           "motion": "Dynamic",
@@ -2614,7 +2647,8 @@
           "material": {
             "asset": 0,
             "index": 0
-          }
+          },
+          "cast_shadows": true
         },
         "RigidBody": {
           "motion": "Dynamic",
@@ -2689,7 +2723,8 @@
           "material": {
             "asset": 0,
             "index": 0
-          }
+          },
+          "cast_shadows": true
         },
         "RigidBody": {
           "motion": "Static",
@@ -2800,7 +2835,8 @@
           "material": {
             "asset": 0,
             "index": 0
-          }
+          },
+          "cast_shadows": true
         },
         "Orbit": {
           "center": {
@@ -2965,7 +3001,8 @@
           "material": {
             "asset": 0,
             "index": 0
-          }
+          },
+          "cast_shadows": true
         },
         "RigidBody": {
           "motion": "Static",

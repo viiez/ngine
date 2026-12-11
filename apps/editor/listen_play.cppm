@@ -140,7 +140,9 @@ public:
         net_->client().mirror().interpolate(dt);
         net_->deliver();
         prediction_->look(*actions_);
-        scene_->update_predicted(dt, prediction_->figure());
+        scene_->update_predicted(dt, prediction_->figure(),
+                                 net_->client().mirror().render_tick() /
+                                     replication::snapshot_rate);
         prediction_->update(dt);
         return true;
     }

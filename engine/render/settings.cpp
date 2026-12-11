@@ -17,12 +17,30 @@ RenderSettings quality_settings(Quality quality) {
     case Quality::Low:
         settings.shadow_resolution = 1024;
         settings.bloom_levels = 4;
+        settings.cluster_x = 16;
+        settings.cluster_y = 9;
+        settings.cluster_z = 24;
+        settings.shadow_atlas = 2048;
+        settings.spot_shadows = 2;
+        settings.point_shadows = 1;
         break;
-    case Quality::Medium: settings.shadow_resolution = 1536; break;
+    case Quality::Medium:
+        settings.shadow_resolution = 1536;
+        settings.cluster_x = 24;
+        settings.cluster_y = 14;
+        settings.cluster_z = 32;
+        settings.shadow_atlas = 2048;
+        settings.spot_shadows = 4;
+        settings.point_shadows = 1;
+        break;
     case Quality::High: settings.shadow_resolution = 2048; break;
     case Quality::Ultra:
         settings.shadow_resolution = 4096;
         settings.bloom_levels = 7;
+        settings.cluster_x = 48;
+        settings.cluster_y = 27;
+        settings.cluster_z = 64;
+        settings.point_shadows = 4;
         break;
     }
     return settings;

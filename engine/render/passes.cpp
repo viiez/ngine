@@ -7,7 +7,8 @@ module;
 #include <vector>
 
 // Passes des Renderers (TD-36): Schattenkarten der Sonne, Vorwärts-Pass in ein HDR-Ziel (seit R3.5
-// in zwei Phasen mit Hi-Z dazwischen), Tone Mapping und der ID-Puffer für die Auswahl per Klick.
+// in zwei Phasen mit Hi-Z dazwischen, seit R6.3 mit Atlas und Zellen der lokalen Lichter) und der
+// ID-Puffer für die Auswahl per Klick.
 module ngine.render;
 
 import ngine.core;
@@ -89,10 +90,11 @@ RendererCore::add_shadow_passes(RenderGraph& graph, const FrameInfo& frame,
     return shadow_maps;
 }
 
-RendererCore::ForwardTargets
-RendererCore::add_forward_passes(RenderGraph& graph, const FrameInfo& frame,
-                                 const std::array<TextureHandle, cascade_count>& shadow_maps,
-                                 const DrivenHandles& handles) {
+RendererCore::ForwardTargets RendererCore::add_forward_passes(RenderGraph& graph,
+                                                              const FrameInfo& frame,
+                                                              const LightInputs& inputs,
+                                                              const DrivenHandles& handles) {
+    const std::array<TextureHandle, cascade_count>& shadow_maps = inputs.shadow_maps;
     const TextureHandle hdr =
         graph.create_texture("HDR", {.extent = frame.extent, .format = hdr_format});
     const TextureHandle depth =
@@ -108,6 +110,13 @@ RendererCore::add_forward_passes(RenderGraph& graph, const FrameInfo& frame,
             for (const TextureHandle map : shadow_maps) {
                 pass.read(map, ResourceState::ShaderRead);
             }
+        }
+        // Lichter im Dunkeln (R6.3): Atlas der lokalen Schatten und Bitmasken der Zellen.
+        if (inputs.atlas.valid()) {
+            pass.read(inputs.atlas, ResourceState::ShaderRead);
+        }
+        if (inputs.clusters.valid()) {
+            pass.read(inputs.clusters, ResourceState::ShaderRead);
         }
     };
     // Durchsichtiges (von hinten nach vorn) und Debug-Linien kommen nach allem Undurchsichtigen.
@@ -150,7 +159,8 @@ RendererCore::add_forward_passes(RenderGraph& graph, const FrameInfo& frame,
             targets(pass);
             use_driven(pass, frame, handles, handles.hiz_previous);
         },
-        [this, hdr, depth, motion, frame, shadow_maps, handles, finish](PassContext& context) {
+        [this, hdr, depth, motion, frame, shadow_maps, atlas = inputs.atlas, handles,
+         finish](PassContext& context) {
             if (frame.shadows_on) {
                 std::array<u32, cascade_count> indices{};
                 for (u32 i = 0; i < cascade_count; ++i) {
@@ -158,6 +168,11 @@ RendererCore::add_forward_passes(RenderGraph& graph, const FrameInfo& frame,
                 }
                 frame.frame_buffer->write(offsetof(GpuFrame, shadow_maps),
                                           std::as_bytes(std::span{indices}));
+            }
+            if (atlas.valid()) {
+                const u32 index = context.texture(atlas).sampled_index();
+                frame.frame_buffer->write(offsetof(GpuFrame, local_shadows),
+                                          std::as_bytes(std::span{&index, 1}));
             }
             const math::Vec3 sky = frame.sky_color;
             context.commands.begin_rendering({.color = &context.texture(hdr),

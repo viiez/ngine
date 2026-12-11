@@ -285,9 +285,11 @@ void build_default_world(world::World& world, DVec3 origin, const DefaultSceneAs
             .set(world::Transform{.position = orbit_position(orbit)})
             .set(orbit)
             .set(world::Interpolated{})
-            .set(render::PointLight{.color = color, .intensity = 10.0f, .range = 9.0f})
+            .set(render::PointLight{
+                .color = color, .intensity = 10.0f, .range = 9.0f, .cast_shadows = true})
             .set(render::MeshRenderer{.mesh = default_ref(bulb_mesh),
-                                      .material = default_ref(first_glow_material + i)});
+                                      .material = default_ref(first_glow_material + i),
+                                      .cast_shadows = false});
     }
     world.create("Spot")
         .set(world::Transform{.position = origin + DVec3{0.0, 9.0, 9.0},
@@ -296,7 +298,23 @@ void build_default_world(world::World& world, DVec3 origin, const DefaultSceneAs
                                .intensity = 200.0f,
                                .range = 25.0f,
                                .inner_angle = 0.15f,
-                               .outer_angle = 0.35f});
+                               .outer_angle = 0.35f,
+                               .cast_shadows = true});
+}
+
+// Feld aus count Punktlichtern ohne Netz um base (R6.3, --lights): ein Raster mit 3 m Abstand,
+// 1,5 m über base, jedes mit eigener Farbe und 5 m Reichweite. Zum Messen des Clustered Shading.
+export void add_light_field(world::World& world, DVec3 base, u32 count) {
+    const auto columns =
+        static_cast<u32>(std::ceil(std::sqrt(static_cast<f64>(std::max(count, 1u)))));
+    for (u32 i = 0; i < count; ++i) {
+        const f64 x = (static_cast<f64>(i % columns) - static_cast<f64>(columns) * 0.5) * 3.0;
+        const f64 z = -2.0 - static_cast<f64>(i / columns) * 3.0;
+        world.create(std::format("Lichtfeld {}", i + 1))
+            .set(world::Transform{.position = base + DVec3{x, 1.5, z}})
+            .set(render::PointLight{
+                .color = hue(static_cast<f32>(i % 13) / 13.0f), .intensity = 6.0f, .range = 5.0f});
+    }
 }
 
 } // namespace app

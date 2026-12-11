@@ -66,6 +66,9 @@
           "Rennen": 0.9,
           "AufKoerpern": 4953476202135479694,
           "Landehoehe": 0.6
+        },
+        "Taschenlampe": {
+          "Klick": 5328789037175742962
         }
       }
     },
@@ -109,6 +112,53 @@
           "speed": 1.0,
           "active": true,
           "pose_mode": "Visible"
+        }
+      }
+    },
+    {
+      "id": 3,
+      "parent": 1,
+      "components": {
+        "Name": {
+          "value": "Taschenlampe"
+        },
+        "Transform": {
+          "position": {
+            "x": 0.3,
+            "y": 1.35,
+            "z": -0.4
+          },
+          "rotation": {
+            "x": 0.0,
+            "y": 0.0,
+            "z": 0.0,
+            "w": 1.0
+          },
+          "scale": {
+            "x": 1.0,
+            "y": 1.0,
+            "z": 1.0
+          }
+        },
+        "Flashlight": {
+          "height": 1.35,
+          "side": 0.3,
+          "forward": 0.4
+        },
+        "SpotLight": {
+          "color": {
+            "x": 1.0,
+            "y": 0.9,
+            "z": 0.75
+          },
+          "intensity": 60,
+          "range": 18,
+          "inner_angle": 0.22,
+          "outer_angle": 0.42,
+          "active": false,
+          "cast_shadows": true,
+          "shadow_priority": true,
+          "flicker": 0
         }
       }
     }
