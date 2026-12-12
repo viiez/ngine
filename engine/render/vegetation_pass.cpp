@@ -7,6 +7,8 @@ module;
 #include <cstddef>
 #include <optional>
 #include <span>
+// MSVC: Der Vergleich der Tabellen (VegetationKind::name) braucht operator== von std::string hier.
+#include <string>
 #include <vector>
 
 // Vegetation im Renderer (R6.5, ADR 0060): Bäume und Büsche der gezeichneten Chunks als
