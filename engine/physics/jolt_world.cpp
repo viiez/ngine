@@ -811,6 +811,7 @@ std::vector<TerrainChunkShape> PhysicsWorld::terrain_shapes() const {
                                   .corner = terrain.base + voxel::chunk_position(coord),
                                   .size = static_cast<f32>(voxel::chunk_size),
                                   .triangles = chunk.triangles,
+                                  .trunks = chunk.trunks,
                                   .rebuilding = chunk.build != nullptr});
         }
     }

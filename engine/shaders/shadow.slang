@@ -21,7 +21,7 @@ struct VertexOutput
 VertexOutput shade_vertex(Instance instance, uint instance_index, uint vertex_index)
 {
     let v = instance.vertices[vertex_index];
-    let world = transform_point(instance.model, float3(v.px, v.py, v.pz));
+    let world = instance_point(push.frame, instance, float3(v.px, v.py, v.pz));
     let p = float4(world, 1.0);
     // Kaskade der Sonne oder Kachel im Atlas der lokalen Lichter (R6.3).
     let rows = push.frame.shadow_views[push.cascade].rows;

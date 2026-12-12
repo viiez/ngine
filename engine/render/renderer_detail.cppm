@@ -24,6 +24,7 @@ import ngine.core;
 import ngine.math;
 import ngine.rhi;
 import ngine.asset;
+import ngine.voxel;
 import ngine.world;
 import ngine.animation;
 import :debug_draw;
@@ -41,6 +42,7 @@ import :components;
 import :shadows;
 import :sky;
 import :terrain;
+import :vegetation;
 
 namespace ngine::render::detail {
 
@@ -408,6 +410,75 @@ struct FrameInfo {
     SkyFrame sky;
 };
 
+// --- Vegetation (R6.5, ADR 0060) ---------------------------------------------------------------
+
+// Wie GrassParams in grass.slang (80 Bytes).
+struct GpuGrass {
+    // rgb: Farbe am Fuß, w: Höhe eines Halms in Metern.
+    math::Vec4 color_base;
+    // rgb: Farbe an der Spitze, w: Breite eines Halms in Metern.
+    math::Vec4 color_tip;
+    // Halme je m², kleinstes y der Normale, Ausschlag der Spitze, Ende in Metern.
+    math::Vec4 params;
+    // x: Beginn des Ausdünnens in Metern.
+    math::Vec4 fade;
+    // Bitmaske der Materialien 0 bis 31 und 32 bis 63.
+    u32 materials[4] = {};
+};
+static_assert(sizeof(GpuGrass) == 80);
+
+// Wie GrassPush in grass.slang (80 Bytes).
+struct GrassPush {
+    u64 frame = 0;
+    u64 params = 0;
+    u64 vertices = 0;
+    u64 indices = 0;
+    // xyz: Ecke des Chunks relativ zur Kamera, w: Meter pro Voxel.
+    math::Vec4 corner;
+    u32 palette[2] = {};
+    u32 triangles = 0;
+    u32 seed = 0;
+    u32 slots = 0;
+    u32 reserved[3] = {};
+};
+static_assert(sizeof(GrassPush) == 80);
+static_assert(sizeof(GrassPush) <= rhi::max_push_constant_size);
+
+// Höchstens so viele Tabellen der Vegetation gleichzeitig (Werte des Grases je Tabelle).
+inline constexpr u32 max_plant_sets = 4;
+
+// Ein Chunk mit Gras in diesem Frame; frame und params setzt der Pass.
+struct GrassDraw {
+    GrassPush push;
+    // Index der Werte im Puffer dieses Frames (eine Tabelle der Vegetation).
+    u32 params = 0;
+};
+
+// Ein Chunk, den collect_terrain() in diesem Frame gesetzt hat; Pflanzen und Gras folgen ihm.
+struct DrawnChunk {
+    const world::TerrainData* data = nullptr;
+    u64 entity = 0;
+    math::DVec3 base;
+    voxel::ChunkCoord coord;
+    const TerrainChunkGpu* gpu = nullptr;
+};
+
+// Eine Pflanzenart auf der GPU: Netz im MeshStore (Teilnetz 0 Stamm, 1 Krone; leere fehlen) und
+// was die Instanzen brauchen.
+struct PlantKindGpu {
+    std::optional<u32> mesh;
+    f32 height = 0.0f;
+    f32 radius = 0.0f;
+};
+
+// Netze der Arten einer Tabelle der Vegetation und die Werte ihres Grases.
+struct PlantSet {
+    world::VegetationTable table;
+    std::vector<PlantKindGpu> kinds;
+    std::vector<u32> materials;
+    u64 last_used = 0;
+};
+
 // Lader für ColorTexture und DataTexture (textures.cpp), aus register_loaders().
 void register_texture_loaders(asset::ResourceManager& resources, Renderer& renderer,
                               const asset::AssetCache* cache, asset::ImageCooker cook);
@@ -461,6 +532,9 @@ struct RendererCore {
     std::unique_ptr<rhi::Shader> fog_inject_compute;
     std::unique_ptr<rhi::Shader> fog_resolve_compute;
     std::unique_ptr<rhi::Shader> fog_integrate_compute;
+    // Gras (R6.5).
+    std::unique_ptr<rhi::Shader> grass_vertex;
+    std::unique_ptr<rhi::Shader> grass_fragment;
     // Nur mit der Stufe Mesh Shader (R3.5).
     std::unique_ptr<rhi::Shader> cull_task;
     std::unique_ptr<rhi::Shader> pbr_mesh;
@@ -511,6 +585,7 @@ struct RendererCore {
     std::unique_ptr<rhi::Pipeline> fog_inject;
     std::unique_ptr<rhi::Pipeline> fog_resolve;
     std::unique_ptr<rhi::Pipeline> fog_integrate;
+    std::unique_ptr<rhi::Pipeline> grass;
     // Mesh-Shader-Pfad: dieselben Pipelines mit Task- und Mesh-Shader statt Vertex-Shader.
     std::array<std::unique_ptr<rhi::Pipeline>, 4> pbr_meshlets;
     std::unique_ptr<rhi::Pipeline> shadow_opaque_meshlets;
@@ -640,6 +715,18 @@ struct RendererCore {
     std::unordered_map<asset::AssetId, ModelUse> models;
     u64 frame_number = 0;
 
+    // Vegetation (R6.5, vegetation_pass.cpp): Netze je Tabelle, Chunks dieses Frames, Gras dieses
+    // Frames und seine Werte je Platz.
+    std::vector<detail::PlantSet> plant_sets;
+    std::vector<detail::DrawnChunk> drawn_chunks;
+    std::vector<detail::GrassDraw> grass_draws;
+    std::vector<std::unique_ptr<rhi::Buffer>> grass_buffers;
+    u64 grass_address = 0;
+    // Wind dieses Frames (nur mit Renderer::wind) und die Zeit des letzten Frames.
+    std::optional<Wind> wind;
+    WindFrame wind_values{};
+    std::optional<f64> wind_time;
+
     // Materialien des Terrains (R3.2): Tabelle, Texturen aus dem Ressourcen-Manager und ihr
     // Sampler.
     std::vector<TerrainMaterial> terrain_materials = default_terrain_materials();
@@ -713,6 +800,20 @@ struct RendererCore {
     // Schreibt die Materialtabelle des Terrains in den Puffer dieses Frames; Texturen, die noch
     // laden, fehlen bis dahin (Farbe allein). Liefert die Adresse.
     u64 write_terrain_materials(usize slot, bool any_terrain);
+
+    // --- vegetation_pass.cpp (R6.5) ---------------------------------------------------------
+
+    // Netze und Materialien der Arten einer Tabelle (neu, wenn es die Tabelle noch nicht gibt);
+    // Index in plant_sets oder nichts, wenn schon max_plant_sets andere in Gebrauch sind.
+    std::optional<u32> plant_set(const world::VegetationTable& table);
+    // Setzt Bäume und Büsche der Chunks aus drawn_chunks als Instanzen (Lage relativ zum Anker
+    // origin) und sammelt die Chunks mit Gras; schreibt die Werte des Grases in den Puffer des
+    // Platzes. Gibt Netze von Tabellen frei, die niemand mehr braucht.
+    // planes: Stumpf der Kamera (frustum_planes(), kamerarelativ) für das Gras.
+    void collect_vegetation(const Renderer& renderer, math::DVec3 origin, math::DVec3 camera,
+                            const std::array<math::Vec4, 6>& planes, usize slot);
+    // Zeichnet das Gras dieses Frames (im Pass grass_pass_name, nach allem Undurchsichtigen).
+    void draw_grass(rhi::CommandList& commands, const detail::FrameInfo& frame);
 
     // --- driven.cpp ------------------------------------------------------------------------
 

@@ -50,6 +50,7 @@ const TerrainMaterial& terrain_material_or_missing(const std::vector<TerrainMate
 }
 
 void RendererCore::collect_terrain(world::World& world, math::DVec3 origin) {
+    drawn_chunks.clear();
     world.each<const world::WorldTransform, const world::TerrainState>(
         [&](world::Entity entity, const world::WorldTransform& transform,
             const world::TerrainState& state) {
@@ -96,6 +97,12 @@ void RendererCore::collect_terrain(world::World& world, math::DVec3 origin) {
                                    {.category = static_cast<u8>(detail::Category::Terrain),
                                     .block = chunk.indices.block,
                                     .index_buffer = chunk.index_buffer});
+                // Pflanzen und Gras folgen den Chunks, die gezeichnet werden (R6.5).
+                drawn_chunks.push_back({.data = state.data.get(),
+                                        .entity = entity.id(),
+                                        .base = base,
+                                        .coord = coord,
+                                        .gpu = &chunk});
                 ++stats.terrain_chunks;
                 ++stats.draws;
                 stats.triangles += chunk.index_count / 3;

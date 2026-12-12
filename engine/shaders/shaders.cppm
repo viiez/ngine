@@ -206,6 +206,14 @@ constexpr u32 fog_integrate_compute[] = {
 #include "fog_integrate_compute.spv.inc"
 };
 
+constexpr u32 grass_vertex[] = {
+#include "grass_vertex.spv.inc"
+};
+
+constexpr u32 grass_fragment[] = {
+#include "grass_fragment.spv.inc"
+};
+
 } // namespace ngine::shaders::detail
 
 export namespace ngine::shaders {
@@ -445,6 +453,15 @@ rhi::ShaderDesc fog_resolve_compute() {
 
 rhi::ShaderDesc fog_integrate_compute() {
     return {rhi::ShaderStage::Compute, detail::fog_integrate_compute, "integrate_main"};
+}
+
+// Gras (R6.5).
+rhi::ShaderDesc grass_vertex() {
+    return {rhi::ShaderStage::Vertex, detail::grass_vertex, "vertex_main"};
+}
+
+rhi::ShaderDesc grass_fragment() {
+    return {rhi::ShaderStage::Fragment, detail::grass_fragment, "fragment_main"};
 }
 
 } // namespace ngine::shaders

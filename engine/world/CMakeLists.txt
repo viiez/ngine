@@ -18,6 +18,7 @@ target_sources(ngine_world
             scene.cppm
             terrain.cppm
             terrain_materials.cppm
+            vegetation.cppm
     PRIVATE
         world.cpp
         schedule.cpp
@@ -27,7 +28,8 @@ target_sources(ngine_world
         prefab.cpp
         transform.cpp
         terrain.cpp
-        terrain_materials.cpp)
+        terrain_materials.cpp
+        vegetation.cpp)
 
 # flecs steckt nur in world.cpp (ADR 0009). Alle anderen sehen World, Entity und Query.
 target_link_libraries(ngine_world

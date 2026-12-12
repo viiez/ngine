@@ -18,7 +18,7 @@ struct VertexOutput
 VertexOutput shade_vertex(Instance instance, uint vertex_index)
 {
     let v = instance.vertices[vertex_index];
-    let w = float4(transform_point(instance.model, float3(v.px, v.py, v.pz)), 1.0);
+    let w = float4(instance_point(push.frame, instance, float3(v.px, v.py, v.pz)), 1.0);
     let vp = push.frame.view_projection;
     VertexOutput output;
     output.position = float4(dot(vp[0], w), dot(vp[1], w), dot(vp[2], w), dot(vp[3], w));

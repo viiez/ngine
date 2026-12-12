@@ -117,7 +117,7 @@ static const uint sky_fog_lights = 4;
 static const uint sky_fog_history = 8;
 static const uint sky_ambient_sh = 16;
 
-// Wie render::GpuFrame (688 Bytes).
+// Wie render::GpuFrame (736 Bytes).
 struct Frame
 {
     // Zeilen der Matrix von kamerarelativen Welt- in Clip-Koordinaten
@@ -168,6 +168,14 @@ struct Frame
     uint* cluster_masks;
     // Himmel und Nebel (R6.4); null ohne Atmosphäre in der Welt
     Sky* sky;
+    // Wind (R6.5, wind.slang). xy: Richtung in der Welt (x, z, normiert), z: Stärke (mittlere
+    // Geschwindigkeit / 10 m/s), w: Anteil der Böen
+    float4 wind;
+    // Feld der Böen dieses Frames: xy Versatz in Metern (x, z, kamerarelativ, eingerastet), z: 1 /
+    // Größe der Böen in Metern, w: Zeit in Sekunden (eingerastet)
+    float4 wind_noise;
+    // Dasselbe für den letzten Frame (Bewegungsvektoren), relativ zur Kamera dieses Frames
+    float4 wind_previous;
 };
 
 static const uint cluster_words = 8;

@@ -1,6 +1,6 @@
 # 0059: Atmosphäre aus Tabellen, Tageszeit vom Server und Nebel im Froxel-Gitter
 
-- **Status:** angenommen
+- **Status:** angenommen, ergänzt durch [ADR 0060](0060-vegetation-deterministic-distribution.md) (der Nebel zieht mit `Wind`, wenn es einen gibt)
 - **Datum:** 2026-12-11
 
 Ergänzt [ADR 0028](0028-lights-cascaded-shadows.md) (Sonne als `DirectionalLight`, Umgebungslicht

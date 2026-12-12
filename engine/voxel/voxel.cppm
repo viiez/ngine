@@ -10,6 +10,7 @@
 //   :lod      Baum der Chunks in Stufen um Beobachter, Netze mit Nähten zwischen Stufen (R3.3)
 //   :delta    Änderungen als Deltas zur Grundwelt, in allen Stufen, Regionen-Dateien (R3.4)
 //   :streaming Laden, Erzeugen und Entladen um Beobachter mit Budget, Übernahme ohne Risse (R3.3)
+//   :vegetation Verteilung von Bäumen und Büschen je Chunk, bitgleich wie der Generator (R6.5)
 export module ngine.voxel;
 
 // Positionen sind math::Vec3; wer das Voxel-Modul nutzt, rechnet mit den Funktionen von ngine.math.
@@ -25,3 +26,4 @@ export import :generator;
 export import :lod;
 export import :delta;
 export import :streaming;
+export import :vegetation;

@@ -41,6 +41,7 @@ import app.prefabs;
 import app.physics;
 import app.player;
 import app.terrain_materials;
+import app.vegetation;
 
 namespace app {
 
@@ -188,7 +189,7 @@ public:
           resources_{std::make_unique<asset::ResourceManager>(desc.database, jobs_)},
           prefabs_{*resources_}, simulation_{world_, *jobs_}, shapes_{desc.database, desc.cache},
           physics_{world_, *jobs_}, database_{desc.database}, terrain_materials_{desc.database},
-          deterministic_{desc.deterministic} {
+          vegetation_{desc.database}, deterministic_{desc.deterministic} {
         animation::register_loaders(*resources_, desc.cache);
         animation::register_graph_loader(*resources_);
         animation_ = std::make_unique<animation::AnimationSystem>(*resources_, jobs_);
@@ -445,8 +446,9 @@ public:
             scripts_->update();
         }
         (void)world::update_transforms(world_);
-        (void)world::update_terrains(world_, *jobs_,
-                                     {.wait = deterministic_, .wait_for_edits = false});
+        (void)world::update_terrains(
+            world_, *jobs_,
+            {.wait = deterministic_, .wait_for_edits = false, .vegetation = &vegetation_.table()});
         const u32 steps = simulation_.advance(dt);
         update_animation(dt);
         return steps;
@@ -501,6 +503,13 @@ public:
     [[nodiscard]] TerrainMaterialLibrary& terrain_materials() noexcept {
         return terrain_materials_;
     }
+    // Pflanzenarten der Terrains (R6.5); update_terrains() nimmt sie mit.
+    [[nodiscard]] VegetationLibrary& vegetation() noexcept {
+        return vegetation_;
+    }
+    [[nodiscard]] const VegetationLibrary& vegetation() const noexcept {
+        return vegetation_;
+    }
     // Gibt die Tabelle an die Physik (nach TerrainMaterialLibrary::set() oder poll()).
     void apply_terrain_materials() {
         physics_.set_terrain_materials(terrain_materials_.table());
@@ -546,6 +555,7 @@ private:
     physics::PhysicsWorld physics_;
     const asset::AssetDatabase* database_ = nullptr;
     TerrainMaterialLibrary terrain_materials_;
+    VegetationLibrary vegetation_;
     bool deterministic_ = false;
     // Zählt die Uhr der Tageszeit (R6.4); Clients nicht.
     bool clock_ = true;

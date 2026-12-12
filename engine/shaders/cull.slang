@@ -105,7 +105,9 @@ uint test_meshlet(Instance instance, Meshlet m, View view)
     let c2 = float3(instance.model[0].z, instance.model[1].z, instance.model[2].z);
     let scale = max(length(c0), max(length(c1), length(c2)));
     let center = transform_point(instance.model, m.sphere.xyz);
-    let radius = m.sphere.w * scale;
+    // Pflanzen im Wind (R6.5): Die Hülle wächst um den größten Versatz.
+    let wind = (instance.flags & instance_wind) != 0;
+    let radius = m.sphere.w * scale + (wind ? instance.offset.w : 0.0);
 
     for (uint i = 0; i < 6; ++i)
     {
@@ -117,7 +119,8 @@ uint test_meshlet(Instance instance, Meshlet m, View view)
 
     // Normalenkegel; der Betrachter steht im Ursprung (kamerarelativ).
     let flags = view.params.x;
-    if ((flags & view_cone) != 0 && (instance.flags & instance_double_sided) == 0 && m.cone.w < 1.0)
+    if ((flags & view_cone) != 0 && (instance.flags & instance_double_sided) == 0 && !wind &&
+        m.cone.w < 1.0)
     {
         let axis = normalize(cross(c1, c2) * m.cone.x + cross(c2, c0) * m.cone.y +
                              cross(c0, c1) * m.cone.z);

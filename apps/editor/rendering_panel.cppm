@@ -4,12 +4,14 @@ module;
 #include <format>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <vector>
 
 // Fenster „Rendering“ des Editors (R6.2): Qualitätsstufe, Schalter und Regler des Bildaufbaus
 // (TAA, Nachschärfen, Bloom, automatische Belichtung), seit R6.3 der Lichter (Zellen, Schatten der
-// Spot- und Punktlichter), seit R6.4 von Himmel und Nebel und weitere Schalter des Renderers, dazu
-// die Kosten der Pässe des Bildaufbaus, der Lichter und des Himmels auf der GPU. Die Werte der
+// Spot- und Punktlichter), seit R6.4 von Himmel und Nebel, seit R6.5 von Vegetation und Wind und
+// weitere Schalter des Renderers, dazu die Kosten der Pässe des Bildaufbaus, der Lichter, des
+// Himmels und des Grases auf der GPU. Die Werte der
 // Kamera (Grenzen der Belichtung, Bloom, Farbkorrektur) stehen in ihrer Komponente PostProcess im
 // Inspector.
 export module editor.rendering;
@@ -41,6 +43,8 @@ public:
             draw_lights(renderer);
             ui::separator();
             draw_sky(renderer, world);
+            ui::separator();
+            draw_vegetation(renderer, world);
             ui::separator();
             draw_other(renderer);
             ui::separator();
@@ -157,6 +161,42 @@ private:
         ui::text_disabled("Uhrzeit, Luft und Nebel: TimeOfDay und Atmosphere (Inspector).");
     }
 
+    // Vegetation und Wind (R6.5): Schalter und Weiten des Renderers; Verteilung und Lichtung
+    // stehen in Vegetation am Terrain, Stärke und Böen in Wind (Inspector, Entity „Himmel“).
+    static void draw_vegetation(render::Renderer& renderer, world::World& world) {
+        ui::text("Vegetation und Wind");
+        const auto drag_float = [](std::string_view label, f32& value, f32 speed, f64 min,
+                                   f64 max) {
+            (void)ui::drag_scalars(label, ui::DataType::F32, &value, 1, speed, &min, &max);
+        };
+        constexpr f32 drag = 0.5f;
+        ui::checkbox("Bäume und Büsche", renderer.vegetation);
+        ui::begin_disabled(!renderer.vegetation);
+        ui::set_next_item_width(160.0f);
+        drag_float("Weite der Pflanzen (m)", renderer.vegetation_distance, drag, 10.0f, 1000.0f);
+        ui::set_next_item_width(160.0f);
+        drag_float("Schatten bis (m)", renderer.vegetation_shadows, drag, 0.0f, 1000.0f);
+        ui::set_next_item_width(160.0f);
+        drag_float("Anteil der Pflanzen", renderer.vegetation_density, 0.01f, 0.0f, 1.0f);
+        ui::end_disabled();
+        ui::checkbox("Gras", renderer.grass);
+        ui::begin_disabled(!renderer.grass);
+        ui::set_next_item_width(160.0f);
+        drag_float("Weite des Grases (m)", renderer.grass_distance, drag, 5.0f, 200.0f);
+        ui::set_next_item_width(160.0f);
+        drag_float("Dichte des Grases", renderer.grass_density, 0.01f, 0.0f, 4.0f);
+        ui::end_disabled();
+        ui::checkbox("Wind", renderer.wind);
+        const render::RenderStats& stats = renderer.stats();
+        ui::text_disabled(
+            std::format("{} Pflanzen ({} mit Schatten), Gras auf {} Chunks, {} Halmplätze",
+                        stats.plants, stats.plant_shadows, stats.grass_chunks, stats.grass_blades));
+        const std::optional<render::Wind> wind = render::find_wind(world);
+        ui::text_disabled(
+            wind ? std::format("Wind {:.1f} m/s, Böen {:.0f} %", wind->speed, wind->gusts * 100.0f)
+                 : std::string{"Szene ohne Wind: Pflanzen stehen still."});
+    }
+
     static void draw_other(render::Renderer& renderer) {
         ui::text("Weiteres");
         ui::checkbox("Schatten der Sonne", renderer.shadows.enabled);
@@ -190,7 +230,8 @@ private:
         // Lichter (R6.3): Zellen, Atlas und die Vorwärts-Pässe, die sie lesen; seit R6.4 Himmel
         // und Nebel.
         for (const render::PassGroup& group : render::grouped_pass_times(profiler)) {
-            if (render::is_light_pass(group.name) || render::is_sky_pass(group.name)) {
+            if (render::is_light_pass(group.name) || render::is_sky_pass(group.name) ||
+                group.name == render::grass_pass_name) {
                 ui::text(std::format("  {:<20} {:7.3f} ms", group.name, group.milliseconds));
             }
         }

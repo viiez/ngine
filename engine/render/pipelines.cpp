@@ -73,6 +73,8 @@ std::span<const RendererCore::ShaderSpec> RendererCore::shader_specs() {
         ShaderSpec{"fog.slang", shaders::fog_resolve_compute, &RendererCore::fog_resolve_compute},
         ShaderSpec{"fog.slang", shaders::fog_integrate_compute,
                    &RendererCore::fog_integrate_compute},
+        ShaderSpec{"grass.slang", shaders::grass_vertex, &RendererCore::grass_vertex},
+        ShaderSpec{"grass.slang", shaders::grass_fragment, &RendererCore::grass_fragment},
         ShaderSpec{"cull.slang", shaders::cull_task, &RendererCore::cull_task, true},
         ShaderSpec{"pbr.slang", shaders::pbr_mesh, &RendererCore::pbr_mesh, true},
         ShaderSpec{"shadow.slang", shaders::shadow_mesh, &RendererCore::shadow_mesh, true},
@@ -282,6 +284,18 @@ rhi::Result<void> RendererCore::create_pipelines() {
         return std::unexpected("Renderer, ID-Puffer des Terrains: " + terrain_id_pipeline.error());
     }
     terrain_id = *std::move(terrain_id_pipeline);
+    // Gras (R6.5): Halme ohne Indexpuffer, von beiden Seiten sichtbar.
+    auto grass_pipeline = device->create_pipeline({.vertex = grass_vertex.get(),
+                                                   .fragment = grass_fragment.get(),
+                                                   .color_format = hdr_format,
+                                                   .second_color_format = motion_format,
+                                                   .depth_format = depth_format,
+                                                   .depth_compare = rhi::CompareOp::Greater,
+                                                   .cull_mode = rhi::CullMode::None});
+    if (!grass_pipeline) {
+        return std::unexpected("Renderer, Gras: " + grass_pipeline.error());
+    }
+    grass = *std::move(grass_pipeline);
     if (meshlets) {
         auto forward = device->create_pipeline({.task = cull_task.get(),
                                                 .mesh = terrain_mesh.get(),

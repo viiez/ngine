@@ -73,6 +73,16 @@
           },
           "fog_anisotropy": 0.5,
           "fog_distance": 300.0
+        },
+        "Wind": {
+          "direction": {
+            "x": 2.0,
+            "y": 0.0,
+            "z": 1.0
+          },
+          "speed": 2.236,
+          "gusts": 0.6,
+          "gust_size": 25.0
         }
       }
     },
@@ -3082,6 +3092,18 @@
           "view_distance": 600.0,
           "detail": 2.0,
           "deltas": ""
+        },
+        "Vegetation": {
+          "enabled": true,
+          "density": 1.0,
+          "seed": 0,
+          "grass": true,
+          "clearing": {
+            "x": 16.0,
+            "y": 0.0,
+            "z": 1.0
+          },
+          "clearing_radius": 55.0
         }
       }
     },

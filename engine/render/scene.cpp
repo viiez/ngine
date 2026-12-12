@@ -180,6 +180,18 @@ void register_types(reflect::TypeRegistry& types) {
             .field("fog_distance", &Atmosphere::fog_distance)
             .range(10.0, 5000.0, 1.0);
     }
+    // Wind (R6.5): biegt Pflanzen und schiebt den Nebel; geht an die Clients wie die Tageszeit.
+    if (types.find<Wind>() == nullptr) {
+        types.add<Wind>("Wind")
+            .replicated()
+            .field("direction", &Wind::direction)
+            .field("speed", &Wind::speed)
+            .range(0.0, 60.0, 0.05)
+            .field("gusts", &Wind::gusts)
+            .range(0.0, 1.0, 0.01)
+            .field("gust_size", &Wind::gust_size)
+            .range(0.1, 1000.0, 0.5);
+    }
     if (types.find<CelestialBody>() == nullptr) {
         types.add<CelestialBody>("CelestialBody")
             .value("Sun", CelestialBody::Sun)

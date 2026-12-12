@@ -24,6 +24,7 @@ target_sources(ngine_render
             clusters.cppm
             local_shadows.cppm
             sky.cppm
+            vegetation.cppm
             renderer.cppm
             renderer_detail.cppm
     PRIVATE
@@ -54,7 +55,9 @@ target_sources(ngine_render
         lights_pass.cpp
         sky.cpp
         sky_pass.cpp
-        models.cpp)
+        models.cpp
+        vegetation.cpp
+        vegetation_pass.cpp)
 
 # Laufzeit-Schicht: kennt die RHI (nie Vulkan), die Welt für Kamera und MeshRenderer und die
 # Ressourcen-Schicht für Modelle.

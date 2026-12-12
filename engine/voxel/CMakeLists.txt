@@ -16,6 +16,7 @@ target_sources(ngine_voxel
             lod.cppm
             delta.cppm
             streaming.cppm
+            vegetation.cppm
     PRIVATE
         grid.cpp
         chunk.cpp
@@ -26,7 +27,8 @@ target_sources(ngine_voxel
         generator.cpp
         lod.cpp
         delta.cpp
-        streaming.cpp)
+        streaming.cpp
+        vegetation.cpp)
 
 # Läuft ohne GPU: Der Server braucht Dichtefeld und Bearbeitung, nur das Zeichnen nicht. Seit
 # R3.1 laufen Füllen und Meshing vieler Chunks im Job-System.
@@ -40,5 +42,5 @@ ngine_set_compiler_options(ngine_voxel)
 # importierten Module für ngine_voxel ein zweites Mal übersetzen, und wer beide importiert, fände
 # zwei Fassungen von ngine.math.
 if(NOT MSVC)
-    set_source_files_properties(noise.cpp generator.cpp PROPERTIES COMPILE_OPTIONS -ffp-contract=off)
+    set_source_files_properties(noise.cpp generator.cpp vegetation.cpp PROPERTIES COMPILE_OPTIONS -ffp-contract=off)
 endif()

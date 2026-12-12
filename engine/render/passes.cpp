@@ -161,6 +161,30 @@ RendererCore::ForwardTargets RendererCore::add_forward_passes(RenderGraph& graph
     stats.forward_draws +=
         (job_draw_calls(frame.mesh_shaders) + static_cast<u32>(blend_draws.size())) *
         (frame.occlusion ? 2u : 1u);
+    // Gras (R6.5) in einem eigenen Pass nach allem Undurchsichtigen; Durchsichtiges und Linien
+    // folgen dann dort.
+    const bool grass_pass = !grass_draws.empty();
+    stats.forward_draws += static_cast<u32>(grass_draws.size());
+    const auto add_grass_pass = [&](std::span<const TextureHandle> hiz_reads) {
+        graph.add_pass(
+            grass_pass_name,
+            [&](PassBuilder& pass) {
+                targets(pass);
+                use_driven(pass, frame, handles, hiz_reads);
+            },
+            [this, hdr, depth, motion, frame, handles, finish](PassContext& context) {
+                context.commands.begin_rendering({.color = &context.texture(hdr),
+                                                  .clear_color = std::nullopt,
+                                                  .second_color = &context.texture(motion),
+                                                  .second_clear_color = std::nullopt,
+                                                  .depth = &context.texture(depth),
+                                                  .clear_depth = std::nullopt});
+                draw_grass(context.commands, frame);
+                finish(context.commands, command_buffer(context, handles),
+                       counter_buffer(context, handles));
+                context.commands.end_rendering();
+            });
+    };
 
     // Himmel aus der Atmosphäre (R6.4) als Vollbild vorweg; der Vorwärts-Pass zeichnet darüber.
     // Ohne Atmosphäre löscht er das Ziel mit der Farbe des Himmels.
@@ -177,7 +201,7 @@ RendererCore::ForwardTargets RendererCore::add_forward_passes(RenderGraph& graph
             use_driven(pass, frame, handles, handles.hiz_previous);
         },
         [this, hdr, depth, motion, frame, shadow_maps, atlas = inputs.atlas, handles, finish,
-         sky_drawn](PassContext& context) {
+         sky_drawn, grass_pass](PassContext& context) {
             if (frame.shadows_on) {
                 std::array<u32, cascade_count> indices{};
                 for (u32 i = 0; i < cascade_count; ++i) {
@@ -205,13 +229,16 @@ RendererCore::ForwardTargets RendererCore::add_forward_passes(RenderGraph& graph
             draw_job(context.commands, frame, detail::Job::Forward,
                      forward_pipelines(frame.mesh_shaders), 0, command_buffer(context, handles),
                      counter_buffer(context, handles));
-            if (!frame.occlusion) {
+            if (!frame.occlusion && !grass_pass) {
                 finish(context.commands, command_buffer(context, handles),
                        counter_buffer(context, handles));
             }
             context.commands.end_rendering();
         });
     if (!frame.occlusion) {
+        if (grass_pass) {
+            add_grass_pass(handles.hiz_previous);
+        }
         return {.hdr = hdr, .depth = depth, .motion = motion};
     }
 
@@ -230,7 +257,7 @@ RendererCore::ForwardTargets RendererCore::add_forward_passes(RenderGraph& graph
             targets(pass);
             use_driven(pass, frame, handles, hiz_all);
         },
-        [this, hdr, depth, motion, frame, handles, finish](PassContext& context) {
+        [this, hdr, depth, motion, frame, handles, finish, grass_pass](PassContext& context) {
             context.commands.begin_rendering({.color = &context.texture(hdr),
                                               .clear_color = std::nullopt,
                                               .second_color = &context.texture(motion),
@@ -240,10 +267,15 @@ RendererCore::ForwardTargets RendererCore::add_forward_passes(RenderGraph& graph
             draw_job(context.commands, frame, detail::Job::ForwardLate,
                      forward_pipelines(frame.mesh_shaders), 0, command_buffer(context, handles),
                      counter_buffer(context, handles));
-            finish(context.commands, command_buffer(context, handles),
-                   counter_buffer(context, handles));
+            if (!grass_pass) {
+                finish(context.commands, command_buffer(context, handles),
+                       counter_buffer(context, handles));
+            }
             context.commands.end_rendering();
         });
+    if (grass_pass) {
+        add_grass_pass(hiz_all);
+    }
     return {.hdr = hdr, .depth = depth, .motion = motion};
 }
 

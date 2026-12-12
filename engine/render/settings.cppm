@@ -48,6 +48,17 @@ struct RenderSettings {
     u32 fog_z = 64;
     bool fog_temporal = true;
     bool fog_local_lights = true;
+    // Vegetation (R6.5): Bäume und Büsche bis vegetation_distance Meter (die letzten 20 % blenden
+    // aus), Schatten bis vegetation_shadows, Anteil der gezeichneten Pflanzen (0 bis 1); Gras bis
+    // grass_distance mit einem Faktor auf die Dichte der Halme. Die Verteilung und die Stämme der
+    // Physik hängen nicht davon ab.
+    bool vegetation = true;
+    f32 vegetation_distance = 250.0f;
+    f32 vegetation_shadows = 80.0f;
+    f32 vegetation_density = 1.0f;
+    bool grass = true;
+    f32 grass_distance = 50.0f;
+    f32 grass_density = 1.0f;
 };
 
 // Vorgaben einer Stufe.

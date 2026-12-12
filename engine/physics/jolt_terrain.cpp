@@ -25,6 +25,7 @@ module;
 #include <Jolt/Physics/Collision/Shape/MeshShape.h>
 #include <Jolt/Physics/Collision/Shape/RotatedTranslatedShape.h>
 #include <Jolt/Physics/Collision/Shape/SphereShape.h>
+#include <Jolt/Physics/Collision/Shape/StaticCompoundShape.h>
 #include <Jolt/Physics/Collision/ShapeCast.h>
 #include <Jolt/Physics/PhysicsSystem.h>
 #include <Jolt/RegisterTypes.h>
@@ -150,9 +151,37 @@ PhysicsWorld::Impl::needed_chunks(const world::TerrainData& data, math::DVec3 ba
 }
 
 // Startet einen Job, der die Form aus dem Netz baut.
-void PhysicsWorld::Impl::start_build(TerrainChunk& chunk, const world::ChunkMesh& mesh) {
+void PhysicsWorld::Impl::start_build(TerrainChunk& chunk, voxel::ChunkCoord coord,
+                                     const world::ChunkMesh& mesh, const world::ChunkPlants* plants,
+                                     const world::VegetationTable* table) {
     auto build = std::make_shared<TerrainBuild>();
     build->version = mesh.version;
+    // Stämme der Bäume (R6.5): Kapseln aus derselben Verteilung wie im Renderer, relativ zur Ecke
+    // des Chunks. Büsche (ohne Stamm) bremsen nicht.
+    if (plants != nullptr && table != nullptr) {
+        build->plants = plants->version;
+        const math::DVec3 corner = voxel::chunk_position(coord);
+        for (const voxel::Plant& plant : plants->plants) {
+            if (plant.kind >= table->kinds.size()) {
+                continue;
+            }
+            const world::VegetationKind& kind = table->kinds[plant.kind];
+            const f32 radius = kind.trunk_radius * plant.scale;
+            const f32 height = kind.trunk_height * plant.scale;
+            if (!(radius > 0.0f) || !(height > radius * 2.0f)) {
+                continue;
+            }
+            const auto x = static_cast<f32>(plant.x * voxel::voxel_size - corner.x);
+            const auto y = static_cast<f32>(plant.y * voxel::voxel_size - corner.y);
+            const auto z = static_cast<f32>(plant.z * voxel::voxel_size - corner.z);
+            // Der Stamm reicht etwas in den Boden, damit am Hang keine Lücke bleibt.
+            constexpr f32 sink = 0.3f;
+            const f32 half = (height + sink) * 0.5f;
+            build->trunks.push_back({.center = JPH::Float3{x, y - sink + half, z},
+                                     .half_height = std::max(half - radius, 0.01f),
+                                     .radius = radius});
+        }
+    }
     JPH::VertexList vertices;
     vertices.reserve(mesh.mesh.vertices.size());
     const auto scale = static_cast<f32>(voxel::voxel_size);
@@ -193,7 +222,7 @@ void PhysicsWorld::Impl::start_build(TerrainChunk& chunk, const world::ChunkMesh
         const auto start = std::chrono::steady_clock::now();
         build->triangles = static_cast<u32>(build->input.size());
         build->shape = terrain_shape(std::move(build->vertices), std::move(build->input),
-                                     std::move(build->materials));
+                                     std::move(build->materials), build->trunks);
         build->ms = std::chrono::duration<f64, std::milli>(std::chrono::steady_clock::now() - start)
                         .count();
         build->done.store(true, std::memory_order_release);
@@ -214,12 +243,16 @@ bool PhysicsWorld::Impl::finish_build(u64 terrain_entity, const TerrainRecord& t
         // Netz ohne Dreiecke: keine Form.
         remove_chunk_body(chunk);
         chunk.version = build->version;
+        chunk.plants = build->plants;
         chunk.triangles = 0;
+        chunk.trunks = 0;
         chunk.bytes = 0;
         return true;
     }
     chunk.version = build->version;
+    chunk.plants = build->plants;
     chunk.triangles = build->triangles;
+    chunk.trunks = static_cast<u32>(build->trunks.size());
     chunk.bytes = build->shape->GetStats().mSizeBytes;
     if (chunk.body.IsInvalid()) {
         JPH::BodyCreationSettings creation{
@@ -320,16 +353,24 @@ void PhysicsWorld::Impl::sync_terrains() {
             }
         }
         const std::vector<voxel::ChunkCoord> needed = needed_chunks(*l.data, l.base, anchors);
+        // Stämme der Bäume (R6.5) aus den Pflanzen der Welt; ihre Fassung gehört zur Form.
+        const world::VegetationTable* table =
+            l.data->plant_source ? &l.data->plant_source->table : nullptr;
         for (const voxel::ChunkCoord coord : needed) {
             TerrainChunk& chunk = terrain.chunks[coord];
             chunk.unused = 0;
             const world::ChunkMesh& mesh = l.data->meshes.at(coord);
-            const bool current = chunk.version == mesh.version;
-            const bool building = chunk.build && chunk.build->version == mesh.version;
+            const auto found = l.data->plants.find(coord);
+            const world::ChunkPlants* plants =
+                found != l.data->plants.end() && table != nullptr ? &found->second : nullptr;
+            const u64 plants_version = plants != nullptr ? plants->version : 0;
+            const bool current = chunk.version == mesh.version && chunk.plants == plants_version;
+            const bool building = chunk.build && chunk.build->version == mesh.version &&
+                                  chunk.build->plants == plants_version;
             if (!current && !building) {
-                start_build(chunk, mesh);
+                start_build(chunk, coord, mesh, plants, table);
             }
-            if (!current && chunk.body.IsInvalid()) {
+            if (chunk.version != mesh.version && chunk.body.IsInvalid()) {
                 missing = true;
             }
         }

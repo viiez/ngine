@@ -470,6 +470,55 @@ für Skripte braucht es das .NET-SDK wie in R4.4.
 6. **Alles kochen:** Im Editor „Assets > Alles kochen“: Das Log nennt neben den Modellen auch die
    Texturen des Terrains („Gekocht: terrain/… (sRGB)“), beim zweiten Mal sind alle aktuell.
 
+## R6.5 testen: Vegetation und Wind
+
+Am besten im Release-Build (`cmake --preset windows-msvc-release` bzw. `linux-clang-release`).
+Spielplatz und Voxel-Demo haben jetzt Pflanzen (Komponente `Vegetation` am Terrain, Arten aus
+`assets/terrain/standard.vegetation`) und Wind (Komponente `Wind` am „Himmel“). Um den Start des
+Spielplatzes liegt eine Lichtung von 55 m ohne Bäume und Büsche, Gras wächst auch dort.
+`--no-vegetation` und `--no-grass` schalten das Zeichnen ab (Stämme bleiben in der Kollision),
+`--no-wind` hält alles still, `--wind 12` stellt die Stärke in m/s ein (Vorgabe gut 2 m/s). Am
+Ende jedes Laufs steht der Bericht „GPU im Mittel über … Frames“, die Zeile „Szene: …“ nennt die
+Zahl der Pflanzen.
+
+1. **Messung (Abnahme):** Läufe mit je 3 000 Frames auf dem Spielplatz, Figur nicht bewegen:
+   - mit Vegetation: `ngine_sandbox --playground --no-vsync --size 1920 1080 --frames 3000`
+   - wie vor R6.5: wie davor mit `--no-vegetation --no-grass`
+   - Stufe Niedrig: wie der erste mit `--quality niedrig`
+
+   Aus den Berichten bitte die Summe aus der Kopfzeile und die Zeilen „Vorwärts“, „Vorwärts (Phase
+   2)“, „Gras“, „Terrain“, „Schatten (Sonne)“ und „Prüfen“ in den Thread kopieren. Dazu der Flug:
+   `ngine_sandbox --voxel-demo --flight --no-vsync --size 1920 1080` (4 km mit 80 m/s), mit dem
+   Bericht am Ende (Frame-Zeiten, „Pflanzen“). Abnahme: flüssig auf dem ganzen Flug.
+2. **Wiese und Wald:** `ngine_sandbox --playground`. Um die Lichtung wachsen Gras, Büsche in
+   Gruppen und Wald aus Laub- und Nadelbäumen; an steilen Hängen und auf Fels steht nichts, auf
+   Sand am Wasser auch nichts. In der Ferne dünnt das Gras aus und Bäume blenden ohne harte Kante
+   aus (ab 200 m), Schatten werfen nur die Bäume in der Nähe (bis 80 m). Mit der Maus in die Ferne
+   schauen: kein Flackern, keine springenden Bäume beim Drehen.
+3. **Wind:** Ein paar Sekunden auf eine Wiese schauen. Gras und Bäume biegen sich nach Osten und
+   etwas nach Süden, Böen laufen als hellere und dunklere Wellen über das Gras. Mit `--wind 15`
+   biegen sich die Bäume deutlich, mit `--no-wind` steht alles still. Die Schwaden des Nebels
+   (`--time 6:30`) ziehen in dieselbe Richtung. Beim Drehen der Kamera darf das Gras nicht
+   verschmieren (Bewegungsvektoren mit Wind).
+4. **Durchs Gras und an Stämme:** Mit der Figur (WASD) von der Lichtung in den Wald laufen. Sie
+   läuft durchs Gras und Büsche ohne Widerstand und bleibt an jedem Stamm hängen, auch beim
+   Springen; mit V (Schulterkamera) ist zu sehen, dass sie den Stamm nicht durchdringt.
+5. **Graben:** Mit der Figur vor einen Baum oder in eine Wiese stellen und graben (linke
+   Maustaste). Wo das Terrain wegfällt, verschwinden Gras, Büsche und Bäume; auf dem Boden der
+   Grube wächst nichts Neues, solange sie steil ist. Danach an die Stelle laufen, wo der Baum
+   stand: kein Hindernis mehr.
+6. **Zwei Clients:** `ngine_sandbox --server --scene szenen/spielplatz.json` und zweimal
+   `ngine_sandbox --client 127.0.0.1`. Beide Clients nebeneinander: dieselben Bäume an denselben
+   Stellen, die Böen laufen gleich. Ein Client gräbt neben einem Baum: Der Baum verschwindet bei
+   beiden, und keine Figur bleibt dort mehr hängen.
+7. **Stufen und Rückfall:** `--quality niedrig` zeichnet die Hälfte der Bäume bis 160 m und Gras
+   bis 25 m; `--baseline` (ohne Mesh Shader) sieht gleich aus. Im Editor (Menü „Ansicht“,
+   „Rendering“, Abschnitt „Vegetation und Wind“) lassen sich Pflanzen, Gras und Wind umschalten und
+   Weiten und Dichten ziehen; dort stehen die Zahlen der Pflanzen und Halme und die Kosten des
+   Passes „Gras“. Im Inspector am Terrain `Vegetation` ändern (Dichte, Startwert): Die Pflanzen
+   wachsen neu. `assets/terrain/standard.vegetation` im Editor offen lassen und in einem Texteditor
+   die Höhe des Laubbaums ändern: Die Bäume wachsen nach dem Speichern neu.
+
 ## R6.4 testen: Himmel, Tag-Nacht und Nebel
 
 Am besten im Release-Build (`cmake --preset windows-msvc-release` bzw. `linux-clang-release`).

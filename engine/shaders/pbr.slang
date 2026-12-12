@@ -30,7 +30,7 @@ struct VertexOutput
 VertexOutput shade_vertex(Instance instance, uint instance_index, uint vertex_index)
 {
     let v = instance.vertices[vertex_index];
-    let world = transform_point(instance.model, float3(v.px, v.py, v.pz));
+    let world = instance_point(push.frame, instance, float3(v.px, v.py, v.pz));
     let w = float4(world, 1.0);
 
     // Spalten des linearen Teils; Normalen transformiert die Adjunkte (Kofaktoren), die auch bei
@@ -47,7 +47,7 @@ VertexOutput shade_vertex(Instance instance, uint instance_index, uint vertex_in
     output.clip = output.position;
     let p = instance.previous_vertices[vertex_index];
     output.previous =
-        previous_clip(push.frame, transform_point(instance.previous_model, float3(p.px, p.py, p.pz)));
+        previous_clip(push.frame, instance_previous_point(push.frame, instance, float3(p.px, p.py, p.pz)));
     output.world = world;
     output.normal = cross(c1, c2) * n.x + cross(c2, c0) * n.y + cross(c0, c1) * n.z;
     output.tangent = float4(c0 * t.x + c1 * t.y + c2 * t.z, v.tw);
@@ -94,7 +94,13 @@ float4 sample_or(uint texture, uint sampler, float2 uv, float4 fallback)
 [shader("fragment")]
 ForwardOutput fragment_main(VertexOutput input, bool front : SV_IsFrontFace)
 {
-    let m = push.materials[push.instances[input.instance].material];
+    let instance = push.instances[input.instance];
+    // Pflanzen blenden in der Ferne über ein Raster aus (R6.5).
+    if (faded_out(instance.flags, instance.palette, length(input.world), input.position.xy))
+    {
+        discard;
+    }
+    let m = push.materials[instance.material];
     let uv = input.uv;
 
     var base = m.base_color * sample_or(m.textures.x, m.samplers.x, uv, float4(1.0));

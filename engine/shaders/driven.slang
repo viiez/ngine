@@ -6,6 +6,7 @@
 // Shader der Netze rechnen einen Eckpunkt in beiden Pfaden gleich (vertex_main und mesh_main).
 
 #include "scene.slang"
+#include "wind.slang"
 
 // Meshlets je Gruppe, Threads je Arbeitsgruppe von Task-, Mesh- und Compute-Shader.
 static const uint group_meshlets = 32;
@@ -17,6 +18,11 @@ static const uint max_meshlet_triangles = 124;
 static const uint instance_double_sided = 1;
 // Instanz wirft keine Schatten (R6.3).
 static const uint instance_no_shadow = 2;
+// Pflanze im Wind (R6.5): offset hält x Ausschlag der Spitze, y Höhe in Objektkoordinaten, z Phase,
+// w größten Versatz in Metern (Prüfung der Meshlets).
+static const uint instance_wind = 4;
+// Ausblenden in der Ferne (R6.5): palette hält Beginn und Ende als Bits von f32 (Meter).
+static const uint instance_fade = 8;
 
 // Wie render::GpuMeshlet (48 Bytes).
 struct Meshlet
@@ -44,7 +50,8 @@ struct InstanceT<V>
     float4 model[3];
     // xyz: Mittelpunkt der Hüllkugel relativ zum Anker in Metern, w: Radius
     float4 sphere;
-    // Nur Terrain: xyz Ecke des Chunks relativ zum Terrain in Metern, w Meter pro Voxel
+    // Nur Terrain: xyz Ecke des Chunks relativ zum Terrain in Metern, w Meter pro Voxel. Pflanzen
+    // (instance_wind): Werte des Winds
     float4 offset;
     V* vertices;
     // Meshlets des Netzes und dieselbe Adresse als Wörter (Eckpunkte und Dreiecke der Meshlets)
@@ -56,7 +63,8 @@ struct InstanceT<V>
     uint material;
     // Kennung der Entity für den ID-Puffer
     uint id;
-    // Nur Terrain: Materialnummern der acht Palettenplätze, vier je Wort
+    // Nur Terrain: Materialnummern der acht Palettenplätze, vier je Wort. Mit instance_fade:
+    // Beginn und Ende des Ausblendens (Bits von f32)
     uint2 palette;
     // Erster Index des Teilnetzes im Indexpuffer seines Blocks (Rückfallpfad)
     uint first_index;
@@ -140,6 +148,46 @@ InstanceT<V> load_instance<V>(InstanceT<V>* instances, uint index, Frame* frame)
     instance.previous_model[2].w += offset.z;
     instance.sphere.xyz += offset;
     return instance;
+}
+
+// Ort eines Eckpunkts in der Welt (kamerarelativ), bei Pflanzen mit Wind (R6.5).
+float3 instance_point<V>(Frame* frame, InstanceT<V> instance, float3 local)
+{
+    var world = transform_point(instance.model, local);
+    if ((instance.flags & instance_wind) != 0)
+    {
+        let root = float3(instance.model[0].w, instance.model[1].w, instance.model[2].w);
+        world += wind_offset(frame, instance.offset, root, local.y, false);
+    }
+    return world;
+}
+
+// Dasselbe im letzten Frame (Bewegungsvektoren): Matrix und Wind des letzten Frames.
+float3 instance_previous_point<V>(Frame* frame, InstanceT<V> instance, float3 local)
+{
+    var world = transform_point(instance.previous_model, local);
+    if ((instance.flags & instance_wind) != 0)
+    {
+        let root = float3(instance.previous_model[0].w, instance.previous_model[1].w,
+                          instance.previous_model[2].w);
+        world += wind_offset(frame, instance.offset, root, local.y, true);
+    }
+    return world;
+}
+
+// Ob ein Pixel einer ausgeblendeten Instanz wegfällt (R6.5): Raster aus Rauschen über das Bild,
+// der Anteil wächst vom Beginn bis zum Ende des Ausblendens.
+bool faded_out(uint flags, uint2 palette, float distance, float2 pixel)
+{
+    if ((flags & instance_fade) == 0)
+    {
+        return false;
+    }
+    let start = asfloat(palette.x);
+    let end = asfloat(palette.y);
+    let keep = saturate((end - distance) / max(end - start, 1e-3));
+    let noise = frac(52.9829189 * frac(dot(floor(pixel), float2(0.06711056, 0.00583715))));
+    return noise >= keep;
 }
 
 // Clip-Koordinaten eines kamerarelativen Punkts des letzten Frames (R6.2): Lage relativ zur Kamera

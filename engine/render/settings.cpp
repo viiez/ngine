@@ -26,6 +26,11 @@ RenderSettings quality_settings(Quality quality) {
         settings.fog_x = 80;
         settings.fog_y = 45;
         settings.fog_z = 32;
+        settings.vegetation_distance = 160.0f;
+        settings.vegetation_shadows = 30.0f;
+        settings.vegetation_density = 0.5f;
+        settings.grass_distance = 25.0f;
+        settings.grass_density = 0.5f;
         break;
     case Quality::Medium:
         settings.shadow_resolution = 1536;
@@ -38,6 +43,11 @@ RenderSettings quality_settings(Quality quality) {
         settings.fog_x = 120;
         settings.fog_y = 68;
         settings.fog_z = 48;
+        settings.vegetation_distance = 200.0f;
+        settings.vegetation_shadows = 50.0f;
+        settings.vegetation_density = 0.75f;
+        settings.grass_distance = 35.0f;
+        settings.grass_density = 0.75f;
         break;
     case Quality::High: settings.shadow_resolution = 2048; break;
     case Quality::Ultra:
@@ -50,6 +60,9 @@ RenderSettings quality_settings(Quality quality) {
         settings.fog_x = 240;
         settings.fog_y = 135;
         settings.fog_z = 96;
+        settings.vegetation_shadows = 120.0f;
+        settings.grass_distance = 70.0f;
+        settings.grass_density = 1.25f;
         break;
     }
     return settings;
