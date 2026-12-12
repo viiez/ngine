@@ -250,6 +250,16 @@ rhi::Result<std::unique_ptr<Renderer>> Renderer::create(rhi::Device& device,
         return std::unexpected("Renderer, Sampler der Nachbearbeitung: " + linear_clamp.error());
     }
     impl->linear_clamp = *linear_clamp;
+    // Himmelsansicht (R6.4): im Azimut ringsum, in der Höhe geklemmt.
+    auto linear_wrap_u = impl->materials.sampler(
+        {.address_u = rhi::AddressMode::Repeat, .address_v = rhi::AddressMode::ClampToEdge});
+    if (!linear_wrap_u) {
+        return std::unexpected("Renderer, Sampler des Himmels: " + linear_wrap_u.error());
+    }
+    impl->linear_wrap_u = *linear_wrap_u;
+    if (auto result = impl->create_sky_resources(); !result) {
+        return std::unexpected(result.error());
+    }
 
     const auto buffer = [&](u64 size) -> rhi::Result<std::unique_ptr<rhi::Buffer>> {
         return device.create_buffer({.size = size,
@@ -276,6 +286,12 @@ rhi::Result<std::unique_ptr<Renderer>> Renderer::create(rhi::Device& device,
             return std::unexpected("Renderer, Puffer der Lichter: " +
                                    (!shadow_views ? shadow_views.error() : clusters.error()));
         }
+        // Himmel und Nebel (R6.4): immer gültig, auch ohne Atmosphäre in der Welt.
+        auto sky = buffer(sizeof(detail::GpuSky));
+        if (!sky) {
+            return std::unexpected("Renderer, Puffer des Himmels: " + sky.error());
+        }
+        impl->sky_buffers.push_back(*std::move(sky));
         impl->shadow_view_buffers.push_back(*std::move(shadow_views));
         impl->cluster_buffers.push_back(*std::move(clusters));
         impl->frames.push_back(*std::move(frame));
@@ -394,6 +410,11 @@ void Renderer::apply_settings(const RenderSettings& settings) {
     local_shadows.atlas_resolution = settings.shadow_atlas;
     local_shadows.max_spot = settings.spot_shadows;
     local_shadows.max_point = settings.point_shadows;
+    sky = settings.sky;
+    fog = settings.fog;
+    fog_cells = {settings.fog_x, settings.fog_y, settings.fog_z};
+    fog_temporal = settings.fog_temporal;
+    fog_local_lights = settings.fog_local_lights;
 }
 
 const RenderSettings& Renderer::settings() const noexcept {
@@ -478,6 +499,8 @@ void Renderer::add_passes(RenderGraph& graph, world::World& world, TextureHandle
         r.last_world_clock = now;
     }
     const f64 time = world_time.value_or(r.own_world_time);
+    // Himmel und Nebel (R6.4): Tageszeit und Atmosphäre der Welt in den Puffer dieses Platzes.
+    const detail::SkyFrame sky_frame = r.prepare_sky(world, camera, *this, extent, slot, time);
 
     // Lichter und Sonne.
     LightList lights = collect_lights(world, origin, time);
@@ -628,6 +651,7 @@ void Renderer::add_passes(RenderGraph& graph, world::World& world, TextureHandle
                                 static_cast<f32>(grid.x) / static_cast<f32>(extent.width),
                                 static_cast<f32>(grid.y) / static_cast<f32>(extent.height)};
         frame.cluster_masks = r.cluster_buffers[slot]->device_address();
+        frame.sky = r.sky_buffers[slot]->device_address();
         frame.local_shadows[0] = rhi::invalid_index;
         frame.local_shadows[1] = atlas_resolution;
         frame.local_shadows[2] = std::bit_cast<u32>(local_shadows.normal_offset);
@@ -751,7 +775,8 @@ void Renderer::add_passes(RenderGraph& graph, world::World& world, TextureHandle
                                   .hiz_levels = hiz_levels,
                                   .atlas_resolution = atlas_resolution,
                                   .cluster_count = clusters_ready ? grid.count() : 0,
-                                  .clusters = cluster_push};
+                                  .clusters = cluster_push,
+                                  .sky = sky_frame};
     if (!driven_ok) {
         // Ohne Puffer nichts zeichnen; Himmel und Linien bleiben. Die Gruppen entstehen im
         // nächsten Frame neu. Ohne Kacheln liest auch niemand den Atlas.
@@ -815,9 +840,14 @@ void Renderer::add_passes(RenderGraph& graph, world::World& world, TextureHandle
         shadow_maps = r.add_shadow_passes(graph, frame, handles);
         const TextureHandle atlas = r.add_local_shadow_pass(graph, frame, handles);
         const BufferHandle cluster_masks = r.add_cluster_pass(graph, frame, slot);
-        drawn = r.add_forward_passes(
-            graph, frame, {.shadow_maps = shadow_maps, .atlas = atlas, .clusters = cluster_masks},
-            handles);
+        const RendererCore::SkyHandles sky_handles =
+            r.add_sky_passes(graph, frame, shadow_maps, atlas, cluster_masks);
+        drawn = r.add_forward_passes(graph, frame,
+                                     {.shadow_maps = shadow_maps,
+                                      .atlas = atlas,
+                                      .clusters = cluster_masks,
+                                      .sky = sky_handles},
+                                     handles);
     } else {
         const detail::FrameInfo empty_frame = [&] {
             detail::FrameInfo copy = frame;
@@ -826,9 +856,14 @@ void Renderer::add_passes(RenderGraph& graph, world::World& world, TextureHandle
             return copy;
         }();
         const BufferHandle cluster_masks = r.add_cluster_pass(graph, empty_frame, slot);
-        drawn = r.add_forward_passes(
-            graph, empty_frame,
-            {.shadow_maps = shadow_maps, .atlas = {}, .clusters = cluster_masks}, handles);
+        const RendererCore::SkyHandles sky_handles =
+            r.add_sky_passes(graph, empty_frame, shadow_maps, {}, cluster_masks);
+        drawn = r.add_forward_passes(graph, empty_frame,
+                                     {.shadow_maps = shadow_maps,
+                                      .atlas = {},
+                                      .clusters = cluster_masks,
+                                      .sky = sky_handles},
+                                     handles);
     }
     // TAA, Bloom und Belichtung (R6.2), dann Tone Mapping mit Farbkorrektur.
     const RendererCore::PostTargets image = r.add_post_passes(graph, frame, post, drawn);

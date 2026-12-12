@@ -5,6 +5,7 @@
 // Satz 0, Binding 0: Texturen zum Lesen (Zustand ShaderRead)
 //         Binding 1: Sampler
 //         Binding 2: Storage-Texturen (Zustand ShaderWrite)
+// Seit R6.4 teilen sich 2D- und 3D-Texturen Binding 0 und 2 (zwei Namen für dasselbe Feld).
 
 [[vk::binding(0, 0)]]
 Texture2D<float4> bindless_textures[];
@@ -14,6 +15,14 @@ SamplerState bindless_samplers[];
 
 [[vk::binding(2, 0)]]
 RWTexture2D<float4> bindless_storage[];
+
+// 3D-Texturen (R6.4: Luftperspektive, Nebel) liegen in denselben Feldern; diese Namen lesen und
+// schreiben sie mit der passenden Dimension. Welcher Index welche Art hat, weiß der Renderer.
+[[vk::binding(0, 0)]]
+Texture3D<float4> bindless_textures_3d[];
+
+[[vk::binding(2, 0)]]
+RWTexture3D<float4> bindless_storage_3d[];
 
 // Ein Index kann innerhalb eines Draws von Pixel zu Pixel wechseln; NonUniformResourceIndex sagt
 // das dem Compiler, damit es auf jeder GPU richtig gelesen wird.

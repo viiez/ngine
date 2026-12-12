@@ -32,6 +32,9 @@ public:
     [[nodiscard]] u32 mip_levels() const override {
         return 1;
     }
+    [[nodiscard]] u32 depth() const override {
+        return 0;
+    }
     [[nodiscard]] u32 sampled_index() const override {
         return rhi::invalid_index;
     }

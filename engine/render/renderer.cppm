@@ -1,5 +1,6 @@
 module;
 
+#include <array>
 #include <cstddef>
 #include <functional>
 #include <map>
@@ -28,12 +29,15 @@ import :materials;
 import :meshes;
 import :settings;
 import :shadows;
+import :sky;
 import :terrain;
 
 export namespace ngine::render {
 
 // Umgebungslicht aus Himmel- und Bodenfarbe, Ersatz für bildbasiertes Licht (R3). Sonne und
 // andere Lichter sind seit R1.4 Komponenten der Welt (DirectionalLight, PointLight, SpotLight).
+// Seit R6.4 gilt es nur noch für Welten ohne TimeOfDay und Atmosphere; mit beiden kommt das
+// Umgebungslicht aus dem Himmel.
 struct Lighting {
     math::Vec3 sky_color{0.32f, 0.42f, 0.58f};
     math::Vec3 ground_color{0.12f, 0.1f, 0.08f};
@@ -77,7 +81,8 @@ struct GpuFrame {
     math::Vec4 cluster_params;
     u32 local_shadows[4] = {};
     u64 cluster_masks = 0;
-    u64 reserved = 0;
+    // Himmel und Nebel (R6.4): Puffer mit Atmosphäre, Nebel und den Indizes ihrer Texturen.
+    u64 sky = 0;
 };
 static_assert(sizeof(GpuFrame) == 688);
 
@@ -149,6 +154,11 @@ struct RenderStats {
     u32 shadow_spots = 0;
     u32 shadow_points = 0;
     u32 local_shadow_draws = 0;
+    // Himmel und Nebel (R6.4): Himmel aus der Atmosphäre gezeichnet, Tabellen in diesem Frame neu
+    // gerechnet, Zellen des Nebels (0 ohne Nebel).
+    bool sky = false;
+    bool sky_tables = false;
+    u32 fog_cells = 0;
 };
 
 // Liefert SPIR-V für einen Einstiegspunkt einer Shader-Datei (z. B. „pbr.slang“), für Hot Reload
@@ -240,6 +250,17 @@ public:
     bool clustered_lights = true;
     bool show_light_count = false;
     LocalShadowSettings local_shadows;
+    // Himmel und Nebel (R6.4, ADR 0059): Hat die Welt TimeOfDay und Atmosphere, zeichnet der
+    // Renderer den Himmel aus der Atmosphäre (Tabellen nach Hillaire), nimmt das Umgebungslicht
+    // aus ihm und legt Luftperspektive und Nebel über alle Flächen. sky schaltet alles davon ab
+    // (Himmel als Farbe wie vor R6.4), fog nur den Nebel. fog_cells ist das Froxel-Gitter des
+    // Nebels (über das Bild und in der Tiefe), fog_temporal glättet über Bilder, fog_local_lights
+    // lässt Spot- und Punktlichter im Nebel streuen.
+    bool sky = true;
+    bool fog = true;
+    std::array<u32, 3> fog_cells{160, 90, 64};
+    bool fog_temporal = true;
+    bool fog_local_lights = true;
     // Zeit der Welt in Sekunden für flackernde Lichter (R6.3). Clients setzen die Zeit des Servers,
     // damit alle dasselbe Flackern sehen; ohne zählt der Renderer die Zeit seiner Frames.
     std::optional<f64> world_time;

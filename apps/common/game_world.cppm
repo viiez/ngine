@@ -205,6 +205,17 @@ public:
                                                  },
                                                  {.phase = world::Phase::Fixed});
         physics_.set_shape_source(shapes_.source());
+        // Tageszeit (R6.4, NAT-03): Die Uhr zählt im festen Schritt, damit Server und Spiel ohne
+        // Netz gleich weit kommen. Clients zählen nicht selbst; sie bekommen die Uhr vom Server
+        // (set_clock(false), app::TimeOfDayFollower).
+        simulation_.add<render::TimeOfDay>("Tageszeit",
+                                           [this](render::TimeOfDay& time) {
+                                               if (clock_) {
+                                                   render::advance_time_of_day(time,
+                                                                               world_.time().delta);
+                                               }
+                                           },
+                                           {.phase = world::Phase::Fixed});
         // Skripte (R4.4): FixedUpdate vor der Physik, Update nach den Systemen eines Bildes.
         // Kontakte und Auslöser erreichen sie über events_.
         simulation_.add_fixed_stage([this] {
@@ -220,6 +231,8 @@ public:
                 scripts_->run(script::ScriptPhase::Frame, world_.time().delta);
             }
             dig_players(world_.time().delta);
+            // Sonne und Mond folgen der Uhr (R6.4), auf jedem Rechner; vor dem Rechnen der Lagen.
+            render::apply_time_of_day(world_);
         });
         physics_.set_events(&events_);
         physics::add_to(simulation_, physics_);
@@ -302,6 +315,12 @@ public:
             scripts_->bind_audio(audio, engine,
                                  audio != nullptr ? &terrain_materials_.table() : nullptr);
         }
+    }
+
+    // Ob diese Welt die Uhr der Tageszeit zählt (R6.4): Server und Spiel ohne Netz ja, Clients
+    // nein (sie folgen dem Server).
+    void set_clock(bool clock) noexcept {
+        clock_ = clock;
     }
 
     // Ob ein laufendes Skript Spielersteuerung die Figur steuert.
@@ -528,6 +547,8 @@ private:
     const asset::AssetDatabase* database_ = nullptr;
     TerrainMaterialLibrary terrain_materials_;
     bool deterministic_ = false;
+    // Zählt die Uhr der Tageszeit (R6.4); Clients nicht.
+    bool clock_ = true;
     input::ActionState* actions_ = nullptr;
     std::vector<PlayerSlot> players_;
     std::function<void()> before_physics_;

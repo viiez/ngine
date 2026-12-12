@@ -23,6 +23,7 @@ target_sources(ngine_render
             post.cppm
             clusters.cppm
             local_shadows.cppm
+            sky.cppm
             renderer.cppm
             renderer_detail.cppm
     PRIVATE
@@ -51,6 +52,8 @@ target_sources(ngine_render
         clusters.cpp
         local_shadows.cpp
         lights_pass.cpp
+        sky.cpp
+        sky_pass.cpp
         models.cpp)
 
 # Laufzeit-Schicht: kennt die RHI (nie Vulkan), die Welt für Kamera und MeshRenderer und die

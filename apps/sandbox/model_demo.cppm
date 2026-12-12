@@ -100,7 +100,8 @@ export void report_load(const app::LoadReport& report) {
 }
 
 // Lichter im Dunkeln (R6.3): Lichtfeld (--lights) und Taschenlampe an (--flashlight), für Fenster
-// und Bild gleich. --night wirkt in jedem Bild (ModelScene::apply_night()).
+// und Bild gleich. --night wirkt in Szenen ohne Himmel in jedem Bild (ModelScene::apply_night()),
+// mit Himmel stellt es wie --time die Uhr (R6.4).
 export void prepare_scene(ModelScene& scene, const Options& options) {
     if (options.lights) {
         scene.add_light_field(*options.lights);
@@ -108,6 +109,7 @@ export void prepare_scene(ModelScene& scene, const Options& options) {
     if (options.flashlight) {
         scene.switch_flashlights(true);
     }
+    apply_time_options(scene.world(), options);
 }
 
 // Offscreen auf der GPU zeichnen und als PPM speichern (für die CI): Kugelraster oder Modell.

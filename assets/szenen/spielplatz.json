@@ -6,6 +6,80 @@
       "id": 1,
       "components": {
         "Name": {
+          "value": "Himmel"
+        },
+        "TimeOfDay": {
+          "hours": 15.5,
+          "speed": 0.0,
+          "day_of_year": 172,
+          "latitude": 0.87266463,
+          "north": 0.0
+        },
+        "Atmosphere": {
+          "sun_intensity": 3.0,
+          "sun_color": {
+            "x": 1.0,
+            "y": 1.0,
+            "z": 1.0
+          },
+          "moon_intensity": 0.05,
+          "moon_color": {
+            "x": 0.75,
+            "y": 0.85,
+            "z": 1.0
+          },
+          "star_brightness": 0.5,
+          "min_ambient": 5e-04,
+          "planet_radius": 6360.0,
+          "atmosphere_height": 100.0,
+          "rayleigh_scattering": {
+            "x": 5.802,
+            "y": 13.558,
+            "z": 33.1
+          },
+          "rayleigh_height": 8.0,
+          "mie_scattering": 3.996,
+          "mie_absorption": 4.4,
+          "mie_height": 1.2,
+          "mie_anisotropy": 0.8,
+          "ozone_absorption": {
+            "x": 0.65,
+            "y": 1.881,
+            "z": 0.085
+          },
+          "ground_albedo": {
+            "x": 0.3,
+            "y": 0.3,
+            "z": 0.3
+          },
+          "sea_level": 0.0,
+          "aerial_perspective": true,
+          "fog": true,
+          "fog_density": 0.004,
+          "fog_height": -2.622586,
+          "fog_falloff": 0.05,
+          "morning_fog": 4.0,
+          "fog_noise": 0.75,
+          "fog_noise_size": 24.0,
+          "fog_wind": {
+            "x": 2.0,
+            "y": 0.0,
+            "z": 1.0
+          },
+          "fog_albedo": {
+            "x": 0.9,
+            "y": 0.9,
+            "z": 0.9
+          },
+          "fog_anisotropy": 0.5,
+          "fog_distance": 300.0
+        }
+      }
+    },
+    {
+      "id": 2,
+      "components": {
+        "Name": {
           "value": "Sonne"
         },
         "Transform": {
@@ -15,10 +89,10 @@
             "z": 0.0
           },
           "rotation": {
-            "x": -0.32153168,
-            "y": -0.37872493,
-            "z": -0.14223595,
-            "w": 0.8561272
+            "x": -0.27840573,
+            "y": -0.58000326,
+            "z": -0.2202347,
+            "w": 0.7332006
           },
           "scale": {
             "x": 1.0,
@@ -29,32 +103,35 @@
         "DirectionalLight": {
           "color": {
             "x": 1.0,
-            "y": 0.95,
-            "z": 0.88
+            "y": 0.88634735,
+            "z": 0.7301637
           },
-          "intensity": 3.0,
+          "intensity": 2.7228255,
           "cast_shadows": true,
           "active": true
+        },
+        "Celestial": {
+          "body": "Sun"
         }
       }
     },
     {
-      "id": 2,
+      "id": 3,
       "components": {
         "Name": {
-          "value": "Terrain"
+          "value": "Mond"
         },
         "Transform": {
           "position": {
             "x": 0.0,
-            "y": -20.0,
+            "y": 0.0,
             "z": 0.0
           },
           "rotation": {
-            "x": 0.0,
-            "y": 0.0,
-            "z": 0.0,
-            "w": 1.0
+            "x": 0.21534096,
+            "y": 0.7826559,
+            "z": -0.38011843,
+            "w": 0.44338256
           },
           "scale": {
             "x": 1.0,
@@ -62,27 +139,23 @@
             "z": 1.0
           }
         },
-        "Terrain": {
-          "size_x": 8,
-          "size_y": 4,
-          "size_z": 8,
-          "shape": "Procedural",
-          "seed": 7,
-          "ground": 20.0,
-          "height": 6.0,
-          "mountains": 24.0,
-          "overhangs": 2.5,
-          "caves": 0.5,
-          "sand_level": 14.0,
-          "streaming": true,
-          "view_distance": 600.0,
-          "detail": 2.0,
-          "deltas": ""
+        "DirectionalLight": {
+          "color": {
+            "x": 1.0,
+            "y": 1.0,
+            "z": 1.0
+          },
+          "intensity": 0.0,
+          "cast_shadows": true,
+          "active": false
+        },
+        "Celestial": {
+          "body": "Moon"
         }
       }
     },
     {
-      "id": 3,
+      "id": 4,
       "components": {
         "Name": {
           "value": "Rampe"
@@ -158,7 +231,7 @@
       }
     },
     {
-      "id": 4,
+      "id": 5,
       "components": {
         "Name": {
           "value": "Stapel"
@@ -184,7 +257,7 @@
       }
     },
     {
-      "id": 5,
+      "id": 6,
       "components": {
         "Name": {
           "value": "Kiste 1"
@@ -260,7 +333,7 @@
       }
     },
     {
-      "id": 6,
+      "id": 7,
       "components": {
         "Name": {
           "value": "Kiste 2"
@@ -336,7 +409,7 @@
       }
     },
     {
-      "id": 7,
+      "id": 8,
       "components": {
         "Name": {
           "value": "Kiste 3"
@@ -412,7 +485,7 @@
       }
     },
     {
-      "id": 8,
+      "id": 9,
       "components": {
         "Name": {
           "value": "Kiste 4"
@@ -488,7 +561,7 @@
       }
     },
     {
-      "id": 9,
+      "id": 10,
       "components": {
         "Name": {
           "value": "Kiste 5"
@@ -564,7 +637,7 @@
       }
     },
     {
-      "id": 10,
+      "id": 11,
       "components": {
         "Name": {
           "value": "Kiste 6"
@@ -640,7 +713,7 @@
       }
     },
     {
-      "id": 11,
+      "id": 12,
       "components": {
         "Name": {
           "value": "Kiste 7"
@@ -716,7 +789,7 @@
       }
     },
     {
-      "id": 12,
+      "id": 13,
       "components": {
         "Name": {
           "value": "Kiste 8"
@@ -792,7 +865,7 @@
       }
     },
     {
-      "id": 13,
+      "id": 14,
       "components": {
         "Name": {
           "value": "Kiste 9"
@@ -868,7 +941,7 @@
       }
     },
     {
-      "id": 14,
+      "id": 15,
       "components": {
         "Name": {
           "value": "Kiste 10"
@@ -944,7 +1017,7 @@
       }
     },
     {
-      "id": 15,
+      "id": 16,
       "components": {
         "Name": {
           "value": "Kiste 11"
@@ -1020,7 +1093,7 @@
       }
     },
     {
-      "id": 16,
+      "id": 17,
       "components": {
         "Name": {
           "value": "Kiste 12"
@@ -1096,7 +1169,7 @@
       }
     },
     {
-      "id": 17,
+      "id": 18,
       "components": {
         "Name": {
           "value": "Kiste 13"
@@ -1172,7 +1245,7 @@
       }
     },
     {
-      "id": 18,
+      "id": 19,
       "components": {
         "Name": {
           "value": "Kiste 14"
@@ -1248,7 +1321,7 @@
       }
     },
     {
-      "id": 19,
+      "id": 20,
       "components": {
         "Name": {
           "value": "Kiste 15"
@@ -1324,7 +1397,7 @@
       }
     },
     {
-      "id": 20,
+      "id": 21,
       "components": {
         "Name": {
           "value": "Kiste 16"
@@ -1400,7 +1473,7 @@
       }
     },
     {
-      "id": 21,
+      "id": 22,
       "components": {
         "Name": {
           "value": "Kiste 17"
@@ -1476,7 +1549,7 @@
       }
     },
     {
-      "id": 22,
+      "id": 23,
       "components": {
         "Name": {
           "value": "Kiste 18"
@@ -1552,7 +1625,7 @@
       }
     },
     {
-      "id": 23,
+      "id": 24,
       "components": {
         "Name": {
           "value": "Kiste 19"
@@ -1628,7 +1701,7 @@
       }
     },
     {
-      "id": 24,
+      "id": 25,
       "components": {
         "Name": {
           "value": "Kiste 20"
@@ -1704,7 +1777,7 @@
       }
     },
     {
-      "id": 25,
+      "id": 26,
       "components": {
         "Name": {
           "value": "Schiefer Turm 1"
@@ -1780,7 +1853,7 @@
       }
     },
     {
-      "id": 26,
+      "id": 27,
       "components": {
         "Name": {
           "value": "Schiefer Turm 2"
@@ -1856,7 +1929,7 @@
       }
     },
     {
-      "id": 27,
+      "id": 28,
       "components": {
         "Name": {
           "value": "Schiefer Turm 3"
@@ -1932,7 +2005,7 @@
       }
     },
     {
-      "id": 28,
+      "id": 29,
       "components": {
         "Name": {
           "value": "Schiefer Turm 4"
@@ -2008,7 +2081,7 @@
       }
     },
     {
-      "id": 29,
+      "id": 30,
       "components": {
         "Name": {
           "value": "Schiefer Turm 5"
@@ -2084,7 +2157,7 @@
       }
     },
     {
-      "id": 30,
+      "id": 31,
       "components": {
         "Name": {
           "value": "Schiefer Turm 6"
@@ -2160,7 +2233,7 @@
       }
     },
     {
-      "id": 31,
+      "id": 32,
       "components": {
         "Name": {
           "value": "Kugel 1"
@@ -2236,7 +2309,7 @@
       }
     },
     {
-      "id": 32,
+      "id": 33,
       "components": {
         "Name": {
           "value": "Kugel 2"
@@ -2312,7 +2385,7 @@
       }
     },
     {
-      "id": 33,
+      "id": 34,
       "components": {
         "Name": {
           "value": "Kugel 3"
@@ -2388,7 +2461,7 @@
       }
     },
     {
-      "id": 34,
+      "id": 35,
       "components": {
         "Name": {
           "value": "Lose Kiste 1"
@@ -2464,7 +2537,7 @@
       }
     },
     {
-      "id": 35,
+      "id": 36,
       "components": {
         "Name": {
           "value": "Lose Kiste 2"
@@ -2540,7 +2613,7 @@
       }
     },
     {
-      "id": 36,
+      "id": 37,
       "components": {
         "Name": {
           "value": "Lose Kiste 3"
@@ -2616,7 +2689,7 @@
       }
     },
     {
-      "id": 37,
+      "id": 38,
       "components": {
         "Name": {
           "value": "Lose Kiste 4"
@@ -2692,7 +2765,7 @@
       }
     },
     {
-      "id": 38,
+      "id": 39,
       "components": {
         "Name": {
           "value": "Radio"
@@ -2782,7 +2855,7 @@
       }
     },
     {
-      "id": 39,
+      "id": 40,
       "components": {
         "Name": {
           "value": "Wind"
@@ -2804,7 +2877,7 @@
       }
     },
     {
-      "id": 40,
+      "id": 41,
       "components": {
         "Name": {
           "value": "Summer"
@@ -2869,7 +2942,7 @@
       }
     },
     {
-      "id": 41,
+      "id": 42,
       "prefab": 7331856350725219438,
       "overrides": [
         {
@@ -2887,7 +2960,7 @@
       ]
     },
     {
-      "id": 42,
+      "id": 43,
       "prefab": 1715020559191065870,
       "overrides": [
         {
@@ -2905,7 +2978,7 @@
       ]
     },
     {
-      "id": 43,
+      "id": 44,
       "prefab": 132078551039189280,
       "overrides": [
         {
@@ -2926,7 +2999,7 @@
       ]
     },
     {
-      "id": 44,
+      "id": 45,
       "prefab": 132078551039189280,
       "overrides": [
         {
@@ -2948,7 +3021,7 @@
       ]
     },
     {
-      "id": 45,
+      "id": 46,
       "prefab": 132078551039189280,
       "overrides": [
         {
@@ -2970,7 +3043,50 @@
       ]
     },
     {
-      "id": 46,
+      "id": 47,
+      "components": {
+        "Name": {
+          "value": "Terrain"
+        },
+        "Transform": {
+          "position": {
+            "x": 0.0,
+            "y": -20.0,
+            "z": 0.0
+          },
+          "rotation": {
+            "x": 0.0,
+            "y": 0.0,
+            "z": 0.0,
+            "w": 1.0
+          },
+          "scale": {
+            "x": 1.0,
+            "y": 1.0,
+            "z": 1.0
+          }
+        },
+        "Terrain": {
+          "size_x": 8,
+          "size_y": 4,
+          "size_z": 8,
+          "shape": "Procedural",
+          "seed": 7,
+          "ground": 20.0,
+          "height": 6.0,
+          "mountains": 24.0,
+          "overhangs": 2.5,
+          "caves": 0.5,
+          "sand_level": 14.0,
+          "streaming": true,
+          "view_distance": 600.0,
+          "detail": 2.0,
+          "deltas": ""
+        }
+      }
+    },
+    {
+      "id": 48,
       "components": {
         "Name": {
           "value": "Plattform"

@@ -118,6 +118,16 @@ RendererCore::ForwardTargets RendererCore::add_forward_passes(RenderGraph& graph
         if (inputs.clusters.valid()) {
             pass.read(inputs.clusters, ResourceState::ShaderRead);
         }
+        // Himmel und Nebel (R6.4): Umgebungslicht, Luftperspektive und Nebel.
+        if (inputs.sky.sh.valid()) {
+            pass.read(inputs.sky.sh, ResourceState::ShaderRead);
+        }
+        if (inputs.sky.aerial.valid()) {
+            pass.read(inputs.sky.aerial, ResourceState::ShaderRead);
+        }
+        if (inputs.sky.fog.valid()) {
+            pass.read(inputs.sky.fog, ResourceState::ShaderRead);
+        }
     };
     // Durchsichtiges (von hinten nach vorn) und Debug-Linien kommen nach allem Undurchsichtigen.
     // Durchsichtiges geprüft auf der GPU, sortiert je Teilnetz (TD-43).
@@ -152,6 +162,13 @@ RendererCore::ForwardTargets RendererCore::add_forward_passes(RenderGraph& graph
         (job_draw_calls(frame.mesh_shaders) + static_cast<u32>(blend_draws.size())) *
         (frame.occlusion ? 2u : 1u);
 
+    // Himmel aus der Atmosphäre (R6.4) als Vollbild vorweg; der Vorwärts-Pass zeichnet darüber.
+    // Ohne Atmosphäre löscht er das Ziel mit der Farbe des Himmels.
+    const bool sky_drawn = inputs.sky.sky_view.valid();
+    if (sky_drawn) {
+        add_sky_draw(graph, frame, inputs.sky, hdr);
+    }
+
     // Phase 1: was im letzten Frame sichtbar war (ohne Hi-Z: alles im Stumpf).
     graph.add_pass(
         "Vorwärts",
@@ -159,8 +176,8 @@ RendererCore::ForwardTargets RendererCore::add_forward_passes(RenderGraph& graph
             targets(pass);
             use_driven(pass, frame, handles, handles.hiz_previous);
         },
-        [this, hdr, depth, motion, frame, shadow_maps, atlas = inputs.atlas, handles,
-         finish](PassContext& context) {
+        [this, hdr, depth, motion, frame, shadow_maps, atlas = inputs.atlas, handles, finish,
+         sky_drawn](PassContext& context) {
             if (frame.shadows_on) {
                 std::array<u32, cascade_count> indices{};
                 for (u32 i = 0; i < cascade_count; ++i) {
@@ -175,8 +192,11 @@ RendererCore::ForwardTargets RendererCore::add_forward_passes(RenderGraph& graph
                                           std::as_bytes(std::span{&index, 1}));
             }
             const math::Vec3 sky = frame.sky_color;
+            const std::optional<rhi::Color> clear =
+                sky_drawn ? std::nullopt
+                          : std::optional<rhi::Color>{rhi::Color{sky.x, sky.y, sky.z, 1.0f}};
             context.commands.begin_rendering({.color = &context.texture(hdr),
-                                              .clear_color = rhi::Color{sky.x, sky.y, sky.z, 1.0f},
+                                              .clear_color = clear,
                                               .second_color = &context.texture(motion),
                                               .second_clear_color = rhi::Color{},
                                               .depth = &context.texture(depth),

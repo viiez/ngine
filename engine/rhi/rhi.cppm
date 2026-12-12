@@ -276,17 +276,23 @@ struct TextureDesc {
     // Mehr als eine Stufe nur für Texturen zum Lesen (ohne RenderTarget und Storage); die Stufen
     // füllt Device::upload().
     u32 mip_levels = 1;
+    // Tiefe einer 3D-Textur (R6.4: Luftperspektive und Nebel im Froxel-Gitter); 0 heißt 2D. 3D-
+    // Texturen haben eine Stufe, kein RenderTarget und keinen Upload; Shader lesen sie über
+    // bindless_textures_3d und schreiben sie über bindless_storage_3d (bindless.slang).
+    u32 depth = 0;
 };
 
-// 2D-Textur. Eine neue Textur ist im Zustand Undefined; Barrieren gelten für alle Mip-Stufen. Mit
-// Sampled oder Storage hat sie einen festen Index im bindlosen Descriptor-Satz, über den Shader sie
-// erreichen.
+// 2D-Textur (seit R6.4 auch 3D, TextureDesc::depth). Eine neue Textur ist im Zustand Undefined;
+// Barrieren gelten für alle Mip-Stufen. Mit Sampled oder Storage hat sie einen festen Index im
+// bindlosen Descriptor-Satz, über den Shader sie erreichen.
 class Texture : public Resource {
 public:
     [[nodiscard]] virtual Extent2D extent() const = 0;
     [[nodiscard]] virtual Format format() const = 0;
     [[nodiscard]] virtual TextureUsage usage() const = 0;
     [[nodiscard]] virtual u32 mip_levels() const = 0;
+    // Tiefe einer 3D-Textur, 0 bei 2D (R6.4).
+    [[nodiscard]] virtual u32 depth() const = 0;
     // Index im Feld der lesbaren Texturen (zu lesen im Zustand ShaderRead), sonst invalid_index.
     [[nodiscard]] virtual u32 sampled_index() const = 0;
     // Index im Feld der Storage-Texturen (im Zustand ShaderWrite), sonst invalid_index.
