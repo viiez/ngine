@@ -716,7 +716,9 @@ flowchart LR
 - **Instanzen:** `RendererCore::plant_set()` baut je Tabelle die Formen (`build_plant_model()`,
   Teilnetze Stamm und Krone) und Materialien und gibt sie nach 120 Frames ohne Nutzung frei.
   `collect_vegetation()` geht über die gezeichneten Chunks (`drawn_chunks` aus dem Terrain-Pass)
-  und setzt je Pflanze eine Instanz mit eigenem Schlüssel (Bit 62); `GpuInstance::offset` trägt
+  und setzt je Pflanze eine Instanz mit eigenem Schlüssel (Bit 62). Die Pflanzen kommen aus dem
+  gezeigten Netz (`TerrainChunkGpu::plants`, Kopie aus der Welt), damit sie beim Tausch der Netze
+  mit ihnen wechseln; `GpuInstance::offset` trägt
   Ausschlag, Höhe, Phase und Reichweite des Winds, `palette` Beginn und Ende des Ausblendens. Flags
   `instance_wind` und `instance_fade` in `:culling` und `driven.slang`; `cull.slang` vergrößert die
   Kugel der Meshlets um die Reichweite und lässt dort den Kegeltest aus.

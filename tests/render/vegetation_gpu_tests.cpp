@@ -2,6 +2,7 @@
 #include <catch2/generators/catch_generators.hpp>
 
 #include <cstdlib>
+#include <map>
 #include <memory>
 #include <optional>
 #include <vector>
@@ -223,4 +224,77 @@ TEST_CASE("Plants fade out in the distance and follow the quality level", "[rend
     CHECK(r.stats().plants > 0);
     CHECK(r.stats().grass_chunks > 0);
     CHECK(scene->device->validation_errors() == 0);
+}
+
+TEST_CASE("Plants stay with the shown terrain mesh until the new one is uploaded",
+          "[render][gpu]") {
+    // Beim Wechsel der Netze (Graben, Stufen des Streamings) zeigt der Renderer die alten Netze,
+    // bis alle neuen hochgeladen sind. Die Pflanzen müssen mit ihnen wechseln, sonst fehlen sie
+    // für ein paar Frames (Flimmern, gefunden in der Sichtprüfung von R6.5).
+    auto created = rhi::vulkan::create_device({.application_name = "NGine Tests"});
+    if (!created) {
+        if (gpu_required()) {
+            FAIL("Kein nutzbares Vulkan-Gerät: " + created.error());
+        }
+        SKIP("Kein nutzbares Vulkan-Gerät");
+    }
+    const auto types = make_types();
+    world::World world{types};
+    jobs::JobSystem jobs{{.worker_count = 2}};
+    Meadow meadow = build_meadow(world, jobs);
+    const world::TerrainData& data = *meadow.terrain.get<world::TerrainState>()->data;
+    REQUIRE(data.plants.size() > 2);
+
+    render::GeometryBuffer geometry{**created};
+    render::TerrainMeshes meshes{geometry};
+    // Höchstens ein Netz je Frame: Der Tausch braucht so viele Frames, wie Netze neu sind.
+    meshes.upload_budget = 1;
+    u64 frame = 0;
+    u32 uploads = 0;
+    const auto sync = [&]() -> const std::map<voxel::ChunkCoord, render::TerrainChunkGpu>& {
+        return meshes.sync(data, ++frame, uploads);
+    };
+    const auto same_as_world =
+        [&](const std::map<voxel::ChunkCoord, render::TerrainChunkGpu>& shown) {
+            for (const auto& [coord, chunk] : shown) {
+                const auto found = data.plants.find(coord);
+                const std::vector<voxel::Plant> expected =
+                    found != data.plants.end() ? found->second.plants : std::vector<voxel::Plant>{};
+                if (chunk.plants != expected) {
+                    return false;
+                }
+            }
+            return true;
+        };
+    for (usize i = 0; i <= data.meshes.size(); ++i) {
+        (void)sync();
+    }
+    REQUIRE(sync().size() == data.meshes.size());
+    CHECK(same_as_world(sync()));
+
+    // Eine Grube in der Mitte: Die Welt hat neue Netze und Pflanzen, gezeigt bleiben die alten mit
+    // ihren Pflanzen.
+    std::map<voxel::ChunkCoord, std::vector<voxel::Plant>> before;
+    for (const auto& [coord, chunk] : sync()) {
+        before[coord] = chunk.plants;
+    }
+    (void)world::edit_terrain(
+        meadow.terrain,
+        {.mode = voxel::BrushMode::Remove, .center = {0.0f, 8.0f, 0.0f}, .radius = 10.0f});
+    (void)world::update_terrains(world, jobs, {.vegetation = &meadow.table});
+    const auto& waiting = sync();
+    CHECK_FALSE(same_as_world(waiting));
+    for (const auto& [coord, chunk] : waiting) {
+        CHECK(chunk.plants == before[coord]);
+    }
+    for (usize i = 0; i <= data.meshes.size(); ++i) {
+        (void)sync();
+    }
+    CHECK(same_as_world(sync()));
+
+    // Ohne neues Netz (andere Dichte) folgen die Pflanzen sofort.
+    meadow.terrain.set(world::Vegetation{.density = 0.3f});
+    (void)world::update_terrains(world, jobs, {.vegetation = &meadow.table});
+    CHECK(same_as_world(sync()));
+    (*created)->wait_idle();
 }

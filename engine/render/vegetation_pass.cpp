@@ -197,11 +197,9 @@ void RendererCore::collect_vegetation(const Renderer& renderer, DVec3 origin, DV
         if (!plants_on) {
             continue;
         }
-        const auto found = data.plants.find(coord);
-        if (found == data.plants.end()) {
-            continue;
-        }
-        const std::vector<voxel::Plant>& plants = found->second.plants;
+        // Die Pflanzen des gezeigten Netzes, nicht die neuesten der Welt: Solange ein neues Netz
+        // hochlädt, bleiben die alten stehen (sonst flimmern sie beim Wechsel der Stufen).
+        const std::vector<voxel::Plant>& plants = drawn.gpu->plants;
         for (u32 i = 0; i < plants.size(); ++i) {
             const voxel::Plant& plant = plants[i];
             if (plant.kind >= table.kinds.size() || plant.kind >= set.kinds.size() ||
