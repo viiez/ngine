@@ -8,9 +8,10 @@ module;
 
 // Fenster „Rendering“ des Editors (R6.2): Qualitätsstufe, Schalter und Regler des Bildaufbaus
 // (TAA, Nachschärfen, Bloom, automatische Belichtung), seit R6.3 der Lichter (Zellen, Schatten der
-// Spot- und Punktlichter) und weitere Schalter des Renderers, dazu die Kosten der Pässe des
-// Bildaufbaus und der Lichter auf der GPU. Die Werte der Kamera (Grenzen der Belichtung,
-// Bloom, Farbkorrektur) stehen in ihrer Komponente PostProcess im Inspector.
+// Spot- und Punktlichter), seit R6.4 von Himmel und Nebel und weitere Schalter des Renderers, dazu
+// die Kosten der Pässe des Bildaufbaus, der Lichter und des Himmels auf der GPU. Die Werte der
+// Kamera (Grenzen der Belichtung, Bloom, Farbkorrektur) stehen in ihrer Komponente PostProcess im
+// Inspector.
 export module editor.rendering;
 
 import ngine.core;
@@ -38,6 +39,8 @@ public:
             draw_post(renderer, world);
             ui::separator();
             draw_lights(renderer);
+            ui::separator();
+            draw_sky(renderer, world);
             ui::separator();
             draw_other(renderer);
             ui::separator();
@@ -120,6 +123,40 @@ private:
                                       stats.shadow_points));
     }
 
+    // Himmel und Nebel (R6.4): Schalter und Gitter des Renderers; Uhrzeit, Luft und Nebel stehen
+    // in TimeOfDay und Atmosphere der Szene (Inspector, Entity „Himmel“).
+    static void draw_sky(render::Renderer& renderer, world::World& world) {
+        ui::text("Himmel und Nebel");
+        ui::checkbox("Atmosphäre und Tageszeit", renderer.sky);
+        ui::begin_disabled(!renderer.sky);
+        ui::checkbox("Volumetrischer Nebel", renderer.fog);
+        ui::begin_disabled(!renderer.fog);
+        ui::checkbox("Nebel zeitlich glätten", renderer.fog_temporal);
+        ui::checkbox("Lichter im Nebel", renderer.fog_local_lights);
+        constexpr f64 min_cells = 8.0;
+        constexpr f64 max_cells = 256.0;
+        ui::set_next_item_width(160.0f);
+        ui::drag_scalars("Zellen des Nebels", ui::DataType::U32, renderer.fog_cells.data(), 3, 0.2f,
+                         &min_cells, &max_cells);
+        ui::end_disabled();
+        ui::end_disabled();
+        const std::optional<render::SkySetup> sky = render::find_sky(world);
+        if (!sky) {
+            ui::text_disabled(
+                "Szene ohne TimeOfDay und Atmosphere: Himmel als Farbe wie vor R6.4.");
+            return;
+        }
+        const f64 hours = sky->time.hours;
+        const auto whole = static_cast<i32>(hours);
+        const auto minutes = static_cast<i32>((hours - static_cast<f64>(whole)) * 60.0);
+        const render::RenderStats& stats = renderer.stats();
+        ui::text_disabled(std::format(
+            "{:02}:{:02} Uhr, Tag {}, Tempo {:g}; Nebel {}", whole, minutes, sky->time.day_of_year,
+            sky->time.speed,
+            stats.fog_cells > 0 ? std::format("{} Zellen", stats.fog_cells) : std::string{"aus"}));
+        ui::text_disabled("Uhrzeit, Luft und Nebel: TimeOfDay und Atmosphere (Inspector).");
+    }
+
     static void draw_other(render::Renderer& renderer) {
         ui::text("Weiteres");
         ui::checkbox("Schatten der Sonne", renderer.shadows.enabled);
@@ -150,9 +187,10 @@ private:
         }
         ui::text(std::format("  {:<20} {:7.3f} ms von {:.3f} ms", "Bildaufbau", sum,
                              profiler.total_ms()));
-        // Lichter (R6.3): Zellen, Atlas und die Vorwärts-Pässe, die sie lesen.
+        // Lichter (R6.3): Zellen, Atlas und die Vorwärts-Pässe, die sie lesen; seit R6.4 Himmel
+        // und Nebel.
         for (const render::PassGroup& group : render::grouped_pass_times(profiler)) {
-            if (render::is_light_pass(group.name)) {
+            if (render::is_light_pass(group.name) || render::is_sky_pass(group.name)) {
                 ui::text(std::format("  {:<20} {:7.3f} ms", group.name, group.milliseconds));
             }
         }

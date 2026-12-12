@@ -23,11 +23,11 @@ import :resources;
 namespace ngine::rhi::vulkan {
 
 Result<VkImageView> create_view(VkDevice device, VkImage image, VkFormat format,
-                                VkImageAspectFlags aspect, u32 mip_levels) {
+                                VkImageAspectFlags aspect, u32 mip_levels, bool volume) {
     const VkImageViewCreateInfo view_info{
         .sType = VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO,
         .image = image,
-        .viewType = VK_IMAGE_VIEW_TYPE_2D,
+        .viewType = volume ? VK_IMAGE_VIEW_TYPE_3D : VK_IMAGE_VIEW_TYPE_2D,
         .format = format,
         .subresourceRange = {aspect, 0, mip_levels, 0, 1},
     };
@@ -49,6 +49,13 @@ Result<std::unique_ptr<Texture>> create_texture(DeviceContext& context, const Te
         return std::unexpected("Ungültige Zahl von Mip-Stufen");
     }
     const bool mipmapped = desc.mip_levels > 1;
+    // 3D-Texturen (R6.4): nur zum Lesen und Schreiben in Shadern, eine Stufe, kein Upload.
+    const bool volume = desc.depth > 0;
+    if (volume && (mipmapped || depth || is_compressed(desc.format) ||
+                   has(desc.usage, TextureUsage::RenderTarget) ||
+                   has(desc.usage, TextureUsage::TransferDst))) {
+        return std::unexpected("3D-Texturen nur mit einer Stufe, zum Lesen und als Storage");
+    }
     if (mipmapped &&
         (has(desc.usage, TextureUsage::RenderTarget) || has(desc.usage, TextureUsage::Storage))) {
         return std::unexpected("Mip-Stufen nur für Texturen ohne RenderTarget und Storage");
@@ -107,9 +114,9 @@ Result<std::unique_ptr<Texture>> create_texture(DeviceContext& context, const Te
     }
     const VkImageCreateInfo image_info{
         .sType = VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO,
-        .imageType = VK_IMAGE_TYPE_2D,
+        .imageType = volume ? VK_IMAGE_TYPE_3D : VK_IMAGE_TYPE_2D,
         .format = format,
-        .extent = {desc.extent.width, desc.extent.height, 1},
+        .extent = {desc.extent.width, desc.extent.height, volume ? desc.depth : 1u},
         .mipLevels = desc.mip_levels,
         .arrayLayers = 1,
         .samples = VK_SAMPLE_COUNT_1_BIT,
@@ -128,9 +135,9 @@ Result<std::unique_ptr<Texture>> create_texture(DeviceContext& context, const Te
         return std::unexpected(failed("vmaCreateImage", result));
     }
 
-    auto view =
-        create_view(context.device, parts.image, format,
-                    depth ? VK_IMAGE_ASPECT_DEPTH_BIT : VK_IMAGE_ASPECT_COLOR_BIT, desc.mip_levels);
+    auto view = create_view(context.device, parts.image, format,
+                            depth ? VK_IMAGE_ASPECT_DEPTH_BIT : VK_IMAGE_ASPECT_COLOR_BIT,
+                            desc.mip_levels, volume);
     if (!view) {
         vmaDestroyImage(context.allocator, parts.image, parts.allocation);
         return std::unexpected(std::move(view).error());

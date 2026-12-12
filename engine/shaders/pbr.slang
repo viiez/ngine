@@ -130,6 +130,8 @@ ForwardOutput fragment_main(VertexOutput input, bool front : SV_IsFrontFace)
     var color = shade(input.world, n, geometric, base.rgb, metallic, roughness, occlusion,
                       input.position.xy);
     color += emissive;
+    // Luftperspektive und Nebel (R6.4), auch auf Durchsichtigem.
+    color = apply_atmosphere(push.frame, color, input.world, input.position.xy);
     ForwardOutput output;
     output.color = float4(clamp_hdr(color), base.a);
     output.motion = motion_of(push.frame, input.clip, input.previous);

@@ -218,6 +218,7 @@ export int run_windowed(const Options& options) {
                 return 1;
             }
             apply_render_options(*voxels->renderer(), options);
+            apply_time_options(voxels->world(), options);
             // Autopilot mit 80 m/s (R3.3): Messung von Frame-Zeit und Speicher beim Flug.
             if (options.flight) {
                 voxels->start_flight(*options.flight, 80.0f);

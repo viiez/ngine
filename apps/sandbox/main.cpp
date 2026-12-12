@@ -12,6 +12,7 @@
 // Die Schalter stehen in options.cppm, das Fenster in windowed.cppm; main() wählt den Modus.
 
 #include <cstddef>
+#include <optional>
 #include <span>
 #include <string>
 
@@ -19,6 +20,7 @@ import ngine.core;
 import ngine.filesystem;
 import ngine.net;
 import ngine.render;
+import ngine.world;
 import sandbox.options;
 import sandbox.windowed;
 import sandbox.jobs_demo;
@@ -72,6 +74,11 @@ int main(int argc, char** argv) {
                                               .track = options.track,
                                               .scripts = !options.no_scripts,
                                               .bodies = options.bodies,
+                                              .time = options.time    ? options.time
+                                                      : options.night ? std::optional{0.5}
+                                                                      : std::nullopt,
+                                              .timelapse = options.timelapse,
+                                              .fog_density = options.fog_density,
                                               .database = sandbox_assets.database(),
                                               .cache = sandbox_assets.cache()});
     } else if (options.bots) {
@@ -104,6 +111,9 @@ int main(int argc, char** argv) {
             options.seed, options.view, sandbox_assets.database(),
             [&options](ngine::render::Renderer& renderer) {
                 sandbox::apply_render_options(renderer, options);
+            },
+            [&options](ngine::world::World& world) {
+                sandbox::apply_time_options(world, options);
             });
     } else if (options.image_path && !options.voxel_demo) {
         exit_code = sandbox::run_model_offscreen(

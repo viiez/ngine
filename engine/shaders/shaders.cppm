@@ -166,6 +166,46 @@ constexpr u32 cluster_compute[] = {
 #include "cluster_compute.spv.inc"
 };
 
+constexpr u32 transmittance_compute[] = {
+#include "transmittance_compute.spv.inc"
+};
+
+constexpr u32 multiscatter_compute[] = {
+#include "multiscatter_compute.spv.inc"
+};
+
+constexpr u32 sky_view_compute[] = {
+#include "sky_view_compute.spv.inc"
+};
+
+constexpr u32 aerial_compute[] = {
+#include "aerial_compute.spv.inc"
+};
+
+constexpr u32 sky_sh_compute[] = {
+#include "sky_sh_compute.spv.inc"
+};
+
+constexpr u32 sky_vertex[] = {
+#include "sky_vertex.spv.inc"
+};
+
+constexpr u32 sky_fragment[] = {
+#include "sky_fragment.spv.inc"
+};
+
+constexpr u32 fog_inject_compute[] = {
+#include "fog_inject_compute.spv.inc"
+};
+
+constexpr u32 fog_resolve_compute[] = {
+#include "fog_resolve_compute.spv.inc"
+};
+
+constexpr u32 fog_integrate_compute[] = {
+#include "fog_integrate_compute.spv.inc"
+};
+
 } // namespace ngine::shaders::detail
 
 export namespace ngine::shaders {
@@ -362,6 +402,49 @@ rhi::ShaderDesc exposure_average() {
 // Push Constants wie render::detail::ClusterPush.
 rhi::ShaderDesc cluster_compute() {
     return {rhi::ShaderStage::Compute, detail::cluster_compute, "compute_main"};
+}
+
+// Himmel, Tag-Nacht und Nebel (R6.4): Tabellen der Atmosphäre, Himmelsansicht, Luftperspektive
+// und Umgebungslicht (atmosphere.slang, Push Constants wie render::detail::SkyPush), der Himmel als
+// Vollbild und der Nebel im Froxel-Gitter (fog.slang, render::detail::FogPush).
+rhi::ShaderDesc transmittance_compute() {
+    return {rhi::ShaderStage::Compute, detail::transmittance_compute, "transmittance_main"};
+}
+
+rhi::ShaderDesc multiscatter_compute() {
+    return {rhi::ShaderStage::Compute, detail::multiscatter_compute, "multiscatter_main"};
+}
+
+rhi::ShaderDesc sky_view_compute() {
+    return {rhi::ShaderStage::Compute, detail::sky_view_compute, "sky_view_main"};
+}
+
+rhi::ShaderDesc aerial_compute() {
+    return {rhi::ShaderStage::Compute, detail::aerial_compute, "aerial_main"};
+}
+
+rhi::ShaderDesc sky_sh_compute() {
+    return {rhi::ShaderStage::Compute, detail::sky_sh_compute, "sky_sh_main"};
+}
+
+rhi::ShaderDesc sky_vertex() {
+    return {rhi::ShaderStage::Vertex, detail::sky_vertex, "sky_vertex_main"};
+}
+
+rhi::ShaderDesc sky_fragment() {
+    return {rhi::ShaderStage::Fragment, detail::sky_fragment, "sky_fragment_main"};
+}
+
+rhi::ShaderDesc fog_inject_compute() {
+    return {rhi::ShaderStage::Compute, detail::fog_inject_compute, "inject_main"};
+}
+
+rhi::ShaderDesc fog_resolve_compute() {
+    return {rhi::ShaderStage::Compute, detail::fog_resolve_compute, "resolve_main"};
+}
+
+rhi::ShaderDesc fog_integrate_compute() {
+    return {rhi::ShaderStage::Compute, detail::fog_integrate_compute, "integrate_main"};
 }
 
 } // namespace ngine::shaders

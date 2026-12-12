@@ -649,6 +649,7 @@ std::vector<u8> VulkanDevice::read_texture(Texture& texture, ResourceState state
     const auto& source = static_cast<const VulkanTexture&>(texture);
     verify(!is_depth(source.format()), "Tiefenpuffer lassen sich nicht auslesen");
     verify(has(source.usage(), TextureUsage::TransferSrc), "read_texture() braucht TransferSrc");
+    verify(source.depth() == 0, "read_texture() nur für 2D-Texturen");
     verify(state != ResourceState::Undefined, "read_texture(): Inhalt ist undefiniert");
     const Extent2D extent = source.extent();
     const VkDeviceSize size =

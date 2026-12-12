@@ -334,7 +334,10 @@ jobs:
           # Dasselbe 10 000 km vom Ursprung (R1.1): Kamerarelativ gezeichnet muss das Bild bis
           # auf Rundung gleich bleiben. Seit R3.2 werfen Felswände und Überhänge viele Schatten;
           # wie bei der Standardszene rasten die Schattenkarten fern vom Ursprung auf ein anderes
-          # Texelgitter ein, daher dieselben Grenzen wie dort.
+          # Texelgitter ein. Seit R6.4 hat die Demo einen Himmel: Mit dem Umgebungslicht aus dem
+          # Himmel sind Schatten kontrastreicher, die Abweichungen an ihren Kanten treffen mehr
+          # Bytes um eine Stufe (lokal 3,6 % statt 2,7 %, ohne Nebel und Luftperspektive
+          # ebenso). Stark abweichende Bytes bleiben so selten wie vorher.
           "$exe" --voxel-demo --frames 40 --view 400 --far --image build/${{ matrix.preset }}/voxel-demo-far.ppm
           python3 - build/${{ matrix.preset }}/voxel-demo.ppm build/${{ matrix.preset }}/voxel-demo-far.ppm <<'PY'
           import sys
@@ -344,7 +347,7 @@ jobs:
           changed = sum(x != y for x, y in zip(a, b))
           large = sum(abs(x - y) > 8 for x, y in zip(a, b))
           print(f'Abweichende Bytes mit --far: {changed} von {len(a)}, davon {large} um mehr als 8')
-          assert changed <= len(a) * 0.03, 'zu viele abweichende Bytes'
+          assert changed <= len(a) * 0.05, 'zu viele abweichende Bytes'
           assert large <= len(a) * 0.003, 'zu viele stark abweichende Bytes'
           PY
           # Rückfallpfad mit indirekten Draws gegen den Mesh-Shader-Pfad (R3.5), wo lavapipe ihn kann.
@@ -381,6 +384,8 @@ jobs:
           "$exe" --playground --image $out/spielplatz.ppm
           # Seit R6.3: Spielplatz bei Nacht mit Taschenlampe, Laterne und einem Feld aus Lichtern.
           "$exe" --playground --night --flashlight --lights 64 --image $out/spielplatz-nacht.ppm
+          # Seit R6.4: Spielplatz am Morgen mit Himmel, Luftperspektive und Nebel in den Senken.
+          "$exe" --playground --time 6:30 --image $out/spielplatz-morgen.ppm
           # 10 000 km vom Ursprung rasten die Schattenkarten auf ein anderes Texelgitter ein:
           # Schattenkanten verschieben sich um Bruchteile eines Texels, sonst bleibt das Bild gleich.
           python3 - $out/scene.ppm $out/scene-far.ppm <<'PY'
@@ -417,5 +422,6 @@ jobs:
             build/${{ matrix.preset }}/scene.ppm
             build/${{ matrix.preset }}/scene-debug.ppm
             build/${{ matrix.preset }}/spielplatz-nacht.ppm
+            build/${{ matrix.preset }}/spielplatz-morgen.ppm
             build/${{ matrix.preset }}/voxel-demo.ppm
           if-no-files-found: error

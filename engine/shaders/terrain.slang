@@ -267,8 +267,10 @@ ForwardOutput fragment_main(VertexOutput input)
     albedo /= total;
     roughness /= total;
     let shading = dot(normal, normal) > 1e-8 ? normalize(normal) : n;
-    let color = shade(input.world, shading, n, albedo, 0.0, clamp(roughness, 0.03, 1.0), 1.0,
+    var color = shade(input.world, shading, n, albedo, 0.0, clamp(roughness, 0.03, 1.0), 1.0,
                       input.position.xy);
+    // Luftperspektive und Nebel (R6.4).
+    color = apply_atmosphere(push.frame, color, input.world, input.position.xy);
     ForwardOutput output;
     output.color = float4(clamp_hdr(color), 1.0);
     output.motion = motion_of(push.frame, input.clip, input.previous);

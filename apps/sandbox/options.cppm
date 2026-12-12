@@ -1,5 +1,6 @@
 module;
 
+#include <cmath>
 #include <optional>
 #include <span>
 #include <string>
@@ -26,8 +27,16 @@ module;
 //   --no-clusters   jedes Pixel geht alle Lichter durch wie vor R6.3 (Vergleich)
 //   --no-local-shadows ohne Schatten der Spot- und Punktlichter (R6.3)
 //   --show-lights   Zahl der Lichter je Pixel als Farbe zeigen (R6.3)
-//   --night         Sonne und Himmel fast dunkel, zum Prüfen der Lichter (R6.3, bis R6.4 die
-//                   Tageszeit bringt); T schaltet die Taschenlampe der Figur
+//   --night         Nacht zum Prüfen der Lichter (R6.3): Szenen mit Himmel stellen die Uhr auf
+//                   0:30 (auch --server; Clients nehmen die Uhr des Servers), die übrigen dunkeln
+//                   Sonne und Himmel ab; T schaltet die Taschenlampe der Figur
+//   --time <hh:mm>  Uhrzeit für Szenen mit Himmel (R6.4: Spielplatz, Voxel-Demo, Server), z. B.
+//                   6:30 für Morgennebel oder 21 für die Dämmerung
+//   --timelapse [f] Zeitraffer: f Spielsekunden je Sekunde (Vorgabe 1440, ein Tag pro Minute)
+//   --fog <dichte>  Dichte des Nebels (Extinktion je Meter, Vorgabe der Szene meist 0.004), z. B.
+//                   0.03 für dichten Nebel mit deutlichem Kegel der Taschenlampe
+//   --no-sky        Himmel als Farbe und Umgebungslicht wie vor R6.4 (Vergleich)
+//   --no-fog        ohne volumetrischen Nebel (R6.4, Vergleich)
 //   --flashlight    Taschenlampe der Figur von Anfang an an (R6.3)
 //   --baseline      optionale GPU-Stufen (Mesh Shader, Raytracing) abschalten, um die
 //                   Rückfallpfade auf starker Hardware zu prüfen
@@ -92,6 +101,7 @@ export module sandbox.options;
 import ngine.core;
 import ngine.net;
 import ngine.render;
+import ngine.world;
 import app.command_line;
 
 export namespace sandbox {
@@ -154,8 +164,14 @@ struct Options {
     bool no_clusters = false;
     bool no_local_shadows = false;
     bool show_lights = false;
-    // Nacht zum Prüfen der Lichter, bis R6.4 die Tageszeit bringt: Sonne und Himmel fast dunkel.
+    // Nacht zum Prüfen der Lichter (R6.3); seit R6.4 mit Himmel die Uhr auf 0:30.
     bool night = false;
+    // Tageszeit (R6.4): Uhrzeit, Zeitraffer, Himmel und Nebel abschalten.
+    std::optional<double> time;
+    std::optional<float> timelapse;
+    std::optional<float> fog_density;
+    bool no_sky = false;
+    bool no_fog = false;
     // Taschenlampen der Figuren von Anfang an an (für Bilder und Messungen).
     bool flashlight = false;
 };
@@ -163,9 +179,14 @@ struct Options {
 // Liest die Kommandozeile; Unbekanntes und ungültige Werte meldet das Log als Warnung.
 Options parse_options(std::span<char*> args);
 
-// Qualitätsstufe und Schalter des Bildaufbaus (--quality, --no-taa, --no-post) und der Lichter
-// (--no-clusters, --no-local-shadows, --show-lights) für renderer.
+// Qualitätsstufe und Schalter des Bildaufbaus (--quality, --no-taa, --no-post), der Lichter
+// (--no-clusters, --no-local-shadows, --show-lights) und seit R6.4 von Himmel und Nebel (--no-sky,
+// --no-fog) für renderer.
 void apply_render_options(ngine::render::Renderer& renderer, const Options& options);
+
+// Uhr und Nebel der Szene (--time, --timelapse, --night mit Himmel, --fog, R6.4). Ohne TimeOfDay
+// bzw. Atmosphere in der Welt passiert nichts.
+void apply_time_options(ngine::world::World& world, const Options& options);
 
 } // namespace sandbox
 
@@ -191,6 +212,34 @@ void apply_render_options(ngine::render::Renderer& renderer, const Options& opti
         renderer.local_shadows.enabled = false;
     }
     renderer.show_light_count = options.show_lights;
+    if (options.no_sky) {
+        renderer.sky = false;
+    }
+    if (options.no_fog) {
+        renderer.fog = false;
+    }
+}
+
+void apply_time_options(ngine::world::World& world, const Options& options) {
+    if (options.fog_density) {
+        world.each<render::Atmosphere>([&](world::Entity entity, render::Atmosphere& atmosphere) {
+            atmosphere.fog_density = *options.fog_density;
+            entity.modified<render::Atmosphere>();
+        });
+    }
+    std::optional<f64> hours = options.time;
+    if (!hours && options.night) {
+        hours = 0.5;
+    }
+    if (!hours && !options.timelapse) {
+        return;
+    }
+    if (render::set_time_of_day(world, hours, options.timelapse)) {
+        if (hours) {
+            log::info("Tageszeit: {:02}:{:02} Uhr", static_cast<i32>(*hours) % 24,
+                      static_cast<i32>((*hours - std::floor(*hours)) * 60.0));
+        }
+    }
 }
 
 Options parse_options(std::span<char*> args) {
@@ -295,6 +344,14 @@ Options parse_options(std::span<char*> args) {
     cli.flag("--no-local-shadows", o.no_local_shadows);
     cli.flag("--show-lights", o.show_lights);
     cli.flag("--night", o.night);
+    cli.values("--time", 1, [&o](std::span<const std::string_view> values) {
+        o.time = render::parse_time_of_day(values[0]);
+        return o.time.has_value();
+    });
+    cli.optional_value("--timelapse", o.timelapse, 1440.0f);
+    cli.value("--fog", o.fog_density);
+    cli.flag("--no-sky", o.no_sky);
+    cli.flag("--no-fog", o.no_fog);
     cli.flag("--flashlight", o.flashlight);
     cli.flag("--baseline", o.baseline);
     cli.flag("--far", o.far);

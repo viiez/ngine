@@ -73,6 +73,10 @@ export struct GameServerOptions {
     bool scripts = true;
     // Weitere Körper auf dem Spielplatz, z. B. 500 für die Messung der Bandbreite (--bodies).
     u32 bodies = 0;
+    // Uhr der Szene (R6.4, --time, --timelapse); die Clients übernehmen sie.
+    std::optional<f64> time;
+    std::optional<f32> timelapse;
+    std::optional<f32> fog_density;
     const asset::AssetDatabase* database = nullptr;
     const asset::AssetCache* cache = nullptr;
 };
@@ -136,6 +140,16 @@ export int run_game_server(const GameServerOptions& options) {
         }
     } else {
         spawn = game.load_playground({}, options.bodies).spawn;
+    }
+    if ((options.time || options.timelapse) &&
+        !render::set_time_of_day(world, options.time, options.timelapse)) {
+        log::warn("Server: Die Szene hat keine Tageszeit (TimeOfDay)");
+    }
+    if (options.fog_density) {
+        world.each<render::Atmosphere>([&](world::Entity entity, render::Atmosphere& atmosphere) {
+            atmosphere.fog_density = *options.fog_density;
+            entity.modified<render::Atmosphere>();
+        });
     }
     auto created = app::ServerSession::create(game, spawn);
     if (!created) {

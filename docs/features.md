@@ -107,9 +107,9 @@ Aus der Spielidee abgeleitet: faszinierende Natur mit Horror-Elementen.
 | --- | --- | --- | --- | --- |
 | NAT-01 | Vegetation | Viele Pflanzen per Instancing, auf dem Voxel-Terrain verteilt (R6.5) | R6 | geplant |
 | NAT-02 | Wind | Bewegung von Gras und Bäumen im Shader (R6.5) | R6 | geplant |
-| NAT-03 | Tag-Nacht-Wechsel | Sonne, Mond, Himmel, Lichtstimmung über Zeit; Tageszeit vom Server (R6.4) | R6 | geplant |
-| NAT-04 | Himmel und Atmosphäre | Physikalisch basierte Atmosphäre mit Luftperspektive (R6.4) | R6 | geplant |
-| NAT-05 | Volumetrischer Nebel | Nebel mit Lichtstreuung, wichtig für Horror-Stimmung (R6.4) | R6 | geplant |
+| NAT-03 | Tag-Nacht-Wechsel | Uhr als globale Komponente `TimeOfDay` (Uhrzeit, Tempo, Tag im Jahr, Breite), die der Server im festen Schritt zählt und repliziert; Clients glätten sie im Takt der Interpolation (`TimeOfDayFollower`). Sonne und Mond sind `DirectionalLight` mit `Celestial` und folgen der Uhr, nie beide zugleich; Skripte lesen die Uhrzeit (Laterne geht abends an). Sandbox `--time`, `--timelapse`, `--night` ([ADR 0059](adr/0059-atmosphere-time-of-day-volumetric-fog.md)) | R6.4 | fertig |
+| NAT-04 | Himmel und Atmosphäre | Atmosphäre nach Hillaire aus Tabellen (Durchlässigkeit, Mehrfachstreuung, Himmelsansicht, Luftperspektive 32³), Himmel mit Sonne, Mond und Sternen, Umgebungslicht aus dem Himmel als sphärische Harmonische statt fester Farben; Werte der Luft in der Komponente `Atmosphere`; abschaltbar (`Renderer::sky`, `--no-sky`) ([ADR 0059](adr/0059-atmosphere-time-of-day-volumetric-fog.md)) | R6.4 | fertig |
+| NAT-05 | Volumetrischer Nebel | Nebel in einem Froxel-Gitter (Hoch 160 × 90 × 64, je Stufe gröber oder feiner): Dichte aus Höhe, Nebel der Nacht und Schwaden im Wind, Streuung von Sonne und Mond mit Kaskaden und von lokalen Lichtern mit Schatten aus dem Atlas, über Bilder geglättet und auf die Nachbarzellen begrenzt (bewegte Lichter ziehen keine Schlieren); Vorwärts-, Terrain- und Durchsichtiges lesen ihn mit. Abschaltbar (`Renderer::fog`, `--no-fog`), Dichte zum Prüfen mit `--fog` ([ADR 0059](adr/0059-atmosphere-time-of-day-volumetric-fog.md)) | R6.4 | fertig |
 | NAT-06 | Wetter | Regen, Sturm, Wolken | später | Idee |
 | NAT-07 | Wasser | Flüsse, Seen | später | Idee |
 

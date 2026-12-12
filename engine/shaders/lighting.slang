@@ -2,7 +2,10 @@
 // Liste weiterer Lichter, Umgebung aus Himmel und Boden (ADR 0028). Seit R6.3 liest jedes Pixel
 // nur die Lichter seiner Zelle im Froxel-Gitter (clusters.slang), und Spot- und Punktlichter
 // werfen Schatten aus dem Atlas (ADR 0058). Wer die Datei einbindet, braucht vorher eine globale
-// Variable push mit einem Feld frame (Frame*).
+// Variable push mit einem Feld frame (Frame*). Seit R6.4 kommt das Umgebungslicht aus dem Himmel
+// (sphärische Harmonische, sky.slang), wenn die Welt eine Atmosphäre hat.
+
+#include "sky.slang"
 
 static const float pi = 3.14159265359;
 
@@ -29,9 +32,13 @@ float3 fresnel_schlick(float3 f0, float v_dot_h)
     return f0 + (1.0 - f0) * pow(1.0 - v_dot_h, 5.0);
 }
 
+// Umgebungslicht aus einer Richtung (wie eine Strahldichte): aus dem Himmel (R6.4), sonst aus
+// Himmel- und Bodenfarbe.
 float3 hemisphere(float3 direction)
 {
-    return lerp(push.frame.ground_color.rgb, push.frame.sky_color.rgb, direction.y * 0.5 + 0.5);
+    let sky = push.frame.sky;
+    let fixed = lerp(push.frame.ground_color.rgb, push.frame.sky_color.rgb, direction.y * 0.5 + 0.5);
+    return (sky.fog_cells.w & sky_ambient_sh) != 0 ? sky_ambient(sky, direction) : fixed;
 }
 
 
@@ -299,8 +306,8 @@ float3 shade(float3 world, float3 n, float3 geometric, float3 base, float metall
         }
     }
 
-    // Umgebung aus Himmel und Boden: diffus entlang der Normale, glänzend entlang der Spiegelung.
-    // Ersatz für bildbasiertes Licht, das in R3 mit dem Himmel kommt.
+    // Umgebung: diffus entlang der Normale, glänzend entlang der Spiegelung. Seit R6.4 aus dem
+    // Himmel (Bestrahlung als sphärische Harmonische), ohne Atmosphäre aus Himmel- und Bodenfarbe.
     let r = reflect(-v, n);
     let f_ambient = f0 + (max(float3(1.0 - roughness), f0) - f0) * pow(1.0 - n_dot_v, 5.0);
     let glossy = lerp(hemisphere(r), hemisphere(n), roughness);

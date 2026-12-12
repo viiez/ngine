@@ -470,12 +470,61 @@ für Skripte braucht es das .NET-SDK wie in R4.4.
 6. **Alles kochen:** Im Editor „Assets > Alles kochen“: Das Log nennt neben den Modellen auch die
    Texturen des Terrains („Gekocht: terrain/… (sRGB)“), beim zweiten Mal sind alle aktuell.
 
+## R6.4 testen: Himmel, Tag-Nacht und Nebel
+
+Am besten im Release-Build (`cmake --preset windows-msvc-release` bzw. `linux-clang-release`).
+Spielplatz und Voxel-Demo haben jetzt einen Himmel (Entity „Himmel“ mit `TimeOfDay` und
+`Atmosphere`, dazu „Sonne“ und „Mond“); die Standardszene ohne Schalter bleibt ohne und zeigt den
+Rückfall. `--time 6:30` stellt die Uhr, `--timelapse` lässt einen Tag in einer Minute vergehen
+(`--timelapse 360`: vier Minuten), `--night` stellt 0:30 Uhr, `--fog 0.03` macht den Nebel
+dichter, `--no-fog` und `--no-sky` schalten ab. Am Ende jedes Laufs steht der Bericht „GPU im
+Mittel über … Frames“.
+
+1. **Messung:** Drei Läufe mit je 3 000 Frames auf dem Spielplatz, Figur nicht bewegen:
+   - mit Himmel und Nebel: `ngine_sandbox --playground --time 6:30 --no-vsync --size 1920 1080 --frames 3000`
+   - ohne Nebel: wie davor mit `--no-fog`
+   - wie vor R6.4: wie davor mit `--no-sky`
+
+   Aus den Berichten bitte die Zeilen „Atmosphäre (Tabellen)“, „Himmel (Ansicht)“,
+   „Luftperspektive“, „Umgebungslicht“, „Nebel streuen“, „Nebel glätten“, „Nebel integrieren“,
+   „Himmel“, „Vorwärts“ und „Vorwärts (Phase 2)“ samt der Summe aus der Kopfzeile in den Thread
+   kopieren, dazu einen Lauf mit `--quality niedrig` (mit Nebel). Die Zahl der Zellen steht am Ende
+   der Zeile „Szene: …“ („Nebel: 921600 Zellen“) und im Fenster „Rendering“ des Editors.
+2. **Ein Tag im Zeitraffer:** `ngine_sandbox --playground --timelapse`. Eine Minute zusehen: Die
+   Sonne geht im Westen unter, der Horizont färbt sich, die Schatten werden lang und verschwinden
+   ohne Sprung, nachts leuchten Mond und Sterne, und es bleibt dunkel. Die Sterne kommen in der
+   Dämmerung, wenn die Sonne gut unter dem Horizont steht (gegen 21 Uhr), und bleiben auch neben
+   dem Mond sichtbar; mit `--night` und der Maus nach oben schauen. Am Morgen geht die Sonne im
+   Osten auf. Die Helligkeit des Bildes ändert sich nirgends ruckartig. Die Laterne geht um 20 Uhr
+   von selbst an und um 6:30 Uhr aus. Dasselbe in der Voxel-Demo:
+   `ngine_sandbox --voxel-demo --timelapse`; ferne Hügel verblassen im Dunst.
+3. **Nebel am Morgen:** `ngine_sandbox --playground --time 6:30` und
+   `ngine_sandbox --voxel-demo --time 6:30`. In den Senken liegt Nebel. Seine Schwaden ziehen mit
+   einer leichten Brise (gut 2 m/s) nach Osten und etwas nach Süden: am besten ein paar Sekunden
+   still auf eine Stelle schauen, z. B. auf den Übergang zum Himmel; mit `--fog 0.02` deutlicher.
+   Mit `--time 12` ist er fast fort. Gegen die Sonne leuchtet er heller.
+4. **Taschenlampe im Nebel:** `ngine_sandbox --playground --night --flashlight --fog 0.03`. Der
+   Kegel der Taschenlampe ist in der Luft zu sehen, vor allem beim Blick quer zum Strahl und mit V
+   (Schulterkamera); die Laterne hat einen Schein im Nebel. Die Maus schnell hin und her bewegen:
+   Der Kegel folgt, ohne Schlieren im Nebel dahinter zu ziehen. Ohne `--fog` ist der Nebel nachts
+   dünner, aber der Schein bleibt sichtbar.
+5. **Zwei Clients:** `ngine_sandbox --server --scene szenen/spielplatz.json --timelapse` und
+   zweimal `ngine_sandbox --client 127.0.0.1`. Beide Clients nebeneinander: Sonne, Schatten und
+   Himmel stehen gleich und laufen gleichmäßig weiter, ohne Ruckeln im Takt der Schnappschüsse.
+   Mit `--server … --night` sind beide Clients in der Nacht.
+6. **Stufen und Rückfall:** `--quality niedrig` rechnet den Nebel mit gröberem Gitter (80 × 45 ×
+   32 statt 160 × 90 × 64), das Bild ist etwas weicher; `--baseline` (ohne Mesh Shader) sieht
+   gleich aus. Im Editor (Menü „Ansicht“, „Rendering“, Abschnitt „Himmel und Nebel“) lassen sich
+   Himmel, Nebel, Glätten über Bilder, Lichter im Nebel und die Zellen umschalten; unten stehen die
+   Kosten der Pässe. Im Inspector an „Himmel“ die Uhrzeit ziehen: Sonne, Schatten und Himmel
+   folgen sofort.
+
 ## R6.3 testen: Lichter im Dunkeln
 
 Am besten im Release-Build (`cmake --preset windows-msvc-release` bzw. `linux-clang-release`).
-`--night` dunkelt Sonne und Himmel ab, bis R6.4 die Tageszeit bringt. Am Ende jedes Laufs stehen
-in der Konsole zwei Berichte der GPU: der letzte Frame und neu das Mittel über den ganzen Lauf
-(„GPU im Mittel über … Frames“).
+`--night` stellt seit R6.4 die Uhr auf 0:30 (Szenen ohne Himmel dunkeln Sonne und Himmel ab).
+Am Ende jedes Laufs stehen in der Konsole zwei Berichte der GPU: der letzte Frame und neu das
+Mittel über den ganzen Lauf („GPU im Mittel über … Frames“).
 
 1. **Messung (Abnahme):** Drei Läufe mit je 3 000 Frames, Figur nicht bewegen:
    - Stand vor R6.3 mit 32 Lichtern (alle Lichter je Pixel, keine lokalen Schatten):
@@ -500,8 +549,8 @@ in der Konsole zwei Berichte der GPU: der letzte Frame und neu das Mittel über 
    Pfahl sitzt (sonst läge ein dunkles Quadrat unter der Laterne). Mit `--no-local-shadows` sind
    alle lokalen Schatten weg, sonst sieht alles gleich aus. `--flashlight` schaltet die
    Taschenlampe gleich beim Start an.
-5. **Zwei Clients:** `ngine_sandbox --server --scene szenen/spielplatz.json` und zweimal
-   `ngine_sandbox --client 127.0.0.1 --night`. Ein Client schaltet seine Taschenlampe an: Der andere
+5. **Zwei Clients:** `ngine_sandbox --server --scene szenen/spielplatz.json --night` und zweimal
+   `ngine_sandbox --client 127.0.0.1` (seit R6.4 gibt der Server die Uhr vor). Ein Client schaltet seine Taschenlampe an: Der andere
    sieht den Kegel samt Schatten und wie er dem Blick folgt. Beide Clients nebeneinander stellen:
    Die Laterne flackert in beiden gleich, obwohl der Server ihr Licht nur beim Schalten ändert.
 6. **Stufen und Rückfall:** `--quality niedrig` (gröbere Zellen, Atlas 2 048², weniger Schatten)

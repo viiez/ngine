@@ -59,6 +59,9 @@ public:
     [[nodiscard]] u32 mip_levels() const override {
         return desc_.mip_levels;
     }
+    [[nodiscard]] u32 depth() const override {
+        return desc_.depth;
+    }
     [[nodiscard]] u32 sampled_index() const override {
         return parts_.sampled_index;
     }
@@ -195,9 +198,10 @@ private:
     VkPipelineBindPoint bind_point_;
 };
 
-// Erzeugt die Image-View eines 2D-Bilds über alle Mip-Stufen.
+// Erzeugt die Image-View eines 2D-Bilds über alle Mip-Stufen (volume: eines 3D-Bilds, R6.4).
 [[nodiscard]] Result<VkImageView> create_view(VkDevice device, VkImage image, VkFormat format,
-                                              VkImageAspectFlags aspect, u32 mip_levels = 1);
+                                              VkImageAspectFlags aspect, u32 mip_levels = 1,
+                                              bool volume = false);
 
 [[nodiscard]] Result<std::unique_ptr<Texture>> create_texture(DeviceContext& context,
                                                               const TextureDesc& desc);

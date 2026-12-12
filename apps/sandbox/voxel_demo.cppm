@@ -123,10 +123,11 @@ public:
         : types_{make_types()}, world_{types_}, origin_{origin} {
         terrain_ = world_.create("Terrain");
         terrain_.set(world::Transform{.position = origin}).set(terrain);
-        world_.create("Sonne")
-            .set(world::Transform{.rotation = math::look_rotation(
-                                      math::normalize(Vec3{0.5f, -0.7f, -0.45f}), {0, 1, 0})})
-            .set(render::DirectionalLight{.color = {1.0f, 0.95f, 0.88f}, .intensity = 3.0f});
+        // Himmel mit Tageszeit (R6.4): 15:30 Uhr steht die Sonne etwa dort, wo sie bis R6.3 fest
+        // stand. Die Schwaden des Nebels wiederholen sich alle 256 × 31,25 m = 8 km; 10 000 km
+        // sind ein Vielfaches davon, also bleibt das Bild mit --far gleich.
+        sky_ = render::create_sky(world_, render::TimeOfDay{.hours = 15.5},
+                                  render::Atmosphere{.fog_noise_size = 31.25f});
         camera_ = world_.create("Kamera");
         // Um die Kamera lädt das Terrain (R3.3).
         camera_.set(world::Transform{})
@@ -136,6 +137,10 @@ public:
         // Mitte der Oberfläche: Hier treffen sich vier Chunks, Änderungen kreuzen ihre Grenzen.
         generator_ = voxel::Generator{world::generator_desc(terrain)};
         center_ = {0.0f, static_cast<f32>(generator_.height(0, 0) * voxel::voxel_size), 0.0f};
+        // Nebel in den Tälern: bis knapp unter die Mitte (Höhe relativ zum Terrain).
+        render::Atmosphere atmosphere = *sky_.get<render::Atmosphere>();
+        atmosphere.fog_height = static_cast<f32>(origin.y) + center_.y - 6.0f;
+        sky_.set(atmosphere);
         distance_ = 96.0f;
         update_camera();
         // Erstes Laden in einem Schritt, damit das erste Bild schon die ganze Sicht zeigt.
@@ -213,6 +218,9 @@ public:
     // Bewegt die Kamera (Kreisbahn oder im Flugmodus nach input) und wendet den gehaltenen
     // Pinsel an (30-mal pro Sekunde).
     void update(f32 dt, rhi::Extent2D viewport, const app::FlyInput& input = {}) {
+        // Die Uhr läuft mit ihrem Tempo (--timelapse); ohne Spielschleife hier je Bild.
+        world_.each<render::TimeOfDay>(
+            [dt](render::TimeOfDay& time) { render::advance_time_of_day(time, dt); });
         if (flight_) {
             autopilot(dt);
         } else if (flying_) {
@@ -331,6 +339,9 @@ public:
                 mib(renderer_->geometry().stats().used),
                 r.mesh_shaders ? "Mesh Shader" : "indirekt", r.meshlets_drawn, r.triangles_drawn,
                 r.culled_frustum, r.culled_backface, r.culled_occluded);
+            if (r.fog_cells > 0) {
+                text += std::format("; Nebel: {} Zellen", r.fog_cells);
+            }
         }
         return text;
     }
@@ -340,6 +351,10 @@ public:
     // Renderer nach create_gpu(), z. B. für die Qualitätsstufe; vorher nullptr.
     [[nodiscard]] render::Renderer* renderer() noexcept {
         return renderer_.get();
+    }
+    // Welt der Demo, z. B. für die Uhr (--time, --timelapse).
+    [[nodiscard]] world::World& world() noexcept {
+        return world_;
     }
 
     // database: Asset-Ordner mit den Texturen der Materialien (nullptr: nur Farben).
@@ -380,6 +395,7 @@ public:
                     render::TextureHandle target) {
         NGINE_PROFILE_ZONE("VoxelScene::add_passes");
         const auto start = std::chrono::steady_clock::now();
+        render::apply_time_of_day(world_);
         static_cast<void>(world::update_transforms(world_));
         resources_->update();
         if (chunk_bounds_) {
@@ -524,6 +540,7 @@ private:
     std::unique_ptr<asset::ResourceManager> resources_;
     world::Entity terrain_;
     world::Entity camera_;
+    world::Entity sky_;
 
     DVec3 origin_;
     // Mitte der Oberfläche in Metern relativ zu origin_.
@@ -722,7 +739,8 @@ export int run_voxel_demo_headless(u64 frames, u32 seed, f32 view) {
 export int run_voxel_demo_offscreen(u64 frames, const std::string& image_path, bool baseline,
                                     bool far, u32 seed, f32 view,
                                     const asset::AssetDatabase* database,
-                                    const std::function<void(render::Renderer&)>& configure) {
+                                    const std::function<void(render::Renderer&)>& configure,
+                                    const std::function<void(world::World&)>& prepare = {}) {
     auto device = rhi::vulkan::create_device({
         .application_name = "NGine Voxel-Demo",
 #ifdef NDEBUG
@@ -757,6 +775,9 @@ export int run_voxel_demo_offscreen(u64 frames, const std::string& image_path, b
         scene.renderer()->frame_time = 1.0f / 60.0f;
         if (configure) {
             configure(*scene.renderer());
+        }
+        if (prepare) {
+            prepare(scene.world());
         }
         render::TexturePool pool{**device};
         // Ein Bild mehr als Änderungen, damit auch ohne Änderungen etwas zu sehen ist.

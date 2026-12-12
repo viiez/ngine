@@ -480,12 +480,12 @@ export world::Entity spawn_player(world::World& world, DVec3 position, const wor
     return add_player(world, position);
 }
 
-// Sonne des Spielplatzes (wie in der Standardszene).
-void add_playground_sun(world::World& world) {
-    const Vec3 to_sun = math::normalize(Vec3{-0.55f, 0.65f, 0.5f});
-    world.create("Sonne")
-        .set(world::Transform{.rotation = math::look_rotation(-to_sun, {0.0f, 1.0f, 0.0f})})
-        .set(render::DirectionalLight{.color = {1.0f, 0.95f, 0.88f}, .intensity = 3.0f});
+// Himmel des Spielplatzes (seit R6.4): 15:30 Uhr im Sommer steht die Sonne etwa dort, wo sie bis
+// R6.3 fest stand (Südwesten, gut 40 Grad hoch). Den Nebel legt build_playground() nach der Lage
+// der Ebene in die Senken.
+world::Entity add_playground_sky(world::World& world, f32 fog_height) {
+    return render::create_sky(world, render::TimeOfDay{.hours = 15.5},
+                              render::Atmosphere{.fog_height = fog_height});
 }
 
 // Höhe der Oberfläche unter (x, z), von oben gesucht.
@@ -497,15 +497,16 @@ std::optional<f64> surface_height(world::Entity terrain, f64 x, f64 z, f64 top) 
     return hit->y;
 }
 
-// Spielplatz um origin (R4.2, seit R4.3 auf dem Terrain): Sonne, endloses Terrain, eine Ebene am
-// Hang mit einer Rampe als Dreiecksnetz, einem Stapel aus 20 Kisten (vier Türme zu fünf), einem
-// schiefen Turm aus sechs Kisten und drei Kugeln oben auf der Rampe, dazu lose Kisten im Gelände.
-// Ohne GPU; die Meshes kommen aus playground_model(). Die Ebene sucht sich die flachste Stelle in
-// der Nähe von origin; dafür entstehen die Chunks um origin hier schon (bitgleich überall, ADR
-// 0039). Die Spielfigur legt add_player() bzw. das Prefab an der Stelle spawn an.
+// Spielplatz um origin (R4.2, seit R4.3 auf dem Terrain): Himmel mit Sonne und Mond (R6.4),
+// endloses Terrain, eine Ebene am Hang mit einer Rampe als Dreiecksnetz, einem Stapel aus 20 Kisten
+// (vier Türme zu fünf), einem schiefen Turm aus sechs Kisten und drei Kugeln oben auf der Rampe,
+// dazu lose Kisten im Gelände. Ohne GPU; die Meshes kommen aus playground_model(). Die Ebene sucht
+// sich die flachste Stelle in der Nähe von origin; dafür entstehen die Chunks um origin hier schon
+// (bitgleich überall, ADR 0039). Die Spielfigur legt add_player() bzw. das Prefab an der Stelle
+// spawn an.
 export PlaygroundLayout build_playground(world::World& world, DVec3 origin, jobs::JobSystem& jobs) {
     PlaygroundLayout layout;
-    add_playground_sun(world);
+    world::Entity sky = add_playground_sky(world, static_cast<f32>(origin.y));
     const world::Terrain terrain = playground_terrain();
     layout.terrain = world.create("Terrain");
     layout.terrain.set(world::Transform{.position = origin - DVec3{0.0, terrain.ground, 0.0}})
@@ -550,6 +551,10 @@ export PlaygroundLayout build_playground(world::World& world, DVec3 origin, jobs
         }
     }
     layout.platform = best;
+    // Morgennebel in den Senken unter der Ebene.
+    render::Atmosphere atmosphere = *sky.get<render::Atmosphere>();
+    atmosphere.fog_height = static_cast<f32>(best.y - 4.0);
+    sky.set(atmosphere);
     world.create("Plattform")
         .set(world::Transform{.position = best - DVec3{0.0, platform_half.y, 0.0}})
         .set(physics::RigidBody{.motion = physics::MotionType::Static, .friction = 0.8f})

@@ -38,6 +38,16 @@ struct RenderSettings {
     u32 shadow_atlas = 4096;
     u32 spot_shadows = 8;
     u32 point_shadows = 2;
+    // Himmel und Nebel (R6.4): Atmosphäre mit Tabellen und Luftperspektive, volumetrischer Nebel
+    // im Froxel-Gitter (Zellen über das Bild und in der Tiefe), über Bilder geglättet, und die
+    // Lichtkegel lokaler Lichter darin.
+    bool sky = true;
+    bool fog = true;
+    u32 fog_x = 160;
+    u32 fog_y = 90;
+    u32 fog_z = 64;
+    bool fog_temporal = true;
+    bool fog_local_lights = true;
 };
 
 // Vorgaben einer Stufe.
