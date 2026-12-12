@@ -84,7 +84,10 @@ float3 local_in_scatter(Light light, float3 world, float3 view, float g)
         return light.color_type.rgb * henyey_greenstein(dot(view, light.direction.xyz), g);
     }
     let to_light = light.position_range.xyz - world;
-    let d2 = max(dot(to_light, to_light), 1e-4);
+    // Nicht näher als 0,5 m an die Lampe: Direkt davor wächst 1/d² so schnell, dass der Jitter
+    // in der Tiefe einzelne Zellen grell aufblitzen ließ (Kästchen am Rand des Kegels, wenn die
+    // Lampe neben der Kamera sitzt).
+    let d2 = max(dot(to_light, to_light), 0.25);
     let distance = sqrt(d2);
     let l = to_light / distance;
     var attenuation = 1.0 / d2;
