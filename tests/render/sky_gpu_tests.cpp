@@ -18,10 +18,10 @@ import ngine.asset;
 import ngine.world;
 import ngine.render;
 
-// Himmel, Tag-Nacht und Nebel (R6.4) über lavapipe: Der Himmel ist mittags blau und nachts dunkel,
-// Nebel verschluckt Fernes und macht den Kegel einer Taschenlampe sichtbar, die Stufe Niedrig
-// rechnet mit gröberem Gitter. Jeweils mit und ohne Mesh Shader und ohne Fehler der Validation
-// Layers.
+// Himmel, Tag-Nacht und Nebel (R6.4) über lavapipe: Der Himmel ist mittags blau und nachts dunkel
+// mit Sternen, Nebel verschluckt Fernes und macht den Kegel einer Taschenlampe sichtbar, ein
+// geschwenkter Kegel zieht keine Schlieren, die Stufe Niedrig rechnet mit gröberem Gitter. Jeweils
+// mit und ohne Mesh Shader und ohne Fehler der Validation Layers.
 
 using namespace ngine;
 using math::DVec3;
@@ -140,6 +140,32 @@ Rgb average(const std::vector<u8>& pixels, u32 x0, u32 y0, u32 x1, u32 y1) {
     return {sum.r / n, sum.g / n, sum.b / n};
 }
 
+// Pixel, die deutlich heller sind als jeder ihrer acht Nachbarn (Sterne, keine Kanten).
+u32 count_points(const std::vector<u8>& pixels) {
+    const auto at = [&](u32 x, u32 y) {
+        const usize i = (static_cast<usize>(y) * SkyScene::size + x) * 4;
+        return static_cast<f32>(pixels[i]) + static_cast<f32>(pixels[i + 1]) +
+               static_cast<f32>(pixels[i + 2]);
+    };
+    u32 count = 0;
+    for (u32 y = 1; y + 1 < SkyScene::size; ++y) {
+        for (u32 x = 1; x + 1 < SkyScene::size; ++x) {
+            f32 around = 0.0f;
+            for (u32 dy = 0; dy < 3; ++dy) {
+                for (u32 dx = 0; dx < 3; ++dx) {
+                    if (dx != 1 || dy != 1) {
+                        around = std::max(around, at(x + dx - 1, y + dy - 1));
+                    }
+                }
+            }
+            if (at(x, y) > around + 15.0f) {
+                ++count;
+            }
+        }
+    }
+    return count;
+}
+
 world::Entity camera_at(world::World& world, DVec3 eye, Vec3 forward) {
     return world.create("Kamera")
         .set(world::Transform{.position = eye,
@@ -166,6 +192,7 @@ TEST_CASE("Sky is blue by day and dark at night", "[render][gpu][sky]") {
     INFO("Mittags oben: " << up.r << " " << up.g << " " << up.b);
     CHECK(up.b > up.r * 1.3f);
     CHECK(up.b > 60.0f);
+    CHECK(count_points(day) == 0);
     CHECK(scene->renderer->stats().sky);
     CHECK(scene->renderer->stats().sky_tables);
     CHECK(scene->renderer->stats().fog_cells == 0);
@@ -185,13 +212,16 @@ TEST_CASE("Sky is blue by day and dark at night", "[render][gpu][sky]") {
     INFO("Abends im Westen: " << west.r << " " << west.g << " " << west.b);
     CHECK(west.r / std::max(west.b, 1.0f) > up.r / std::max(up.b, 1.0f));
 
-    // Nachts bleibt alles dunkel (Mond, Sterne, Mindestlicht).
+    // Nachts bleibt alles dunkel (Mond, Sterne, Mindestlicht), aber Sterne stehen am Himmel,
+    // auch wenn der Mond scheint.
     REQUIRE(render::set_time_of_day(world, 0.5));
     const auto night = scene->render(world);
     const Rgb dark = average(night, 0, 0, SkyScene::size, SkyScene::size);
-    INFO("Nachts: " << dark.r << " " << dark.g << " " << dark.b);
+    const u32 stars = count_points(night);
+    INFO("Nachts: " << dark.r << " " << dark.g << " " << dark.b << ", Sterne " << stars);
     CHECK(dark.sum() < 60.0f);
     CHECK(dark.sum() < up.sum() * 0.25f);
+    CHECK(stars > 5);
 
     // Abgeschaltet: Himmel als Farbe wie vor R6.4.
     scene->renderer->sky = false;
@@ -269,6 +299,57 @@ TEST_CASE("Fog swallows distant ground and shows a flashlight cone", "[render][g
                   << inside_without.sum());
     CHECK(inside.sum() > outside.sum() + 30.0f);
     CHECK(inside.sum() > inside_without.sum() + 30.0f);
+    CHECK(scene->device->validation_errors() == 0);
+}
+
+TEST_CASE("Fog history drops the light of a moved flashlight at once", "[render][gpu][sky]") {
+    auto scene = SkyScene::create(false);
+    if (!scene) {
+        SKIP("Kein nutzbares Vulkan-Gerät");
+    }
+    const auto types = make_types();
+    world::World world{types};
+    // Nachts in dichtem Nebel ohne Schwaden, kein Boden im Bild.
+    render::create_sky(world, render::TimeOfDay{.hours = 0.5},
+                       render::Atmosphere{.fog_density = 0.03f,
+                                          .fog_height = 20.0f,
+                                          .morning_fog = 0.0f,
+                                          .fog_noise = 0.0f,
+                                          .fog_distance = 150.0f});
+    camera_at(world, {0.0, 3.0, 0.0}, {0.0f, 0.0f, -1.0f});
+    const auto aim = [](f32 x) {
+        return math::look_rotation(math::normalize(Vec3{x, 0.1f, -1.0f}), {0.0f, 1.0f, 0.0f});
+    };
+    world::Entity flashlight =
+        world.create("Taschenlampe")
+            .set(world::Transform{.position = {0.0, 3.0, 0.0}, .rotation = aim(-0.3f)})
+            .set(render::SpotLight{
+                .intensity = 200.0f, .range = 40.0f, .inner_angle = 0.15f, .outer_angle = 0.25f});
+
+    // Einige Bilder lang nach links leuchten, damit der Verlauf den Kegel kennt.
+    scene->renderer->fog_temporal = true;
+    std::vector<u8> before;
+    for (u32 frame = 0; frame < 6; ++frame) {
+        before = scene->render(world);
+    }
+    // Nach rechts schwenken: Links darf im nächsten Bild nichts nachleuchten, rechts ist der
+    // Kegel sofort da.
+    flashlight.set(world::Transform{.position = {0.0, 3.0, 0.0}, .rotation = aim(0.3f)});
+    const auto after = scene->render(world);
+    scene->renderer->fog_temporal = false;
+    const auto reference = scene->render(world);
+    const u32 s = SkyScene::size;
+    const Rgb left_before = average(before, 4, 20, 26, 32);
+    const Rgb left_after = average(after, 4, 20, 26, 32);
+    const Rgb left_reference = average(reference, 4, 20, 26, 32);
+    const Rgb right_after = average(after, s - 26, 20, s - 4, 32);
+    const Rgb right_reference = average(reference, s - 26, 20, s - 4, 32);
+    INFO("Links vorher " << left_before.sum() << ", danach " << left_after.sum()
+                         << ", ohne Verlauf " << left_reference.sum() << "; rechts danach "
+                         << right_after.sum() << ", ohne Verlauf " << right_reference.sum());
+    CHECK(left_before.sum() > left_reference.sum() + 30.0f);
+    CHECK(left_after.sum() < left_reference.sum() + 6.0f);
+    CHECK(right_after.sum() > right_reference.sum() * 0.95f);
     CHECK(scene->device->validation_errors() == 0);
 }
 

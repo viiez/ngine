@@ -28,7 +28,7 @@
             "y": 0.85,
             "z": 1.0
           },
-          "star_brightness": 0.02,
+          "star_brightness": 0.5,
           "min_ambient": 5e-04,
           "planet_radius": 6360.0,
           "atmosphere_height": 100.0,
@@ -59,12 +59,12 @@
           "fog_height": -2.622586,
           "fog_falloff": 0.05,
           "morning_fog": 4.0,
-          "fog_noise": 0.6,
+          "fog_noise": 0.75,
           "fog_noise_size": 24.0,
           "fog_wind": {
-            "x": 1.0,
+            "x": 2.0,
             "y": 0.0,
-            "z": 0.4
+            "z": 1.0
           },
           "fog_albedo": {
             "x": 0.9,

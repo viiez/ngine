@@ -110,14 +110,17 @@ bool RendererCore::ensure_fog_volumes(const std::array<u32, 3>& cells) {
                                 .depth = cells[2]};
     // Alte Gitter gibt das Device frei, wenn die GPU fertig ist.
     auto volume = device->create_texture(desc);
+    auto fresh = device->create_texture(desc);
     auto first = device->create_texture(desc);
     auto second = device->create_texture(desc);
-    if (!volume || !first || !second) {
-        log::error("Renderer, Gitter des Nebels: {}",
-                   !volume ? volume.error() : (!first ? first.error() : second.error()));
-        return false;
+    for (const auto* created : {&volume, &fresh, &first, &second}) {
+        if (!*created) {
+            log::error("Renderer, Gitter des Nebels: {}", created->error());
+            return false;
+        }
     }
     fog_volume = *std::move(volume);
+    fog_fresh = *std::move(fresh);
     fog_scatter[0] = *std::move(first);
     fog_scatter[1] = *std::move(second);
     fog_volume_cells = cells;
@@ -185,17 +188,12 @@ SkyFrame RendererCore::prepare_sky(world::World& world, const std::optional<Came
         const auto camera_height = static_cast<f32>(camera->position.y);
         gpu.fog = {fog_density(a, t.hours, a.fog_height), a.fog_height - camera_height,
                    std::max(a.fog_falloff, 0.0f), std::clamp(a.fog_noise, 0.0f, 1.0f)};
-        // Rauschen in der Welt verankert und vom Wind geschoben; der Versatz bleibt klein, damit
-        // f32 im Shader reicht (eingerastet auf 256 Schwaden).
-        const f64 size = std::max(static_cast<f64>(a.fog_noise_size), 0.1);
-        const math::DVec3 drift = camera->position + math::to_f64(a.fog_wind) * time;
-        const f64 period = size * 256.0;
-        const auto wrap = [&](f64 v) {
-            return static_cast<f32>(v - std::floor(v / period) * period);
-        };
-        gpu.fog_noise = {wrap(drift.x), wrap(drift.y), wrap(drift.z), static_cast<f32>(1.0 / size)};
+        // Rauschen in der Welt verankert und vom Wind geschoben.
+        gpu.fog_noise = vec4(fog_noise_offset(a, camera->position, time),
+                             1.0f / std::max(a.fog_noise_size, 0.1f));
         gpu.fog_albedo = vec4(a.fog_albedo, std::clamp(a.fog_anisotropy, -0.95f, 0.95f));
-        result.fog_history = result.fog && renderer.fog_temporal && fog_valid;
+        result.fog_temporal = result.fog && renderer.fog_temporal;
+        result.fog_history = result.fog_temporal && fog_valid;
         gpu.fog_grid = {grid.near, static_cast<f32>(grid.z) / std::log(grid.far / grid.near),
                         grid.far, result.fog_history ? 0.1f : 1.0f};
         gpu.fog_cells[0] = grid.x;
@@ -245,11 +243,12 @@ RendererCore::add_sky_passes(RenderGraph& graph, const FrameInfo& frame,
 
     const auto dispatch = [frame_address](rhi::CommandList& commands, const rhi::Pipeline& pipeline,
                                           u32 target, u32 source, rhi::Extent2D size, u32 groups_x,
-                                          u32 groups_y, u32 groups_z) {
+                                          u32 groups_y, u32 groups_z, u32 history = 0) {
         const detail::SkyPush push{.frame = frame_address,
                                    .target = target,
                                    .source = source,
-                                   .size = {size.width, size.height}};
+                                   .size = {size.width, size.height},
+                                   .history = history};
         commands.bind_pipeline(pipeline);
         commands.push_constants(std::as_bytes(std::span{&push, 1}));
         commands.dispatch(groups_x, groups_y, groups_z);
@@ -339,12 +338,16 @@ RendererCore::add_sky_passes(RenderGraph& graph, const FrameInfo& frame,
             });
     }
 
-    // Nebel: streuen (mit dem letzten Bild gemischt), dann entlang der Strahlen summieren.
+    // Nebel: streuen, mit dem letzten Bild mischen, dann entlang der Strahlen summieren.
     if (sky.fog) {
+        const TextureHandle fresh = graph.import_texture(
+            "Nebel (Streuung)", *fog_fresh, ResourceState::Undefined, ResourceState::ShaderRead);
         const u32 current = sky.fog_current;
         const TextureHandle scatter =
-            graph.import_texture("Nebel (Streuung)", *fog_scatter[current],
-                                 ResourceState::Undefined, ResourceState::ShaderRead);
+            sky.fog_temporal
+                ? graph.import_texture("Nebel (geglättet)", *fog_scatter[current],
+                                       ResourceState::Undefined, ResourceState::ShaderRead)
+                : fresh;
         const bool use_history = sky.fog_history;
         const TextureHandle previous =
             use_history ? graph.import_texture("Nebel (letztes Bild)", *fog_scatter[1 - current],
@@ -369,13 +372,9 @@ RendererCore::add_sky_passes(RenderGraph& graph, const FrameInfo& frame,
                 if (clusters.valid() && frame.cluster_count > 0) {
                     pass.read(clusters, ResourceState::ShaderRead);
                 }
-                if (use_history) {
-                    pass.read(previous, ResourceState::ShaderRead);
-                }
-                pass.write(scatter, ResourceState::ShaderWrite);
+                pass.write(fresh, ResourceState::ShaderWrite);
             },
-            [this, dispatch, frame, shadow_maps, atlas, scatter, previous, use_history,
-             cells](PassContext& context) {
+            [this, dispatch, frame, shadow_maps, atlas, fresh, cells](PassContext& context) {
                 // Dieselben Indizes, die der Vorwärts-Pass einträgt; die GPU liest den Puffer erst
                 // nach der Aufnahme.
                 if (frame.shadows_on) {
@@ -391,11 +390,30 @@ RendererCore::add_sky_passes(RenderGraph& graph, const FrameInfo& frame,
                     frame.frame_buffer->write(offsetof(GpuFrame, local_shadows),
                                               std::as_bytes(std::span{&index, 1}));
                 }
-                dispatch(context.commands, *fog_inject, context.texture(scatter).storage_index(),
-                         use_history ? context.texture(previous).sampled_index() : 0u,
+                dispatch(context.commands, *fog_inject, context.texture(fresh).storage_index(), 0,
                          {cells[0], cells[1]}, groups_for(cells[0], 4), groups_for(cells[1], 4),
                          groups_for(cells[2], 4));
             });
+        // Auch ohne gültiges letztes Bild, damit das nächste eines hat.
+        if (sky.fog_temporal) {
+            graph.add_pass(
+                "Nebel glätten",
+                [&](PassBuilder& pass) {
+                    pass.read(fresh, ResourceState::ShaderRead);
+                    if (use_history) {
+                        pass.read(previous, ResourceState::ShaderRead);
+                    }
+                    pass.write(scatter, ResourceState::ShaderWrite);
+                },
+                [this, dispatch, fresh, scatter, previous, use_history,
+                 cells](PassContext& context) {
+                    dispatch(
+                        context.commands, *fog_resolve, context.texture(scatter).storage_index(),
+                        context.texture(fresh).sampled_index(), {cells[0], cells[1]},
+                        groups_for(cells[0], 4), groups_for(cells[1], 4), groups_for(cells[2], 4),
+                        use_history ? context.texture(previous).sampled_index() : 0u);
+                });
+        }
         const TextureHandle volume = handles.fog;
         graph.add_pass(
             "Nebel integrieren",
@@ -408,8 +426,8 @@ RendererCore::add_sky_passes(RenderGraph& graph, const FrameInfo& frame,
                          context.texture(scatter).sampled_index(), {cells[0], cells[1]},
                          groups_for(cells[0], 8), groups_for(cells[1], 8), 1);
             });
-        fog_next = 1 - current;
-        fog_valid = true;
+        fog_next = sky.fog_temporal ? 1 - current : current;
+        fog_valid = sky.fog_temporal;
     } else {
         fog_valid = false;
     }

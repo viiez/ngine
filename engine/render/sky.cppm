@@ -48,8 +48,9 @@ struct Atmosphere {
     math::Vec3 sun_color{1.0f, 1.0f, 1.0f};
     f32 moon_intensity = 0.05f;
     math::Vec3 moon_color{0.75f, 0.85f, 1.0f};
-    // Helligkeit der Sterne (Strahldichte der hellsten), nur bei dunklem Himmel sichtbar.
-    f32 star_brightness = 0.02f;
+    // Helligkeit der Sterne (Strahldichte der hellsten), sichtbar, sobald die Sonne gut unter dem
+    // Horizont steht.
+    f32 star_brightness = 0.5f;
     // Mindestens so viel Umgebungslicht (Strahldichte aus allen Richtungen), damit die Nacht nicht
     // ganz schwarz wird; die Grenze steht in der Szene.
     f32 min_ambient = 0.0005f;
@@ -81,10 +82,10 @@ struct Atmosphere {
     // wächst ab 20 Uhr und ist gegen 10 Uhr fort (morning_fog_factor()).
     f32 morning_fog = 4.0f;
     // Anteil des Rauschens an der Dichte (0 gleichmäßig, 1 Schwaden) und Größe der Schwaden in
-    // Metern; der Wind schiebt sie (Meter je Sekunde).
-    f32 fog_noise = 0.6f;
+    // Metern; der Wind schiebt sie (Meter je Sekunde, eine leichte Brise).
+    f32 fog_noise = 0.75f;
     f32 fog_noise_size = 24.0f;
-    math::Vec3 fog_wind{1.0f, 0.0f, 0.4f};
+    math::Vec3 fog_wind{2.0f, 0.0f, 1.0f};
     // Farbe der Streuung (Albedo) und Vorwärtsstreuung im Nebel (Henyey-Greenstein).
     math::Vec3 fog_albedo{0.9f, 0.9f, 0.9f};
     f32 fog_anisotropy = 0.5f;
@@ -187,6 +188,11 @@ struct SkySetup {
 // Gitter.
 [[nodiscard]] f32 fog_optical_depth(const Atmosphere& atmosphere, f64 hours, f32 height, f32 dir_y,
                                     f32 length) noexcept;
+// Versatz des Rauschens im Nebel (Sky::fog_noise.xyz in scene.slang): Der Shader liest das Rauschen
+// an kamerarelativ + Versatz. Er rastet auf eine Periode des Rauschens ein (256 Schwaden), damit
+// f32 reicht; die Schwaden bleiben in der Welt verankert und ziehen mit fog_wind (time in s).
+[[nodiscard]] math::Vec3 fog_noise_offset(const Atmosphere& atmosphere, math::DVec3 camera,
+                                          f64 time) noexcept;
 // Henyey-Greenstein mit Anisotropie g für den Kosinus zwischen Licht- und Blickrichtung.
 [[nodiscard]] f32 henyey_greenstein(f32 cos_theta, f32 g) noexcept;
 
@@ -208,9 +214,9 @@ using Sh9 = std::array<math::Vec3, 9>;
 
 // Namen der Pässe von Himmel und Nebel im Render-Graph und in den GPU-Zeiten (Fenster
 // „Rendering“ des Editors).
-inline constexpr std::array<std::string_view, 7> sky_pass_names{
-    "Atmosphäre (Tabellen)", "Himmel (Ansicht)",  "Luftperspektive", "Umgebungslicht",
-    "Nebel streuen",         "Nebel integrieren", "Himmel"};
+inline constexpr std::array<std::string_view, 8> sky_pass_names{
+    "Atmosphäre (Tabellen)", "Himmel (Ansicht)", "Luftperspektive",   "Umgebungslicht",
+    "Nebel streuen",         "Nebel glätten",    "Nebel integrieren", "Himmel"};
 [[nodiscard]] bool is_sky_pass(std::string_view name);
 
 } // namespace ngine::render

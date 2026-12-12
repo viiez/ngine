@@ -486,22 +486,27 @@ Mittel über … Frames“.
    - wie vor R6.4: wie davor mit `--no-sky`
 
    Aus den Berichten bitte die Zeilen „Atmosphäre (Tabellen)“, „Himmel (Ansicht)“,
-   „Luftperspektive“, „Umgebungslicht“, „Nebel streuen“, „Nebel integrieren“, „Himmel“,
-   „Vorwärts“ und „Vorwärts (Phase 2)“ samt der Summe aus der Kopfzeile in den Thread kopieren,
-   dazu einen Lauf mit `--quality niedrig` (mit Nebel). Die Zahl der Zellen steht im Fenster
-   „Rendering“ des Editors.
+   „Luftperspektive“, „Umgebungslicht“, „Nebel streuen“, „Nebel glätten“, „Nebel integrieren“,
+   „Himmel“, „Vorwärts“ und „Vorwärts (Phase 2)“ samt der Summe aus der Kopfzeile in den Thread
+   kopieren, dazu einen Lauf mit `--quality niedrig` (mit Nebel). Die Zahl der Zellen steht am Ende
+   der Zeile „Szene: …“ („Nebel: 921600 Zellen“) und im Fenster „Rendering“ des Editors.
 2. **Ein Tag im Zeitraffer:** `ngine_sandbox --playground --timelapse`. Eine Minute zusehen: Die
    Sonne geht im Westen unter, der Horizont färbt sich, die Schatten werden lang und verschwinden
-   ohne Sprung, nachts leuchten Mond und Sterne, und es bleibt dunkel. Am Morgen geht die Sonne im
+   ohne Sprung, nachts leuchten Mond und Sterne, und es bleibt dunkel. Die Sterne kommen in der
+   Dämmerung, wenn die Sonne gut unter dem Horizont steht (gegen 21 Uhr), und bleiben auch neben
+   dem Mond sichtbar; mit `--night` und der Maus nach oben schauen. Am Morgen geht die Sonne im
    Osten auf. Die Helligkeit des Bildes ändert sich nirgends ruckartig. Die Laterne geht um 20 Uhr
    von selbst an und um 6:30 Uhr aus. Dasselbe in der Voxel-Demo:
    `ngine_sandbox --voxel-demo --timelapse`; ferne Hügel verblassen im Dunst.
 3. **Nebel am Morgen:** `ngine_sandbox --playground --time 6:30` und
-   `ngine_sandbox --voxel-demo --time 6:30`. In den Senken liegt Nebel, der sich langsam im Wind
-   bewegt; mit `--time 12` ist er fast fort. Gegen die Sonne leuchtet er heller.
+   `ngine_sandbox --voxel-demo --time 6:30`. In den Senken liegt Nebel. Seine Schwaden ziehen mit
+   einer leichten Brise (gut 2 m/s) nach Osten und etwas nach Süden: am besten ein paar Sekunden
+   still auf eine Stelle schauen, z. B. auf den Übergang zum Himmel; mit `--fog 0.02` deutlicher.
+   Mit `--time 12` ist er fast fort. Gegen die Sonne leuchtet er heller.
 4. **Taschenlampe im Nebel:** `ngine_sandbox --playground --night --flashlight --fog 0.03`. Der
    Kegel der Taschenlampe ist in der Luft zu sehen, vor allem beim Blick quer zum Strahl und mit V
-   (Schulterkamera); die Laterne hat einen Schein im Nebel. Ohne `--fog` ist der Nebel nachts
+   (Schulterkamera); die Laterne hat einen Schein im Nebel. Die Maus schnell hin und her bewegen:
+   Der Kegel folgt, ohne Schlieren im Nebel dahinter zu ziehen. Ohne `--fog` ist der Nebel nachts
    dünner, aber der Schein bleibt sichtbar.
 5. **Zwei Clients:** `ngine_sandbox --server --scene szenen/spielplatz.json --timelapse` und
    zweimal `ngine_sandbox --client 127.0.0.1`. Beide Clients nebeneinander: Sonne, Schatten und

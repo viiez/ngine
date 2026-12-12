@@ -284,6 +284,39 @@ TEST_CASE("Henyey-Greenstein phase integrates to one and scatters forward", "[re
     CHECK(henyey_greenstein(0.3f, 0.0f) == Approx(1.0f / (4.0f * pi)));
 }
 
+TEST_CASE("Fog wisps stay in the world and drift with the wind", "[render][sky]") {
+    Atmosphere atmosphere;
+    atmosphere.fog_noise_size = 20.0f;
+    atmosphere.fog_wind = {2.0f, 0.0f, -1.0f};
+    const f64 period = 20.0 * 256.0;
+    // Abstand zweier Versätze auf der Periode des Rauschens (kürzester Weg).
+    const auto delta = [period](f32 a, f32 b) {
+        f64 d = static_cast<f64>(a) - static_cast<f64>(b);
+        d -= std::round(d / period) * period;
+        return d;
+    };
+    const math::DVec3 camera{1.0e6 + 3.25, 120.0, -4.0e6};
+    const Vec3 start = fog_noise_offset(atmosphere, camera, 100.0);
+    // Die Kamera bewegt sich, die Schwaden nicht: Der Versatz wächst mit der Kamera, damit
+    // kamerarelativ + Versatz für jeden Punkt der Welt gleich bleibt.
+    const Vec3 moved = fog_noise_offset(atmosphere, camera + math::DVec3{5.0, -2.0, 7.5}, 100.0);
+    CHECK(delta(moved.x, start.x) == Approx(5.0).margin(2e-3));
+    CHECK(delta(moved.y, start.y) == Approx(-2.0).margin(2e-3));
+    CHECK(delta(moved.z, start.z) == Approx(7.5).margin(2e-3));
+    // Eine Sekunde später: Was an einem Punkt der Welt lag, liegt nun einen Windweg weiter. Der
+    // Versatz rückt also gegen den Wind.
+    const Vec3 later = fog_noise_offset(atmosphere, camera, 101.0);
+    CHECK(delta(later.x, start.x) == Approx(-2.0).margin(2e-3));
+    CHECK(delta(later.y, start.y) == Approx(0.0).margin(2e-3));
+    CHECK(delta(later.z, start.z) == Approx(1.0).margin(2e-3));
+    // Klein genug für f32 im Shader, auch nach langer Zeit fern vom Ursprung.
+    const Vec3 late = fog_noise_offset(atmosphere, camera, 1.0e7);
+    for (const f32 v : {late.x, late.y, late.z}) {
+        CHECK(v >= 0.0f);
+        CHECK(v <= static_cast<f32>(period));
+    }
+}
+
 TEST_CASE("Fog grid spans one meter to the fog distance", "[render][sky]") {
     const ClusterGrid grid = fog_grid(160, 90, 64, 300.0f);
     CHECK(grid.x == 160);
@@ -441,6 +474,7 @@ TEST_CASE("Quality levels scale the fog grid", "[render][sky]") {
     CHECK(low.fog);
     CHECK(low.sky);
     CHECK(is_sky_pass("Nebel streuen"));
+    CHECK(is_sky_pass("Nebel glätten"));
     CHECK(is_sky_pass("Himmel"));
     CHECK_FALSE(is_sky_pass("Bloom"));
 }

@@ -648,7 +648,7 @@ flowchart LR
     clock -->|"apply_time_of_day()"| lights["Sonne und Mond<br/>DirectionalLight + Celestial"]
     clock --> prepare["prepare_sky()<br/>GpuSky je Frame im Flug"]
     prepare --> tables["Tabellen, Ansicht,<br/>Luftperspektive, SH"]
-    prepare --> fog["Nebel streuen<br/>und integrieren"]
+    prepare --> fog["Nebel streuen,<br/>glätten, integrieren"]
     tables --> draw["Himmel, Vorwärts,<br/>Terrain"]
     fog --> draw
 ```
@@ -667,12 +667,17 @@ flowchart LR
   neun Koeffizienten. Der Puffer wird immer geschrieben, auch ohne Himmel, damit lavapipe beim
   Auswerten beider Zweige gültige Zeiger liest.
 - **Tabellen:** `RendererCore` hält Durchlässigkeit, Mehrfachstreuung, Himmelsansicht (RGBA16F)
-  und die 3D-Texturen der Luftperspektive und des Nebels (zwei für Streuung im Wechsel, eine
-  integriert). Die ersten beiden rechnet er nur neu, wenn sich die Werte der Luft ändern
+  und die 3D-Texturen der Luftperspektive und des Nebels (Streuung des Bilds, zwei geglättete im
+  Wechsel, eine integriert). Die ersten beiden rechnet er nur neu, wenn sich die Werte der Luft ändern
   (`table_source`). Ein Sampler wiederholt in u (Azimut der Himmelsansicht).
 - **Pässe:** „Atmosphäre (Tabellen)“, „Himmel (Ansicht)“, „Luftperspektive“, „Umgebungslicht“,
-  „Nebel streuen“, „Nebel integrieren“ nach dem Einsortieren der Lichter, „Himmel“ vor dem
+  „Nebel streuen“, „Nebel glätten“ (nur mit `fog_temporal`; Verlauf begrenzt auf die
+  Nachbarzellen), „Nebel integrieren“ nach dem Einsortieren der Lichter, „Himmel“ vor dem
   Vorwärts-Pass; `sky_pass_names` und `is_sky_pass()` für Fenster und Messungen.
+- **Schwaden:** `fog_noise_offset()` verankert das Rauschen in der Welt und schiebt es mit
+  `Atmosphere::fog_wind`; der Versatz rastet auf eine Periode des Rauschens ein (256 Schwaden),
+  damit `f32` im Shader reicht. Sterne erscheinen, sobald die Sonne 6 Grad unter dem Horizont
+  steht, und kommen zum Licht des Himmels dazu.
 - **Lesen:** `hemisphere()` nimmt die Koeffizienten, wenn `sky_ambient_sh` gesetzt ist;
   `apply_atmosphere()` legt Luftperspektive und Nebel über die Farbe einer Fläche. Texel k des
   integrierten Nebels hält den Weg bis zum Ende seiner Schicht (`fog_lookup_w()`).

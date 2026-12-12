@@ -70,6 +70,7 @@ std::span<const RendererCore::ShaderSpec> RendererCore::shader_specs() {
         ShaderSpec{"atmosphere.slang", shaders::sky_vertex, &RendererCore::sky_vertex},
         ShaderSpec{"atmosphere.slang", shaders::sky_fragment, &RendererCore::sky_fragment},
         ShaderSpec{"fog.slang", shaders::fog_inject_compute, &RendererCore::fog_inject_compute},
+        ShaderSpec{"fog.slang", shaders::fog_resolve_compute, &RendererCore::fog_resolve_compute},
         ShaderSpec{"fog.slang", shaders::fog_integrate_compute,
                    &RendererCore::fog_integrate_compute},
         ShaderSpec{"cull.slang", shaders::cull_task, &RendererCore::cull_task, true},
@@ -341,6 +342,7 @@ rhi::Result<void> RendererCore::create_pipelines() {
         ComputeSpec{"Luftperspektive", aerial_compute.get(), &aerial},
         ComputeSpec{"Umgebungslicht", sky_sh_compute.get(), &sky_sh},
         ComputeSpec{"Nebel streuen", fog_inject_compute.get(), &fog_inject},
+        ComputeSpec{"Nebel glätten", fog_resolve_compute.get(), &fog_resolve},
         ComputeSpec{"Nebel integrieren", fog_integrate_compute.get(), &fog_integrate},
     };
     for (const ComputeSpec& spec : post_specs) {

@@ -49,6 +49,7 @@ ngine_compile_shader(ngine_shaders SOURCE atmosphere.slang ENTRY sky_sh_main STA
 ngine_compile_shader(ngine_shaders SOURCE atmosphere.slang ENTRY sky_vertex_main STAGE vertex NAME sky_vertex DEPENDS bindless.slang scene.slang sky.slang)
 ngine_compile_shader(ngine_shaders SOURCE atmosphere.slang ENTRY sky_fragment_main STAGE fragment NAME sky_fragment DEPENDS bindless.slang scene.slang sky.slang)
 ngine_compile_shader(ngine_shaders SOURCE fog.slang ENTRY inject_main STAGE compute NAME fog_inject_compute DEPENDS bindless.slang scene.slang sky.slang lighting.slang)
+ngine_compile_shader(ngine_shaders SOURCE fog.slang ENTRY resolve_main STAGE compute NAME fog_resolve_compute DEPENDS bindless.slang scene.slang sky.slang lighting.slang)
 ngine_compile_shader(ngine_shaders SOURCE fog.slang ENTRY integrate_main STAGE compute NAME fog_integrate_compute DEPENDS bindless.slang scene.slang sky.slang lighting.slang)
 ngine_compile_shader(ngine_shaders SOURCE hiz.slang ENTRY compute_main STAGE compute NAME hiz_compute DEPENDS bindless.slang)
 ngine_compile_shader(ngine_shaders SOURCE tonemap.slang ENTRY fragment_main STAGE fragment NAME tonemap_fragment DEPENDS bindless.slang)

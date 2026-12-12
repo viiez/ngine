@@ -2,21 +2,24 @@
 // Sichtstumpfs wie die Zellen der Lichter (clusters.slang), in x und y gleichmäßig über das Bild,
 // in der Tiefe exponentiell, nur feiner. Erst streut jede Zelle Licht (Dichte aus Höhe und
 // Rauschen; Sonne mit Schatten aus den Kaskaden, Lichter ihrer Zelle mit Schatten aus dem Atlas,
-// Umgebungslicht aus dem Himmel) und mischt sich mit dem letzten Bild; dann summiert ein zweiter
-// Pass die Zellen entlang jedes Blickstrahls. Flächen (pbr.slang, terrain.slang, auch
+// Umgebungslicht aus dem Himmel); dann mischt ein zweiter Pass jede Zelle mit dem letzten Bild,
+// begrenzt auf das, was ihre Nachbarn jetzt zeigen (sonst ziehen bewegte Lichter Schlieren); ein
+// dritter summiert die Zellen entlang jedes Blickstrahls. Flächen (pbr.slang, terrain.slang, auch
 // durchsichtige) und der Himmel lesen das Ergebnis in apply_fog() (sky.slang).
 
 #include "scene.slang"
 
-// Wie render::detail::FogPush (32 Bytes).
+// Wie render::detail::SkyPush (32 Bytes).
 struct FogPush
 {
     Frame* frame;
     // Bindlose Indizes: Ziel (Storage, 3D), Quelle (3D zum Lesen)
     uint target;
     uint source;
-    uint2 reserved;
-    uint4 reserved2;
+    uint2 size;
+    // Bindloser Index der Streuung des letzten Bilds (3D zum Lesen, nur beim Glätten)
+    uint history;
+    uint reserved;
 };
 
 [[vk::push_constant]]
@@ -133,13 +136,17 @@ void inject_main(uint3 id : SV_DispatchThreadID)
     let depth = lerp(slice_start(sky, id.z), slice_end(sky, id.z), jitter);
     let world = view * (depth / max(dot(view, forward), 1e-3));
 
-    // Dichte: Höhe, dazu Schwaden aus Rauschen, die der Wind schiebt.
+    // Dichte: Höhe, dazu Schwaden aus Rauschen, die der Wind schiebt. Drei Lagen (ganzzahlige
+    // Vielfache, damit das Einrasten des Versatzes nicht springt), geschärft, damit man die
+    // Schwaden auch in dichtem Nebel ziehen sieht.
     var density = fog_density_at(sky, world.y);
     if (sky.fog.w > 0.0 && density > 0.0)
     {
         let p = (world + sky.fog_noise.xyz) * sky.fog_noise.w;
-        let n = value_noise(p) * 0.65 + value_noise(p * 2.0 + 13.0) * 0.35;
-        density *= max(1.0 - sky.fog.w + sky.fog.w * 2.0 * n, 0.0);
+        let n = value_noise(p) * 0.5 + value_noise(p * 2.0 + 13.0) * 0.3 +
+                value_noise(p * 4.0 + 31.0) * 0.2;
+        let wisps = smoothstep(0.2, 0.8, n);
+        density *= max(1.0 - sky.fog.w + sky.fog.w * 2.0 * wisps, 0.0);
     }
 
     var light = sky_average(sky);
@@ -178,11 +185,62 @@ void inject_main(uint3 id : SV_DispatchThreadID)
             }
         }
     }
-    var current = float4(light * sky.fog_albedo.rgb * density, density);
+    bindless_storage_3d[NonUniformResourceIndex(push.target)][id] =
+        float4(light * sky.fog_albedo.rgb * density, density);
+}
 
-    // Über Bilder glätten: Wo lag dieser Punkt im letzten Bild?
+// Streuung einer Zelle dieses Bilds (ohne Glätten).
+float4 fresh_cell(int3 cell)
+{
+    return bindless_textures_3d[NonUniformResourceIndex(push.source)].Load(int4(cell, 0));
+}
+
+// Über Bilder glätten: Die Streuung dieses Bilds mischt sich mit der des letzten an derselben
+// Stelle der Welt. Das letzte Bild zählt nur so weit, wie es in die Spanne der Nachbarn dieses
+// Bilds passt (3 × 3 im Bild, die Schichten davor und dahinter): Zieht ein Licht weiter, ist die
+// alte Helligkeit sofort weg, statt über Bilder auszuklingen.
+[shader("compute")]
+[numthreads(4, 4, 4)]
+void resolve_main(uint3 id : SV_DispatchThreadID)
+{
+    let frame = push.frame;
+    let sky = frame.sky;
+    let cells = sky.fog_cells.xyz;
+    if (any(id >= cells))
+    {
+        return;
+    }
+    let cell = int3(id);
+    var current = fresh_cell(cell);
     if ((sky.fog_cells.w & sky_fog_history) != 0)
     {
+        var low = current;
+        var high = current;
+        let last = int3(cells) - 1;
+        for (int y = -1; y <= 1; ++y)
+        {
+            for (int x = -1; x <= 1; ++x)
+            {
+                if (x != 0 || y != 0)
+                {
+                    let n = fresh_cell(clamp(cell + int3(x, y, 0), int3(0), last));
+                    low = min(low, n);
+                    high = max(high, n);
+                }
+            }
+        }
+        for (int z = -1; z <= 1; z += 2)
+        {
+            let n = fresh_cell(clamp(cell + int3(0, 0, z), int3(0), last));
+            low = min(low, n);
+            high = max(high, n);
+        }
+
+        // Wo lag die Mitte dieser Zelle im letzten Bild?
+        let uv = (float2(id.xy) + 0.5) / float2(cells.xy);
+        let view = view_ray(uv);
+        let depth = sky.fog_grid.x * exp((float(id.z) + 0.5) / sky.fog_grid.y);
+        let world = view * (depth / max(dot(view, frame.camera_forward.xyz), 1e-3));
         let previous = world + frame.previous_offset.xyz;
         let clip = float4(dot(frame.previous_view_projection[0], float4(previous, 1.0)),
                           dot(frame.previous_view_projection[1], float4(previous, 1.0)),
@@ -195,9 +253,9 @@ void inject_main(uint3 id : SV_DispatchThreadID)
             let uvw = float3(ndc.x * 0.5 + 0.5, 0.5 - ndc.y * 0.5, w);
             if (all(uvw >= 0.0) && all(uvw <= 1.0))
             {
-                let history = bindless_textures_3d[NonUniformResourceIndex(push.source)].SampleLevel(
+                let history = bindless_textures_3d[NonUniformResourceIndex(push.history)].SampleLevel(
                     bindless_samplers[sky.textures.w], uvw, 0.0);
-                current = lerp(history, current, sky.fog_grid.w);
+                current = lerp(clamp(history, low, high), current, sky.fog_grid.w);
             }
         }
     }

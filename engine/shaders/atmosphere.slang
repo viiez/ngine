@@ -334,7 +334,7 @@ float hash3(float3 p)
 }
 
 // Sterne: Zellen auf den Seiten eines Würfels um den Raum der Sterne, in jeder Zelle höchstens
-// ein Stern mit zufälliger Lage und Helligkeit.
+// ein Stern mit zufälliger Lage und Helligkeit (wenige helle, viele schwache).
 float stars(Sky* sky, float3 direction)
 {
     let d = float3(dot(sky.star_rows[0].xyz, direction), dot(sky.star_rows[1].xyz, direction),
@@ -351,8 +351,8 @@ float stars(Sky* sky, float3 direction)
     }
     let center = (cell + float3(hash3(cell + 3.1), hash3(cell + 5.7), hash3(cell + 9.3)) * 0.6 + 0.2) / cells;
     let offset = length(cube - center) * cells;
-    let brightness = pow((h - 0.92) / 0.08, 6.0);
-    return brightness * exp(-offset * offset * 9.0);
+    let brightness = pow((h - 0.92) / 0.08, 3.0);
+    return brightness * exp(-offset * offset * 8.0);
 }
 
 [shader("fragment")]
@@ -376,9 +376,10 @@ float4 sky_fragment_main(SkyVertexOutput input) : SV_Target
         let cos_moon = dot(direction, sky.moon.xyz);
         let moon_disk = smoothstep(0.99994, 0.99997, cos_moon);
         color += sky.moon_illuminance.rgb * to_space * moon_disk * 60.0 * sky.moon.w;
-        // Sterne nur, wo der Himmel dunkel ist.
-        let darkness = saturate(1.0 - dot(color, float3(0.3, 0.6, 0.1)) * 200.0);
-        color += sky.sun_illuminance.w * stars(sky, direction) * darkness * to_space;
+        // Sterne, sobald die Sonne gut unter dem Horizont steht (bürgerliche Dämmerung). Sie kommen
+        // zum Himmel dazu: Vor dem Licht des Monds bleiben nur die hellen sichtbar.
+        let night = 1.0 - smoothstep(-0.1, 0.0, sky.sun.y);
+        color += sky.sun_illuminance.w * stars(sky, direction) * night * to_space;
     }
     // Nebel bis zur Tiefe des Gitters und dahinter geschlossen bis 20 km.
     color = apply_fog(frame, color, direction * 20000.0, input.position.xy);

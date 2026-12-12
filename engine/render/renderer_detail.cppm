@@ -201,7 +201,9 @@ struct SkyPush {
     u32 target = 0;
     u32 source = 0;
     u32 size[2] = {};
-    u32 reserved[2] = {};
+    // Streuung des letzten Bilds (nur FogPush beim Glätten).
+    u32 history = 0;
+    u32 reserved = 0;
 };
 static_assert(sizeof(SkyPush) == 32);
 
@@ -213,6 +215,8 @@ struct SkyFrame {
     bool tables = false;
     bool aerial = false;
     bool fog = false;
+    // Über Bilder glätten (Renderer::fog_temporal); fog_history: das letzte Bild gilt.
+    bool fog_temporal = false;
     bool fog_history = false;
     u32 fog_cells[3] = {};
     // Streuung dieses Frames und des letzten im Wechsel (Index in RendererCore::fog_scatter).
@@ -455,6 +459,7 @@ struct RendererCore {
     std::unique_ptr<rhi::Shader> sky_vertex;
     std::unique_ptr<rhi::Shader> sky_fragment;
     std::unique_ptr<rhi::Shader> fog_inject_compute;
+    std::unique_ptr<rhi::Shader> fog_resolve_compute;
     std::unique_ptr<rhi::Shader> fog_integrate_compute;
     // Nur mit der Stufe Mesh Shader (R3.5).
     std::unique_ptr<rhi::Shader> cull_task;
@@ -504,6 +509,7 @@ struct RendererCore {
     std::unique_ptr<rhi::Pipeline> sky_sh;
     std::unique_ptr<rhi::Pipeline> sky_draw;
     std::unique_ptr<rhi::Pipeline> fog_inject;
+    std::unique_ptr<rhi::Pipeline> fog_resolve;
     std::unique_ptr<rhi::Pipeline> fog_integrate;
     // Mesh-Shader-Pfad: dieselben Pipelines mit Task- und Mesh-Shader statt Vertex-Shader.
     std::array<std::unique_ptr<rhi::Pipeline>, 4> pbr_meshlets;
@@ -527,6 +533,8 @@ struct RendererCore {
     std::unique_ptr<rhi::Texture> multiscatter_lut;
     std::unique_ptr<rhi::Texture> sky_view_lut;
     std::unique_ptr<rhi::Texture> aerial_volume;
+    // Streuung dieses Bilds, wie sie die Zellen ausrechnen, und geglättet über Bilder im Wechsel.
+    std::unique_ptr<rhi::Texture> fog_fresh;
     std::array<std::unique_ptr<rhi::Texture>, 2> fog_scatter;
     std::unique_ptr<rhi::Texture> fog_volume;
     std::array<u32, 3> fog_volume_cells{};

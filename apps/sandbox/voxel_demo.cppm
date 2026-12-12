@@ -339,6 +339,9 @@ public:
                 mib(renderer_->geometry().stats().used),
                 r.mesh_shaders ? "Mesh Shader" : "indirekt", r.meshlets_drawn, r.triangles_drawn,
                 r.culled_frustum, r.culled_backface, r.culled_occluded);
+            if (r.fog_cells > 0) {
+                text += std::format("; Nebel: {} Zellen", r.fog_cells);
+            }
         }
         return text;
     }

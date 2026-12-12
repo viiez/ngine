@@ -48,9 +48,11 @@ lokalen Lichtern zusammengeht.
   160 × 90 × 64 von 1 bis 300 m, je Stufe von 80 × 45 × 32 bis 240 × 135 × 96). Pass „Nebel
   streuen“ rechnet je Zelle Dichte (Höhe, Morgennebel, Schwaden aus Rauschen mit Wind), Licht der
   Sonne oder des Mondes mit den Kaskaden, lokale Lichter aus der Bitmaske ihrer Lichterzelle mit
-  Schatten aus dem Atlas, Umgebungslicht, Phase nach Henyey-Greenstein, mit Jitter in der Tiefe
-  und 90 % Verlauf aus dem letzten Bild (Reprojektion). Pass „Nebel integrieren“ läuft je Spalte
-  von vorn nach hinten (energieerhaltend nach Hillaire 2015). Hinter dem Gitter rechnet der Shader
+  Schatten aus dem Atlas, Umgebungslicht, Phase nach Henyey-Greenstein, mit Jitter in der Tiefe.
+  Pass „Nebel glätten“ mischt 90 % aus dem letzten Bild (Reprojektion), begrenzt auf die Spanne
+  der Nachbarzellen dieses Bilds (3 × 3 im Bild, davor und dahinter), damit bewegte Lichter keine
+  Schlieren ziehen. Pass „Nebel integrieren“ läuft je Spalte von vorn nach hinten
+  (energieerhaltend nach Hillaire 2015). Hinter dem Gitter rechnet der Shader
   die Höhenformel geschlossen weiter. Vorwärts- und Terrain-Pass, auch Durchsichtiges, lesen
   Luftperspektive und Nebel über `apply_atmosphere()`.
 - **3D-Texturen in der RHI:** `TextureDesc::depth` > 0 legt eine 3D-Textur an (eine Stufe, nur
@@ -69,7 +71,9 @@ lokalen Lichtern zusammengeht.
   Sonne und Mond gehen weiter als `DirectionalLight` mit, werden auf dem Client aber aus der
   geglätteten Uhr neu gerechnet.
 - Der Nebel kostet je Zelle eine Abfrage der Kaskaden und die Lichter ihrer Zelle; das Gitter je
-  Stufe hält das in Grenzen. Der Verlauf über Bilder macht Bewegungen des Nebels etwas träge.
+  Stufe hält das in Grenzen. Der Verlauf über Bilder glättet das Rauschen des Jitters; was sich
+  schnell ändert, begrenzt die Nachbarschaft, nur am Rand eines geschwenkten Kegels bleibt für ein
+  paar Bilder ein Saum von einer Zelle.
 - Welten ohne `TimeOfDay` und `Atmosphere` zeichnen wie vor R6.4 (Standardszene, Tests mit festen
   Farben).
 - Das Rauschen der Schwaden wiederholt sich alle 256 Schwaden (`fog_noise_size` × 256 m), damit

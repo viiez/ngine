@@ -667,7 +667,7 @@ public:
 
     [[nodiscard]] std::string stats() const {
         const render::RenderStats& stats = renderer_->stats();
-        return std::format(
+        std::string text = std::format(
             "{} Netze, {} Dreiecke, Draw-Aufrufe {} vorwärts und {} Schatten, {} Lichter, {} "
             "Meshes, {} Materialien, {} Debug-Linien; {} Instanzen ({} geändert, {} geschrieben); "
             "GPU ({}): {} von {} Meshlets mit {} Dreiecken gezeichnet, aussortiert {} Stumpf, {} "
@@ -678,6 +678,11 @@ public:
             stats.mesh_shaders ? "Mesh Shader" : "indirekt", stats.meshlets_drawn, stats.meshlets,
             stats.triangles_drawn, stats.culled_frustum, stats.culled_backface,
             stats.culled_occluded);
+        // Zellen des Nebels (R6.4), damit Messungen sie ohne Editor nennen.
+        if (stats.fog_cells > 0) {
+            text += std::format("; Nebel: {} Zellen", stats.fog_cells);
+        }
+        return text;
     }
 
 private:

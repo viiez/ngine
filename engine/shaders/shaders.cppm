@@ -198,6 +198,10 @@ constexpr u32 fog_inject_compute[] = {
 #include "fog_inject_compute.spv.inc"
 };
 
+constexpr u32 fog_resolve_compute[] = {
+#include "fog_resolve_compute.spv.inc"
+};
+
 constexpr u32 fog_integrate_compute[] = {
 #include "fog_integrate_compute.spv.inc"
 };
@@ -433,6 +437,10 @@ rhi::ShaderDesc sky_fragment() {
 
 rhi::ShaderDesc fog_inject_compute() {
     return {rhi::ShaderStage::Compute, detail::fog_inject_compute, "inject_main"};
+}
+
+rhi::ShaderDesc fog_resolve_compute() {
+    return {rhi::ShaderStage::Compute, detail::fog_resolve_compute, "resolve_main"};
 }
 
 rhi::ShaderDesc fog_integrate_compute() {

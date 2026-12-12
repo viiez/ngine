@@ -337,6 +337,18 @@ f32 fog_optical_depth(const Atmosphere& atmosphere, f64 hours, f32 height, f32 d
     return std::min(start * length * factor, cap * length);
 }
 
+math::Vec3 fog_noise_offset(const Atmosphere& atmosphere, math::DVec3 camera, f64 time) noexcept {
+    // Eine Schwade bei x liegt nach t Sekunden bei x + Wind · t: Das Rauschen dort ist das von x,
+    // also rückt der Versatz gegen den Wind.
+    const f64 size = std::max(static_cast<f64>(atmosphere.fog_noise_size), 0.1);
+    const math::DVec3 drift = camera - math::to_f64(atmosphere.fog_wind) * time;
+    const f64 period = size * 256.0;
+    const auto wrap = [period](f64 v) {
+        return static_cast<f32>(v - std::floor(v / period) * period);
+    };
+    return {wrap(drift.x), wrap(drift.y), wrap(drift.z)};
+}
+
 f32 henyey_greenstein(f32 cos_theta, f32 g) noexcept {
     const f32 g2 = g * g;
     const f32 denominator = 1.0f + g2 - 2.0f * g * cos_theta;
