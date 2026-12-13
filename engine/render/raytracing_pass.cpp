@@ -455,6 +455,8 @@ detail::RayFrame RendererCore::prepare_rays(const Renderer& renderer, bool activ
     // Rauschen der Strahlen wandert nur mit TAA über die Bilder (das glättet es); ohne TAA steht
     // es still, statt zu flimmern.
     tail.ray_options[1] = renderer.temporal_aa ? static_cast<u32>(frame_number) : 0u;
+    // Strahlen je Pixel für weiche Schatten.
+    tail.ray_options[2] = std::clamp(renderer.soft_shadow_rays, 1u, 16u);
     frame_buffer.write(offsetof(GpuFrame, tlas), std::as_bytes(std::span{&tail, 1}));
 
     const BlasStats& blas = ray_table.stats();

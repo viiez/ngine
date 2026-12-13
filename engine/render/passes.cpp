@@ -252,7 +252,7 @@ RendererCore::ForwardTargets RendererCore::add_forward_passes(RenderGraph& graph
         if (!late_finish) {
             return {.hdr = hdr, .depth = depth, .motion = motion};
         }
-        const TextureHandle shaded = add_occlusion_passes(graph, frame, hdr, depth);
+        const TextureHandle shaded = add_occlusion_passes(graph, frame, hdr, depth, motion);
         graph.add_pass(
             "Durchsichtiges",
             [&](PassBuilder& pass) {

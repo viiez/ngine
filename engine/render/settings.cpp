@@ -55,6 +55,7 @@ RenderSettings quality_settings(Quality quality) {
         settings.ray_distance = 100.0f;
         settings.blas_budget = 150000;
         settings.soft_shadow_distance = 40.0f;
+        settings.soft_shadow_rays = 2;
         settings.ao_samples = 6;
         settings.gi_cascades = 1;
         settings.gi_rays = 64;
@@ -77,6 +78,7 @@ RenderSettings quality_settings(Quality quality) {
         settings.ray_distance = 250.0f;
         settings.blas_budget = 500000;
         settings.soft_shadow_distance = 100.0f;
+        settings.soft_shadow_rays = 8;
         settings.ao_samples = 12;
         settings.ao_rays = 2;
         settings.gi_rays = 128;

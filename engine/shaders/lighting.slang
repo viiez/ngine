@@ -260,8 +260,8 @@ float3 local_light(Light light, float3 world, float3 n, float3 geometric, float3
     return direct(n, v, l, n_dot_v, f0, diffuse_color, alpha) * light.color_type.rgb * attenuation;
 }
 
-// Schatten der Sonne an world (R6.6): mit Raytracing ein Strahl in einen Kegel um die Richtung zur
-// Sonne (weiche Halbschatten, über Bilder geglättet) bis ray_params.y Meter, was weiter weg zur
+// Schatten der Sonne an world (R6.6): mit Raytracing ray_options.z Strahlen in einen Kegel um die
+// Richtung zur Sonne (weiche Halbschatten, über Bilder geglättet) bis ray_params.y Meter, was weiter weg zur
 // Sonne liegt aus den Kaskaden, am Punkt so weit Richtung Sonne gemessen. Zum Rand der TLAS hin
 // gehen die Strahlen in die Kaskaden über. Ohne Raytracing nur die Kaskaden.
 float sun_visibility(float3 world, float3 geometric, float3 l, float view_depth, float2 pixel,
@@ -281,10 +281,21 @@ float sun_visibility(float3 world, float3 geometric, float3 l, float view_depth,
             var rt = 0.0;
             if (dot(geometric, l) > 0.0)
             {
-                let direction = sun_cone_direction(l, frame.ray_params.x,
-                                                   pixel_noise(pixel, frame.ray_options.y));
+                // ray_options.z Strahlen geschichtet über die Scheibe der Sonne (Vogel-Spirale),
+                // je Pixel gedreht und verschoben: wenig Korn im Halbschatten, das TAA glättet.
+                let count = max(frame.ray_options.z, 1u);
+                let noise = pixel_noise(pixel, frame.ray_options.y);
                 let origin = world + geometric * (0.03 + distance * 0.0008);
-                rt = trace_visibility(frame, origin, direction, 0.0, reach, ray_mask_shadow);
+                var visible = 0.0;
+                for (uint i = 0; i < count; ++i)
+                {
+                    let u = float2((float(i) + noise.x) / float(count),
+                                   frac(float(i) * 0.38196601 + noise.y));
+                    let direction = sun_cone_direction(l, frame.ray_params.x, u);
+                    visible += trace_visibility(frame, origin, direction, 0.0, reach,
+                                                ray_mask_shadow);
+                }
+                rt = visible / float(count);
             }
             if (rt > 0.0)
             {

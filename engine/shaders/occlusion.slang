@@ -1,16 +1,18 @@
 // Verdeckung des Umgebungslichts (R6.6, REND-12, ADR 0061). ao_main rechnet je Pixel, wie viel
 // Umgebungslicht ankommt (1 frei, 0 verdeckt): ohne Raytracing im Bildraum aus der Tiefe (SSAO),
 // in occlusion_rt.slang mit kurzen Strahlen (RTAO). apply_main glättet das über 5 × 5 Pixel
-// gleicher Tiefe und dunkelt nur den Anteil des Umgebungslichts ab, den der Vorwärts-Pass im Alpha
-// des HDR-Ziels hinterlegt hat (frame_ambient_alpha). Über Bilder glättet danach die TAA.
+// gleicher Tiefe, mischt es mit dem Verlauf der letzten Bilder (über die Bewegungsvektoren, nur
+// wo der Abstand zur Kamera passt; TD-85) und dunkelt nur den Anteil des Umgebungslichts ab, den
+// der Vorwärts-Pass im Alpha des HDR-Ziels hinterlegt hat (frame_ambient_alpha).
 
 #include "scene.slang"
 
-// Wie render::detail::OcclusionPush (48 Bytes).
+// Wie render::detail::OcclusionPush (64 Bytes).
 struct OcclusionPush
 {
     Frame* frame;
-    // Bindlose Indizes: Tiefe, Quelle (apply_main: HDR), rohe Verdeckung, Ziel (Storage)
+    // Bindlose Indizes: Tiefe, Quelle (apply_main: HDR), rohe Verdeckung (r) mit Tiefe entlang
+    // der Blickrichtung (g), Ziel (Storage)
     uint depth;
     uint source;
     uint occlusion;
@@ -20,8 +22,17 @@ struct OcclusionPush
     float radius;
     float strength;
     uint samples;
+    // Verlauf (apply_main): Bewegungsvektoren, letzter Verlauf, neuer Verlauf (Storage);
+    // history_flags Bit 0: der letzte gilt, Bit 1: neuen schreiben
+    uint motion;
+    uint history;
+    uint history_target;
+    uint history_flags;
     uint reserved;
 };
+
+// Anteil des neuen Bilds im Verlauf der Verdeckung.
+static const float ao_history_weight = 0.15;
 
 [[vk::push_constant]]
 ConstantBuffer<OcclusionPush> push;
@@ -113,7 +124,7 @@ void ao_main(uint3 id : SV_DispatchThreadID)
     // Himmel (umgekehrte Tiefe: 0 unendlich fern) ist frei.
     if (depth <= 0.0)
     {
-        target[id.xy] = float4(1.0);
+        target[id.xy] = float4(1.0, 0.0, 0.0, 1.0);
         return;
     }
     let frame = push.frame;
@@ -171,7 +182,7 @@ void ao_main(uint3 id : SV_DispatchThreadID)
     }
     var ao = 1.0 - occluded / float(samples);
 #endif
-    target[id.xy] = float4(saturate(ao), 0.0, 0.0, 1.0);
+    target[id.xy] = float4(saturate(ao), dot(p, frame.camera_forward.xyz), 0.0, 1.0);
 }
 
 [shader("compute")]
@@ -190,9 +201,10 @@ void apply_main(uint3 id : SV_DispatchThreadID)
     var ao = 1.0;
     if (depth > 0.0)
     {
-        // 5 × 5 Pixel, gewichtet nach gleicher Tiefe (Abstand entlang der Blickrichtung).
-        let own = dot(ao_world(uv, depth), frame.camera_forward.xyz);
+        // 5 × 5 Pixel, gewichtet nach gleicher Tiefe (entlang der Blickrichtung, aus ao_main).
         let occlusion = bindless_textures[NonUniformResourceIndex(push.occlusion)];
+        let own = occlusion[id.xy].g;
+        let tolerance = max(own * 0.05, 0.05);
         var sum = 0.0;
         var total = 0.0;
         for (int y = -2; y <= 2; ++y)
@@ -200,20 +212,47 @@ void apply_main(uint3 id : SV_DispatchThreadID)
             for (int x = -2; x <= 2; ++x)
             {
                 let pixel = clamp(int2(id.xy) + int2(x, y), int2(0), int2(push.size) - 1);
-                let sample_uv = (float2(pixel) + 0.5) * texel;
-                let d = ao_depth(sample_uv);
-                if (d <= 0.0)
-                {
-                    continue;
-                }
-                let other = dot(ao_world(sample_uv, d), frame.camera_forward.xyz);
-                let weight = saturate(1.0 - abs(other - own) / max(own * 0.05, 0.05));
-                sum += occlusion[pixel].r * weight;
+                let other = occlusion[pixel];
+                // Himmel hat Tiefe 0 und zählt nicht.
+                let weight =
+                    other.g > 0.0 ? saturate(1.0 - abs(other.g - own) / tolerance) : 0.0;
+                sum += other.r * weight;
                 total += weight;
             }
         }
         ao = total > 0.0 ? sum / total : 1.0;
+
+        // Über Bilder: der Verlauf an der Stelle im letzten Bild, wenn der Abstand zur Kamera
+        // dort passt (sonst war der Punkt verdeckt oder neu im Bild). Ohne TAA steht das
+        // Rauschen still (ray_options.y 0), der Verlauf brächte nichts.
+        let p = ao_world(uv, depth);
+        if ((push.history_flags & 1u) != 0 && frame.ray_options.y != 0)
+        {
+            let motion =
+                bindless_textures[NonUniformResourceIndex(push.motion)].Load(int3(id.xy, 0)).xy;
+            let previous_uv = uv - motion;
+            if (all(previous_uv >= 0.0) && all(previous_uv <= 1.0))
+            {
+                let previous_pixel =
+                    clamp(int2(previous_uv * float2(push.size)), int2(0), int2(push.size) - 1);
+                let before = bindless_textures[NonUniformResourceIndex(push.history)].Load(
+                    int3(previous_pixel, 0));
+                let previous_distance = length(p + frame.previous_offset.xyz);
+                if (abs(before.g - previous_distance) < previous_distance * 0.03 + 0.03)
+                {
+                    ao = before.r + (ao - before.r) * ao_history_weight;
+                }
+            }
+        }
+        if ((push.history_flags & 2u) != 0)
+        {
+            storage_texture(push.history_target)[id.xy] = float4(ao, length(p), 0.0, 1.0);
+        }
         ao = pow(saturate(ao), max(push.strength, 0.0));
+    }
+    else if ((push.history_flags & 2u) != 0)
+    {
+        storage_texture(push.history_target)[id.xy] = float4(1.0, 0.0, 0.0, 1.0);
     }
     var result = color.rgb * (1.0 - color.a * (1.0 - ao));
     if ((frame.ray_options.x & frame_show_occlusion) != 0)

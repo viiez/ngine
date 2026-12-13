@@ -486,6 +486,7 @@ void Renderer::apply_settings(const RenderSettings& settings) {
     blas_budget = settings.blas_budget;
     soft_shadows = settings.soft_shadows;
     soft_shadow_distance = settings.soft_shadow_distance;
+    soft_shadow_rays = settings.soft_shadow_rays;
     sun_angle = settings.sun_angle;
     ambient_occlusion = settings.ambient_occlusion;
     ao_radius = settings.ao_radius;

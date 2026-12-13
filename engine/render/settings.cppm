@@ -67,9 +67,11 @@ struct RenderSettings {
     f32 ray_distance = 150.0f;
     u32 blas_budget = 250000;
     // Weiche Schatten der Sonne per Strahl bis soft_shadow_distance Meter von der Fläche zur
-    // Sonne (was dahinter liegt, werfen die Kaskaden), die Sonne als Scheibe mit sun_angle Grad.
+    // Sonne (was dahinter liegt, werfen die Kaskaden), die Sonne als Scheibe mit sun_angle Grad,
+    // soft_shadow_rays Strahlen je Pixel, geschichtet über die Scheibe.
     bool soft_shadows = true;
     f32 soft_shadow_distance = 60.0f;
+    u32 soft_shadow_rays = 4;
     f32 sun_angle = 1.5f;
     // Verdeckung des Umgebungslichts (AO): per Strahl (ao_rays je Pixel) mit Raytracing, sonst im
     // Bildraum (ao_samples Proben je Pixel), bis ao_radius Meter.

@@ -274,6 +274,55 @@ TEST_CASE("Ambient occlusion darkens the corner next to a box", "[render][gpu][r
     CHECK(scene->device->validation_errors() == 0);
 }
 
+TEST_CASE("Ambient occlusion settles over frames with temporal AA", "[render][gpu][rays]") {
+    // TD-85: Mit TAA wandert das Rauschen der Verdeckung über die Bilder, ihr Verlauf glättet es.
+    // Bei stiller Kamera ändern sich aufeinanderfolgende Bilder kaum, die Ecke bleibt dunkel.
+    const bool without_rays = GENERATE(false, true);
+    auto scene = RayScene::create(without_rays);
+    if (!scene) {
+        SKIP("Kein nutzbares Vulkan-Gerät");
+    }
+    render::Renderer& r = *scene->renderer;
+    r.lighting = {.sky_color = {0.8f, 0.8f, 0.8f}, .ground_color = {0.8f, 0.8f, 0.8f}};
+    r.global_illumination = false;
+    r.temporal_aa = true;
+    r.show_occlusion = true;
+    const render::Material grey{.base_color = {0.8f, 0.8f, 0.8f, 1.0f}, .roughness = 1.0f};
+    const asset::AssetRef ground = scene->mesh(asset::make_box({10.0f, 0.1f, 10.0f}), grey);
+    const asset::AssetRef cube = scene->mesh(asset::make_box({1.0f, 1.0f, 1.0f}), grey);
+    const auto types = make_types();
+    world::World world{types};
+    const DVec3 origin{-2.0e6, 0.0, 3.0e6};
+    world.create("Boden")
+        .set(world::Transform{.position = origin + DVec3{0.0, -0.1, 0.0}})
+        .set(render::MeshRenderer{.mesh = ground});
+    world.create("Kiste")
+        .set(world::Transform{.position = origin + DVec3{0.0, 1.0, 0.0}})
+        .set(render::MeshRenderer{.mesh = cube});
+    look_at(world, origin + DVec3{2.5, 3.5, 5.0}, origin + DVec3{0.0, 0.5, 1.0});
+
+    std::vector<u8> previous;
+    std::vector<u8> last;
+    for (int i = 0; i < 12; ++i) {
+        previous = std::move(last);
+        last = scene->render(world);
+    }
+    CHECK(r.stats().ambient_occlusion == (scene->rays() ? 2u : 1u));
+    // Mittlere Änderung je Pixel zwischen den letzten beiden Bildern (Rotkanal).
+    f64 change = 0.0;
+    for (usize i = 0; i < last.size(); i += 4) {
+        change += std::abs(static_cast<int>(last[i]) - static_cast<int>(previous[i]));
+    }
+    change /= static_cast<f64>(last.size() / 4);
+    const int dark = red_at(last, world, origin + DVec3{0.0, 0.0, 1.08});
+    const int open = red_at(last, world, origin + DVec3{1.8, 0.0, 2.8});
+    INFO("Änderung " << change << ", Ecke " << dark << ", frei " << open);
+    CHECK(change < 2.0);
+    CHECK(open > 150);
+    CHECK(dark < open - 10);
+    CHECK(scene->device->validation_errors() == 0);
+}
+
 TEST_CASE("Light through an opening brightens a closed room indirectly", "[render][gpu][rays]") {
     auto scene = RayScene::create();
     if (!scene) {

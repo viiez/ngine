@@ -411,7 +411,7 @@ struct ProbePush {
 };
 static_assert(sizeof(ProbePush) == 32);
 
-// Wie OcclusionPush in occlusion.slang (48 Bytes).
+// Wie OcclusionPush in occlusion.slang (64 Bytes).
 struct OcclusionPush {
     u64 frame = 0;
     u32 depth = 0;
@@ -422,9 +422,15 @@ struct OcclusionPush {
     f32 radius = 1.0f;
     f32 strength = 1.0f;
     u32 samples = 1;
+    // Verlauf über Bilder (TD-85): Bewegungsvektoren, letzter Verlauf, neuer Verlauf (Storage);
+    // history_flags Bit 0: der letzte gilt, Bit 1: neuen schreiben.
+    u32 motion = 0;
+    u32 history = 0;
+    u32 history_target = 0;
+    u32 history_flags = 0;
     u32 reserved = 0;
 };
-static_assert(sizeof(OcclusionPush) == 48);
+static_assert(sizeof(OcclusionPush) == 64);
 
 // Wie ProbeCascade in scene.slang (32 Bytes): Lage der Probe mit der kleinsten Zelle relativ zur
 // Kamera (xyz), Abstand (w), ihre Zelle in der Welt.
@@ -713,6 +719,12 @@ struct RendererCore {
     std::unique_ptr<rhi::Pipeline> occlusion_screen;
     std::unique_ptr<rhi::Pipeline> occlusion_rays;
     std::unique_ptr<rhi::Pipeline> occlusion_apply;
+    // Verlauf der Verdeckung über Bilder (R6.6, TD-85): Verdeckung und Abstand zur Kamera je
+    // Pixel, abwechselnd geschrieben und gelesen.
+    std::array<std::unique_ptr<rhi::Texture>, 2> occlusion_history;
+    rhi::Extent2D occlusion_history_extent;
+    u32 occlusion_history_next = 0;
+    bool occlusion_history_valid = false;
     // Mesh-Shader-Pfad: dieselben Pipelines mit Task- und Mesh-Shader statt Vertex-Shader.
     std::array<std::unique_ptr<rhi::Pipeline>, 4> pbr_meshlets;
     std::unique_ptr<rhi::Pipeline> shadow_opaque_meshlets;
@@ -1011,10 +1023,13 @@ struct RendererCore {
 
     // --- occlusion_pass.cpp (R6.6) ---------------------------------------------------------
 
-    // Verdeckung aus der Tiefe (im Bildraum oder per Strahl) und Auftragen auf das HDR-Bild;
-    // liefert das neue HDR-Bild.
+    // Verdeckung aus der Tiefe (im Bildraum oder per Strahl), geglättet im Bild und über Bilder
+    // (mit den Bewegungsvektoren motion), und Auftragen auf das HDR-Bild; liefert das neue
+    // HDR-Bild.
     TextureHandle add_occlusion_passes(RenderGraph& graph, const detail::FrameInfo& frame,
-                                       TextureHandle hdr, TextureHandle depth);
+                                       TextureHandle hdr, TextureHandle depth,
+                                       TextureHandle motion);
+    bool ensure_occlusion_history(rhi::Extent2D extent);
 
     // --- driven.cpp ------------------------------------------------------------------------
 

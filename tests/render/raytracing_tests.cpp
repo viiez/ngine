@@ -364,4 +364,7 @@ TEST_CASE("Ray tracing follows the quality level", "[render][settings][rays]") {
     CHECK(high.blas_budget < ultra.blas_budget);
     CHECK(medium.gi_rays <= high.gi_rays);
     CHECK(medium.gi_cascades <= high.gi_cascades);
+    // Mehr Strahlen je Pixel für weiche Schatten auf höheren Stufen (weniger Korn).
+    CHECK(medium.soft_shadow_rays < high.soft_shadow_rays);
+    CHECK(high.soft_shadow_rays < ultra.soft_shadow_rays);
 }

@@ -94,7 +94,8 @@ struct GpuFrame {
     // tan des halben Winkels der Sonne, Länge der Schattenstrahlen (m), Weite der TLAS (m),
     // Schatten der Pflanzen bis (m, R6.6, TD-70: geprüft auf der GPU).
     math::Vec4 ray_params;
-    // Schalter (frame_ray_*), Nummer des Frames (Rauschen), frei, frei.
+    // Schalter (frame_ray_*), Nummer des Frames (Rauschen, 0 ohne TAA), Strahlen je Pixel der
+    // weichen Schatten, frei.
     u32 ray_options[4] = {};
     // Einträge der Strahlen je Instanz (GpuRayRecord) und Instanzen dieses Frames, für Treffer.
     u64 ray_records = 0;
@@ -333,15 +334,16 @@ public:
     // Raytracing und globale Beleuchtung (R6.6, ADR 0061), nur mit Features::ray_tracing: BLAS je
     // Netz und Chunk in der Nähe (Terrain bis Stufe 1) und eine TLAS je Bild aus den Instanzen bis
     // ray_distance Metern, neue BLAS mit höchstens blas_budget Dreiecken je Bild. Damit weiche
-    // Schatten der Sonne (Scheibe mit sun_angle Grad, Strahlen bis soft_shadow_distance, dahinter
-    // die Kaskaden), Verdeckung per Strahl und indirektes Licht aus Probes um die Kamera (DDGI).
-    // Ohne Raytracing: Kaskaden, Verdeckung im Bildraum (ao_samples Proben), Umgebungslicht aus
-    // dem Himmel.
+    // Schatten der Sonne (Scheibe mit sun_angle Grad, soft_shadow_rays Strahlen je Pixel bis
+    // soft_shadow_distance, dahinter die Kaskaden), Verdeckung per Strahl (über Bilder geglättet)
+    // und indirektes Licht aus Probes um die Kamera (DDGI). Ohne Raytracing: Kaskaden, Verdeckung
+    // im Bildraum (ao_samples Proben), Umgebungslicht aus dem Himmel.
     bool ray_tracing = true;
     f32 ray_distance = 150.0f;
     u32 blas_budget = 250000;
     bool soft_shadows = true;
     f32 soft_shadow_distance = 60.0f;
+    u32 soft_shadow_rays = 4;
     f32 sun_angle = 1.5f;
     bool ambient_occlusion = true;
     f32 ao_radius = 1.0f;

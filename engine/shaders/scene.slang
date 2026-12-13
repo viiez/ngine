@@ -234,7 +234,7 @@ struct Frame
     // (m), w: Schatten der Pflanzen bis (m)
     float4 ray_params;
     // x: Schalter (frame_ray_shadows, frame_ray_probes, frame_ambient_alpha), y: Nummer des
-    // Frames, zw: frei
+    // Frames (0 ohne TAA), z: Strahlen je Pixel der weichen Schatten, w: frei
     uint4 ray_options;
     // Einträge der Strahlen je Instanz und Instanzen dieses Frames (für Treffer)
     RayRecord* ray_records;

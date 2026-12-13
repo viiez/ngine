@@ -47,14 +47,15 @@ gilt.
   Pass die TLAS neu. Leere Plätze sind keine inaktiven Instanzen (Adresse 0 oder Maske 0, an denen
   lavapipe abstürzt), sondern zeigen auf eine winzige BLAS weit unter der Welt mit einem Bit der
   Maske, das kein Strahl abfragt.
-- **Weiche Schatten der Sonne:** Mit Raytracing ein Strahl je Pixel in einen Kegel um die Sonne
-  (Scheibe mit `sun_angle`), bis `soft_shadow_distance`; was weiter zur Sonne liegt, kommt aus den
+- **Weiche Schatten der Sonne:** Mit Raytracing `soft_shadow_rays` Strahlen je Pixel (geschichtet
+  über die Scheibe mit `sun_angle`) in einen Kegel um die Sonne, bis `soft_shadow_distance`; was weiter zur Sonne liegt, kommt aus den
   Kaskaden an der Stelle so weit Richtung Sonne. Zum Rand der TLAS gehen die Strahlen in die
   Kaskaden über. Das Rauschen wandert nur mit TAA über die Bilder.
 - **Verdeckung (AO) nach dem Vorwärts-Pass:** Der Vorwärts-Pass schreibt den Anteil des
   Umgebungslichts in Alpha des HDR-Ziels. Ein Compute-Pass rechnet die Verdeckung je Pixel, mit
   Raytracing über kurze Strahlen (`ao_rays`), sonst im Bildraum gegen die Tiefe (`ao_samples`),
-  ein zweiter glättet sie und zieht sie vom Umgebungslicht ab. Durchsichtiges und Linien zeichnet
+  ein zweiter glättet sie im Bild und über Bilder (Verlauf über die Bewegungsvektoren, verworfen,
+  wo der Abstand zur Kamera nicht passt) und zieht sie vom Umgebungslicht ab. Durchsichtiges und Linien zeichnet
   danach ein eigener Pass.
 - **Indirektes Licht über Probes (nach DDGI):** Ein Gitter aus Probes in Kaskaden um die Kamera,
   eingerastet auf das Raster der Welt, die Probes in der Mitte ihrer Zellen, ringförmig gespeichert.

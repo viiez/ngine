@@ -222,6 +222,7 @@ private:
         drag_count("BLAS-Budget (Dreiecke je Bild)", renderer.blas_budget, 1.0, 5.0e6);
         ui::checkbox("Weiche Schatten der Sonne", renderer.soft_shadows);
         drag_float("Strahlen bis (m)", renderer.soft_shadow_distance, 0.5f, 1.0f, 500.0f);
+        drag_count("Strahlen je Pixel", renderer.soft_shadow_rays, 1.0, 16.0);
         drag_float("Winkel der Sonne (°)", renderer.sun_angle, 0.05f, 0.0f, 20.0f);
         ui::checkbox("Indirektes Licht (Probes)", renderer.global_illumination);
         ui::begin_disabled(!renderer.global_illumination);
