@@ -485,7 +485,7 @@ void RendererCore::add_ray_pass(RenderGraph& graph, const FrameInfo& frame, usiz
                                 .camera = rays.camera,
                                 .empty = empty_blas->device_address()};
     graph.add_pass(
-        "Strukturen (Raytracing)", [](PassBuilder& pass) { pass.side_effect(); },
+        ray_pass_names[0], [](PassBuilder& pass) { pass.side_effect(); },
         [this, jobs = blas_jobs, push](PassContext& context) {
             rhi::CommandList& commands = context.commands;
             // Wartet auf das letzte Bild (Strahlen auf dieselben Strukturen) und auf Eingaben,
@@ -526,7 +526,7 @@ RendererCore::add_probe_passes(RenderGraph& graph, const FrameInfo& frame, Buffe
     handles.cells = graph.import_buffer("Probes (Zellen)", *probe_cells, ResourceState::ShaderRead,
                                         ResourceState::ShaderRead);
     const BufferHandle ray_results = graph.import_buffer(
-        "Probes (Strahlen)", *probe_rays, ResourceState::Undefined, ResourceState::Undefined);
+        "Probes (Treffer)", *probe_rays, ResourceState::Undefined, ResourceState::Undefined);
     const detail::ProbePush push{.frame = frame.frame_address,
                                  .rays = probe_rays->device_address(),
                                  .materials = materials.address(),
@@ -535,7 +535,7 @@ RendererCore::add_probe_passes(RenderGraph& graph, const FrameInfo& frame, Buffe
     const u64 threads = u64{count} * rays.probe_rays;
     const ProbeHandles h = handles;
     graph.add_pass(
-        "Probes (Strahlen)",
+        ray_pass_names[1],
         [&](PassBuilder& pass) {
             pass.read(h.irradiance, ResourceState::ShaderRead);
             pass.read(h.distance, ResourceState::ShaderRead);
@@ -551,7 +551,7 @@ RendererCore::add_probe_passes(RenderGraph& graph, const FrameInfo& frame, Buffe
             context.commands.dispatch(groups_for(threads, 64));
         });
     graph.add_pass(
-        "Probes (aktualisieren)",
+        ray_pass_names[2],
         [&](PassBuilder& pass) {
             pass.read(ray_results, ResourceState::ShaderRead);
             pass.write(h.irradiance, ResourceState::ShaderWrite);

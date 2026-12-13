@@ -20,6 +20,7 @@ import ngine.reflect;
 import ngine.rhi;
 import ngine.rhi.vulkan;
 import ngine.asset;
+import ngine.jobs;
 import ngine.world;
 import ngine.render;
 
@@ -704,6 +705,58 @@ TEST_CASE("Spot light casts a shadow from the atlas", "[render][gpu]") {
     CHECK(red_at(unshadowed, world, origin + DVec3{0.0, 0.0, 0.2}) > 100);
     CHECK(scene->renderer->stats().shadow_spots == 0);
     CHECK(scene->renderer->stats().local_shadow_draws == 0);
+    CHECK(scene->device->validation_errors() == 0);
+}
+
+TEST_CASE("Terrain casts shadows into the atlas of spot lights", "[render][gpu]") {
+    // TD-73: Eine Lampe unter der Erde leuchtet nicht durch das Terrain auf die Wand darüber.
+    const bool baseline = GENERATE(false, true);
+    auto scene = Scene::create(baseline);
+    if (!scene) {
+        SKIP("Kein nutzbares Vulkan-Gerät");
+    }
+    steady_image(*scene->renderer);
+    scene->renderer->global_illumination = false;
+    const asset::AssetRef plate =
+        scene->mesh(asset::make_box({2.0f, 2.0f, 0.1f}),
+                    {.base_color = {0.8f, 0.8f, 0.8f, 1.0f}, .roughness = 0.9f});
+    const auto types = make_types();
+    world::World world{types};
+    jobs::JobSystem jobs{{.worker_count = 2}};
+    // Ebenes Terrain mit dem Boden auf 4 m; eine Wand steht darauf und schaut nach +z.
+    world.create("Terrain").set(world::Terrain{
+        .size_x = 2, .size_y = 1, .size_z = 2, .shape = world::TerrainShape::Flat, .ground = 4.0f});
+    (void)world::update_terrains(world, jobs, {});
+    const DVec3 center{12.0, 0.0, 12.0};
+    world.create("Wand")
+        .set(world::Transform{.position = center + DVec3{0.0, 6.0, -2.0}})
+        .set(render::MeshRenderer{.mesh = plate});
+    // Die Lampe steckt 2 m tief im Boden vor der Wand und zielt auf ihre Mitte.
+    const DVec3 lamp = center + DVec3{0.0, 2.0, 2.0};
+    const DVec3 aim = center + DVec3{0.0, 6.0, -1.9};
+    world.create("Lampe")
+        .set(world::Transform{
+            .position = lamp,
+            .rotation = math::look_rotation(math::normalize(math::to_f32(aim - lamp)), {0, 1, 0})})
+        .set(render::SpotLight{.intensity = 200.0f,
+                               .range = 15.0f,
+                               .inner_angle = 0.3f,
+                               .outer_angle = 0.6f,
+                               .cast_shadows = true,
+                               .shadow_priority = true});
+    look_at(world, center + DVec3{0.0, 6.5, 8.0}, aim);
+
+    const auto pixels = scene->render(world);
+    REQUIRE(scene->renderer->stats().terrain_chunks > 0);
+    CHECK(scene->renderer->stats().shadow_spots == 1);
+    const int wall = red_at(pixels, world, aim);
+    // Ohne lokale Schatten scheint die Lampe durch den Boden.
+    scene->renderer->local_shadows.enabled = false;
+    const auto unshadowed = scene->render(world);
+    const int through = red_at(unshadowed, world, aim);
+    INFO("Wand mit Schatten " << wall << ", ohne " << through);
+    CHECK(through > 100);
+    CHECK(wall < 30);
     CHECK(scene->device->validation_errors() == 0);
 }
 

@@ -351,6 +351,14 @@ public:
                                     "Chunks",
                                     r.plants, r.plant_shadows, r.grass_chunks);
             }
+            if (r.ray_tracing) {
+                text += std::format("; Raytracing: {} Instanzen in der TLAS ({} mit alter BLAS), "
+                                    "{} BLAS ({:.1f} MiB), {} gebaut ({} Dreiecke), {} wartend; "
+                                    "Probes {} ({} aktualisiert)",
+                                    r.ray_instances, r.ray_stale, r.blas_count, mib(r.blas_bytes),
+                                    r.blas_builds, r.blas_triangles, r.blas_pending, r.probes,
+                                    r.probes_updated);
+            }
         }
         if (s.plants > 0) {
             text += std::format("; Verteilung: {} Pflanzen in {} Chunks", s.plants, s.plant_chunks);
@@ -422,6 +430,17 @@ public:
             flight_->group_rebuilds += renderer_->stats().groups_rebuilt ? 1 : 0;
             flight_->plants.add(static_cast<f64>(renderer_->stats().plants));
             flight_->grass.add(static_cast<f64>(renderer_->stats().grass_chunks));
+            const render::RenderStats& rays = renderer_->stats();
+            if (rays.ray_tracing) {
+                ++flight_->ray_frames;
+                flight_->ray_instances.add(static_cast<f64>(rays.ray_instances));
+                flight_->blas_builds += rays.blas_builds;
+                flight_->blas_triangles_max =
+                    std::max(flight_->blas_triangles_max, rays.blas_triangles);
+                flight_->blas_pending_max = std::max(flight_->blas_pending_max, rays.blas_pending);
+                flight_->ray_stale_max = std::max(flight_->ray_stale_max, rays.ray_stale);
+                flight_->blas_mib_max = std::max(flight_->blas_mib_max, mib(rays.blas_bytes));
+            }
         }
     }
 
@@ -501,6 +520,16 @@ private:
             f.group_rebuilds, renderer_ ? f.plants.min : 0.0, renderer_ ? f.plants.max : 0.0,
             renderer_ ? f.grass.min : 0.0, renderer_ ? f.grass.max : 0.0,
             percentile(f.place_ms, 0.99), percentile(f.place_ms, 1.0));
+        if (f.ray_frames > 0) {
+            flight_report_ += std::format(
+                "; Raytracing: {:.0f} bis {:.0f} Instanzen in der TLAS, {} BLAS gebaut (höchstens "
+                "{} Dreiecke in einem Frame), höchstens {} wartend und {} mit alter BLAS, "
+                "BLAS-Speicher bis {:.1f} MiB",
+                f.ray_instances.min, f.ray_instances.max, f.blas_builds, f.blas_triangles_max,
+                f.blas_pending_max, f.ray_stale_max, f.blas_mib_max);
+        } else {
+            flight_report_ += "; ohne Raytracing";
+        }
         log::info("{}", flight_report_);
         flight_.reset();
         const Vec3 forward = math::to_mat3(rotation_) * Vec3{0.0f, 0.0f, -1.0f};
@@ -549,6 +578,15 @@ private:
         // Frame.
         Range plants, grass;
         std::vector<f64> place_ms;
+        // Raytracing (R6.6): Frames mit TLAS, Instanzen darin, gebaute BLAS (insgesamt, meiste
+        // Dreiecke in einem Frame), meiste wartende und mit alter Fassung, größter Speicher.
+        u64 ray_frames = 0;
+        Range ray_instances;
+        u64 blas_builds = 0;
+        u32 blas_triangles_max = 0;
+        u32 blas_pending_max = 0;
+        u32 ray_stale_max = 0;
+        f64 blas_mib_max = 0.0;
     };
 
     // Das Job-System lebt länger als die Welt: Der Streamer des Terrains wartet beim Zerstören auf

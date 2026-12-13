@@ -44,6 +44,13 @@ module;
 //   --no-wind       Pflanzen stehen still (R6.5, Vergleich)
 //   --wind <m/s>    Stärke des Winds in Szenen mit Wind (R6.5), z. B. 12 für Sturm
 //   --flashlight    Taschenlampe der Figur von Anfang an an (R6.3)
+//   --no-raytracing ohne Raytracing (R6.6): Kaskaden, Verdeckung im Bildraum, Umgebungslicht aus
+//                   dem Himmel, wie ohne die Stufe der GPU, aber mit Mesh Shadern (Vergleich)
+//   --no-soft-shadows Sonne nur aus den Kaskaden, auch mit Raytracing (R6.6, Vergleich)
+//   --no-ao         ohne Verdeckung des Umgebungslichts (R6.6, Vergleich)
+//   --no-gi         ohne indirektes Licht aus den Probes (R6.6, Vergleich)
+//   --show-indirect nur das diffuse Umgebungslicht zeigen (R6.6: Probes bzw. Himmel)
+//   --show-occlusion nur die Verdeckung zeigen (R6.6)
 //   --baseline      optionale GPU-Stufen (Mesh Shader, Raytracing) abschalten, um die
 //                   Rückfallpfade auf starker Hardware zu prüfen
 //   --jobs-demo     Job-System und Speicher vorführen (ohne Fenster; mit --frames die Länge)
@@ -183,6 +190,13 @@ struct Options {
     bool no_grass = false;
     bool no_wind = false;
     std::optional<float> wind_speed;
+    // Raytracing und globale Beleuchtung (R6.6): abschalten zum Vergleich, Prüfansichten.
+    bool no_raytracing = false;
+    bool no_soft_shadows = false;
+    bool no_ao = false;
+    bool no_gi = false;
+    bool show_indirect = false;
+    bool show_occlusion = false;
     // Taschenlampen der Figuren von Anfang an an (für Bilder und Messungen).
     bool flashlight = false;
 };
@@ -192,8 +206,9 @@ Options parse_options(std::span<char*> args);
 
 // Qualitätsstufe und Schalter des Bildaufbaus (--quality, --no-taa, --no-post), der Lichter
 // (--no-clusters, --no-local-shadows, --show-lights), seit R6.4 von Himmel und Nebel (--no-sky,
-// --no-fog) und seit R6.5 von Vegetation und Wind (--no-vegetation, --no-grass, --no-wind) für
-// renderer.
+// --no-fog), seit R6.5 von Vegetation und Wind (--no-vegetation, --no-grass, --no-wind) und seit
+// R6.6 von Raytracing und globaler Beleuchtung (--no-raytracing, --no-soft-shadows, --no-ao,
+// --no-gi, --show-indirect, --show-occlusion) für renderer.
 void apply_render_options(ngine::render::Renderer& renderer, const Options& options);
 
 // Uhr und Nebel der Szene (--time, --timelapse, --night mit Himmel, --fog, R6.4), seit R6.5 die
@@ -239,6 +254,20 @@ void apply_render_options(ngine::render::Renderer& renderer, const Options& opti
     if (options.no_wind) {
         renderer.wind = false;
     }
+    if (options.no_raytracing) {
+        renderer.ray_tracing = false;
+    }
+    if (options.no_soft_shadows) {
+        renderer.soft_shadows = false;
+    }
+    if (options.no_ao) {
+        renderer.ambient_occlusion = false;
+    }
+    if (options.no_gi) {
+        renderer.global_illumination = false;
+    }
+    renderer.show_indirect = options.show_indirect;
+    renderer.show_occlusion = options.show_occlusion;
 }
 
 void apply_time_options(ngine::world::World& world, const Options& options) {
@@ -383,6 +412,12 @@ Options parse_options(std::span<char*> args) {
     cli.flag("--no-grass", o.no_grass);
     cli.flag("--no-wind", o.no_wind);
     cli.value("--wind", o.wind_speed);
+    cli.flag("--no-raytracing", o.no_raytracing);
+    cli.flag("--no-soft-shadows", o.no_soft_shadows);
+    cli.flag("--no-ao", o.no_ao);
+    cli.flag("--no-gi", o.no_gi);
+    cli.flag("--show-indirect", o.show_indirect);
+    cli.flag("--show-occlusion", o.show_occlusion);
     cli.flag("--flashlight", o.flashlight);
     cli.flag("--baseline", o.baseline);
     cli.flag("--far", o.far);

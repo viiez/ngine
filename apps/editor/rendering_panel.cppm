@@ -9,9 +9,10 @@ module;
 
 // Fenster „Rendering“ des Editors (R6.2): Qualitätsstufe, Schalter und Regler des Bildaufbaus
 // (TAA, Nachschärfen, Bloom, automatische Belichtung), seit R6.3 der Lichter (Zellen, Schatten der
-// Spot- und Punktlichter), seit R6.4 von Himmel und Nebel, seit R6.5 von Vegetation und Wind und
-// weitere Schalter des Renderers, dazu die Kosten der Pässe des Bildaufbaus, der Lichter, des
-// Himmels und des Grases auf der GPU. Die Werte der
+// Spot- und Punktlichter), seit R6.4 von Himmel und Nebel, seit R6.5 von Vegetation und Wind, seit
+// R6.6 von Raytracing und globaler Beleuchtung und weitere Schalter des Renderers, dazu die Kosten
+// der Pässe des Bildaufbaus, der Lichter, des Himmels, des Grases und der Strahlen auf der GPU. Die
+// Werte der
 // Kamera (Grenzen der Belichtung, Bloom, Farbkorrektur) stehen in ihrer Komponente PostProcess im
 // Inspector.
 export module editor.rendering;
@@ -19,6 +20,7 @@ export module editor.rendering;
 import ngine.core;
 import ngine.editor_ui;
 import ngine.render;
+import ngine.rhi;
 import ngine.world;
 
 namespace editor {
@@ -45,6 +47,8 @@ public:
             draw_sky(renderer, world);
             ui::separator();
             draw_vegetation(renderer, world);
+            ui::separator();
+            draw_rays(renderer);
             ui::separator();
             draw_other(renderer);
             ui::separator();
@@ -197,6 +201,63 @@ private:
                  : std::string{"Szene ohne Wind: Pflanzen stehen still."});
     }
 
+    // Raytracing und globale Beleuchtung (R6.6): Schalter, Weiten und Budget; ohne die Stufe
+    // Raytracing der GPU gelten nur Verdeckung im Bildraum und Umgebungslicht aus dem Himmel.
+    static void draw_rays(render::Renderer& renderer) {
+        ui::text("Raytracing und globale Beleuchtung");
+        const auto drag_float = [](std::string_view label, f32& value, f32 speed, f64 min,
+                                   f64 max) {
+            ui::set_next_item_width(160.0f);
+            (void)ui::drag_scalars(label, ui::DataType::F32, &value, 1, speed, &min, &max);
+        };
+        const auto drag_count = [](std::string_view label, u32& value, f64 min, f64 max) {
+            ui::set_next_item_width(160.0f);
+            (void)ui::drag_scalars(label, ui::DataType::U32, &value, 1, 0.1f, &min, &max);
+        };
+        const bool capable = renderer.device().capabilities().features.ray_tracing;
+        ui::begin_disabled(!capable);
+        ui::checkbox("Raytracing (Ray Queries)", renderer.ray_tracing);
+        ui::begin_disabled(!renderer.ray_tracing);
+        drag_float("Weite der TLAS (m)", renderer.ray_distance, 1.0f, 10.0f, 1000.0f);
+        drag_count("BLAS-Budget (Dreiecke je Bild)", renderer.blas_budget, 1.0, 5.0e6);
+        ui::checkbox("Weiche Schatten der Sonne", renderer.soft_shadows);
+        drag_float("Strahlen bis (m)", renderer.soft_shadow_distance, 0.5f, 1.0f, 500.0f);
+        drag_float("Winkel der Sonne (°)", renderer.sun_angle, 0.05f, 0.0f, 20.0f);
+        ui::checkbox("Indirektes Licht (Probes)", renderer.global_illumination);
+        ui::begin_disabled(!renderer.global_illumination);
+        drag_float("Abstand der Probes (m)", renderer.gi_spacing, 0.05f, 0.5f, 16.0f);
+        drag_count("Kaskaden", renderer.gi_cascades, 1.0, render::max_probe_cascades);
+        drag_count("Strahlen je Probe", renderer.gi_rays, 16.0, 128.0);
+        drag_count("Jedes n-te Bild", renderer.gi_update_period, 1.0, 64.0);
+        ui::end_disabled();
+        ui::end_disabled();
+        ui::end_disabled();
+        if (!capable) {
+            ui::text_disabled("Die GPU hat die Stufe Raytracing nicht (oder --baseline).");
+        }
+        ui::checkbox("Verdeckung (AO)", renderer.ambient_occlusion);
+        ui::begin_disabled(!renderer.ambient_occlusion);
+        drag_float("Radius der Verdeckung (m)", renderer.ao_radius, 0.01f, 0.05f, 10.0f);
+        drag_float("Stärke der Verdeckung", renderer.ao_strength, 0.01f, 0.0f, 4.0f);
+        ui::end_disabled();
+        ui::checkbox("Nur indirektes Licht zeigen", renderer.show_indirect);
+        ui::checkbox("Nur Verdeckung zeigen", renderer.show_occlusion);
+        const render::RenderStats& stats = renderer.stats();
+        if (stats.ray_tracing) {
+            ui::text_disabled(std::format("{} Instanzen in der TLAS ({} mit alter BLAS), {} BLAS "
+                                          "({:.1f} MiB), {} gebaut, {} wartend",
+                                          stats.ray_instances, stats.ray_stale, stats.blas_count,
+                                          static_cast<f64>(stats.blas_bytes) / (1024.0 * 1024.0),
+                                          stats.blas_builds, stats.blas_pending));
+            ui::text_disabled(std::format("Probes {} ({} je Bild aktualisiert)", stats.probes,
+                                          stats.probes_updated));
+        }
+        ui::text_disabled(std::format("Verdeckung: {}", stats.ambient_occlusion == 2 ? "per Strahl"
+                                                        : stats.ambient_occlusion == 1
+                                                            ? "im Bildraum"
+                                                            : "aus"));
+    }
+
     static void draw_other(render::Renderer& renderer) {
         ui::text("Weiteres");
         ui::checkbox("Schatten der Sonne", renderer.shadows.enabled);
@@ -231,7 +292,7 @@ private:
         // und Nebel.
         for (const render::PassGroup& group : render::grouped_pass_times(profiler)) {
             if (render::is_light_pass(group.name) || render::is_sky_pass(group.name) ||
-                group.name == render::grass_pass_name) {
+                group.name == render::grass_pass_name || render::is_ray_pass(group.name)) {
                 ui::text(std::format("  {:<20} {:7.3f} ms", group.name, group.milliseconds));
             }
         }

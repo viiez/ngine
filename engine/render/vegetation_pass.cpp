@@ -232,9 +232,9 @@ void RendererCore::collect_vegetation(const Renderer& renderer, DVec3 origin, DV
         if (chunk_distance >= static_cast<f64>(reach_end) + 16.0) {
             continue;
         }
-        const u64 block = mix(mix(drawn.entity, (u64{static_cast<u32>(coord.x)} << 32U) |
-                                                    static_cast<u32>(coord.z)),
-                              (u64{static_cast<u32>(coord.y)} << 8U) | coord.level);
+        const u64 block = mix(
+            mix(drawn.entity, (u64{static_cast<u32>(coord.x)} << 32U) | static_cast<u32>(coord.z)),
+            (u64{static_cast<u32>(coord.y)} << 8U) | coord.level);
         u64 version = mix(drawn.gpu->plants_version, reinterpret_cast<std::uintptr_t>(&plants));
         version = mix(version, meshes_hash);
         version = mix(version, *set_index);

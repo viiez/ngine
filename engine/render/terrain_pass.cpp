@@ -97,15 +97,17 @@ void RendererCore::collect_terrain(world::World& world, math::DVec3 origin, math
                 // Strahlen (R6.6): Chunks der Stufen 0 und 1 in der Weite der TLAS, mit einem Rand,
                 // damit die BLAS nicht bei jedem Schritt an der Grenze wechselt.
                 RayGeometry ray;
-                const f32 to_camera = math::length(
-                    math::to_f32(base + local - camera) + Vec3{half, half, half});
-                if (coord.level <= 1 && ray_reach > 0.0f && to_camera - half * 1.7321f < ray_reach &&
-                    chunk.index_count >= 3 && chunk.index_buffer != nullptr) {
+                const f32 to_camera =
+                    math::length(math::to_f32(base + local - camera) + Vec3{half, half, half});
+                if (coord.level <= 1 && ray_reach > 0.0f &&
+                    to_camera - half * 1.7321f < ray_reach && chunk.index_count >= 3 &&
+                    chunk.index_buffer != nullptr) {
                     ray = {.key = voxel::mix_seed(chunk.vertex_address, chunk.version),
                            .triangles = {.vertex_address = chunk.vertex_address,
                                          .vertex_stride = static_cast<u32>(sizeof(voxel::Vertex)),
                                          .max_vertex = static_cast<u32>(chunk.vertices.size /
-                                                                        static_cast<u32>(sizeof(voxel::Vertex))) -
+                                                                        static_cast<u32>(sizeof(
+                                                                            voxel::Vertex))) -
                                                        1,
                                          .index_address = chunk.index_buffer->device_address() +
                                                           u64{chunk.first_index} * sizeof(u32),

@@ -4,6 +4,7 @@ module;
 #include <memory>
 #include <optional>
 #include <span>
+#include <string_view>
 #include <unordered_map>
 #include <vector>
 
@@ -137,6 +138,12 @@ private:
     BlasStats stats_;
     u64 frame_ = 0;
 };
+
+// Pässe des Raytracings und der Verdeckung (für die Kosten je Pass im Editor und in Berichten).
+inline constexpr std::array<std::string_view, 6> ray_pass_names{
+    "Strukturen (Raytracing)", "Probes (Strahlen)",     "Probes (aktualisieren)",
+    "Verdeckung (Strahlen)",   "Verdeckung (Bildraum)", "Verdeckung auftragen"};
+[[nodiscard]] bool is_ray_pass(std::string_view name);
 
 // --- Probes für indirektes Licht (DDGI) -----------------------------------------------------
 

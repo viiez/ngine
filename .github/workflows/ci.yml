@@ -339,7 +339,8 @@ jobs:
           # Bytes um eine Stufe (lokal 3,6 % statt 2,7 %, ohne Nebel und Luftperspektive
           # ebenso). Stark abweichende Bytes bleiben so selten wie vorher. Seit R6.5 stehen
           # Bäume in der Demo, deren Schatten viele weitere Kanten ergeben (lokal 5,3 %, mit
-          # --no-vegetation 3,6 %; der Wind trägt nichts bei).
+          # --no-vegetation 3,6 %; der Wind trägt nichts bei). Seit R6.6 mit Raytracing und Probes
+          # auf dem Raster der Welt: lokal 5,6 %.
           "$exe" --voxel-demo --frames 40 --view 400 --far --image build/${{ matrix.preset }}/voxel-demo-far.ppm
           python3 - build/${{ matrix.preset }}/voxel-demo.ppm build/${{ matrix.preset }}/voxel-demo-far.ppm <<'PY'
           import sys
@@ -355,8 +356,12 @@ jobs:
           # Rückfallpfad mit indirekten Draws gegen den Mesh-Shader-Pfad (R3.5), wo lavapipe ihn kann.
           # Seit R6.2 trägt die TAA Rundungsunterschiede (Reihenfolge der Dreiecke) in die
           # Nachbarpixel, deshalb mehr leicht abweichende Bytes; stark abweichende bleiben selten.
+          # Seit R6.6 schaltet --baseline auch Raytracing ab (weiche Schatten, Verdeckung per
+          # Strahl, Probes); verglichen wird deshalb mit --no-raytracing, das nur Raytracing
+          # abschaltet (lokal 1,4 %).
+          "$exe" --voxel-demo --frames 40 --view 400 --no-raytracing --image build/${{ matrix.preset }}/voxel-demo-noray.ppm
           "$exe" --voxel-demo --frames 40 --view 400 --baseline --image build/${{ matrix.preset }}/voxel-demo-baseline.ppm
-          python3 - build/${{ matrix.preset }}/voxel-demo.ppm build/${{ matrix.preset }}/voxel-demo-baseline.ppm <<'PY'
+          python3 - build/${{ matrix.preset }}/voxel-demo-noray.ppm build/${{ matrix.preset }}/voxel-demo-baseline.ppm <<'PY'
           import sys
           a = open(sys.argv[1], 'rb').read()
           b = open(sys.argv[2], 'rb').read()
@@ -381,6 +386,7 @@ jobs:
           grep "Modelle der Szene geladen" $out/laden-quellen.log $out/laden-cache.log
           grep -q "2 aus dem Cache, 0 gekocht, 0 aus Quellen" $out/laden-cache.log
           "$exe" --far --image $out/scene-far.ppm
+          "$exe" --no-raytracing --image $out/scene-noray.ppm
           "$exe" --baseline --image $out/scene-baseline.ppm
           "$exe" --debug-draw --image $out/scene-debug.ppm
           "$exe" --playground --image $out/spielplatz.ppm
@@ -403,7 +409,8 @@ jobs:
           PY
           # Ohne optionale Stufen zeichnet der Rückfallpfad (R3.5: indirekte Draws statt Mesh
           # Shader) dieselben Dreiecke; nur ihre Reihenfolge kann bei gleicher Tiefe abweichen.
-          python3 - $out/scene.ppm $out/scene-baseline.ppm <<'PY'
+          # Seit R6.6 ohne Raytracing auf beiden Seiten (--baseline schaltet es mit ab).
+          python3 - $out/scene-noray.ppm $out/scene-baseline.ppm <<'PY'
           import sys
           a = open(sys.argv[1], 'rb').read()
           b = open(sys.argv[2], 'rb').read()
@@ -426,4 +433,5 @@ jobs:
             build/${{ matrix.preset }}/spielplatz-nacht.ppm
             build/${{ matrix.preset }}/spielplatz-morgen.ppm
             build/${{ matrix.preset }}/voxel-demo.ppm
+            build/${{ matrix.preset }}/voxel-demo-noray.ppm
           if-no-files-found: error

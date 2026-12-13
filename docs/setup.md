@@ -470,6 +470,59 @@ für Skripte braucht es das .NET-SDK wie in R4.4.
 6. **Alles kochen:** Im Editor „Assets > Alles kochen“: Das Log nennt neben den Modellen auch die
    Texturen des Terrains („Gekocht: terrain/… (sRGB)“), beim zweiten Mal sind alle aktuell.
 
+## R6.6 testen: Raytracing und globale Beleuchtung
+
+Am besten im Release-Build (`cmake --preset windows-msvc-release` bzw. `linux-clang-release`).
+Raytracing braucht eine GPU mit der Stufe „Raytracing“; beim Start steht im Log „Optionale Stufen:
+Mesh Shader, Raytracing“. Dann gibt es weiche Schatten der Sonne, Verdeckung per Strahl und
+indirektes Licht aus Probes um die Kamera. `--no-raytracing` zeigt den Rückfall mit Mesh Shadern,
+`--baseline` den ohne beide Stufen; `--no-soft-shadows`, `--no-ao` und `--no-gi` schalten einzeln
+ab, `--show-indirect` zeigt nur das diffuse Umgebungslicht (Probes bzw. Himmel),
+`--show-occlusion` nur die Verdeckung. Die Zeile „Szene: …“ nennt Instanzen der TLAS, BLAS,
+Bauten, wartende Aufträge und Probes, am Ende jedes Laufs steht „GPU im Mittel über … Frames“.
+
+1. **Messung (Abnahme):** Läufe mit je 3 000 Frames auf dem Spielplatz, Figur nicht bewegen:
+   - mit Raytracing: `ngine_sandbox --playground --no-vsync --size 1920 1080 --frames 3000`
+   - Rückfall: wie davor mit `--no-raytracing`, und noch einmal mit `--baseline`
+   - Stufe Ultra: wie der erste mit `--quality ultra`
+
+   Aus den Berichten bitte die Summe aus der Kopfzeile und die Zeilen „Strukturen (Raytracing)“,
+   „Probes (Strahlen)“, „Probes (aktualisieren)“, „Verdeckung (Strahlen)“ bzw. „Verdeckung
+   (Bildraum)“, „Verdeckung auftragen“, „Schatten“ und „Vorwärts“ in den Thread kopieren, dazu die
+   letzte Zeile „Szene: …“. Dann der Flug mit und ohne Raytracing:
+   `ngine_sandbox --voxel-demo --flight --no-vsync --size 1920 1080` und dasselbe mit
+   `--no-raytracing`, jeweils mit dem Bericht am Ende (Frame-Zeiten, „Raytracing: …“ mit BLAS je
+   Frame und Speicher). Abnahme: Der Flug bleibt mit Raytracing flüssig.
+2. **Weiche Schatten:** `ngine_sandbox --playground --time 16`. Die Schatten von Bäumen, Kisten
+   und Türmen sind am Fuß scharf und werden mit dem Abstand zum Werfer weicher. Mit
+   `--no-soft-shadows` sind sie überall gleich hart (Kaskaden). Mit V (Schulterkamera) wirft die
+   Figur einen weichen Schatten. Beim Drehen der Kamera kein Flimmern und kein grobes Rauschen in
+   den Halbschatten; ein feines Korn, das TAA glättet, ist erwartet.
+3. **Höhle mit Öffnung (Abnahme):** `ngine_sandbox --playground --time 12`. An einen Hang laufen
+   und mit der rechten Maustaste einen Gang waagerecht in den Hang graben, einige Meter tief, dann
+   in den Gang gehen und ihn zu einer Kammer erweitern. Am Eingang fällt Sonne auf den Boden. Von
+   dort aus sollen Wände und Decke der Kammer in der Nähe des Eingangs leicht aufgehellt sein,
+   tiefer im Berg wird es dunkel. Nach einer Änderung (weiter graben, Loch in die Decke) passt sich
+   das Licht innerhalb einer knappen Sekunde an. Dasselbe mit `--show-indirect`: Nur das indirekte
+   Licht ist zu sehen, hell am Eingang, dunkel hinten. Zum Vergleich mit `--baseline` (oder
+   `--no-gi`): Die Kammer ist überall gleich hell vom Himmel, nur die Verdeckung dunkelt Ecken ab.
+   Bitte je ein Bildschirmfoto mit und ohne `--baseline` von derselben Stelle in den Thread.
+4. **Verdeckung:** `ngine_sandbox --playground --show-occlusion`. Ecken zwischen Kisten und Boden,
+   Fugen der Türme und der Fuß der Bäume sind dunkel, freie Flächen weiß. Mit `--baseline` sieht es
+   ähnlich aus (im Bildraum, an den Bildrändern schwächer).
+5. **Graben ohne Ruckler (Abnahme):** `ngine_sandbox --playground --time 16`. Neben einem Baum
+   oder unter einer Kiste mehrmals schnell hintereinander graben, auch mit gedrückter Taste.
+   Kein Hänger beim Graben; der Schatten der Grube folgt nach wenigen Bildern. Im Editor (Menü
+   „Ansicht“, „Rendering“, Abschnitt „Raytracing und globale Beleuchtung“) stehen beim Spielen die
+   gebauten und wartenden BLAS; „wartend“ geht nach dem Graben schnell auf 0 zurück.
+6. **Taschenlampe und Nacht:** `ngine_sandbox --playground --night --flashlight`. Die Taschenlampe
+   leuchtet wie bisher mit Schatten, hellt aber nichts indirekt auf (TD-83). Nachts dürfen Höhlen
+   und Wald nicht heller sein als mit `--no-gi`.
+7. **Stufen und Editor:** `--quality niedrig` schaltet Raytracing ab (wie `--no-raytracing`),
+   `--quality mittel` rechnet weniger Probes und kürzere Strahlen. Im Fenster „Rendering“ lassen
+   sich Raytracing, weiche Schatten, Verdeckung und Probes umschalten, Weiten, Budget und Strahlen
+   ziehen und die Prüfansichten zeigen; unten stehen die Kosten der Pässe.
+
 ## R6.5 testen: Vegetation und Wind
 
 Am besten im Release-Build (`cmake --preset windows-msvc-release` bzw. `linux-clang-release`).
@@ -503,7 +556,7 @@ Zahl der Pflanzen.
 4. **Durchs Gras und an Stämme:** Mit der Figur (WASD) von der Lichtung in den Wald laufen. Sie
    läuft durchs Gras und Büsche ohne Widerstand und bleibt an jedem Stamm hängen, auch beim
    Springen; mit V (Schulterkamera) ist zu sehen, dass sie den Stamm nicht durchdringt.
-5. **Graben:** Mit der Figur vor einen Baum oder in eine Wiese stellen und graben (linke
+5. **Graben:** Mit der Figur vor einen Baum oder in eine Wiese stellen und graben (rechte
    Maustaste). Wo das Terrain wegfällt, verschwinden Gras, Büsche und Bäume; auf dem Boden der
    Grube wächst nichts Neues, solange sie steil ist. Danach an die Stelle laufen, wo der Baum
    stand: kein Hindernis mehr.

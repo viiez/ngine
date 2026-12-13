@@ -208,11 +208,11 @@ public:
         : context_{&context}, type_{type}, size_{size}, buffer_{buffer}, allocation_{allocation},
           handle_{handle}, address_{address} {}
     ~VulkanAccelerationStructure() override {
-        context_->retire([context = context_, buffer = buffer_, allocation = allocation_,
-                          handle = handle_] {
-            vkDestroyAccelerationStructureKHR(context->device, handle, nullptr);
-            vmaDestroyBuffer(context->allocator, buffer, allocation);
-        });
+        context_->retire(
+            [context = context_, buffer = buffer_, allocation = allocation_, handle = handle_] {
+                vkDestroyAccelerationStructureKHR(context->device, handle, nullptr);
+                vmaDestroyBuffer(context->allocator, buffer, allocation);
+            });
     }
     [[nodiscard]] AccelerationType type() const override {
         return type_;
@@ -249,8 +249,7 @@ struct BlasGeometry {
 [[nodiscard]] VkAccelerationStructureGeometryKHR tlas_geometry(u64 address);
 [[nodiscard]] Result<std::unique_ptr<AccelerationStructure>>
 create_acceleration_structure(DeviceContext& context, AccelerationType type, u64 size);
-[[nodiscard]] AccelerationSizes blas_sizes(VkDevice device,
-                                           std::span<const BlasTriangles> geometry,
+[[nodiscard]] AccelerationSizes blas_sizes(VkDevice device, std::span<const BlasTriangles> geometry,
                                            BuildPreference preference);
 [[nodiscard]] AccelerationSizes tlas_sizes(VkDevice device, u32 max_instances);
 

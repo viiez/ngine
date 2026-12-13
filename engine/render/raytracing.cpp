@@ -5,6 +5,7 @@ module;
 #include <cmath>
 #include <memory>
 #include <span>
+#include <string_view>
 #include <unordered_map>
 #include <utility>
 #include <vector>
@@ -262,6 +263,10 @@ void RayTable::clear() {
     dirty_marked_.clear();
     waiting_.clear();
     stats_ = {};
+}
+
+bool is_ray_pass(std::string_view name) {
+    return std::ranges::find(ray_pass_names, name) != ray_pass_names.end();
 }
 
 // --- Probes ----------------------------------------------------------------------------------

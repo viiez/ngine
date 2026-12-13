@@ -694,6 +694,14 @@ public:
                                 stats.plants, stats.plant_shadows, stats.grass_chunks,
                                 stats.grass_blades);
         }
+        // Raytracing und Probes (R6.6).
+        if (stats.ray_tracing) {
+            text += std::format("; Raytracing: {} Instanzen in der TLAS ({} mit alter BLAS), {} "
+                                "BLAS, {} gebaut, {} wartend, Probes {} ({} aktualisiert)",
+                                stats.ray_instances, stats.ray_stale, stats.blas_count,
+                                stats.blas_builds, stats.blas_pending, stats.probes,
+                                stats.probes_updated);
+        }
         return text;
     }
 

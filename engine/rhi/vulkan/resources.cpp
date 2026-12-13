@@ -507,17 +507,18 @@ BlasGeometry blas_geometry(std::span<const BlasTriangles> geometry) {
         result.geometries.push_back(VkAccelerationStructureGeometryKHR{
             .sType = VK_STRUCTURE_TYPE_ACCELERATION_STRUCTURE_GEOMETRY_KHR,
             .geometryType = VK_GEOMETRY_TYPE_TRIANGLES_KHR,
-            .geometry = {.triangles =
-                             {
-                                 .sType =
-                                     VK_STRUCTURE_TYPE_ACCELERATION_STRUCTURE_GEOMETRY_TRIANGLES_DATA_KHR,
-                                 .vertexFormat = VK_FORMAT_R32G32B32_SFLOAT,
-                                 .vertexData = {.deviceAddress = triangles.vertex_address},
-                                 .vertexStride = triangles.vertex_stride,
-                                 .maxVertex = triangles.max_vertex,
-                                 .indexType = VK_INDEX_TYPE_UINT32,
-                                 .indexData = {.deviceAddress = triangles.index_address},
-                             }},
+            .geometry =
+                {.triangles =
+                     {
+                         .sType =
+                             VK_STRUCTURE_TYPE_ACCELERATION_STRUCTURE_GEOMETRY_TRIANGLES_DATA_KHR,
+                         .vertexFormat = VK_FORMAT_R32G32B32_SFLOAT,
+                         .vertexData = {.deviceAddress = triangles.vertex_address},
+                         .vertexStride = triangles.vertex_stride,
+                         .maxVertex = triangles.max_vertex,
+                         .indexType = VK_INDEX_TYPE_UINT32,
+                         .indexData = {.deviceAddress = triangles.index_address},
+                     }},
             .flags = triangles.opaque ? VkGeometryFlagsKHR{VK_GEOMETRY_OPAQUE_BIT_KHR}
                                       : VkGeometryFlagsKHR{0},
         });
@@ -537,13 +538,13 @@ VkAccelerationStructureGeometryKHR tlas_geometry(u64 address) {
     return VkAccelerationStructureGeometryKHR{
         .sType = VK_STRUCTURE_TYPE_ACCELERATION_STRUCTURE_GEOMETRY_KHR,
         .geometryType = VK_GEOMETRY_TYPE_INSTANCES_KHR,
-        .geometry = {.instances =
-                         {
-                             .sType =
-                                 VK_STRUCTURE_TYPE_ACCELERATION_STRUCTURE_GEOMETRY_INSTANCES_DATA_KHR,
-                             .arrayOfPointers = VK_FALSE,
-                             .data = {.deviceAddress = address},
-                         }},
+        .geometry =
+            {.instances =
+                 {
+                     .sType = VK_STRUCTURE_TYPE_ACCELERATION_STRUCTURE_GEOMETRY_INSTANCES_DATA_KHR,
+                     .arrayOfPointers = VK_FALSE,
+                     .data = {.deviceAddress = address},
+                 }},
     };
 }
 

@@ -33,8 +33,8 @@ TextureHandle RendererCore::add_occlusion_passes(RenderGraph& graph, const Frame
         return hdr;
     }
     const rhi::Extent2D extent = frame.extent;
-    const TextureHandle raw = graph.create_texture(
-        "Verdeckung", {.extent = extent, .format = rhi::Format::R32Float});
+    const TextureHandle raw =
+        graph.create_texture("Verdeckung", {.extent = extent, .format = rhi::Format::R32Float});
     const TextureHandle result =
         graph.create_texture("HDR (verdeckt)", {.extent = extent, .format = detail::hdr_format});
     const detail::OcclusionPush base{
@@ -45,7 +45,7 @@ TextureHandle RendererCore::add_occlusion_passes(RenderGraph& graph, const Frame
         .samples = frame.rays.occlusion_samples,
     };
     graph.add_pass(
-        mode == 2 ? "Verdeckung (Strahlen)" : "Verdeckung (Bildraum)",
+        mode == 2 ? ray_pass_names[3] : ray_pass_names[4],
         [&](PassBuilder& pass) {
             pass.read(depth, ResourceState::ShaderRead);
             pass.write(raw, ResourceState::ShaderWrite);
@@ -59,7 +59,7 @@ TextureHandle RendererCore::add_occlusion_passes(RenderGraph& graph, const Frame
             context.commands.dispatch(groups_for(extent.width, 8), groups_for(extent.height, 8));
         });
     graph.add_pass(
-        "Verdeckung auftragen",
+        ray_pass_names[5],
         [&](PassBuilder& pass) {
             pass.read(depth, ResourceState::ShaderRead);
             pass.read(hdr, ResourceState::ShaderRead);
