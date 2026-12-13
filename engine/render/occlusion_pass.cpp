@@ -91,9 +91,9 @@ TextureHandle RendererCore::add_occlusion_passes(RenderGraph& graph, const Frame
     // Verlauf über Bilder (TD-85): in den einen schreiben, den anderen vom letzten Bild lesen.
     TextureHandle history_target;
     TextureHandle history_before;
-    const bool history = ensure_occlusion_history(extent);
-    const bool valid = history && occlusion_history_valid;
-    if (history) {
+    const bool keep_history = ensure_occlusion_history(extent);
+    const bool valid = keep_history && occlusion_history_valid;
+    if (keep_history) {
         const u32 current = occlusion_history_next;
         const u32 previous = 1 - current;
         history_target = graph.import_texture("Verlauf der Verdeckung", *occlusion_history[current],
@@ -105,7 +105,7 @@ TextureHandle RendererCore::add_occlusion_passes(RenderGraph& graph, const Frame
         }
         occlusion_history_next = previous;
     }
-    occlusion_history_valid = history;
+    occlusion_history_valid = keep_history;
 
     graph.add_pass(
         ray_pass_names[5],
@@ -113,7 +113,7 @@ TextureHandle RendererCore::add_occlusion_passes(RenderGraph& graph, const Frame
             pass.read(depth, ResourceState::ShaderRead);
             pass.read(hdr, ResourceState::ShaderRead);
             pass.read(raw, ResourceState::ShaderRead);
-            if (history) {
+            if (keep_history) {
                 pass.read(motion, ResourceState::ShaderRead);
                 pass.write(history_target, ResourceState::ShaderWrite);
             }
@@ -122,14 +122,14 @@ TextureHandle RendererCore::add_occlusion_passes(RenderGraph& graph, const Frame
             }
             pass.write(result, ResourceState::ShaderWrite);
         },
-        [this, base, depth, hdr, raw, result, extent, motion, history, valid, history_target,
+        [this, base, depth, hdr, raw, result, extent, motion, keep_history, valid, history_target,
          history_before](PassContext& context) {
             detail::OcclusionPush push = base;
             push.depth = context.texture(depth).sampled_index();
             push.source = context.texture(hdr).sampled_index();
             push.occlusion = context.texture(raw).sampled_index();
             push.target = context.texture(result).storage_index();
-            if (history) {
+            if (keep_history) {
                 push.motion = context.texture(motion).sampled_index();
                 push.history_target = context.texture(history_target).storage_index();
                 push.history_flags |= 2u;
