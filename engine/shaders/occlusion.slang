@@ -238,7 +238,9 @@ void apply_main(uint3 id : SV_DispatchThreadID)
                 let before = bindless_textures[NonUniformResourceIndex(push.history)].Load(
                     int3(previous_pixel, 0));
                 let previous_distance = length(p + frame.previous_offset.xyz);
-                if (abs(before.g - previous_distance) < previous_distance * 0.03 + 0.03)
+                // Eng: Sonst übernehmen Pixel am Boden die Verdeckung der Beine, die dort im
+                // letzten Bild standen, und eine laufende Figur zieht Schlieren.
+                if (abs(before.g - previous_distance) < previous_distance * 0.01 + 0.02)
                 {
                     ao = before.r + (ao - before.r) * ao_history_weight;
                 }

@@ -113,7 +113,21 @@ void trace_main(uint3 id : SV_DispatchThreadID)
             let sky = hemisphere(n);
             let known = probe_irradiance(frame, point, n);
             light += known.a > 0.0 ? lerp(sky, known.rgb, known.a) : sky;
-            result = float4(surface.albedo * light + surface.emissive, hit.t);
+            // Kleine, helle Leuchter treffen nur einzelne Strahlen und ließen die Probes
+            // flackern: Jeder Strahl bringt höchstens ein Vielfaches dessen, was Sonne und Himmel
+            // auf eine weiße Fläche geben (gegen „Glühwürmchen“).
+            var radiance = surface.albedo * light + surface.emissive;
+            let luminance_weights = float3(0.2126, 0.7152, 0.0722);
+            let ceiling =
+                4.0 * max(dot(frame.sun_color.rgb, luminance_weights) / pi +
+                              dot(hemisphere(float3(0.0, 1.0, 0.0)), luminance_weights),
+                          0.02);
+            let luminance = dot(radiance, luminance_weights);
+            if (luminance > ceiling)
+            {
+                radiance *= ceiling / luminance;
+            }
+            result = float4(radiance, hit.t);
         }
     }
     push.rays[id.x] = result;
@@ -195,13 +209,14 @@ void update_main(uint3 group : SV_GroupID, uint thread : SV_GroupIndex)
         let at = probe_tile(probe.slot, counts, probe.cascade, gi_irradiance_texels) + texel;
         let target = storage_texture(grid.storage.x);
         let old = fresh ? float3(0.0) : target[at].rgb;
-        // Große Änderungen (Licht an, Tageszeit, gegraben) schneller übernehmen, kleine glätten:
-        // Weicht das Neue um mehr als ein Viertel ab, zählt das Alte höchstens halb.
+        // Große Änderungen (Licht an, gegraben) schneller übernehmen, kleine glätten: Weicht das
+        // Neue um mehr als die Hälfte und spürbar ab, zählt das Alte höchstens zu 0,7. Schwächer
+        // ließ es das Rauschen einzelner Strahlen in der Dämmerung flackern.
         let change = max(abs(irradiance - old).r, max(abs(irradiance - old).g,
                                                        abs(irradiance - old).b));
         let level = max(max(irradiance.r, max(irradiance.g, irradiance.b)),
                         max(old.r, max(old.g, old.b)));
-        let keep = change > level * 0.25 + 1e-4 ? min(hysteresis, 0.5) : hysteresis;
+        let keep = change > level * 0.5 + 0.01 ? min(hysteresis, 0.7) : hysteresis;
         target[at] = float4(lerp(irradiance, old, keep), inside ? 0.0 : 1.0);
     }
     {

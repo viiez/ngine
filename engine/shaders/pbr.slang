@@ -100,6 +100,10 @@ ForwardOutput fragment_main(VertexOutput input, bool front : SV_IsFrontFace)
     {
         discard;
     }
+    // Pflanzen im Wind biegt nur der Shader, ihre BLAS steht still (TD-84): Strahlen träfen die
+    // eigene Krone an der Stelle ohne Wind und malten harte Flecken. Sie nehmen die Kaskaden,
+    // die die gebogene Form kennen.
+    sun_rays_allowed = (instance.flags & instance_wind) == 0;
     let m = push.materials[instance.material];
     let uv = input.uv;
 

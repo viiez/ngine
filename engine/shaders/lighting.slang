@@ -264,12 +264,16 @@ float3 local_light(Light light, float3 world, float3 n, float3 geometric, float3
 // Richtung zur Sonne (weiche Halbschatten, über Bilder geglättet) bis ray_params.y Meter, was weiter weg zur
 // Sonne liegt aus den Kaskaden, am Punkt so weit Richtung Sonne gemessen. Zum Rand der TLAS hin
 // gehen die Strahlen in die Kaskaden über. Ohne Raytracing nur die Kaskaden.
+// Weiche Schatten per Strahl für diesen Pixel erlaubt (der Fragment-Shader schaltet sie für
+// Pflanzen im Wind ab, TD-84).
+static bool sun_rays_allowed = true;
+
 float sun_visibility(float3 world, float3 geometric, float3 l, float view_depth, float2 pixel,
                      out uint cascade)
 {
 #ifdef NGINE_RAY_QUERY
     let frame = push.frame;
-    if (has_tlas(frame) && (frame.ray_options.x & frame_ray_shadows) != 0)
+    if (has_tlas(frame) && (frame.ray_options.x & frame_ray_shadows) != 0 && sun_rays_allowed)
     {
         let distance = length(world);
         let reach = frame.ray_params.y;
@@ -285,7 +289,9 @@ float sun_visibility(float3 world, float3 geometric, float3 l, float view_depth,
                 // je Pixel gedreht und verschoben: wenig Korn im Halbschatten, das TAA glättet.
                 let count = max(frame.ray_options.z, 1u);
                 let noise = pixel_noise(pixel, frame.ray_options.y);
-                let origin = world + geometric * (0.03 + distance * 0.0008);
+                // Etwas zur Sonne hin: Flächen, die fast parallel zum Licht stehen, treffen sich
+                // sonst selbst (Streifen auf der Schattenseite).
+                let origin = world + geometric * (0.03 + distance * 0.0008) + l * 0.02;
                 var visible = 0.0;
                 for (uint i = 0; i < count; ++i)
                 {

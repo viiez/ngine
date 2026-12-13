@@ -375,10 +375,11 @@ TEST_CASE("Light through an opening brightens a closed room indirectly", "[rende
     CHECK(r.stats().probes == 0);
 
     // Mit Probes: Der helle Fleck hellt die Wand auf (ein Sprung) und über Wände und Decke auch
-    // den Boden unter dem Dach (zwei Sprünge, wächst über die Bilder).
+    // den Boden unter dem Dach (zwei Sprünge, wächst über die Bilder; die Probes mischen ruhig,
+    // damit sie nicht flackern, und brauchen dafür einige Bilder).
     r.global_illumination = true;
     std::vector<u8> indirect;
-    for (int frame = 0; frame < 8; ++frame) {
+    for (int frame = 0; frame < 24; ++frame) {
         indirect = scene->render(world);
     }
     const int lit_wall = red_at(indirect, world, wall);
