@@ -102,8 +102,11 @@ RendererCore::ForwardTargets RendererCore::add_forward_passes(RenderGraph& graph
     // Bewegung je Pixel für die TAA (R6.2); der Himmel bleibt 0, die TAA rechnet ihn selbst.
     const TextureHandle motion =
         graph.create_texture("Bewegung", {.extent = frame.extent, .format = motion_format});
-    const auto targets = [&](PassBuilder& pass) {
-        pass.write(hdr, ResourceState::ColorTarget);
+    // Verdeckung (R6.6): Undurchsichtiges zuerst, dann die Verdeckung auf dem HDR-Bild, danach
+    // Durchsichtiges und Linien in das neue Bild.
+    const bool late_finish = frame.rays.occlusion != 0;
+    const auto targets_for = [&](PassBuilder& pass, TextureHandle color) {
+        pass.write(color, ResourceState::ColorTarget);
         pass.write(motion, ResourceState::ColorTarget);
         pass.write(depth, ResourceState::DepthTarget);
         if (frame.shadows_on) {
@@ -128,7 +131,14 @@ RendererCore::ForwardTargets RendererCore::add_forward_passes(RenderGraph& graph
         if (inputs.sky.fog.valid()) {
             pass.read(inputs.sky.fog, ResourceState::ShaderRead);
         }
+        // Probes des indirekten Lichts (R6.6).
+        if (inputs.probes.irradiance.valid()) {
+            pass.read(inputs.probes.irradiance, ResourceState::ShaderRead);
+            pass.read(inputs.probes.distance, ResourceState::ShaderRead);
+            pass.read(inputs.probes.cells, ResourceState::ShaderRead);
+        }
     };
+    const auto targets = [&](PassBuilder& pass) { targets_for(pass, hdr); };
     // Durchsichtiges (von hinten nach vorn) und Debug-Linien kommen nach allem Undurchsichtigen.
     // Durchsichtiges geprüft auf der GPU, sortiert je Teilnetz (TD-43).
     const auto finish = [this, frame](rhi::CommandList& commands, const rhi::Buffer* indirect,
@@ -172,7 +182,7 @@ RendererCore::ForwardTargets RendererCore::add_forward_passes(RenderGraph& graph
                 targets(pass);
                 use_driven(pass, frame, handles, hiz_reads);
             },
-            [this, hdr, depth, motion, frame, handles, finish](PassContext& context) {
+            [this, hdr, depth, motion, frame, handles, finish, late_finish](PassContext& context) {
                 context.commands.begin_rendering({.color = &context.texture(hdr),
                                                   .clear_color = std::nullopt,
                                                   .second_color = &context.texture(motion),
@@ -180,8 +190,10 @@ RendererCore::ForwardTargets RendererCore::add_forward_passes(RenderGraph& graph
                                                   .depth = &context.texture(depth),
                                                   .clear_depth = std::nullopt});
                 draw_grass(context.commands, frame);
-                finish(context.commands, command_buffer(context, handles),
-                       counter_buffer(context, handles));
+                if (!late_finish) {
+                    finish(context.commands, command_buffer(context, handles),
+                           counter_buffer(context, handles));
+                }
                 context.commands.end_rendering();
             });
     };
@@ -201,7 +213,7 @@ RendererCore::ForwardTargets RendererCore::add_forward_passes(RenderGraph& graph
             use_driven(pass, frame, handles, handles.hiz_previous);
         },
         [this, hdr, depth, motion, frame, shadow_maps, atlas = inputs.atlas, handles, finish,
-         sky_drawn, grass_pass](PassContext& context) {
+         sky_drawn, grass_pass, late_finish](PassContext& context) {
             if (frame.shadows_on) {
                 std::array<u32, cascade_count> indices{};
                 for (u32 i = 0; i < cascade_count; ++i) {
@@ -229,17 +241,42 @@ RendererCore::ForwardTargets RendererCore::add_forward_passes(RenderGraph& graph
             draw_job(context.commands, frame, detail::Job::Forward,
                      forward_pipelines(frame.mesh_shaders), 0, command_buffer(context, handles),
                      counter_buffer(context, handles));
-            if (!frame.occlusion && !grass_pass) {
+            if (!frame.occlusion && !grass_pass && !late_finish) {
                 finish(context.commands, command_buffer(context, handles),
                        counter_buffer(context, handles));
             }
             context.commands.end_rendering();
         });
+    // Verdeckung und danach Durchsichtiges und Linien (R6.6).
+    const auto complete = [&](std::span<const TextureHandle> hiz_reads) -> ForwardTargets {
+        if (!late_finish) {
+            return {.hdr = hdr, .depth = depth, .motion = motion};
+        }
+        const TextureHandle shaded = add_occlusion_passes(graph, frame, hdr, depth);
+        graph.add_pass(
+            "Durchsichtiges",
+            [&](PassBuilder& pass) {
+                targets_for(pass, shaded);
+                use_driven(pass, frame, handles, hiz_reads);
+            },
+            [shaded, depth, motion, handles, finish](PassContext& context) {
+                context.commands.begin_rendering({.color = &context.texture(shaded),
+                                                  .clear_color = std::nullopt,
+                                                  .second_color = &context.texture(motion),
+                                                  .second_clear_color = std::nullopt,
+                                                  .depth = &context.texture(depth),
+                                                  .clear_depth = std::nullopt});
+                finish(context.commands, command_buffer(context, handles),
+                       counter_buffer(context, handles));
+                context.commands.end_rendering();
+            });
+        return {.hdr = shaded, .depth = depth, .motion = motion};
+    };
     if (!frame.occlusion) {
         if (grass_pass) {
             add_grass_pass(handles.hiz_previous);
         }
-        return {.hdr = hdr, .depth = depth, .motion = motion};
+        return complete(handles.hiz_previous);
     }
 
     // Hi-Z aus der Tiefe nach Phase 1, dann Phase 2: was jetzt doch sichtbar ist.
@@ -257,7 +294,8 @@ RendererCore::ForwardTargets RendererCore::add_forward_passes(RenderGraph& graph
             targets(pass);
             use_driven(pass, frame, handles, hiz_all);
         },
-        [this, hdr, depth, motion, frame, handles, finish, grass_pass](PassContext& context) {
+        [this, hdr, depth, motion, frame, handles, finish, grass_pass,
+         late_finish](PassContext& context) {
             context.commands.begin_rendering({.color = &context.texture(hdr),
                                               .clear_color = std::nullopt,
                                               .second_color = &context.texture(motion),
@@ -267,7 +305,7 @@ RendererCore::ForwardTargets RendererCore::add_forward_passes(RenderGraph& graph
             draw_job(context.commands, frame, detail::Job::ForwardLate,
                      forward_pipelines(frame.mesh_shaders), 0, command_buffer(context, handles),
                      counter_buffer(context, handles));
-            if (!grass_pass) {
+            if (!grass_pass && !late_finish) {
                 finish(context.commands, command_buffer(context, handles),
                        counter_buffer(context, handles));
             }
@@ -276,7 +314,7 @@ RendererCore::ForwardTargets RendererCore::add_forward_passes(RenderGraph& graph
     if (grass_pass) {
         add_grass_pass(hiz_all);
     }
-    return {.hdr = hdr, .depth = depth, .motion = motion};
+    return complete(hiz_all);
 }
 
 void RendererCore::add_pick_passes(RenderGraph& graph, usize slot, detail::PickRequest request,

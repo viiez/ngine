@@ -301,6 +301,67 @@ public:
         vkCmdDispatch(cmd_, groups_x, groups_y, groups_z);
     }
 
+    void build_blas(AccelerationStructure& target, std::span<const BlasTriangles> geometry,
+                    BuildPreference preference, const Buffer& scratch,
+                    u64 scratch_offset) override {
+        const BlasGeometry blas = blas_geometry(geometry);
+        const VkAccelerationStructureBuildGeometryInfoKHR info{
+            .sType = VK_STRUCTURE_TYPE_ACCELERATION_STRUCTURE_BUILD_GEOMETRY_INFO_KHR,
+            .type = VK_ACCELERATION_STRUCTURE_TYPE_BOTTOM_LEVEL_KHR,
+            .flags = build_flags(preference),
+            .mode = VK_BUILD_ACCELERATION_STRUCTURE_MODE_BUILD_KHR,
+            .dstAccelerationStructure =
+                static_cast<const VulkanAccelerationStructure&>(target).handle(),
+            .geometryCount = static_cast<u32>(blas.geometries.size()),
+            .pGeometries = blas.geometries.data(),
+            .scratchData = {.deviceAddress = scratch.device_address() + scratch_offset},
+        };
+        const VkAccelerationStructureBuildRangeInfoKHR* ranges = blas.ranges.data();
+        vkCmdBuildAccelerationStructuresKHR(cmd_, 1, &info, &ranges);
+    }
+    void build_tlas(AccelerationStructure& target, const Buffer& instances, u64 offset, u32 count,
+                    const Buffer& scratch, u64 scratch_offset) override {
+        const VkAccelerationStructureGeometryKHR geometry =
+            tlas_geometry(instances.device_address() + offset);
+        const VkAccelerationStructureBuildGeometryInfoKHR info{
+            .sType = VK_STRUCTURE_TYPE_ACCELERATION_STRUCTURE_BUILD_GEOMETRY_INFO_KHR,
+            .type = VK_ACCELERATION_STRUCTURE_TYPE_TOP_LEVEL_KHR,
+            .flags = VK_BUILD_ACCELERATION_STRUCTURE_PREFER_FAST_TRACE_BIT_KHR,
+            .mode = VK_BUILD_ACCELERATION_STRUCTURE_MODE_BUILD_KHR,
+            .dstAccelerationStructure =
+                static_cast<const VulkanAccelerationStructure&>(target).handle(),
+            .geometryCount = 1,
+            .pGeometries = &geometry,
+            .scratchData = {.deviceAddress = scratch.device_address() + scratch_offset},
+        };
+        const VkAccelerationStructureBuildRangeInfoKHR range{.primitiveCount = count};
+        const VkAccelerationStructureBuildRangeInfoKHR* ranges = &range;
+        vkCmdBuildAccelerationStructuresKHR(cmd_, 1, &info, &ranges);
+    }
+    void acceleration_barrier() override {
+        // Bau schreibt Strukturen und Arbeitsspeicher; danach lesen weitere Bauten und Shader
+        // (Ray Queries in Compute- und Fragment-Shadern). In die andere Richtung warten Bauten
+        // auf Shader, die Eingaben schreiben (Skinning, Instanzen der TLAS), und auf Ray Queries
+        // des letzten Bilds, bevor sie dieselben Strukturen neu schreiben.
+        const VkMemoryBarrier2 barrier{
+            .sType = VK_STRUCTURE_TYPE_MEMORY_BARRIER_2,
+            .srcStageMask = VK_PIPELINE_STAGE_2_ACCELERATION_STRUCTURE_BUILD_BIT_KHR |
+                            shader_stages,
+            .srcAccessMask = VK_ACCESS_2_ACCELERATION_STRUCTURE_WRITE_BIT_KHR |
+                             VK_ACCESS_2_SHADER_WRITE_BIT,
+            .dstStageMask = VK_PIPELINE_STAGE_2_ACCELERATION_STRUCTURE_BUILD_BIT_KHR |
+                            shader_stages,
+            .dstAccessMask = VK_ACCESS_2_ACCELERATION_STRUCTURE_READ_BIT_KHR |
+                             VK_ACCESS_2_ACCELERATION_STRUCTURE_WRITE_BIT_KHR |
+                             VK_ACCESS_2_SHADER_READ_BIT | VK_ACCESS_2_SHADER_WRITE_BIT,
+        };
+        const VkDependencyInfo dependency{
+            .sType = VK_STRUCTURE_TYPE_DEPENDENCY_INFO,
+            .memoryBarrierCount = 1,
+            .pMemoryBarriers = &barrier,
+        };
+        vkCmdPipelineBarrier2(cmd_, &dependency);
+    }
     void write_timestamp(u32 index) override {
         if (timestamps_ == VK_NULL_HANDLE || index >= max_frame_timestamps ||
             index > timestamp_count_) {

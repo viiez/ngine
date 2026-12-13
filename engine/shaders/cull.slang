@@ -100,6 +100,18 @@ uint test_meshlet(Instance instance, Meshlet m, View view)
     {
         return cull_frustum;
     }
+    // Pflanzen (R6.6, TD-70): Die CPU setzt die Pflanzen eines Chunks als Block, ohne auf den
+    // Abstand zu sehen. Hinter dem Ende des Ausblendens fällt eine Pflanze weg, in Schattenkarten
+    // schon hinter der Weite ihrer Schatten.
+    if ((instance.flags & instance_fade) != 0)
+    {
+        let distance = length(instance.sphere.xyz) - instance.sphere.w;
+        if (distance > asfloat(instance.palette.y) ||
+            ((view.params.x & view_shadow) != 0 && distance > push.frame.ray_params.w))
+        {
+            return cull_frustum;
+        }
+    }
     let c0 = float3(instance.model[0].x, instance.model[1].x, instance.model[2].x);
     let c1 = float3(instance.model[0].y, instance.model[1].y, instance.model[2].y);
     let c2 = float3(instance.model[0].z, instance.model[1].z, instance.model[2].z);

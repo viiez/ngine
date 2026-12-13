@@ -5,6 +5,7 @@ module;
 #include <bit>
 #include <cmath>
 #include <cstddef>
+#include <cstdint>
 #include <optional>
 #include <span>
 // MSVC: Der Vergleich der Tabellen (VegetationKind::name) braucht operator== von std::string hier.
@@ -42,6 +43,11 @@ InstanceKey plant_key(u64 owner, voxel::ChunkCoord coord, u32 part, u32 index) {
             .part = (u64{static_cast<u32>(coord.x)} << 32U) | static_cast<u32>(coord.z),
             .detail = (u64{1} << 62U) | (u64{static_cast<u32>(coord.y) & 0xFFFFu} << 40U) |
                       (u64{coord.level & 0xFu} << 36U) | (u64{part & 0xFu} << 32U) | index};
+}
+
+// Mischt einen Wert in einen Hash (Fassung und Kennung der Blöcke, TD-70).
+u64 mix(u64 h, u64 value) {
+    return voxel::mix_seed(h, value);
 }
 
 // Startwert der Halme eines Chunks aus seiner Koordinate (gleich in jedem Frame).
@@ -197,32 +203,99 @@ void RendererCore::collect_vegetation(const Renderer& renderer, DVec3 origin, DV
         if (!plants_on) {
             continue;
         }
-        // Die Pflanzen des gezeigten Netzes, nicht die neuesten der Welt: Solange ein neues Netz
-        // hochlädt, bleiben die alten stehen (sonst flimmern sie beim Wechsel der Stufen).
+        // Pflanzen eines Chunks als Block (R6.6, TD-70): Solange sich Netz, Pflanzen, Anker und
+        // Einstellungen nicht ändern, behält die Tabelle alle Instanzen ohne Vergleich. Ob eine
+        // Pflanze in der Weite liegt und Schatten wirft, prüft die GPU (cull.slang); die CPU nimmt
+        // nur Chunks, die in die Weite reichen.
         const std::vector<voxel::Plant>& plants = drawn.gpu->plants;
+        if (plants.empty()) {
+            continue;
+        }
+        f32 reach_end = 0.0f;
+        u64 meshes_hash = 0;
+        std::array<const GpuMesh*, 32> kind_meshes{};
+        for (u32 k = 0; k < table.kinds.size() && k < set.kinds.size(); ++k) {
+            const world::VegetationKind& kind = table.kinds[k];
+            reach_end = std::max(reach_end, plant_distance(kind, distance));
+            // Eigenes Modell der Art, sobald es geladen ist; bis dahin die eingebaute Form.
+            const GpuMesh* gpu_mesh = kind.model != 0 ? mesh({.asset = kind.model}) : nullptr;
+            if (gpu_mesh == nullptr && set.kinds[k].mesh) {
+                gpu_mesh = meshes.get(*set.kinds[k].mesh);
+            }
+            if (k < kind_meshes.size()) {
+                kind_meshes[k] = gpu_mesh;
+            }
+            meshes_hash = mix(meshes_hash, gpu_mesh != nullptr ? gpu_mesh->generation : 0);
+        }
+        const f64 chunk_distance = box_distance(camera, low, high);
+        // Ein Rand von 16 m, damit Chunks nicht bei jedem Schritt an der Grenze wechseln.
+        if (chunk_distance >= static_cast<f64>(reach_end) + 16.0) {
+            continue;
+        }
+        const u64 block = mix(mix(drawn.entity, (u64{static_cast<u32>(coord.x)} << 32U) |
+                                                    static_cast<u32>(coord.z)),
+                              (u64{static_cast<u32>(coord.y)} << 8U) | coord.level);
+        u64 version = mix(drawn.gpu->plants_version, reinterpret_cast<std::uintptr_t>(&plants));
+        version = mix(version, meshes_hash);
+        version = mix(version, *set_index);
+        version = mix(version, std::bit_cast<u64>(origin.x));
+        version = mix(version, std::bit_cast<u64>(origin.y));
+        version = mix(version, std::bit_cast<u64>(origin.z));
+        version = mix(version, std::bit_cast<u32>(distance));
+        version = mix(version, std::bit_cast<u32>(renderer.vegetation_density));
+        version = mix(version, std::bit_cast<u32>(bend));
+        version = mix(version, plants.size());
+        // Raytracing an oder aus ändert die Geometrie der Strahlen aller Pflanzen.
+        version = mix(version, ray_reach > 0.0f ? 1u : 0u);
+        ++stats.plant_blocks;
+
+        // Zählen für die Statistik wie vor R6.6: Pflanzen in der Weite, davon mit Schatten.
+        const auto count_plants = [&] {
+            for (const voxel::Plant& plant : plants) {
+                if (plant.kind >= table.kinds.size() || plant.kind >= kind_meshes.size() ||
+                    kind_meshes[plant.kind] == nullptr ||
+                    plant.rank >= renderer.vegetation_density) {
+                    continue;
+                }
+                const DVec3 position =
+                    drawn.base + DVec3{plant.x, plant.y, plant.z} * voxel::voxel_size;
+                const auto to_camera = static_cast<f32>(math::length(position - camera));
+                if (to_camera >= plant_distance(table.kinds[plant.kind], distance)) {
+                    continue;
+                }
+                ++stats.plants;
+                if (to_camera < renderer.vegetation_shadows) {
+                    ++stats.plant_shadows;
+                }
+                const GpuMesh& gpu_mesh = *kind_meshes[plant.kind];
+                for (const Submesh& submesh : gpu_mesh.submeshes) {
+                    if (submesh.meshlet_count > 0) {
+                        ++stats.draws;
+                        stats.triangles += submesh.index_count / 3;
+                    }
+                }
+            }
+        };
+        if (instance_table.keep_block(block, version)) {
+            count_plants();
+            continue;
+        }
+        ++stats.plant_blocks_rebuilt;
+        instance_table.begin_block(block, version);
         for (u32 i = 0; i < plants.size(); ++i) {
             const voxel::Plant& plant = plants[i];
-            if (plant.kind >= table.kinds.size() || plant.kind >= set.kinds.size() ||
+            if (plant.kind >= table.kinds.size() || plant.kind >= kind_meshes.size() ||
                 plant.rank >= renderer.vegetation_density) {
                 continue;
             }
             const world::VegetationKind& kind = table.kinds[plant.kind];
-            // Eigenes Modell der Art, sobald es geladen ist; bis dahin die eingebaute Form.
-            const GpuMesh* gpu_mesh = kind.model != 0 ? mesh({.asset = kind.model}) : nullptr;
-            const detail::PlantKindGpu& own = set.kinds[plant.kind];
-            if (gpu_mesh == nullptr && own.mesh) {
-                gpu_mesh = meshes.get(*own.mesh);
-            }
+            const GpuMesh* gpu_mesh = kind_meshes[plant.kind];
             if (gpu_mesh == nullptr || gpu_mesh->index_buffer == nullptr) {
                 continue;
             }
             const DVec3 position =
                 drawn.base + DVec3{plant.x, plant.y, plant.z} * voxel::voxel_size;
-            const auto to_camera = static_cast<f32>(math::length(position - camera));
             const f32 end = plant_distance(kind, distance);
-            if (to_camera >= end) {
-                continue;
-            }
             const f32 start = end * 0.8f;
             const f32 size = plant.scale;
             const f32 c = std::cos(plant.yaw) * size;
@@ -234,7 +307,7 @@ void RendererCore::collect_vegetation(const Renderer& renderer, DVec3 origin, DV
             const f32 reach = bend * sway * 1.05f;
             const f32 radius =
                 math::length(gpu_mesh->bounds_max - gpu_mesh->bounds_min) * 0.5f * size + reach;
-            const bool shadow = to_camera < renderer.vegetation_shadows;
+            const auto to_camera = static_cast<f32>(math::length(position - camera));
             GpuInstance instance{
                 .model = {Vec4{c, 0.0f, s, at.x}, Vec4{0.0f, size, 0.0f, at.y},
                           Vec4{-s, 0.0f, c, at.z}},
@@ -250,8 +323,8 @@ void RendererCore::collect_vegetation(const Renderer& renderer, DVec3 origin, DV
                 .words = gpu_mesh->meshlet_address,
                 .id = static_cast<u32>(drawn.entity),
                 .palette = {std::bit_cast<u32>(start), std::bit_cast<u32>(end)},
-                .flags = instance_fade | (swaying ? instance_wind : 0u) |
-                         (shadow ? 0u : instance_no_shadow),
+                // Schatten nur in der Nähe prüft die GPU (ray_params.w), seit R6.6.
+                .flags = instance_fade | (swaying ? instance_wind : 0u),
             };
             instance.previous_vertices = instance.vertices;
             for (u32 part = 0; part < gpu_mesh->submeshes.size(); ++part) {
@@ -263,18 +336,16 @@ void RendererCore::collect_vegetation(const Renderer& renderer, DVec3 origin, DV
                 instance.meshlet_count = submesh.meshlet_count;
                 instance.material = submesh.material < materials.size() ? submesh.material : 0;
                 instance.first_index = submesh.first_index;
-                (void)set_instance(plant_key(drawn.entity, coord, part, i), instance,
-                                   {.category = static_cast<u8>(detail::Category::Opaque),
-                                    .block = gpu_mesh->indices.block,
-                                    .index_buffer = gpu_mesh->index_buffer});
-                ++stats.draws;
-                stats.triangles += submesh.index_count / 3;
-            }
-            ++stats.plants;
-            if (shadow) {
-                ++stats.plant_shadows;
+                (void)set_instance(
+                    plant_key(drawn.entity, coord, part, i), instance,
+                    {.category = static_cast<u8>(detail::Category::Opaque),
+                     .block = gpu_mesh->indices.block,
+                     .index_buffer = gpu_mesh->index_buffer},
+                    mesh_ray(*gpu_mesh, part, ray_mask_shadow | ray_mask_light, to_camera));
             }
         }
+        instance_table.end_block();
+        count_plants();
     }
 
     // Werte des Grases je Tabelle.

@@ -171,8 +171,10 @@ TEST_CASE("Trees, bushes and grass are drawn and the wind moves them", "[render]
     const std::vector<u8> later = scene->render(world);
     CHECK(changed(full, later) > 50);
 
-    // Ohne Wind steht alles still: zwei Bilder nacheinander sind gleich.
+    // Ohne Wind steht alles still: zwei Bilder nacheinander sind gleich. Die Probes des indirekten
+    // Lichts rechnen über die Bilder weiter (zufällige Richtungen), daher ohne sie.
     r.wind = false;
+    r.global_illumination = false;
     const std::vector<u8> calm = scene->render(world);
     CHECK(changed(calm, scene->render(world)) == 0);
 

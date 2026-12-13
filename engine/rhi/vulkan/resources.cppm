@@ -7,6 +7,7 @@ module;
 #include <span>
 #include <string>
 #include <utility>
+#include <vector>
 
 // GPU-Ressourcen des Vulkan-Backends: Texturen, Puffer, Sampler, Shader und Pipelines. Ihre
 // Destruktoren geben die Vulkan-Objekte über die Löschliste frei, wenn die GPU fertig ist.
@@ -197,6 +198,61 @@ private:
     VkPipeline pipeline_;
     VkPipelineBindPoint bind_point_;
 };
+
+// Beschleunigungsstruktur (R6.6) mit eigenem Puffer als Speicher.
+class VulkanAccelerationStructure final : public AccelerationStructure {
+public:
+    VulkanAccelerationStructure(DeviceContext& context, AccelerationType type, u64 size,
+                                VkBuffer buffer, VmaAllocation allocation,
+                                VkAccelerationStructureKHR handle, u64 address)
+        : context_{&context}, type_{type}, size_{size}, buffer_{buffer}, allocation_{allocation},
+          handle_{handle}, address_{address} {}
+    ~VulkanAccelerationStructure() override {
+        context_->retire([context = context_, buffer = buffer_, allocation = allocation_,
+                          handle = handle_] {
+            vkDestroyAccelerationStructureKHR(context->device, handle, nullptr);
+            vmaDestroyBuffer(context->allocator, buffer, allocation);
+        });
+    }
+    [[nodiscard]] AccelerationType type() const override {
+        return type_;
+    }
+    [[nodiscard]] u64 size() const override {
+        return size_;
+    }
+    [[nodiscard]] u64 device_address() const override {
+        return address_;
+    }
+    [[nodiscard]] VkAccelerationStructureKHR handle() const {
+        return handle_;
+    }
+
+private:
+    DeviceContext* context_;
+    AccelerationType type_;
+    u64 size_;
+    VkBuffer buffer_;
+    VmaAllocation allocation_;
+    VkAccelerationStructureKHR handle_;
+    u64 address_;
+};
+
+// Beschreibung der Dreiecke einer BLAS für Vulkan: Geometrien, Bereiche und Zahl der Dreiecke.
+struct BlasGeometry {
+    std::vector<VkAccelerationStructureGeometryKHR> geometries;
+    std::vector<VkAccelerationStructureBuildRangeInfoKHR> ranges;
+    std::vector<u32> triangle_counts;
+};
+[[nodiscard]] BlasGeometry blas_geometry(std::span<const BlasTriangles> geometry);
+[[nodiscard]] VkBuildAccelerationStructureFlagsKHR build_flags(BuildPreference preference);
+// Geometrie einer TLAS mit Instanzen ab address.
+[[nodiscard]] VkAccelerationStructureGeometryKHR tlas_geometry(u64 address);
+[[nodiscard]] Result<std::unique_ptr<AccelerationStructure>>
+create_acceleration_structure(DeviceContext& context, AccelerationType type, u64 size);
+[[nodiscard]] AccelerationSizes blas_sizes(VkDevice device,
+                                           std::span<const BlasTriangles> geometry,
+                                           BuildPreference preference);
+[[nodiscard]] AccelerationSizes tlas_sizes(VkDevice device, u32 max_instances);
 
 // Erzeugt die Image-View eines 2D-Bilds über alle Mip-Stufen (volume: eines 3D-Bilds, R6.4).
 [[nodiscard]] Result<VkImageView> create_view(VkDevice device, VkImage image, VkFormat format,

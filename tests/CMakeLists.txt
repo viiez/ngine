@@ -22,6 +22,7 @@ add_executable(ngine_tests
     rhi/vulkan_requirements_tests.cpp
     rhi/vulkan_triangle_tests.cpp
     rhi/vulkan_resources_tests.cpp
+    rhi/vulkan_raytracing_tests.cpp
     render/render_graph_tests.cpp
     render/render_gpu_tests.cpp
     render/renderer_tests.cpp
@@ -38,6 +39,8 @@ add_executable(ngine_tests
     render/sky_gpu_tests.cpp
     render/vegetation_tests.cpp
     render/vegetation_gpu_tests.cpp
+    render/raytracing_tests.cpp
+    render/raytracing_gpu_tests.cpp
     editor_ui/editor_ui_tests.cpp
     editor_ui/editor_ui_gpu_tests.cpp
     asset/gltf_tests.cpp

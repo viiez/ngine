@@ -75,14 +75,33 @@ std::span<const RendererCore::ShaderSpec> RendererCore::shader_specs() {
                    &RendererCore::fog_integrate_compute},
         ShaderSpec{"grass.slang", shaders::grass_vertex, &RendererCore::grass_vertex},
         ShaderSpec{"grass.slang", shaders::grass_fragment, &RendererCore::grass_fragment},
-        ShaderSpec{"cull.slang", shaders::cull_task, &RendererCore::cull_task, true},
-        ShaderSpec{"pbr.slang", shaders::pbr_mesh, &RendererCore::pbr_mesh, true},
-        ShaderSpec{"shadow.slang", shaders::shadow_mesh, &RendererCore::shadow_mesh, true},
-        ShaderSpec{"id.slang", shaders::id_mesh, &RendererCore::id_mesh, true},
-        ShaderSpec{"terrain.slang", shaders::terrain_mesh, &RendererCore::terrain_mesh, true},
+        ShaderSpec{"cull.slang", shaders::cull_task, &RendererCore::cull_task, ShaderTier::Mesh},
+        ShaderSpec{"pbr.slang", shaders::pbr_mesh, &RendererCore::pbr_mesh, ShaderTier::Mesh},
+        ShaderSpec{"shadow.slang", shaders::shadow_mesh, &RendererCore::shadow_mesh, ShaderTier::Mesh},
+        ShaderSpec{"id.slang", shaders::id_mesh, &RendererCore::id_mesh, ShaderTier::Mesh},
+        ShaderSpec{"terrain.slang", shaders::terrain_mesh, &RendererCore::terrain_mesh, ShaderTier::Mesh},
         ShaderSpec{"terrain.slang", shaders::terrain_shadow_mesh,
-                   &RendererCore::terrain_shadow_mesh, true},
-        ShaderSpec{"terrain.slang", shaders::terrain_id_mesh, &RendererCore::terrain_id_mesh, true},
+                   &RendererCore::terrain_shadow_mesh, ShaderTier::Mesh},
+        ShaderSpec{"terrain.slang", shaders::terrain_id_mesh, &RendererCore::terrain_id_mesh, ShaderTier::Mesh},
+        // Raytracing (R6.6): Varianten der Vorwärts-Pässe mit Ray Queries, TLAS, Probes,
+        // Verdeckung per Strahl; die Verdeckung im Bildraum und ihr Auftragen gibt es immer.
+        ShaderSpec{"pbr_rt.slang", shaders::pbr_rt_fragment, &RendererCore::pbr_rt_fragment,
+                   ShaderTier::RayTracing},
+        ShaderSpec{"terrain_rt.slang", shaders::terrain_rt_fragment,
+                   &RendererCore::terrain_rt_fragment, ShaderTier::RayTracing},
+        ShaderSpec{"grass_rt.slang", shaders::grass_rt_fragment, &RendererCore::grass_rt_fragment,
+                   ShaderTier::RayTracing},
+        ShaderSpec{"raytracing.slang", shaders::tlas_instances_compute,
+                   &RendererCore::tlas_instances_compute, ShaderTier::RayTracing},
+        ShaderSpec{"probes.slang", shaders::probe_trace_compute,
+                   &RendererCore::probe_trace_compute, ShaderTier::RayTracing},
+        ShaderSpec{"probes.slang", shaders::probe_update_compute,
+                   &RendererCore::probe_update_compute, ShaderTier::RayTracing},
+        ShaderSpec{"occlusion_rt.slang", shaders::occlusion_rt_compute,
+                   &RendererCore::occlusion_rt_compute, ShaderTier::RayTracing},
+        ShaderSpec{"occlusion.slang", shaders::occlusion_compute, &RendererCore::occlusion_compute},
+        ShaderSpec{"occlusion.slang", shaders::occlusion_apply_compute,
+                   &RendererCore::occlusion_apply_compute},
     };
     return specs;
 }
@@ -91,10 +110,23 @@ bool RendererCore::mesh_capable() const {
     return device->capabilities().features.mesh_shader;
 }
 
+bool RendererCore::ray_capable() const {
+    return device->capabilities().features.ray_tracing;
+}
+
+bool RendererCore::tier_available(ShaderTier tier) const {
+    switch (tier) {
+    case ShaderTier::Mesh: return mesh_capable();
+    case ShaderTier::RayTracing: return ray_capable();
+    case ShaderTier::Always: break;
+    }
+    return true;
+}
+
 rhi::Result<void> RendererCore::create_shaders() {
     for (const ShaderSpec& spec : shader_specs()) {
-        // Ohne die Stufe nimmt die GPU kein SPIR-V für Task- und Mesh-Shader.
-        if (spec.mesh && !mesh_capable()) {
+        // Ohne die Stufe nimmt die GPU kein SPIR-V für Task- und Mesh-Shader bzw. Ray Queries.
+        if (!tier_available(spec.tier)) {
             continue;
         }
         auto created = device->create_shader(spec.embedded());
@@ -112,7 +144,7 @@ rhi::Result<void> RendererCore::reload_shaders(const ShaderSource& source) {
     // Erst alles übersetzen; ein Fehler lässt die laufenden Shader stehen.
     std::vector<std::unique_ptr<rhi::Shader>> compiled;
     for (const ShaderSpec& spec : specs) {
-        if (spec.mesh && !mesh_capable()) {
+        if (!tier_available(spec.tier)) {
             compiled.emplace_back();
             continue;
         }
@@ -130,7 +162,7 @@ rhi::Result<void> RendererCore::reload_shaders(const ShaderSource& source) {
         }
         compiled.push_back(*std::move(shader));
     }
-    // Übersprungene Shader (Mesh Shader ohne die Stufe) bleiben leer.
+    // Übersprungene Shader (ohne ihre Stufe) bleiben leer.
     std::vector<std::unique_ptr<rhi::Shader>> previous;
     for (usize i = 0; i < compiled.size(); ++i) {
         previous.push_back(std::exchange(this->*specs[i].slot, std::move(compiled[i])));
@@ -147,11 +179,17 @@ rhi::Result<void> RendererCore::reload_shaders(const ShaderSource& source) {
 }
 
 rhi::Result<void> RendererCore::create_pipelines() {
+    // Mit der Stufe Raytracing zeichnen die Vorwärts-Pässe immer mit den Varianten mit Ray Queries
+    // (R6.6); ob ein Bild Strahlen nutzt, schalten Werte im Frame.
+    const bool rays = ray_capable() && pbr_rt_fragment && terrain_rt_fragment && grass_rt_fragment;
+    const rhi::Shader* pbr_fs = rays ? pbr_rt_fragment.get() : pbr_fragment.get();
+    const rhi::Shader* terrain_fs = rays ? terrain_rt_fragment.get() : terrain_fragment.get();
+    const rhi::Shader* grass_fs = rays ? grass_rt_fragment.get() : grass_fragment.get();
     for (usize i = 0; i < pbr.size(); ++i) {
         const bool blend = i >= 2;
         auto pipeline = device->create_pipeline({
             .vertex = pbr_vertex.get(),
-            .fragment = pbr_fragment.get(),
+            .fragment = pbr_fs,
             .color_format = hdr_format,
 
             .second_color_format = motion_format,
@@ -175,7 +213,7 @@ rhi::Result<void> RendererCore::create_pipelines() {
         auto pipeline = device->create_pipeline({
             .task = cull_task.get(),
             .mesh = pbr_mesh.get(),
-            .fragment = pbr_fragment.get(),
+            .fragment = pbr_fs,
             .color_format = hdr_format,
 
             .second_color_format = motion_format,
@@ -263,7 +301,7 @@ rhi::Result<void> RendererCore::create_pipelines() {
         id_meshlets[i] = *std::move(pipeline);
     }
     auto terrain_pipeline = device->create_pipeline({.vertex = terrain_vertex.get(),
-                                                     .fragment = terrain_fragment.get(),
+                                                     .fragment = terrain_fs,
                                                      .color_format = hdr_format,
 
                                                      .second_color_format = motion_format,
@@ -286,7 +324,7 @@ rhi::Result<void> RendererCore::create_pipelines() {
     terrain_id = *std::move(terrain_id_pipeline);
     // Gras (R6.5): Halme ohne Indexpuffer, von beiden Seiten sichtbar.
     auto grass_pipeline = device->create_pipeline({.vertex = grass_vertex.get(),
-                                                   .fragment = grass_fragment.get(),
+                                                   .fragment = grass_fs,
                                                    .color_format = hdr_format,
                                                    .second_color_format = motion_format,
                                                    .depth_format = depth_format,
@@ -299,7 +337,7 @@ rhi::Result<void> RendererCore::create_pipelines() {
     if (meshlets) {
         auto forward = device->create_pipeline({.task = cull_task.get(),
                                                 .mesh = terrain_mesh.get(),
-                                                .fragment = terrain_fragment.get(),
+                                                .fragment = terrain_fs,
                                                 .color_format = hdr_format,
 
                                                 .second_color_format = motion_format,
@@ -360,6 +398,26 @@ rhi::Result<void> RendererCore::create_pipelines() {
         ComputeSpec{"Nebel integrieren", fog_integrate_compute.get(), &fog_integrate},
     };
     for (const ComputeSpec& spec : post_specs) {
+        auto pipeline = device->create_compute_pipeline({.compute = spec.shader});
+        if (!pipeline) {
+            return std::unexpected(std::format("Renderer, {}: {}", spec.name, pipeline.error()));
+        }
+        *spec.pipeline = *std::move(pipeline);
+    }
+    // Raytracing (R6.6): ohne die Stufe bleiben diese Pipelines leer.
+    const std::array ray_specs{
+        ComputeSpec{"Instanzen der TLAS", tlas_instances_compute.get(), &tlas_fill},
+        ComputeSpec{"Probes (Strahlen)", probe_trace_compute.get(), &probe_trace},
+        ComputeSpec{"Probes (aktualisieren)", probe_update_compute.get(), &probe_update},
+        ComputeSpec{"Verdeckung (Strahlen)", occlusion_rt_compute.get(), &occlusion_rays},
+        ComputeSpec{"Verdeckung (Bildraum)", occlusion_compute.get(), &occlusion_screen},
+        ComputeSpec{"Verdeckung auftragen", occlusion_apply_compute.get(), &occlusion_apply},
+    };
+    for (const ComputeSpec& spec : ray_specs) {
+        if (spec.shader == nullptr) {
+            spec.pipeline->reset();
+            continue;
+        }
         auto pipeline = device->create_compute_pipeline({.compute = spec.shader});
         if (!pipeline) {
             return std::unexpected(std::format("Renderer, {}: {}", spec.name, pipeline.error()));

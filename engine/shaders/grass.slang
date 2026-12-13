@@ -207,10 +207,13 @@ ForwardOutput fragment_main(VertexOutput input)
 {
     let n = normalize(input.normal);
     let occlusion = lerp(0.45, 1.0, input.height);
-    var color = shade(input.world, n, n, input.color, 0.0, 0.85, occlusion, input.position.xy);
+    float3 ambient;
+    var color =
+        shade_split(input.world, n, n, input.color, 0.0, 0.85, occlusion, input.position.xy, ambient);
+    let lit = color;
     color = apply_atmosphere(push.frame, color, input.world, input.position.xy);
     ForwardOutput output;
-    output.color = float4(clamp_hdr(color), 1.0);
+    output.color = float4(clamp_hdr(color), ambient_alpha(ambient, lit, color));
     output.motion = motion_of(push.frame, input.clip, input.previous);
     return output;
 }

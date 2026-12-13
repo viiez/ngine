@@ -69,6 +69,19 @@ public:
     [[nodiscard]] Result<std::unique_ptr<Buffer>> create_buffer(const BufferDesc& desc) override {
         return vulkan::create_buffer(context_, desc);
     }
+    [[nodiscard]] AccelerationSizes blas_sizes(std::span<const BlasTriangles> geometry,
+                                               BuildPreference preference) override {
+        return context_.ray_tracing ? vulkan::blas_sizes(context_.device, geometry, preference)
+                                    : AccelerationSizes{};
+    }
+    [[nodiscard]] AccelerationSizes tlas_sizes(u32 max_instances) override {
+        return context_.ray_tracing ? vulkan::tlas_sizes(context_.device, max_instances)
+                                    : AccelerationSizes{};
+    }
+    [[nodiscard]] Result<std::unique_ptr<AccelerationStructure>>
+    create_acceleration_structure(AccelerationType type, u64 size) override {
+        return vulkan::create_acceleration_structure(context_, type, size);
+    }
     [[nodiscard]] Result<std::unique_ptr<Sampler>>
     create_sampler(const SamplerDesc& desc) override {
         return vulkan::create_sampler(context_, desc);
@@ -237,6 +250,7 @@ std::expected<void, std::string> VulkanDevice::init(const DeviceDesc& desc) {
     context_.physical_device = physical_device_.handle;
     context_.max_anisotropy = physical_device_.capabilities.max_anisotropy;
     context_.mesh_shader = physical_device_.capabilities.features.mesh_shader;
+    context_.ray_tracing = physical_device_.capabilities.features.ray_tracing;
     context_.device = device_;
     context_.allocator = allocator_;
     context_.bindless.init(physical_device_.handle, device_);

@@ -624,6 +624,8 @@ TEST_CASE("Clustered lights shade like a loop over all lights", "[render][gpu]")
     }
     look_at(world, origin + DVec3{0.0, 7.0, 7.0}, origin + DVec3{0.0, 0.0, -2.0});
 
+    // Die Probes des indirekten Lichts rechnen über die Bilder weiter: Beide Bilder ohne sie.
+    scene->renderer->global_illumination = false;
     const auto clustered = scene->render(world);
     CHECK(scene->renderer->stats().clusters > 0);
     CHECK(scene->renderer->stats().lights == 98);

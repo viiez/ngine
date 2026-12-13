@@ -1,0 +1,231 @@
+// Probes für indirektes Licht (R6.6, ADR 0061, nach DDGI): In jedem Bild kommt jede
+// update_period-te Probe dran (ProbeGrid::update). trace_main schießt ihre Strahlen (Ray Queries)
+// und schreibt je Strahl, welches Licht zurückkommt und wie weit die Fläche ist; update_main
+// mischt das in die Texturen der Bestrahlung und des Abstands. Licht an einem Treffer: Sonne mit
+// Schattenstrahl, Emission, und was die Probes dort schon wissen (so wächst das Licht über Bilder
+// in mehrere Sprünge). Strahlen, die nichts treffen, sehen den Himmel.
+//
+// Nur mit der Stufe Raytracing.
+
+#define NGINE_RAY_QUERY 1
+#include "scene.slang"
+
+// Wie render::detail::ProbePush.
+struct ProbePush
+{
+    Frame* frame;
+    // Je aktualisierter Probe und Strahl: rgb Licht, w Abstand zur Fläche (negativ: Rückseite,
+    // 1e30: nichts getroffen)
+    float4* rays;
+    Material* materials;
+    TerrainMaterial* terrain_materials;
+};
+
+[[vk::push_constant]]
+ConstantBuffer<ProbePush> push;
+
+#include "lighting.slang"
+
+static const uint probe_max_rays = 128;
+static const float probe_miss = 1e30;
+
+// Richtung des Strahls i von n auf einer Fibonacci-Kugel (wie render::fibonacci_direction()),
+// gedreht um die Drehung dieses Bilds.
+float3 probe_ray_direction(ProbeGrid* grid, uint i, uint n)
+{
+    let golden_angle = 2.39996323;
+    let y = 1.0 - (float(i) + 0.5) * 2.0 / float(max(n, 1u));
+    let r = sqrt(max(1.0 - y * y, 0.0));
+    let phi = float(i) * golden_angle;
+    let d = float3(cos(phi) * r, y, sin(phi) * r);
+    return normalize(float3(dot(grid.rotation[0].xyz, d), dot(grid.rotation[1].xyz, d),
+                            dot(grid.rotation[2].xyz, d)));
+}
+
+// Die u-te Probe dieses Bilds: Platz im Speicher (je Achse), Kaskade und Zelle der Welt, die der
+// Platz jetzt hält, und ihre Lage relativ zur Kamera.
+struct ProbeAt
+{
+    uint linear;
+    int3 slot;
+    uint cascade;
+    int3 cell;
+    float3 position;
+    float spacing;
+};
+
+ProbeAt probe_at(ProbeGrid* grid, uint u)
+{
+    ProbeAt probe;
+    let counts = int3(grid.counts.xyz);
+    let per_cascade = probes_in_cascade(grid);
+    probe.linear = grid.update.z + u * grid.update.y;
+    probe.cascade = probe.linear / per_cascade;
+    let local = int(probe.linear % per_cascade);
+    probe.slot = int3(local % counts.x, (local / counts.x) % counts.y, local / (counts.x * counts.y));
+    let cascade = grid.cascades[probe.cascade];
+    let index = probe_grid_index(cascade, probe.slot, counts);
+    probe.cell = cascade.cell.xyz + index;
+    probe.spacing = cascade.origin.w;
+    probe.position = cascade.origin.xyz + float3(index) * probe.spacing;
+    return probe;
+}
+
+[shader("compute")]
+[numthreads(64, 1, 1)]
+void trace_main(uint3 id : SV_DispatchThreadID)
+{
+    let frame = push.frame;
+    let grid = frame.probes;
+    let rays = grid.update.x;
+    if (id.x >= grid.update.w * rays)
+    {
+        return;
+    }
+    let u = id.x / rays;
+    let r = id.x % rays;
+    let probe = probe_at(grid, u);
+    let direction = probe_ray_direction(grid, r, rays);
+    let hit = trace_closest(frame, probe.position, direction, frame.ray_params.z, ray_mask_light);
+    var result = float4(hemisphere(direction), probe_miss);
+    if (hit.hit)
+    {
+        let surface = ray_surface(frame, hit, direction, push.materials, push.terrain_materials);
+        if (surface.back)
+        {
+            // In Geometrie: kein Licht, Abstand kurz (DDGI), damit die Probe als verdeckt gilt.
+            result = float4(0.0, 0.0, 0.0, -hit.t);
+        }
+        else
+        {
+            let point = probe.position + direction * hit.t;
+            let n = surface.normal;
+            let l = frame.sun_direction.xyz;
+            var light = float3(0.0);
+            let n_dot_l = dot(n, l);
+            if (n_dot_l > 0.0)
+            {
+                let visible = trace_visibility(frame, point + n * 0.02, l, 0.0, frame.ray_params.z,
+                                               ray_mask_shadow);
+                light += frame.sun_color.rgb * (n_dot_l * visible / pi);
+            }
+            // Was die Probes dort schon wissen (letztes Bild), sonst der Himmel.
+            let sky = hemisphere(n);
+            let known = probe_irradiance(frame, point, n);
+            light += known.a > 0.0 ? lerp(sky, known.rgb, known.a) : sky;
+            result = float4(surface.albedo * light + surface.emissive, hit.t);
+        }
+    }
+    push.rays[id.x] = result;
+}
+
+groupshared float4 probe_ray_values[probe_max_rays];
+groupshared float3 probe_ray_directions[probe_max_rays];
+
+// Richtung eines Texels einer Kachel mit texels × texels (mit Rand): Randtexel wiederholen das
+// gespiegelte Texel innen (wie DDGI), damit bilineares Filtern über den Rand stimmt.
+float3 probe_texel_direction(uint2 texel, uint texels)
+{
+    let last = texels - 1;
+    var source = texel;
+    let on_x = texel.x == 0 || texel.x == last;
+    let on_y = texel.y == 0 || texel.y == last;
+    if (on_x && on_y)
+    {
+        source = uint2(texel.x == 0 ? last - 1 : 1, texel.y == 0 ? last - 1 : 1);
+    }
+    else if (on_y)
+    {
+        source = uint2(last - texel.x, texel.y == 0 ? 1 : last - 1);
+    }
+    else if (on_x)
+    {
+        source = uint2(texel.x == 0 ? 1 : last - 1, last - texel.y);
+    }
+    let inner = float(texels - 2);
+    let p = (float2(source - 1) + 0.5) / inner * 2.0 - 1.0;
+    return octahedral_decode(p);
+}
+
+// Eine Arbeitsgruppe je aktualisierter Probe: 144 Threads für die Texel des Abstands, die ersten 64
+// auch für die der Bestrahlung.
+[shader("compute")]
+[numthreads(144, 1, 1)]
+void update_main(uint3 group : SV_GroupID, uint thread : SV_GroupIndex)
+{
+    let frame = push.frame;
+    let grid = frame.probes;
+    let rays = min(grid.update.x, probe_max_rays);
+    let u = group.x;
+    for (uint i = thread; i < rays; i += 144)
+    {
+        probe_ray_values[i] = push.rays[u * grid.update.x + i];
+        probe_ray_directions[i] = probe_ray_direction(grid, i, grid.update.x);
+    }
+    GroupMemoryBarrierWithGroupSync();
+
+    let probe = probe_at(grid, u);
+    let counts = int3(grid.counts.xyz);
+    let stored = grid.cells[probe.linear];
+    // Hielt der Platz bisher eine andere Zelle, zählt nur das Neue.
+    let fresh = stored.w == 0 || any(stored.xyz != probe.cell);
+    let hysteresis = fresh ? 0.0 : grid.params.x;
+    var backfaces = 0u;
+    for (uint i = 0; i < rays; ++i)
+    {
+        backfaces += probe_ray_values[i].w < 0.0 ? 1u : 0u;
+    }
+    // Viele Rückseiten: Die Probe steckt in Geometrie und gibt kein Licht.
+    let inside = float(backfaces) > float(rays) * 0.25;
+    let max_distance = probe.spacing * 2.0;
+
+    if (thread < gi_irradiance_texels * gi_irradiance_texels)
+    {
+        let texel = uint2(thread % gi_irradiance_texels, thread / gi_irradiance_texels);
+        let direction = probe_texel_direction(texel, gi_irradiance_texels);
+        var sum = float3(0.0);
+        var total = 0.0;
+        for (uint i = 0; i < rays; ++i)
+        {
+            let weight = max(dot(direction, probe_ray_directions[i]), 0.0);
+            sum += probe_ray_values[i].rgb * weight;
+            total += weight;
+        }
+        let irradiance = total > 0.0 ? sum / total : float3(0.0);
+        let at = probe_tile(probe.slot, counts, probe.cascade, gi_irradiance_texels) + texel;
+        let target = storage_texture(grid.storage.x);
+        let old = fresh ? float3(0.0) : target[at].rgb;
+        // Große Änderungen (Licht an, Tageszeit, gegraben) schneller übernehmen, kleine glätten:
+        // Weicht das Neue um mehr als ein Viertel ab, zählt das Alte höchstens halb.
+        let change = max(abs(irradiance - old).r, max(abs(irradiance - old).g,
+                                                       abs(irradiance - old).b));
+        let level = max(max(irradiance.r, max(irradiance.g, irradiance.b)),
+                        max(old.r, max(old.g, old.b)));
+        let keep = change > level * 0.25 + 1e-4 ? min(hysteresis, 0.5) : hysteresis;
+        target[at] = float4(lerp(irradiance, old, keep), inside ? 0.0 : 1.0);
+    }
+    {
+        let texel = uint2(thread % gi_distance_texels, thread / gi_distance_texels);
+        let direction = probe_texel_direction(texel, gi_distance_texels);
+        var sum = float2(0.0);
+        var total = 0.0;
+        for (uint i = 0; i < rays; ++i)
+        {
+            let weight = pow(max(dot(direction, probe_ray_directions[i]), 0.0), 50.0);
+            let value = probe_ray_values[i].w;
+            // Rückseiten zählen kürzer (DDGI), damit Punkte dahinter verdeckt sind.
+            let distance = min(value < 0.0 ? -value * 0.2 : value, max_distance);
+            sum += float2(distance, distance * distance) * weight;
+            total += weight;
+        }
+        let moments = total > 1e-6 ? sum / total : float2(max_distance, max_distance * max_distance);
+        let at = probe_tile(probe.slot, counts, probe.cascade, gi_distance_texels) + texel;
+        let target = storage_texture(grid.storage.y);
+        let old = fresh ? float2(0.0) : target[at].rg;
+        target[at] = float4(lerp(moments, old, hysteresis), 0.0, 1.0);
+    }
+    if (thread == 0)
+    {
+        grid.cells[probe.linear] = int4(probe.cell, 1);
+    }
+}

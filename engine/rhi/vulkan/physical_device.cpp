@@ -156,7 +156,9 @@ DeviceSupport query_support(VkPhysicalDevice device, const VkPhysicalDevicePrope
     support.mesh_shader = has_mesh && chain.mesh.meshShader == VK_TRUE;
     support.acceleration_structure =
         has_ray_tracing && chain.acceleration.accelerationStructure == VK_TRUE;
-    support.ray_query = has_ray_tracing && chain.ray_query.rayQuery == VK_TRUE;
+    // Shader mit Ray Queries rechnen mit 64-Bit-Adressen (TLAS, BLAS der Instanzen, R6.6).
+    support.ray_query = has_ray_tracing && chain.ray_query.rayQuery == VK_TRUE &&
+                        chain.root.features.shaderInt64 == VK_TRUE;
     return support;
 }
 
@@ -334,6 +336,16 @@ pick_physical_device(VkInstance instance, VkSurfaceKHR surface, const Features& 
 
     if (best) {
         detect_extras(*best, surface_maintenance1);
+        if (best->capabilities.features.ray_tracing) {
+            // Ausrichtung des Arbeitsspeichers beim Bau der Beschleunigungsstrukturen (R6.6).
+            VkPhysicalDeviceAccelerationStructurePropertiesKHR acceleration{
+                .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_ACCELERATION_STRUCTURE_PROPERTIES_KHR};
+            VkPhysicalDeviceProperties2 properties2{
+                .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PROPERTIES_2, .pNext = &acceleration};
+            vkGetPhysicalDeviceProperties2(best->handle, &properties2);
+            best->capabilities.acceleration_scratch_alignment =
+                std::max(acceleration.minAccelerationStructureScratchOffsetAlignment, 1u);
+        }
     }
     if (!best) {
         return std::unexpected("Keine GPU erfüllt die Mindestanforderung (Vulkan 1.3 mit Dynamic "
@@ -381,6 +393,7 @@ std::expected<VkDevice, std::string> create_logical_device(const PhysicalDevice&
     if (enabled.ray_tracing) {
         features.acceleration.accelerationStructure = VK_TRUE;
         features.ray_query.rayQuery = VK_TRUE;
+        features.root.features.shaderInt64 = VK_TRUE;
         extensions.push_back(VK_KHR_ACCELERATION_STRUCTURE_EXTENSION_NAME);
         extensions.push_back(VK_KHR_DEFERRED_HOST_OPERATIONS_EXTENSION_NAME);
         extensions.push_back(VK_KHR_RAY_QUERY_EXTENSION_NAME);

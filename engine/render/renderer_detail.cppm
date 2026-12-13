@@ -43,6 +43,7 @@ import :shadows;
 import :sky;
 import :terrain;
 import :vegetation;
+import :raytracing;
 
 namespace ngine::render::detail {
 
@@ -382,6 +383,111 @@ struct HizSet {
     bool valid = false;
 };
 
+// --- Raytracing und globale Beleuchtung (R6.6, ADR 0061) ---------------------------------------
+
+// Wie TlasPush in raytracing.slang (48 Bytes).
+struct TlasPush {
+    u64 instances = 0;
+    u64 records = 0;
+    u64 output = 0;
+    u32 count = 0;
+    // Weite der TLAS in Metern.
+    f32 distance = 0.0f;
+    // Kamera relativ zum Anker.
+    math::Vec4 camera;
+    // BLAS für leere Plätze (Maske 0).
+    u64 empty = 0;
+    u64 reserved = 0;
+};
+static_assert(sizeof(TlasPush) == 64);
+static_assert(sizeof(TlasPush) <= rhi::max_push_constant_size);
+
+// Wie ProbePush in probes.slang (32 Bytes).
+struct ProbePush {
+    u64 frame = 0;
+    u64 rays = 0;
+    u64 materials = 0;
+    u64 terrain_materials = 0;
+};
+static_assert(sizeof(ProbePush) == 32);
+
+// Wie OcclusionPush in occlusion.slang (48 Bytes).
+struct OcclusionPush {
+    u64 frame = 0;
+    u32 depth = 0;
+    u32 source = 0;
+    u32 occlusion = 0;
+    u32 target = 0;
+    u32 size[2] = {};
+    f32 radius = 1.0f;
+    f32 strength = 1.0f;
+    u32 samples = 1;
+    u32 reserved = 0;
+};
+static_assert(sizeof(OcclusionPush) == 48);
+
+// Wie ProbeCascade in scene.slang (32 Bytes): Lage der Probe mit der kleinsten Zelle relativ zur
+// Kamera (xyz), Abstand (w), ihre Zelle in der Welt.
+struct GpuProbeCascade {
+    math::Vec4 origin;
+    i32 cell[4] = {};
+};
+static_assert(sizeof(GpuProbeCascade) == 32);
+
+// Wie ProbeGrid in scene.slang (192 Bytes).
+struct GpuProbes {
+    // Probes je Achse, Kaskaden.
+    u32 counts[4] = {};
+    // Bindlose Indizes zum Lesen: Bestrahlung, Abstand, Sampler (linear, geklemmt).
+    u32 textures[4] = {};
+    // Strahlen je Probe, Schritt, erste und Zahl der Probes dieses Bilds.
+    u32 update[4] = {};
+    // Anteil des alten Werts, Versatz entlang der Normale und zur Kamera (in Abständen der
+    // Probes), Helligkeit.
+    math::Vec4 params;
+    math::Vec4 rotation[3];
+    u64 cells = 0;
+    // Bindlose Indizes zum Schreiben: Bestrahlung, Abstand.
+    u32 storage[2] = {};
+    GpuProbeCascade cascades[max_probe_cascades];
+};
+static_assert(sizeof(GpuProbes) == 192);
+
+// Ein BLAS-Bau dieses Frames: Ziel, Dreiecke, Art und Platz im Arbeitsspeicher; barrier: vorher
+// auf frühere Bauten warten (der Arbeitsspeicher wird wiederverwendet).
+struct BlasJob {
+    rhi::AccelerationStructure* target = nullptr;
+    rhi::BlasTriangles triangles;
+    rhi::BuildPreference preference = rhi::BuildPreference::FastTrace;
+    u64 scratch_offset = 0;
+    bool barrier = false;
+};
+
+// Was Raytracing und globale Beleuchtung in einem Frame tun, festgelegt in prepare_rays().
+struct RayFrame {
+    // TLAS wird gebaut (Stufe Raytracing da, eingeschaltet, Kamera vorhanden).
+    bool active = false;
+    // Plätze in der TLAS (Instanzen der Tabelle), ihre Weite in Metern und die Kamera relativ
+    // zum Anker.
+    u32 instances = 0;
+    f32 distance = 0.0f;
+    math::Vec4 camera;
+    // Weiche Schatten per Strahl, Probes (ohne: Umgebungslicht aus dem Himmel).
+    bool shadows = false;
+    bool probes = false;
+    // Verdeckung: 0 aus, 1 im Bildraum, 2 per Strahl; Weite (m), Stärke, Proben bzw. Strahlen
+    // je Pixel.
+    u32 occlusion = 0;
+    f32 occlusion_radius = 1.0f;
+    f32 occlusion_strength = 1.0f;
+    u32 occlusion_samples = 1;
+    // Probes dieses Bilds.
+    ProbeUpdate probe_update;
+    u32 probe_rays = 0;
+    // Adresse der Werte der Probes in diesem Platz.
+    u64 probe_address = 0;
+};
+
 // Was die Passes eines Frames brauchen, festgelegt in Renderer::add_passes().
 struct FrameInfo {
     rhi::Buffer* frame_buffer = nullptr;
@@ -408,6 +514,8 @@ struct FrameInfo {
     ClusterPush clusters;
     // Himmel und Nebel (R6.4).
     SkyFrame sky;
+    // Raytracing und globale Beleuchtung (R6.6).
+    RayFrame rays;
 };
 
 // --- Vegetation (R6.5, ADR 0060) ---------------------------------------------------------------
@@ -535,6 +643,17 @@ struct RendererCore {
     // Gras (R6.5).
     std::unique_ptr<rhi::Shader> grass_vertex;
     std::unique_ptr<rhi::Shader> grass_fragment;
+    // Raytracing (R6.6): Varianten der Vorwärts-Pässe mit Ray Queries (nur mit der Stufe), TLAS,
+    // Probes, Verdeckung.
+    std::unique_ptr<rhi::Shader> pbr_rt_fragment;
+    std::unique_ptr<rhi::Shader> terrain_rt_fragment;
+    std::unique_ptr<rhi::Shader> grass_rt_fragment;
+    std::unique_ptr<rhi::Shader> tlas_instances_compute;
+    std::unique_ptr<rhi::Shader> probe_trace_compute;
+    std::unique_ptr<rhi::Shader> probe_update_compute;
+    std::unique_ptr<rhi::Shader> occlusion_rt_compute;
+    std::unique_ptr<rhi::Shader> occlusion_compute;
+    std::unique_ptr<rhi::Shader> occlusion_apply_compute;
     // Nur mit der Stufe Mesh Shader (R3.5).
     std::unique_ptr<rhi::Shader> cull_task;
     std::unique_ptr<rhi::Shader> pbr_mesh;
@@ -586,6 +705,14 @@ struct RendererCore {
     std::unique_ptr<rhi::Pipeline> fog_resolve;
     std::unique_ptr<rhi::Pipeline> fog_integrate;
     std::unique_ptr<rhi::Pipeline> grass;
+    // Raytracing (R6.6): Instanzen der TLAS, Strahlen und Aktualisieren der Probes (nur mit der
+    // Stufe), Verdeckung im Bildraum oder per Strahl und ihr Auftragen.
+    std::unique_ptr<rhi::Pipeline> tlas_fill;
+    std::unique_ptr<rhi::Pipeline> probe_trace;
+    std::unique_ptr<rhi::Pipeline> probe_update;
+    std::unique_ptr<rhi::Pipeline> occlusion_screen;
+    std::unique_ptr<rhi::Pipeline> occlusion_rays;
+    std::unique_ptr<rhi::Pipeline> occlusion_apply;
     // Mesh-Shader-Pfad: dieselben Pipelines mit Task- und Mesh-Shader statt Vertex-Shader.
     std::array<std::unique_ptr<rhi::Pipeline>, 4> pbr_meshlets;
     std::unique_ptr<rhi::Pipeline> shadow_opaque_meshlets;
@@ -727,6 +854,36 @@ struct RendererCore {
     WindFrame wind_values{};
     std::optional<f64> wind_time;
 
+    // Raytracing (R6.6, raytracing_pass.cpp): BLAS je Geometrie und Einträge je Platz der
+    // Instanztabelle; Weite der Strahlen in diesem Frame (0: aus, dann bekommen Instanzen keine
+    // Geometrie für Strahlen). Einträge je Frame-Platz mit den Plätzen, die er noch schreiben muss.
+    // Eine TLAS, ihre Instanzen (von der GPU geschrieben) und ein Arbeitsspeicher für alle Bauten;
+    // die Barrieren im Pass ordnen sie gegen das letzte Bild.
+    RayTable ray_table;
+    f32 ray_reach = 0.0f;
+    std::vector<std::unique_ptr<rhi::Buffer>> ray_record_buffers;
+    std::vector<std::vector<u32>> ray_record_pending;
+    std::vector<u8> ray_record_all;
+    std::unique_ptr<rhi::AccelerationStructure> tlas;
+    std::unique_ptr<rhi::Buffer> tlas_instances;
+    u32 tlas_capacity = 0;
+    u64 tlas_scratch = 0;
+    std::unique_ptr<rhi::Buffer> ray_scratch;
+    std::vector<detail::BlasJob> blas_jobs;
+    // Ein Dreieck als BLAS für leere Plätze der TLAS und seine Eckpunkte und Indizes.
+    std::unique_ptr<rhi::AccelerationStructure> empty_blas;
+    std::unique_ptr<rhi::Buffer> empty_geometry;
+    // Probes (DDGI): Gitter, Texturen (Bestrahlung, Abstand), Zellen je Probe, Strahlen dieses
+    // Bilds und je Frame-Platz die Werte (GpuProbes). probes_valid: Texturen sind im Zustand
+    // ShaderRead mit Inhalt.
+    std::optional<ProbeGridDesc> probe_desc;
+    std::unique_ptr<rhi::Texture> probe_irradiance;
+    std::unique_ptr<rhi::Texture> probe_distance;
+    std::unique_ptr<rhi::Buffer> probe_cells;
+    std::unique_ptr<rhi::Buffer> probe_rays;
+    std::vector<std::unique_ptr<rhi::Buffer>> probe_buffers;
+    bool probes_valid = false;
+
     // Materialien des Terrains (R3.2): Tabelle, Texturen aus dem Ressourcen-Manager und ihr
     // Sampler.
     std::vector<TerrainMaterial> terrain_materials = default_terrain_materials();
@@ -746,17 +903,21 @@ struct RendererCore {
 
     // --- pipelines.cpp ---------------------------------------------------------------------
 
-    // Shader des Renderers: Quelldatei, Einstieg und eingebettetes SPIR-V; mesh: nur mit der Stufe
-    // Mesh Shader.
+    // Shader des Renderers: Quelldatei, Einstieg und eingebettetes SPIR-V; tier: nur mit der Stufe
+    // Mesh Shader bzw. Raytracing.
+    enum class ShaderTier : u8 { Always, Mesh, RayTracing };
     struct ShaderSpec {
         std::string_view file;
         rhi::ShaderDesc (*embedded)();
-        std::unique_ptr<rhi::Shader> RendererCore::* slot;
-        bool mesh = false;
+        std::unique_ptr<rhi::Shader> RendererCore::*slot;
+        ShaderTier tier = ShaderTier::Always;
     };
     static std::span<const ShaderSpec> shader_specs();
-    // Die GPU kann Mesh Shader (Capabilities::features).
+    // Die GPU kann Mesh Shader bzw. Ray Queries (Capabilities::features).
     [[nodiscard]] bool mesh_capable() const;
+    [[nodiscard]] bool ray_capable() const;
+    // Der Shader der Stufe kann auf dieser GPU laufen.
+    [[nodiscard]] bool tier_available(ShaderTier tier) const;
     // Shader aus dem eingebetteten SPIR-V.
     rhi::Result<void> create_shaders();
     rhi::Result<void> reload_shaders(const ShaderSource& source);
@@ -787,7 +948,13 @@ struct RendererCore {
                                                    usize slot);
     // Setzt eine Instanz und trägt ihre Lage des letzten Frames ein (R6.2): die Matrix, die sie
     // damals hatte, verschoben um den Sprung des Ankers; neue Instanzen haben keine Bewegung.
-    u32 set_instance(const InstanceKey& key, GpuInstance data, const InstanceLayout& layout);
+    // ray: Geometrie für Ray Queries (R6.6), key 0 ohne.
+    u32 set_instance(const InstanceKey& key, GpuInstance data, const InstanceLayout& layout,
+                     const RayGeometry& ray = {});
+    // Geometrie eines Teilnetzes für Ray Queries (R6.6); vertices: verformte Eckpunkte (dann jedes
+    // Bild eine neue BLAS unter skinned_key), sonst die des Netzes.
+    [[nodiscard]] RayGeometry mesh_ray(const GpuMesh& mesh, u32 part, u32 mask, f32 priority,
+                                       u64 vertices = 0, u64 skinned_key = 0) const;
     // Paletten in den Puffer dieses Frames, Aufträge vervollständigen; Ausgaben ohne Nutzer frei.
     void finish_skinning(usize slot);
     void add_skinning_pass(RenderGraph& graph);
@@ -796,7 +963,8 @@ struct RendererCore {
 
     // Lädt geänderte Netze aller Terrains hoch und setzt ihre Chunks als Instanzen (Lage relativ
     // zum Anker origin).
-    void collect_terrain(world::World& world, math::DVec3 origin);
+    // camera: Lage der Kamera (Weite der Strahlen, R6.6).
+    void collect_terrain(world::World& world, math::DVec3 origin, math::DVec3 camera);
     // Schreibt die Materialtabelle des Terrains in den Puffer dieses Frames; Texturen, die noch
     // laden, fehlen bis dahin (Farbe allein). Liefert die Adresse.
     u64 write_terrain_materials(usize slot, bool any_terrain);
@@ -814,6 +982,39 @@ struct RendererCore {
                             const std::array<math::Vec4, 6>& planes, usize slot);
     // Zeichnet das Gras dieses Frames (im Pass grass_pass_name, nach allem Undurchsichtigen).
     void draw_grass(rhi::CommandList& commands, const detail::FrameInfo& frame);
+
+    // --- raytracing_pass.cpp (R6.6) ---------------------------------------------------------
+
+    // Übernimmt geänderte Geometrie der Strahlen aus der Instanztabelle, plant die BLAS-Bauten
+    // dieses Frames (Budget), legt Strukturen, TLAS und Puffer an und schreibt die Einträge in den
+    // Puffer des Platzes. active: Raytracing läuft in diesem Frame. Liefert, was der Frame tut, und
+    // trägt TLAS, Probes und Schalter in den Frame-Puffer ein.
+    // camera: Der Frame hat eine Kamera (sonst keine Verdeckung); sun_shadows: Die Sonne wirft
+    // Schatten (sonst keine weichen Schatten).
+    detail::RayFrame prepare_rays(const Renderer& renderer, bool active, bool camera,
+                                  bool sun_shadows, usize slot, math::DVec3 origin,
+                                  math::DVec3 anchor_point, rhi::Buffer& frame_buffer);
+    // Probes passend zum Gitter (neu, wenn es sich ändert).
+    bool ensure_probes(const ProbeGridDesc& desc);
+    // Pass „Strukturen (Raytracing)“: BLAS bauen, Instanzen der TLAS auf der GPU schreiben, TLAS
+    // bauen. Läuft immer (wirkt nach außen).
+    void add_ray_pass(RenderGraph& graph, const detail::FrameInfo& frame, usize slot);
+    // Probes: Strahlen, dann Texturen aktualisieren. Liefert die Handles für die Vorwärts-Pässe.
+    struct ProbeHandles {
+        TextureHandle irradiance;
+        TextureHandle distance;
+        BufferHandle cells;
+    };
+    // ambient: Umgebungslicht des Himmels (Strahlen, die nichts treffen).
+    ProbeHandles add_probe_passes(RenderGraph& graph, const detail::FrameInfo& frame,
+                                  BufferHandle ambient);
+
+    // --- occlusion_pass.cpp (R6.6) ---------------------------------------------------------
+
+    // Verdeckung aus der Tiefe (im Bildraum oder per Strahl) und Auftragen auf das HDR-Bild;
+    // liefert das neue HDR-Bild.
+    TextureHandle add_occlusion_passes(RenderGraph& graph, const detail::FrameInfo& frame,
+                                       TextureHandle hdr, TextureHandle depth);
 
     // --- driven.cpp ------------------------------------------------------------------------
 
@@ -912,6 +1113,8 @@ struct RendererCore {
         BufferHandle clusters;
         // Himmel und Nebel (R6.4), wenn sky.active.
         SkyHandles sky;
+        // Probes des indirekten Lichts (R6.6), wenn frame.rays.probes.
+        ProbeHandles probes;
     };
     ForwardTargets add_forward_passes(RenderGraph& graph, const detail::FrameInfo& frame,
                                       const LightInputs& inputs, const DrivenHandles& handles);

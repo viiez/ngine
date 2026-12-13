@@ -176,6 +176,7 @@ u64 MaterialStore::address() const {
 rhi::Result<u32> MeshStore::add(std::span<const SubmeshData> submeshes, rhi::UploadTicket* ticket,
                                 std::optional<u32> skin, u32 joint_count) {
     GpuMesh mesh;
+    mesh.generation = ++generation_;
     std::vector<asset::Vertex> vertices;
     std::vector<asset::SkinVertex> weights;
     const bool skinned =

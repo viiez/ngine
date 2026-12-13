@@ -259,6 +259,9 @@ struct DeviceContext {
     f32 max_anisotropy = 1.0f;
     // Task- und Mesh-Shader sind eingeschaltet (R3.5).
     bool mesh_shader = false;
+    // Beschleunigungsstrukturen und Ray Queries sind eingeschaltet (R6.6): Puffer bekommen die
+    // Verwendung als Eingabe beim Bau.
+    bool ray_tracing = false;
     // Mit eigener Transfer-Queue (TD-17): beide Familien. Puffer im GPU-Speicher und Texturen mit
     // TransferDst gehören dann beiden Familien gleichzeitig (VK_SHARING_MODE_CONCURRENT), damit
     // keine Übergaben zwischen den Queues nötig sind.

@@ -36,6 +36,7 @@ std::string_view state_name(ResourceState state) {
     case ResourceState::Present: return "Present";
     case ResourceState::HostRead: return "HostRead";
     case ResourceState::IndirectRead: return "IndirectRead";
+    case ResourceState::AccelerationInput: return "AccelerationInput";
     }
     return "?";
 }

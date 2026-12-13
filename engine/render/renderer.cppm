@@ -88,8 +88,32 @@ struct GpuFrame {
     math::Vec4 wind;
     math::Vec4 wind_noise;
     math::Vec4 wind_previous;
+    // Raytracing (R6.6): TLAS (Adresse, 0 ohne) und Gitter der Probes (GpuProbes, 0 ohne).
+    u64 tlas = 0;
+    u64 probes = 0;
+    // tan des halben Winkels der Sonne, Länge der Schattenstrahlen (m), Weite der TLAS (m),
+    // Schatten der Pflanzen bis (m, R6.6, TD-70: geprüft auf der GPU).
+    math::Vec4 ray_params;
+    // Schalter (frame_ray_*), Nummer des Frames (Rauschen), frei, frei.
+    u32 ray_options[4] = {};
+    // Einträge der Strahlen je Instanz (GpuRayRecord) und Instanzen dieses Frames, für Treffer.
+    u64 ray_records = 0;
+    u64 ray_instances = 0;
+    // Materialien der Netze (GpuMaterial) für die Alpha-Maske in Strahlen, frei.
+    u64 ray_materials = 0;
+    u64 ray_reserved = 0;
 };
-static_assert(sizeof(GpuFrame) == 736);
+static_assert(sizeof(GpuFrame) == 816);
+
+// Schalter in GpuFrame::ray_options[0] (wie scene.slang): weiche Schatten der Sonne per Strahl,
+// indirektes Licht aus den Probes, Anteil des Umgebungslichts in Alpha des HDR-Ziels (für die
+// Verdeckung danach).
+inline constexpr u32 frame_ray_shadows = 1;
+inline constexpr u32 frame_ray_probes = 2;
+inline constexpr u32 frame_ambient_alpha = 4;
+// Prüfung: nur das diffuse Umgebungslicht zeigen bzw. die Verdeckung.
+inline constexpr u32 frame_show_indirect = 8;
+inline constexpr u32 frame_show_occlusion = 16;
 
 // Kamera, wie sie der Renderer in einem Frame benutzt.
 struct CameraView {
@@ -170,6 +194,26 @@ struct RenderStats {
     u32 plant_shadows = 0;
     u32 grass_chunks = 0;
     u32 grass_blades = 0;
+    // Blöcke der Vegetation (R6.6, TD-70): Chunks mit Pflanzen, davon in diesem Frame neu gesetzt
+    // (die übrigen ohne Vergleich behalten).
+    u32 plant_blocks = 0;
+    u32 plant_blocks_rebuilt = 0;
+    // Raytracing (R6.6): TLAS gebaut, Instanzen mit BLAS (davon mit älterer Fassung), BLAS
+    // insgesamt und ihr Speicher, in diesem Frame gebaute BLAS und ihre Dreiecke, wartende Bauten.
+    bool ray_tracing = false;
+    u32 ray_instances = 0;
+    u32 ray_stale = 0;
+    u32 blas_count = 0;
+    u64 blas_bytes = 0;
+    u32 blas_builds = 0;
+    u32 blas_triangles = 0;
+    u32 blas_pending = 0;
+    // Weiche Schatten per Strahl, Verdeckung (0 aus, 1 im Bildraum, 2 per Strahl), Probes des
+    // indirekten Lichts und davon in diesem Frame aktualisiert.
+    bool soft_shadows = false;
+    u32 ambient_occlusion = 0;
+    u32 probes = 0;
+    u32 probes_updated = 0;
 };
 
 // Liefert SPIR-V für einen Einstiegspunkt einer Shader-Datei (z. B. „pbr.slang“), für Hot Reload
@@ -286,6 +330,33 @@ public:
     f32 grass_distance = 50.0f;
     f32 grass_density = 1.0f;
     bool wind = true;
+    // Raytracing und globale Beleuchtung (R6.6, ADR 0061), nur mit Features::ray_tracing: BLAS je
+    // Netz und Chunk in der Nähe (Terrain bis Stufe 1) und eine TLAS je Bild aus den Instanzen bis
+    // ray_distance Metern, neue BLAS mit höchstens blas_budget Dreiecken je Bild. Damit weiche
+    // Schatten der Sonne (Scheibe mit sun_angle Grad, Strahlen bis soft_shadow_distance, dahinter
+    // die Kaskaden), Verdeckung per Strahl und indirektes Licht aus Probes um die Kamera (DDGI).
+    // Ohne Raytracing: Kaskaden, Verdeckung im Bildraum (ao_samples Proben), Umgebungslicht aus
+    // dem Himmel.
+    bool ray_tracing = true;
+    f32 ray_distance = 150.0f;
+    u32 blas_budget = 250000;
+    bool soft_shadows = true;
+    f32 soft_shadow_distance = 60.0f;
+    f32 sun_angle = 1.5f;
+    bool ambient_occlusion = true;
+    f32 ao_radius = 1.0f;
+    f32 ao_strength = 1.0f;
+    u32 ao_samples = 8;
+    u32 ao_rays = 1;
+    bool global_illumination = true;
+    std::array<u32, 3> gi_probes{24, 12, 24};
+    f32 gi_spacing = 2.0f;
+    u32 gi_cascades = 2;
+    u32 gi_rays = 96;
+    u32 gi_update_period = 4;
+    // Verdeckung bzw. Bestrahlung der Probes statt des Bilds zeigen (Prüfung).
+    bool show_occlusion = false;
+    bool show_indirect = false;
     // Zeit der Welt in Sekunden für flackernde Lichter (R6.3). Clients setzen die Zeit des Servers,
     // damit alle dasselbe Flackern sehen; ohne zählt der Renderer die Zeit seiner Frames.
     std::optional<f64> world_time;
