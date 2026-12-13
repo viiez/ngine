@@ -20,6 +20,9 @@
 //                Flackern der Lichter (R6.3)
 //   :sky         Tageszeit, Atmosphäre und Nebel als Komponenten; Stand von Sonne und Mond, Licht
 //                durch die Luft, Dichte des Nebels, sphärische Harmonische (R6.4)
+//   :vegetation  Wind als Komponente und seine Rechnungen, eingebaute Formen der Pflanzen, Plätze
+//   der
+//                Halme (R6.5)
 //   :renderer    zeichnet die Welt: Schatten, PBR vorwärts in ein HDR-Ziel, Tone Mapping; seit R3.1
 //                auch Terrain aus Chunks, seit R3.2 mit Materialien und Texturen, seit R3.5
 //                GPU-getrieben mit Meshlets und Hi-Z
@@ -48,4 +51,6 @@ export import :clusters;
 export import :local_shadows;
 // Himmel, Tag-Nacht und Nebel (R6.4).
 export import :sky;
+// Vegetation und Wind (R6.5).
+export import :vegetation;
 export import :renderer;

@@ -81,10 +81,11 @@ make_client_scripts(script::ScriptRuntime* runtime, reflect::TypeRegistry& types
 }
 
 // Komponenten, deren Entities jeder Client sieht, egal wie weit weg: Terrain, Sonne und Mond,
-// seit R6.4 Tageszeit und Atmosphäre.
+// seit R6.4 Tageszeit und Atmosphäre, seit R6.5 der Wind.
 export std::vector<const reflect::TypeInfo*> global_components(const reflect::TypeRegistry& types) {
     return {&types.get<world::Terrain>(), &types.get<render::DirectionalLight>(),
-            &types.get<render::TimeOfDay>(), &types.get<render::Atmosphere>()};
+            &types.get<render::TimeOfDay>(), &types.get<render::Atmosphere>(),
+            &types.get<render::Wind>()};
 }
 
 } // namespace app

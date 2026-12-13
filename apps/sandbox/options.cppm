@@ -1,5 +1,6 @@
 module;
 
+#include <algorithm>
 #include <cmath>
 #include <optional>
 #include <span>
@@ -37,6 +38,11 @@ module;
 //                   0.03 für dichten Nebel mit deutlichem Kegel der Taschenlampe
 //   --no-sky        Himmel als Farbe und Umgebungslicht wie vor R6.4 (Vergleich)
 //   --no-fog        ohne volumetrischen Nebel (R6.4, Vergleich)
+//   --no-vegetation ohne Bäume und Büsche im Bild (R6.5, Vergleich; die Stämme bleiben in der
+//                   Physik)
+//   --no-grass      ohne Gras (R6.5, Vergleich)
+//   --no-wind       Pflanzen stehen still (R6.5, Vergleich)
+//   --wind <m/s>    Stärke des Winds in Szenen mit Wind (R6.5), z. B. 12 für Sturm
 //   --flashlight    Taschenlampe der Figur von Anfang an an (R6.3)
 //   --baseline      optionale GPU-Stufen (Mesh Shader, Raytracing) abschalten, um die
 //                   Rückfallpfade auf starker Hardware zu prüfen
@@ -172,6 +178,11 @@ struct Options {
     std::optional<float> fog_density;
     bool no_sky = false;
     bool no_fog = false;
+    // Vegetation und Wind (R6.5): abschalten zum Vergleich, Stärke des Winds.
+    bool no_vegetation = false;
+    bool no_grass = false;
+    bool no_wind = false;
+    std::optional<float> wind_speed;
     // Taschenlampen der Figuren von Anfang an an (für Bilder und Messungen).
     bool flashlight = false;
 };
@@ -180,12 +191,13 @@ struct Options {
 Options parse_options(std::span<char*> args);
 
 // Qualitätsstufe und Schalter des Bildaufbaus (--quality, --no-taa, --no-post), der Lichter
-// (--no-clusters, --no-local-shadows, --show-lights) und seit R6.4 von Himmel und Nebel (--no-sky,
-// --no-fog) für renderer.
+// (--no-clusters, --no-local-shadows, --show-lights), seit R6.4 von Himmel und Nebel (--no-sky,
+// --no-fog) und seit R6.5 von Vegetation und Wind (--no-vegetation, --no-grass, --no-wind) für
+// renderer.
 void apply_render_options(ngine::render::Renderer& renderer, const Options& options);
 
-// Uhr und Nebel der Szene (--time, --timelapse, --night mit Himmel, --fog, R6.4). Ohne TimeOfDay
-// bzw. Atmosphere in der Welt passiert nichts.
+// Uhr und Nebel der Szene (--time, --timelapse, --night mit Himmel, --fog, R6.4), seit R6.5 die
+// Stärke des Winds (--wind). Ohne TimeOfDay, Atmosphere bzw. Wind in der Welt passiert nichts.
 void apply_time_options(ngine::world::World& world, const Options& options);
 
 } // namespace sandbox
@@ -218,9 +230,24 @@ void apply_render_options(ngine::render::Renderer& renderer, const Options& opti
     if (options.no_fog) {
         renderer.fog = false;
     }
+    if (options.no_vegetation) {
+        renderer.vegetation = false;
+    }
+    if (options.no_grass) {
+        renderer.grass = false;
+    }
+    if (options.no_wind) {
+        renderer.wind = false;
+    }
 }
 
 void apply_time_options(ngine::world::World& world, const Options& options) {
+    if (options.wind_speed) {
+        world.each<render::Wind>([&](world::Entity entity, render::Wind& wind) {
+            wind.speed = std::max(*options.wind_speed, 0.0f);
+            entity.modified<render::Wind>();
+        });
+    }
     if (options.fog_density) {
         world.each<render::Atmosphere>([&](world::Entity entity, render::Atmosphere& atmosphere) {
             atmosphere.fog_density = *options.fog_density;
@@ -352,6 +379,10 @@ Options parse_options(std::span<char*> args) {
     cli.value("--fog", o.fog_density);
     cli.flag("--no-sky", o.no_sky);
     cli.flag("--no-fog", o.no_fog);
+    cli.flag("--no-vegetation", o.no_vegetation);
+    cli.flag("--no-grass", o.no_grass);
+    cli.flag("--no-wind", o.no_wind);
+    cli.value("--wind", o.wind_speed);
     cli.flag("--flashlight", o.flashlight);
     cli.flag("--baseline", o.baseline);
     cli.flag("--far", o.far);

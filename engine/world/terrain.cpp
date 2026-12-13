@@ -140,7 +140,8 @@ void count_meshes(TerrainData& data) {
 // Ein Schritt des Streamings eines endlosen Terrains; Beobachter in Voxeln relativ zu seinem
 // Ursprung. Liefert die Zahl der neuen Netze.
 usize stream_terrain(TerrainData& data, jobs::JobSystem& jobs,
-                     std::span<const math::DVec3> observers, bool wait, bool wait_for_edits) {
+                     std::span<const math::DVec3> observers, bool wait, bool wait_for_edits,
+                     std::vector<voxel::ChunkCoord>& changed) {
     const auto start = std::chrono::steady_clock::now();
     voxel::StreamChanges changes =
         data.streamer->update(jobs, data.chunks, observers, wait, wait_for_edits);
@@ -161,8 +162,10 @@ usize stream_terrain(TerrainData& data, jobs::JobSystem& jobs,
     };
     for (const voxel::ChunkCoord coord : changes.removed) {
         retire(coord);
+        changed.push_back(coord);
     }
     for (auto& [coord, mesh] : changes.meshes) {
+        changed.push_back(coord);
         if (mesh.indices.empty()) {
             retire(coord);
             continue;
@@ -178,6 +181,76 @@ usize stream_terrain(TerrainData& data, jobs::JobSystem& jobs,
     data.stats.mesh_ms = elapsed_ms(start);
     count_meshes(data);
     return changes.meshes.size();
+}
+
+// Hält die Pflanzen eines Terrains aktuell (R6.5): verteilt sie für Chunks mit neuem Netz (bis
+// Stufe 2) in Jobs neu, entfernt sie mit dem Netz und verteilt alles neu, wenn sich Vegetation,
+// Startwert oder Tabelle geändert haben. changed: Chunks mit neuem oder entferntem Netz.
+void update_plants(TerrainData& data, const Terrain& terrain, const Vegetation* vegetation,
+                   const VegetationTable& table, jobs::JobSystem& jobs,
+                   std::span<const voxel::ChunkCoord> changed) {
+    if (vegetation == nullptr) {
+        data.plants.clear();
+        data.plant_source.reset();
+        data.stats.plants = 0;
+        data.stats.plant_chunks = 0;
+        data.stats.placed = 0;
+        return;
+    }
+    const auto start = std::chrono::steady_clock::now();
+    std::vector<voxel::ChunkCoord> todo;
+    const auto wanted = [&](voxel::ChunkCoord coord) {
+        return coord.level <= 2 && data.meshes.contains(coord);
+    };
+    PlantSource source{.vegetation = *vegetation, .terrain_seed = terrain.seed, .table = table};
+    if (!data.plant_source || *data.plant_source != source) {
+        data.plants.clear();
+        data.plant_source = std::move(source);
+        for (const auto& entry : data.meshes) {
+            if (wanted(entry.first)) {
+                todo.push_back(entry.first);
+            }
+        }
+    } else {
+        for (const voxel::ChunkCoord coord : changed) {
+            data.plants.erase(coord);
+            if (wanted(coord)) {
+                todo.push_back(coord);
+            }
+        }
+        std::sort(todo.begin(), todo.end());
+        todo.erase(std::unique(todo.begin(), todo.end()), todo.end());
+    }
+    // Pflanzen ohne Netz fallen weg (etwa nach dem Neuerzeugen des Terrains).
+    std::erase_if(data.plants,
+                  [&](const auto& entry) { return !data.meshes.contains(entry.first); });
+    data.stats.place_ms = 0.0;
+    if (!todo.empty()) {
+        const std::vector<voxel::PlantRule> rules = plant_rules(data.plant_source->table);
+        const voxel::PlantDesc desc =
+            plant_desc(data.plant_source->vegetation, data.plant_source->terrain_seed, rules);
+        std::vector<std::vector<voxel::Plant>> placed(todo.size());
+        jobs.parallel_for(todo.size(), 4, [&](usize begin, usize end) {
+            for (usize i = begin; i < end; ++i) {
+                placed[i] = voxel::place_plants(data.chunks, todo[i], desc);
+            }
+        });
+        for (usize i = 0; i < todo.size(); ++i) {
+            if (!placed[i].empty()) {
+                data.plants[todo[i]] = ChunkPlants{
+                    .plants = std::move(placed[i]),
+                    .version = next_mesh_version.fetch_add(1, std::memory_order_relaxed)};
+            }
+        }
+        data.stats.place_ms = elapsed_ms(start);
+    }
+    data.stats.placed = static_cast<u32>(todo.size());
+    data.stats.plant_chunks = static_cast<u32>(data.plants.size());
+    u32 count = 0;
+    for (const auto& entry : data.plants) {
+        count += static_cast<u32>(entry.second.plants.size());
+    }
+    data.stats.plants = count;
 }
 
 } // namespace
@@ -204,6 +277,8 @@ usize update_terrains(World& world, jobs::JobSystem& jobs, const TerrainUpdate& 
             }
         });
 
+    const VegetationTable& vegetation =
+        update.vegetation != nullptr ? *update.vegetation : standard_vegetation();
     usize meshed = 0;
     world.each<const Terrain, TerrainState>([&](Entity entity, const Terrain& terrain,
                                                 TerrainState& state) {
@@ -220,6 +295,8 @@ usize update_terrains(World& world, jobs::JobSystem& jobs, const TerrainUpdate& 
             }
             data.streamer.reset();
             data.stats = {};
+            data.plants.clear();
+            data.plant_source.reset();
             // Die Deltas bleiben, auch wenn sich die Grundwelt ändert (R3.4).
             data.deltas.set_generator(generator_desc(terrain));
             if (terrain.streaming) {
@@ -251,11 +328,15 @@ usize update_terrains(World& world, jobs::JobSystem& jobs, const TerrainUpdate& 
             if (local.empty()) {
                 local.push_back({0.0, static_cast<f64>(terrain.ground) / voxel::voxel_size, 0.0});
             }
-            meshed += stream_terrain(data, jobs, local, update.wait, update.wait_for_edits);
+            std::vector<voxel::ChunkCoord> changed;
+            meshed +=
+                stream_terrain(data, jobs, local, update.wait, update.wait_for_edits, changed);
+            update_plants(data, terrain, entity.get<Vegetation>(), vegetation, jobs, changed);
             return;
         }
         if (!data.chunks.has_changes()) {
             data.stats.meshed = 0;
+            update_plants(data, terrain, entity.get<Vegetation>(), vegetation, jobs, {});
             return;
         }
         const auto start = std::chrono::steady_clock::now();
@@ -274,6 +355,7 @@ usize update_terrains(World& world, jobs::JobSystem& jobs, const TerrainUpdate& 
         data.stats.mesh_ms = elapsed_ms(start);
         count_meshes(data);
         meshed += coords.size();
+        update_plants(data, terrain, entity.get<Vegetation>(), vegetation, jobs, coords);
     });
     return meshed;
 }

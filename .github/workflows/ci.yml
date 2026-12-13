@@ -337,7 +337,9 @@ jobs:
           # Texelgitter ein. Seit R6.4 hat die Demo einen Himmel: Mit dem Umgebungslicht aus dem
           # Himmel sind Schatten kontrastreicher, die Abweichungen an ihren Kanten treffen mehr
           # Bytes um eine Stufe (lokal 3,6 % statt 2,7 %, ohne Nebel und Luftperspektive
-          # ebenso). Stark abweichende Bytes bleiben so selten wie vorher.
+          # ebenso). Stark abweichende Bytes bleiben so selten wie vorher. Seit R6.5 stehen
+          # Bäume in der Demo, deren Schatten viele weitere Kanten ergeben (lokal 5,3 %, mit
+          # --no-vegetation 3,6 %; der Wind trägt nichts bei).
           "$exe" --voxel-demo --frames 40 --view 400 --far --image build/${{ matrix.preset }}/voxel-demo-far.ppm
           python3 - build/${{ matrix.preset }}/voxel-demo.ppm build/${{ matrix.preset }}/voxel-demo-far.ppm <<'PY'
           import sys
@@ -347,7 +349,7 @@ jobs:
           changed = sum(x != y for x, y in zip(a, b))
           large = sum(abs(x - y) > 8 for x, y in zip(a, b))
           print(f'Abweichende Bytes mit --far: {changed} von {len(a)}, davon {large} um mehr als 8')
-          assert changed <= len(a) * 0.05, 'zu viele abweichende Bytes'
+          assert changed <= len(a) * 0.07, 'zu viele abweichende Bytes'
           assert large <= len(a) * 0.003, 'zu viele stark abweichende Bytes'
           PY
           # Rückfallpfad mit indirekten Draws gegen den Mesh-Shader-Pfad (R3.5), wo lavapipe ihn kann.

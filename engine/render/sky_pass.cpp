@@ -188,8 +188,13 @@ SkyFrame RendererCore::prepare_sky(world::World& world, const std::optional<Came
         const auto camera_height = static_cast<f32>(camera->position.y);
         gpu.fog = {fog_density(a, t.hours, a.fog_height), a.fog_height - camera_height,
                    std::max(a.fog_falloff, 0.0f), std::clamp(a.fog_noise, 0.0f, 1.0f)};
-        // Rauschen in der Welt verankert und vom Wind geschoben.
-        gpu.fog_noise = vec4(fog_noise_offset(a, camera->position, time),
+        // Rauschen in der Welt verankert und vom Wind geschoben; seit R6.5 vom Wind der Welt,
+        // wenn es einen gibt (sonst Atmosphere::fog_wind).
+        Atmosphere drift = a;
+        if (const std::optional<Wind> world_wind = find_wind(world)) {
+            drift.fog_wind = wind_velocity(*world_wind);
+        }
+        gpu.fog_noise = vec4(fog_noise_offset(drift, camera->position, time),
                              1.0f / std::max(a.fog_noise_size, 0.1f));
         gpu.fog_albedo = vec4(a.fog_albedo, std::clamp(a.fog_anisotropy, -0.95f, 0.95f));
         result.fog_temporal = result.fog && renderer.fog_temporal;

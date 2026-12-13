@@ -122,12 +122,15 @@ public:
     explicit VoxelScene(DVec3 origin = DVec3{0, 0, 0}, world::Terrain terrain = demo_terrain())
         : types_{make_types()}, world_{types_}, origin_{origin} {
         terrain_ = world_.create("Terrain");
-        terrain_.set(world::Transform{.position = origin}).set(terrain);
+        // Gras, Büsche und Wald (R6.5) aus den eingebauten Pflanzenarten.
+        terrain_.set(world::Transform{.position = origin}).set(terrain).set(world::Vegetation{});
         // Himmel mit Tageszeit (R6.4): 15:30 Uhr steht die Sonne etwa dort, wo sie bis R6.3 fest
         // stand. Die Schwaden des Nebels wiederholen sich alle 256 × 31,25 m = 8 km; 10 000 km
         // sind ein Vielfaches davon, also bleibt das Bild mit --far gleich.
         sky_ = render::create_sky(world_, render::TimeOfDay{.hours = 15.5},
                                   render::Atmosphere{.fog_noise_size = 31.25f});
+        // Wind (R6.5): Seine Böen wiederholen sich alle 200 m, auch das passt zu --far.
+        sky_.set(render::Wind{});
         camera_ = world_.create("Kamera");
         // Um die Kamera lädt das Terrain (R3.3).
         camera_.set(world::Transform{})
@@ -300,6 +303,7 @@ public:
         const f64 ms = elapsed_ms(start);
         if (flight_) {
             flight_->update_ms.push_back(ms);
+            flight_->place_ms.push_back(data().stats.place_ms);
         }
         if (meshed > 0) {
             ++mesh_count_;
@@ -342,6 +346,14 @@ public:
             if (r.fog_cells > 0) {
                 text += std::format("; Nebel: {} Zellen", r.fog_cells);
             }
+            if (r.plants > 0 || r.grass_chunks > 0) {
+                text += std::format("; Pflanzen: {} gezeichnet ({} mit Schatten), Gras auf {} "
+                                    "Chunks",
+                                    r.plants, r.plant_shadows, r.grass_chunks);
+            }
+        }
+        if (s.plants > 0) {
+            text += std::format("; Verteilung: {} Pflanzen in {} Chunks", s.plants, s.plant_chunks);
         }
         return text;
     }
@@ -408,6 +420,8 @@ public:
             flight_->uploads = std::max(flight_->uploads, renderer_->stats().terrain_uploads);
             flight_->instance_writes += renderer_->stats().instance_writes;
             flight_->group_rebuilds += renderer_->stats().groups_rebuilt ? 1 : 0;
+            flight_->plants.add(static_cast<f64>(renderer_->stats().plants));
+            flight_->grass.add(static_cast<f64>(renderer_->stats().grass_chunks));
         }
     }
 
@@ -471,7 +485,9 @@ private:
             "bis {:.1f} MiB, Geometrie auf der GPU {:.1f} bis {:.1f} MiB; update_terrains() 99. "
             "Perzentil {:.2f} ms, höchstens {:.2f} ms; Pässe 99. Perzentil {:.2f} ms, höchstens "
             "{:.2f} ms, bis {} Netze in einem Frame hochgeladen; Instanzen geschrieben im Mittel "
-            "{:.1f} je Frame, Gruppen neu in {} Frames",
+            "{:.1f} je Frame, Gruppen neu in {} Frames; Pflanzen {:.0f} bis {:.0f}, Gras auf "
+            "{:.0f} "
+            "bis {:.0f} Chunks, Verteilung 99. Perzentil {:.2f} ms, höchstens {:.2f} ms",
             f.speed > 0.0f ? "Flug" : "Schweben", f.travelled / 1000.0, f.seconds,
             f.travelled / std::max(f.seconds, 1e-3), f.frame_ms.size(), percentile(f.frame_ms, 0.5),
             percentile(f.frame_ms, 0.99), percentile(f.frame_ms, 1.0), st.commits - f.commits,
@@ -482,7 +498,9 @@ private:
             percentile(f.passes_ms, 1.0), f.uploads,
             static_cast<f64>(f.instance_writes) /
                 static_cast<f64>(std::max<usize>(f.passes_ms.size(), 1)),
-            f.group_rebuilds);
+            f.group_rebuilds, renderer_ ? f.plants.min : 0.0, renderer_ ? f.plants.max : 0.0,
+            renderer_ ? f.grass.min : 0.0, renderer_ ? f.grass.max : 0.0,
+            percentile(f.place_ms, 0.99), percentile(f.place_ms, 1.0));
         log::info("{}", flight_report_);
         flight_.reset();
         const Vec3 forward = math::to_mat3(rotation_) * Vec3{0.0f, 0.0f, -1.0f};
@@ -527,6 +545,10 @@ private:
         // Instanzen auf der GPU (R6.1, TD-46): geschriebene je Frame, Frames mit neuen Gruppen.
         u64 instance_writes = 0;
         u64 group_rebuilds = 0;
+        // Vegetation (R6.5): gezeichnete Pflanzen, Chunks mit Gras und Zeit der Verteilung je
+        // Frame.
+        Range plants, grass;
+        std::vector<f64> place_ms;
     };
 
     // Das Job-System lebt länger als die Welt: Der Streamer des Terrains wartet beim Zerstören auf

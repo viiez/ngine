@@ -484,7 +484,9 @@ public:
     void wait_for_terrain() {
         (void)world::update_transforms(world_);
         (void)world::update_terrains(world_, jobs_,
-                                     {.observers = std::span{&view_position_, 1}, .wait = true});
+                                     {.observers = std::span{&view_position_, 1},
+                                      .wait = true,
+                                      .vegetation = &game_.vegetation().table()});
     }
 
     // Rechnet ein Bild der Spielschleife (R4.1): feste Schritte zu 1/60 s, in denen die Lichter
@@ -566,6 +568,8 @@ public:
         if (terrain_materials_.poll()) {
             apply_terrain_materials();
         }
+        // Geänderte Pflanzenarten (R6.5): update_terrains() verteilt dann neu.
+        (void)game_.vegetation().poll();
         // Im Editor zieht die Hauptschleife die Instanzen selbst nach (update_prefabs()), damit
         // sie das Dokument benachrichtigen kann.
         if (mode_ == SceneMode::Game) {
@@ -573,7 +577,9 @@ public:
         }
         // Terrains der Szene (R3.1): Chunks erzeugen, geänderte im Job-System neu meshen. Endlose
         // Terrains (R3.3) laden sich auch um die Kamera des Editors bzw. der Sandbox nach.
-        (void)world::update_terrains(world_, jobs_, {.observers = std::span{&view_position_, 1}});
+        (void)world::update_terrains(world_, jobs_,
+                                     {.observers = std::span{&view_position_, 1},
+                                      .vegetation = &game_.vegetation().table()});
         (void)world::update_transforms(world_);
         if (debug_draw_) {
             draw_scene_debug(world_, *renderer_, origin_);
@@ -681,6 +687,12 @@ public:
         // Zellen des Nebels (R6.4), damit Messungen sie ohne Editor nennen.
         if (stats.fog_cells > 0) {
             text += std::format("; Nebel: {} Zellen", stats.fog_cells);
+        }
+        // Pflanzen und Halme (R6.5).
+        if (stats.plants > 0 || stats.grass_blades > 0) {
+            text += std::format("; Pflanzen: {} ({} mit Schatten), Gras: {} Chunks, {} Plätze",
+                                stats.plants, stats.plant_shadows, stats.grass_chunks,
+                                stats.grass_blades);
         }
         return text;
     }

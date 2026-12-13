@@ -68,6 +68,9 @@ AssetType type_of(std::string_view path) {
     if (extension == ".animgraph") {
         return AssetType::AnimGraph;
     }
+    if (extension == ".vegetation") {
+        return AssetType::Vegetation;
+    }
     return AssetType::Unknown;
 }
 
@@ -84,6 +87,7 @@ std::string_view to_string(AssetType type) {
     case AssetType::Sound: return "Klang";
     case AssetType::SoundSet: return "Klangsatz";
     case AssetType::AnimGraph: return "Animationsautomat";
+    case AssetType::Vegetation: return "Vegetation";
     case AssetType::Unknown: break;
     }
     return "Unbekannt";

@@ -36,6 +36,8 @@ add_executable(ngine_tests
     render/clusters_tests.cpp
     render/sky_tests.cpp
     render/sky_gpu_tests.cpp
+    render/vegetation_tests.cpp
+    render/vegetation_gpu_tests.cpp
     editor_ui/editor_ui_tests.cpp
     editor_ui/editor_ui_gpu_tests.cpp
     asset/gltf_tests.cpp
@@ -51,6 +53,7 @@ add_executable(ngine_tests
     world/transform_tests.cpp
     world/prefab_tests.cpp
     world/terrain_tests.cpp
+    world/vegetation_tests.cpp
     physics/physics_tests.cpp
     audio/audio_tests.cpp
     animation/animation_tests.cpp
@@ -64,6 +67,7 @@ add_executable(ngine_tests
     voxel/generator_tests.cpp
     voxel/lod_tests.cpp
     voxel/delta_tests.cpp
+    voxel/vegetation_tests.cpp
     script/script_tests.cpp
     net/transport_tests.cpp
     replication/replication_tests.cpp
@@ -87,7 +91,7 @@ set_source_files_properties(shader_compiler/shader_compiler_tests.cpp PROPERTIES
 ngine_copy_slang_runtime(ngine_tests)
 # Beispiel-Assets für den Test des Ladens über Asset-IDs.
 set_source_files_properties(render/renderer_tests.cpp cook/cook_tests.cpp input/input_tests.cpp
-    world/terrain_tests.cpp script/script_tests.cpp PROPERTIES
+    world/terrain_tests.cpp world/vegetation_tests.cpp script/script_tests.cpp PROPERTIES
     COMPILE_DEFINITIONS "NGINE_ASSET_SOURCE_DIR=\"${PROJECT_SOURCE_DIR}/assets\"")
 set_source_files_properties(platform/process_tests.cpp PROPERTIES
     COMPILE_DEFINITIONS "NGINE_CMAKE_COMMAND=\"${CMAKE_COMMAND}\";NGINE_TEST_DIR=\"${CMAKE_CURRENT_SOURCE_DIR}\"")

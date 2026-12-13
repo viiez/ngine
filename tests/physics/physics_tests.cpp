@@ -929,3 +929,77 @@ TEST_CASE("Terrain materials set friction, ray hits and the ground of characters
     CHECK(motion->ground == physics::GroundState::Ground);
     CHECK(motion->ground_material == voxel::sand);
 }
+
+// --- Stämme der Bäume (R6.5) -------------------------------------------------------------------
+
+TEST_CASE("Tree trunks collide in the terrain shapes of level 0", "[physics]") {
+    const auto types = make_types();
+    world::World world{types};
+    world::Entity terrain = add_flat_terrain(world, {});
+    terrain.set(world::Vegetation{});
+    // Ein Baum alle 6 m, Stamm 0,3 m dick und 3 m hoch; die Ebene liegt unter der Höhe des
+    // Sands.
+    world::VegetationTable table;
+    table.kinds.push_back({.name = "Baum",
+                           .shape = world::PlantShape::Broadleaf,
+                           .spacing = 6.0f,
+                           .density = 1.0f,
+                           .materials = (1u << voxel::grass) | (1u << voxel::sand),
+                           .cluster = 0.0f,
+                           .min_scale = 1.0f,
+                           .max_scale = 1.0f,
+                           .height = 6.0f,
+                           .trunk_radius = 0.3f,
+                           .trunk_height = 3.0f});
+    (void)add_box(world, {0.5, 12.0, 0.5});
+    jobs::JobSystem jobs{{.worker_count = 2}};
+    world::Simulation simulation{world, jobs};
+    physics::PhysicsWorld physics{world, jobs, {.wait_for_terrain = true}};
+    physics::add_to(simulation, physics);
+    const auto step = [&] {
+        world::update_transforms(world);
+        (void)world::update_terrains(world, jobs, {.vegetation = &table});
+        simulation.advance(1.0 / 60.0);
+    };
+    for (i32 i = 0; i < 10; ++i) {
+        step();
+    }
+    const auto trunks = [&] {
+        u32 count = 0;
+        for (const physics::TerrainChunkShape& shape : physics.terrain_shapes()) {
+            count += shape.trunks;
+        }
+        return count;
+    };
+    CHECK(trunks() > 4);
+
+    // Ein Baum in einem Chunk mit Form: Ein Strahl auf Hüfthöhe trifft seinen Stamm, über dem
+    // Stamm geht er durch.
+    const world::TerrainData& data = *terrain.get<world::TerrainState>()->data;
+    std::optional<math::DVec3> tree;
+    for (const physics::TerrainChunkShape& shape : physics.terrain_shapes()) {
+        const auto found = data.plants.find({shape.x, shape.y, shape.z, 0});
+        if (shape.trunks > 0 && found != data.plants.end() && !found->second.plants.empty()) {
+            const voxel::Plant& plant = found->second.plants.front();
+            tree = math::DVec3{plant.x, plant.y, plant.z} * voxel::voxel_size;
+            break;
+        }
+    }
+    REQUIRE(tree);
+    CHECK_THAT(tree->y, WithinAbs(8.0, 0.05));
+    const auto hit = physics.raycast(*tree + math::DVec3{-2.0, 1.0, 0.0}, {1.0f, 0.0f, 0.0f}, 2.5f);
+    REQUIRE(hit);
+    CHECK(hit->entity == terrain.id());
+    CHECK_THAT(hit->point.x, WithinAbs(tree->x - 0.3, 0.02));
+    CHECK(hit->material == 0);
+    CHECK_FALSE(physics.raycast(*tree + math::DVec3{-2.0, 3.5, 0.0}, {1.0f, 0.0f, 0.0f}, 2.5f));
+
+    // Ohne Vegetation fallen die Stämme weg, der Boden bleibt.
+    terrain.remove<world::Vegetation>();
+    for (i32 i = 0; i < 5; ++i) {
+        step();
+    }
+    CHECK(trunks() == 0);
+    CHECK_FALSE(physics.raycast(*tree + math::DVec3{-2.0, 1.0, 0.0}, {1.0f, 0.0f, 0.0f}, 2.5f));
+    CHECK(physics.raycast(*tree + math::DVec3{0.0, 2.0, 0.0}, {0.0f, -1.0f, 0.0f}, 5.0f));
+}

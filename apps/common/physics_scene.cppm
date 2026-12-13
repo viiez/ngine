@@ -389,6 +389,9 @@ export world::Terrain playground_terrain() {
                           .view_distance = 600.0f};
 }
 
+// Radius der Lichtung ohne Bäume um den Startpunkt der Figur (R6.5) in Metern.
+export constexpr f32 playground_clearing = 55.0f;
+
 // Lage der Dinge auf dem Spielplatz, wie build_playground() sie ausgerechnet hat.
 export struct PlaygroundLayout {
     world::Entity terrain;
@@ -484,8 +487,11 @@ export world::Entity spawn_player(world::World& world, DVec3 position, const wor
 // R6.3 fest stand (Südwesten, gut 40 Grad hoch). Den Nebel legt build_playground() nach der Lage
 // der Ebene in die Senken.
 world::Entity add_playground_sky(world::World& world, f32 fog_height) {
-    return render::create_sky(world, render::TimeOfDay{.hours = 15.5},
-                              render::Atmosphere{.fog_height = fog_height});
+    world::Entity sky = render::create_sky(world, render::TimeOfDay{.hours = 15.5},
+                                           render::Atmosphere{.fog_height = fog_height});
+    // Wind (R6.5): biegt Gras und Bäume und schiebt den Nebel.
+    sky.set(render::Wind{});
+    return sky;
 }
 
 // Höhe der Oberfläche unter (x, z), von oben gesucht.
@@ -500,7 +506,8 @@ std::optional<f64> surface_height(world::Entity terrain, f64 x, f64 z, f64 top) 
 // Spielplatz um origin (R4.2, seit R4.3 auf dem Terrain): Himmel mit Sonne und Mond (R6.4),
 // endloses Terrain, eine Ebene am Hang mit einer Rampe als Dreiecksnetz, einem Stapel aus 20 Kisten
 // (vier Türme zu fünf), einem schiefen Turm aus sechs Kisten und drei Kugeln oben auf der Rampe,
-// dazu lose Kisten im Gelände. Ohne GPU; die Meshes kommen aus playground_model(). Die Ebene sucht
+// dazu lose Kisten im Gelände, seit R6.5 Wind, Gras und Wald mit einer Lichtung um den Startpunkt.
+// Ohne GPU; die Meshes kommen aus playground_model(). Die Ebene sucht
 // sich die flachste Stelle in der Nähe von origin; dafür entstehen die Chunks um origin hier schon
 // (bitgleich überall, ADR 0039). Die Spielfigur legt add_player() bzw. das Prefab an der Stelle
 // spawn an.
@@ -606,6 +613,12 @@ export PlaygroundLayout build_playground(world::World& world, DVec3 origin, jobs
         layout.loose_boxes.push_back(
             add_box(world, {x, y + 0.55, z}, std::format("Lose Kiste {}", i + 1)));
     }
+    // Wiese und Wald (R6.5): Gras überall, Bäume und Büsche erst außerhalb einer Lichtung um den
+    // Startpunkt, damit die Spur der Figur frei bleibt.
+    const DVec3 terrain_position = layout.terrain.get<world::Transform>()->position;
+    const DVec3 clearing = layout.spawn - terrain_position;
+    layout.terrain.set(world::Vegetation{.clearing = {clearing.x, 0.0, clearing.z},
+                                         .clearing_radius = playground_clearing});
     return layout;
 }
 

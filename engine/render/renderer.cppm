@@ -31,6 +31,7 @@ import :settings;
 import :shadows;
 import :sky;
 import :terrain;
+import :vegetation;
 
 export namespace ngine::render {
 
@@ -83,8 +84,12 @@ struct GpuFrame {
     u64 cluster_masks = 0;
     // Himmel und Nebel (R6.4): Puffer mit Atmosphäre, Nebel und den Indizes ihrer Texturen.
     u64 sky = 0;
+    // Wind (R6.5, WindFrame): Richtung und Stärke, Feld der Böen dieses und des letzten Frames.
+    math::Vec4 wind;
+    math::Vec4 wind_noise;
+    math::Vec4 wind_previous;
 };
-static_assert(sizeof(GpuFrame) == 688);
+static_assert(sizeof(GpuFrame) == 736);
 
 // Kamera, wie sie der Renderer in einem Frame benutzt.
 struct CameraView {
@@ -159,6 +164,12 @@ struct RenderStats {
     bool sky = false;
     bool sky_tables = false;
     u32 fog_cells = 0;
+    // Vegetation (R6.5): gezeichnete Pflanzen (Bäume und Büsche, je eine Instanz pro Teilnetz in
+    // instances), davon mit Schatten, Chunks mit Gras und die Halmplätze aller ihrer Dreiecke.
+    u32 plants = 0;
+    u32 plant_shadows = 0;
+    u32 grass_chunks = 0;
+    u32 grass_blades = 0;
 };
 
 // Liefert SPIR-V für einen Einstiegspunkt einer Shader-Datei (z. B. „pbr.slang“), für Hot Reload
@@ -214,8 +225,9 @@ public:
     rhi::Result<void> reload_shaders(const ShaderSource& source);
 
     // Qualitätsstufe (R6.1): übernimmt die Werte in shadows, occlusion_culling, (R6.2)
-    // temporal_aa, sharpen, bloom, bloom_levels und auto_exposure sowie (R6.3) clusters und
-    // local_shadows; danach lassen sich einzelne Werte überschreiben. settings() liefert die
+    // temporal_aa, sharpen, bloom, bloom_levels und auto_exposure, (R6.3) clusters und
+    // local_shadows, (R6.4) Himmel und Nebel sowie (R6.5) Vegetation und Gras; danach lassen sich
+    // einzelne Werte überschreiben. settings() liefert die
     // zuletzt übernommenen.
     void apply_settings(const RenderSettings& settings);
     [[nodiscard]] const RenderSettings& settings() const noexcept;
@@ -261,6 +273,19 @@ public:
     std::array<u32, 3> fog_cells{160, 90, 64};
     bool fog_temporal = true;
     bool fog_local_lights = true;
+    // Vegetation und Wind (R6.5, ADR 0060): Bäume und Büsche aus den Pflanzen der Terrains
+    // (world::TerrainData::plants) bis vegetation_distance Metern, die letzten 20 % ausgeblendet,
+    // mit Schatten bis vegetation_shadows, davon der Anteil vegetation_density; Gras im Shader bis
+    // grass_distance mit dem Faktor grass_density auf die Dichte. Der Wind der Welt (Wind) biegt
+    // beides; wind schaltet ihn ab (alles steht still).
+    bool vegetation = true;
+    f32 vegetation_distance = 250.0f;
+    f32 vegetation_shadows = 80.0f;
+    f32 vegetation_density = 1.0f;
+    bool grass = true;
+    f32 grass_distance = 50.0f;
+    f32 grass_density = 1.0f;
+    bool wind = true;
     // Zeit der Welt in Sekunden für flackernde Lichter (R6.3). Clients setzen die Zeit des Servers,
     // damit alle dasselbe Flackern sehen; ohne zählt der Renderer die Zeit seiner Frames.
     std::optional<f64> world_time;

@@ -41,6 +41,11 @@ static_assert(sizeof(GpuMeshlet) == 48);
 inline constexpr u32 instance_double_sided = 1;
 // Instanz wirft keine Schatten (MeshRenderer::cast_shadows, R6.3).
 inline constexpr u32 instance_no_shadow = 2;
+// Pflanze im Wind (R6.5): offset hält Ausschlag der Spitze (m bei 10 m/s), Höhe in
+// Objektkoordinaten, Phase und den größten Versatz in Metern (Hülle beim Prüfen).
+inline constexpr u32 instance_wind = 4;
+// Ausblenden in der Ferne (R6.5): palette hält Beginn und Ende in Metern (Bits von f32).
+inline constexpr u32 instance_fade = 8;
 
 // Ein Netz, das der Renderer in diesem Frame zeichnet: ein Teilnetz eines MeshRenderers oder ein
 // Chunk eines Terrains, wie driven.slang es liest.

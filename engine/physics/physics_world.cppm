@@ -77,6 +77,8 @@ struct TerrainChunkShape {
     math::DVec3 corner{0.0, 0.0, 0.0};
     f32 size = 0.0f;
     u32 triangles = 0;
+    // Stämme der Bäume in der Form (R6.5).
+    u32 trunks = 0;
     // Eine neuere Fassung wird gerade gebaut.
     bool rebuilding = false;
 };

@@ -7,6 +7,7 @@ module;
 #include <span>
 #include <string>
 #include <string_view>
+#include <vector>
 
 export module ngine.world:terrain;
 
@@ -17,6 +18,7 @@ import ngine.reflect;
 export import ngine.voxel;
 import :ecs;
 import :prefab;
+import :vegetation;
 
 export namespace ngine::world {
 
@@ -90,6 +92,23 @@ struct ChunkMesh {
     u64 version = 0;
 };
 
+// Pflanzen eines Chunks (R6.5); version wächst mit jeder neuen Fassung (eindeutig wie bei den
+// Netzen).
+struct ChunkPlants {
+    std::vector<voxel::Plant> plants;
+    u64 version = 0;
+};
+
+// Woraus die Pflanzen eines Terrains entstanden sind: Komponente, Startwert des Terrains und
+// Tabelle der Arten. Ändert sich etwas davon, entstehen alle neu.
+struct PlantSource {
+    Vegetation vegetation;
+    u32 terrain_seed = 0;
+    VegetationTable table;
+
+    friend bool operator==(const PlantSource&, const PlantSource&) = default;
+};
+
 // Messwerte des letzten Durchlaufs von update_terrains() für dieses Terrain.
 struct TerrainStats {
     // Chunks mit Samples und davon einheitliche (ein Wert).
@@ -113,6 +132,12 @@ struct TerrainStats {
     // Deltas (R3.4): Chunks mit Delta und ihre kodierte Größe.
     u32 delta_chunks = 0;
     usize delta_bytes = 0;
+    // Vegetation (R6.5): Pflanzen aller Chunks, Chunks mit Pflanzen, im letzten Durchlauf neu
+    // verteilte Chunks und die Zeit dafür.
+    u32 plants = 0;
+    u32 plant_chunks = 0;
+    u32 placed = 0;
+    f64 place_ms = 0.0;
 };
 
 // Laufzeitdaten eines Terrains: Chunks, Netze und Messwerte. Gehört zu TerrainState und wird
@@ -129,6 +154,10 @@ struct TerrainData {
     std::optional<Terrain> generated;
     // Lädt endlose Terrains um die Beobachter (R3.3); leer bei fester Größe.
     std::unique_ptr<voxel::Streamer> streamer;
+    // Pflanzen der Chunks mit Netz bis Stufe 2 (R6.5, nur mit Vegetation am Terrain), und woraus
+    // sie entstanden sind; ohne Vegetation leer.
+    std::map<voxel::ChunkCoord, ChunkPlants> plants;
+    std::optional<PlantSource> plant_source;
     TerrainStats stats;
 };
 
@@ -156,13 +185,17 @@ struct TerrainUpdate {
     // Mit wait auch warten, bis grobe Stufen geänderte Deltas zeigen. Aus, kommen sie im
     // Hintergrund (Server, R5.4).
     bool wait_for_edits = true;
+    // Pflanzenarten für Terrains mit Vegetation (R6.5); nullptr: standard_vegetation().
+    const VegetationTable* vegetation = nullptr;
 };
 
 // Hält alle Terrains der Welt aktuell: legt TerrainState an, erzeugt die Chunks neu, wenn sich
 // Terrain geändert hat, und meshed geänderte Chunks parallel im Job-System (VOX-02). Endlose
 // Terrains laden sich um alle aktiven TerrainObserver und die Beobachter aus update; ohne
-// Beobachter um die Position des Terrains (R3.3). Läuft wie update_transforms() nach
-// Schedule::run(), einmal pro Frame. Liefert die Zahl der neu gemeshten Chunks.
+// Beobachter um die Position des Terrains (R3.3). Seit R6.5 verteilt es die Pflanzen jedes Chunks
+// mit neuem Netz neu (Stufe 0 bis 2, in Jobs), wenn das Terrain Vegetation hat. Läuft wie
+// update_transforms() nach Schedule::run(), einmal pro Frame. Liefert die Zahl der neu gemeshten
+// Chunks.
 usize update_terrains(World& world, jobs::JobSystem& jobs, const TerrainUpdate& update = {});
 
 // --- Bearbeiten (R3.4) --------------------------------------------------------------------------

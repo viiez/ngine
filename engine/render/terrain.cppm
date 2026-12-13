@@ -77,6 +77,11 @@ struct TerrainChunkGpu {
     u32 meshlet_count = 0;
     // Materialpalette des Netzes (voxel::Mesh::palette), vier Materialnummern je Wort.
     std::array<u32, 2> palette{};
+    // Pflanzen zu diesem Netz (R6.5): Kopie aus world::TerrainData::plants mit ihrer Fassung (0
+    // heißt keine). Sie wechseln mit dem Netz, damit Pflanzen nicht verschwinden, solange das alte
+    // Netz noch gezeichnet wird und das neue hochlädt.
+    std::vector<voxel::Plant> plants;
+    u64 plants_version = 0;
 };
 
 // Hält die Netze der Chunks aller Terrains in den Geometriepuffern des Renderers (R3.1): lädt neue

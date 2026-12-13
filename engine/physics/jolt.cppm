@@ -25,6 +25,7 @@ module;
 #include <Jolt/Physics/Collision/Shape/MeshShape.h>
 #include <Jolt/Physics/Collision/Shape/RotatedTranslatedShape.h>
 #include <Jolt/Physics/Collision/Shape/SphereShape.h>
+#include <Jolt/Physics/Collision/Shape/StaticCompoundShape.h>
 #include <Jolt/Physics/Collision/ShapeCast.h>
 #include <Jolt/Physics/PhysicsSystem.h>
 #include <Jolt/RegisterTypes.h>
@@ -554,9 +555,19 @@ struct ShapeKey {
 // Kollision des Terrains (R4.3): eine Form pro Chunk der Stufe 0 aus dem Netz, das der Mesher
 // ohnehin baut.
 
+// Stamm eines Baums als Kapsel (R6.5): Mitte relativ zur Ecke des Chunks in Metern.
+struct TrunkCollider {
+    JPH::Float3 center;
+    f32 half_height = 0.0f;
+    f32 radius = 0.0f;
+};
+
 // Eine Form im Bau. Der Job schreibt shape und setzt done; der Hauptthread liest erst danach.
 struct TerrainBuild {
     u64 version = 0;
+    // Fassung der Pflanzen des Chunks (world::ChunkPlants::version, 0 ohne), seit R6.5.
+    u64 plants = 0;
+    std::vector<TrunkCollider> trunks;
     // Eingaben des Jobs; er verbraucht sie.
     JPH::VertexList vertices;
     JPH::IndexedTriangleList input;
@@ -569,9 +580,11 @@ struct TerrainBuild {
 
 struct TerrainChunk {
     JPH::BodyID body;
-    // Fassung des Netzes, aus der die eingesetzte Form stammt (0: keine).
+    // Fassung des Netzes, aus der die eingesetzte Form stammt (0: keine), und der Pflanzen.
     u64 version = 0;
+    u64 plants = 0;
     u32 triangles = 0;
+    u32 trunks = 0;
     usize bytes = 0;
     std::shared_ptr<TerrainBuild> build;
     // Schritte, seit nichts die Form mehr braucht.
@@ -669,8 +682,10 @@ private:
 
 // Baut die Form eines Chunks aus seinem Netz (Positionen in Metern relativ zur Ecke) mit einem
 // Material pro Dreieck (Index in materials). nullptr bei einem Netz ohne brauchbare Dreiecke.
+// Seit R6.5 mit den Stämmen der Bäume als Kapseln: dann eine zusammengesetzte Form.
 JPH::Ref<JPH::Shape> terrain_shape(JPH::VertexList vertices, JPH::IndexedTriangleList triangles,
-                                   JPH::PhysicsMaterialList materials) {
+                                   JPH::PhysicsMaterialList materials,
+                                   std::span<const TrunkCollider> trunks = {}) {
     if (triangles.empty()) {
         return nullptr;
     }
@@ -680,7 +695,22 @@ JPH::Ref<JPH::Shape> terrain_shape(JPH::VertexList vertices, JPH::IndexedTriangl
     if (result.HasError()) {
         return nullptr;
     }
-    return result.Get();
+    if (trunks.empty()) {
+        return result.Get();
+    }
+    JPH::StaticCompoundShapeSettings compound;
+    compound.AddShape(JPH::Vec3::sZero(), JPH::Quat::sIdentity(), result.Get().GetPtr());
+    for (const TrunkCollider& trunk : trunks) {
+        JPH::ShapeSettings::ShapeResult capsule =
+            JPH::CapsuleShapeSettings{trunk.half_height, trunk.radius}.Create();
+        if (capsule.HasError()) {
+            continue;
+        }
+        compound.AddShape(JPH::Vec3{trunk.center.x, trunk.center.y, trunk.center.z},
+                          JPH::Quat::sIdentity(), capsule.Get().GetPtr());
+    }
+    JPH::ShapeSettings::ShapeResult combined = compound.Create();
+    return combined.HasError() ? result.Get() : combined.Get();
 }
 
 // -------------------------------------------------------------------------------------------------
@@ -822,8 +852,10 @@ struct PhysicsWorld::Impl {
     std::vector<voxel::ChunkCoord> needed_chunks(const world::TerrainData& data, math::DVec3 base,
                                                  std::span<const math::DVec3> anchors) const;
 
-    // Startet einen Job, der die Form aus dem Netz baut.
-    void start_build(TerrainChunk& chunk, const world::ChunkMesh& mesh);
+    // Startet einen Job, der die Form aus dem Netz baut; seit R6.5 mit den Stämmen der Bäume aus
+    // plants (nullptr: keine), Arten aus table.
+    void start_build(TerrainChunk& chunk, voxel::ChunkCoord coord, const world::ChunkMesh& mesh,
+                     const world::ChunkPlants* plants, const world::VegetationTable* table);
 
     // Setzt eine fertige Form ein; liefert, ob sich die Kollision geändert hat.
     bool finish_build(u64 terrain_entity, const TerrainRecord& terrain, voxel::ChunkCoord coord,

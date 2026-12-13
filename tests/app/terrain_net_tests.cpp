@@ -85,7 +85,8 @@ struct TerrainClient {
 };
 
 struct TerrainSession {
-    TerrainSession() {
+    // vegetation: Wiese mit Wald (R6.5) über dem Sand, Boden bei 16 m statt 10 m.
+    explicit TerrainSession(bool vegetation = false) : ground{vegetation ? 16.0 : 10.0} {
         world::World& world = server.world();
         terrain = world.create("Terrain");
         terrain.set(world::Terrain{.size_x = 4,
@@ -93,8 +94,11 @@ struct TerrainSession {
                                    .size_z = 4,
                                    .shape = world::TerrainShape::Flat,
                                    .seed = 7,
-                                   .ground = 10.0f});
-        box = app::add_box(world, {2.0, 10.6, 2.0}, "Kiste");
+                                   .ground = static_cast<f32>(ground)});
+        if (vegetation) {
+            terrain.set(world::Vegetation{});
+        }
+        box = app::add_box(world, {2.0, ground + 0.6, 2.0}, "Kiste");
         replication::register_types(server.types());
         schema = std::make_unique<replication::Schema>(server.types());
         auto created = net::Transport::create();
@@ -125,7 +129,7 @@ struct TerrainSession {
                 known.push_back(id);
                 sender.add_client(id);
                 // Mittelpunkt der Relevanz: wo eine Figur stünde.
-                sender.set_focus(id, math::DVec3{0.0, 10.0, 0.0});
+                sender.set_focus(id, math::DVec3{0.0, ground, 0.0});
             }
         }
         (void)server.update(1.0 / 60.0);
@@ -194,6 +198,7 @@ struct TerrainSession {
         return transform != nullptr ? transform->position.y : 1e9;
     }
 
+    f64 ground = 10.0;
     app::GameWorld server{{.worker_count = 2, .deterministic = true}};
     world::Entity terrain;
     world::Entity box;
@@ -246,7 +251,74 @@ void two_pits_and_a_late_joiner() {
     CHECK(late.complete);
 }
 
+// Pflanzen eines Terrains (R6.5): Server und Client rechnen sie selbst aus denselben Samples.
+const world::TerrainData* terrain_data(world::Entity terrain) {
+    const auto* state = terrain ? terrain.get<world::TerrainState>() : nullptr;
+    return state != nullptr ? state->data.get() : nullptr;
+}
+
+bool same_plants(world::Entity server, world::Entity client) {
+    const world::TerrainData* truth = terrain_data(server);
+    const world::TerrainData* mine = terrain_data(client);
+    if (truth == nullptr || mine == nullptr || !mine->plant_source ||
+        truth->plants.size() != mine->plants.size()) {
+        return false;
+    }
+    for (const auto& [coord, plants] : truth->plants) {
+        const auto it = mine->plants.find(coord);
+        if (it == mine->plants.end() || it->second.plants != plants.plants) {
+            return false;
+        }
+    }
+    return true;
+}
+
+u32 plants_near(world::Entity terrain, math::DVec3 voxels, f64 radius) {
+    const world::TerrainData* data = terrain_data(terrain);
+    u32 count = 0;
+    if (data == nullptr) {
+        return count;
+    }
+    for (const auto& [coord, plants] : data->plants) {
+        for (const voxel::Plant& plant : plants.plants) {
+            const f64 dx = plant.x - voxels.x;
+            const f64 dz = plant.z - voxels.z;
+            count += dx * dx + dz * dz < radius * radius ? 1u : 0u;
+        }
+    }
+    return count;
+}
+
 } // namespace
+
+TEST_CASE("Server and two clients grow the same plants and a pit takes them for all",
+          "[app][net]") {
+    TerrainSession session{true};
+    TerrainClient& a = session.join();
+    TerrainClient& b = session.join();
+    REQUIRE(session.run(600, [&] {
+        return a.terrain.complete() && b.terrain.complete() &&
+               same_plants(session.terrain, a.entity(session.terrain.id())) &&
+               same_plants(session.terrain, b.entity(session.terrain.id()));
+    }));
+    const world::TerrainData& truth = *terrain_data(session.terrain);
+    REQUIRE(truth.stats.plants > 10);
+
+    // Grube an einem Baum oder Busch: Er verschwindet auf dem Server und bei beiden Clients.
+    const voxel::Plant plant = truth.plants.begin()->second.plants.front();
+    const math::DVec3 at = world::terrain_world(session.terrain, {plant.x, plant.y, plant.z});
+    const math::DVec3 voxels{plant.x, plant.y, plant.z};
+    REQUIRE(plants_near(session.terrain, voxels, 1.0) > 0);
+    session.dig(at, 2.0f);
+    REQUIRE(session.run(300, [&] {
+        return session.same_terrain(a) && session.same_terrain(b) &&
+               plants_near(session.terrain, voxels, 1.0) == 0 &&
+               same_plants(session.terrain, a.entity(session.terrain.id())) &&
+               same_plants(session.terrain, b.entity(session.terrain.id()));
+    }));
+    CHECK(plants_near(a.entity(session.terrain.id()), voxels, 1.0) == 0);
+    CHECK(plants_near(b.entity(session.terrain.id()), voxels, 1.0) == 0);
+}
 
 TEST_CASE("Two clients see both pits, a box falls for both and a late joiner sees all",
           "[app][net]") {

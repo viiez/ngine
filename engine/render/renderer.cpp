@@ -292,6 +292,12 @@ rhi::Result<std::unique_ptr<Renderer>> Renderer::create(rhi::Device& device,
             return std::unexpected("Renderer, Puffer des Himmels: " + sky.error());
         }
         impl->sky_buffers.push_back(*std::move(sky));
+        // Werte des Grases je Tabelle der Vegetation (R6.5).
+        auto grass = buffer(u64{detail::max_plant_sets} * sizeof(detail::GpuGrass));
+        if (!grass) {
+            return std::unexpected("Renderer, Puffer des Grases: " + grass.error());
+        }
+        impl->grass_buffers.push_back(*std::move(grass));
         impl->shadow_view_buffers.push_back(*std::move(shadow_views));
         impl->cluster_buffers.push_back(*std::move(clusters));
         impl->frames.push_back(*std::move(frame));
@@ -415,6 +421,13 @@ void Renderer::apply_settings(const RenderSettings& settings) {
     fog_cells = {settings.fog_x, settings.fog_y, settings.fog_z};
     fog_temporal = settings.fog_temporal;
     fog_local_lights = settings.fog_local_lights;
+    vegetation = settings.vegetation;
+    vegetation_distance = settings.vegetation_distance;
+    vegetation_shadows = settings.vegetation_shadows;
+    vegetation_density = settings.vegetation_density;
+    grass = settings.grass;
+    grass_distance = settings.grass_distance;
+    grass_density = settings.grass_density;
 }
 
 const RenderSettings& Renderer::settings() const noexcept {
@@ -499,6 +512,12 @@ void Renderer::add_passes(RenderGraph& graph, world::World& world, TextureHandle
         r.last_world_clock = now;
     }
     const f64 time = world_time.value_or(r.own_world_time);
+    // Wind (R6.5): Feld dieses und des letzten Frames; ohne Wind in der Welt oder mit
+    // Renderer::wind aus steht alles still.
+    r.wind = wind && camera ? find_wind(world) : std::nullopt;
+    r.wind_values =
+        r.wind ? wind_frame(*r.wind, origin, time, r.wind_time.value_or(time)) : WindFrame{};
+    r.wind_time = time;
     // Himmel und Nebel (R6.4): Tageszeit und Atmosphäre der Welt in den Puffer dieses Platzes.
     const detail::SkyFrame sky_frame = r.prepare_sky(world, camera, *this, extent, slot, time);
 
@@ -652,6 +671,9 @@ void Renderer::add_passes(RenderGraph& graph, world::World& world, TextureHandle
                                 static_cast<f32>(grid.y) / static_cast<f32>(extent.height)};
         frame.cluster_masks = r.cluster_buffers[slot]->device_address();
         frame.sky = r.sky_buffers[slot]->device_address();
+        frame.wind = r.wind_values.wind;
+        frame.wind_noise = r.wind_values.noise;
+        frame.wind_previous = r.wind_values.previous;
         frame.local_shadows[0] = rhi::invalid_index;
         frame.local_shadows[1] = atlas_resolution;
         frame.local_shadows[2] = std::bit_cast<u32>(local_shadows.normal_offset);
@@ -675,7 +697,12 @@ void Renderer::add_passes(RenderGraph& graph, world::World& world, TextureHandle
     r.instance_table.begin_frame();
     if (camera) {
         r.collect_terrain(world, anchor);
+        // Bäume, Büsche und Gras der gezeichneten Chunks (R6.5).
+        r.collect_vegetation(*this, anchor, origin, frustum_planes(unjittered), slot);
         r.collect_meshes(world, anchor, origin, slot);
+    } else {
+        r.drawn_chunks.clear();
+        r.grass_draws.clear();
     }
     r.instance_table.end_frame();
     r.finish_skinning(slot);

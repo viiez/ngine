@@ -126,6 +126,25 @@ bool TerrainMeshes::upload(const world::ChunkMesh& mesh, TerrainChunkGpu& chunk)
     return true;
 }
 
+namespace {
+
+// Übernimmt die Pflanzen des Chunks aus der Welt, wenn sich ihre Fassung geändert hat (R6.5).
+void take_plants(const world::TerrainData& data, voxel::ChunkCoord coord, TerrainChunkGpu& chunk) {
+    const auto found = data.plants.find(coord);
+    const u64 version = found != data.plants.end() ? found->second.version : 0;
+    if (chunk.plants_version == version) {
+        return;
+    }
+    chunk.plants_version = version;
+    if (found != data.plants.end()) {
+        chunk.plants = found->second.plants;
+    } else {
+        chunk.plants.clear();
+    }
+}
+
+} // namespace
+
 const std::map<voxel::ChunkCoord, TerrainChunkGpu>&
 TerrainMeshes::sync(const world::TerrainData& data, u64 frame, u32& uploads) {
     if (budget_frame_ != frame) {
@@ -142,7 +161,16 @@ TerrainMeshes::sync(const world::TerrainData& data, u64 frame, u32& uploads) {
             release(it->second);
             it = entry.staged.erase(it);
         } else {
+            take_plants(data, it->first, it->second);
             ++it;
+        }
+    }
+    // Gezeigte Netze, die noch aktuell sind, folgen neuen Pflanzen sofort (neue Tabelle, Dichte);
+    // veraltete behalten ihre bis zum Tausch.
+    for (auto& [coord, shown] : entry.chunks) {
+        const auto mesh = data.meshes.find(coord);
+        if (mesh != data.meshes.end() && mesh->second.version == shown.version) {
+            take_plants(data, coord, shown);
         }
     }
     // Neue Fassungen hochladen, solange das Budget reicht; mindestens ein Netz pro Frame, damit es
@@ -174,6 +202,7 @@ TerrainMeshes::sync(const world::TerrainData& data, u64 frame, u32& uploads) {
         }
         budget_left_ -= std::min(bytes, budget_left_);
         uploaded_in_frame_ = true;
+        take_plants(data, coord, staged);
         entry.staged.emplace(coord, staged);
         ++uploads;
     }
@@ -184,7 +213,7 @@ TerrainMeshes::sync(const world::TerrainData& data, u64 frame, u32& uploads) {
     for (auto& [coord, staged] : entry.staged) {
         TerrainChunkGpu& shown = entry.chunks[coord];
         release(shown);
-        shown = staged;
+        shown = std::move(staged);
     }
     entry.staged.clear();
     for (auto it = entry.chunks.begin(); it != entry.chunks.end();) {
