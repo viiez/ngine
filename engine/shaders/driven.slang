@@ -177,7 +177,16 @@ float3 instance_previous_point<V>(Frame* frame, InstanceT<V> instance, float3 lo
 
 // Ob ein Pixel einer ausgeblendeten Instanz wegfällt (R6.5): Raster aus Rauschen über das Bild,
 // der Anteil wächst vom Beginn bis zum Ende des Ausblendens.
-bool faded_out(uint flags, uint2 palette, float distance, float2 pixel)
+// Rauschen je Pixel für das Ausblenden (Interleaved Gradient Noise). Seit R6.7 wandert es mit der
+// Nummer des Frames (ray_options.y, 0 ohne TAA), damit das TAA Netz und Impostor ineinander
+// überblendet statt ein festes Muster zu zeigen.
+float fade_noise(float2 pixel, uint frame_index)
+{
+    let base = frac(52.9829189 * frac(dot(floor(pixel), float2(0.06711056, 0.00583715))));
+    return frac(base + float(frame_index & 1023u) * 0.61803399);
+}
+
+bool faded_out(uint flags, uint2 palette, float distance, float2 pixel, uint frame_index)
 {
     if ((flags & instance_fade) == 0)
     {
@@ -186,8 +195,7 @@ bool faded_out(uint flags, uint2 palette, float distance, float2 pixel)
     let start = asfloat(palette.x);
     let end = asfloat(palette.y);
     let keep = saturate((end - distance) / max(end - start, 1e-3));
-    let noise = frac(52.9829189 * frac(dot(floor(pixel), float2(0.06711056, 0.00583715))));
-    return noise >= keep;
+    return fade_noise(pixel, frame_index) >= keep;
 }
 
 // Clip-Koordinaten eines kamerarelativen Punkts des letzten Frames (R6.2): Lage relativ zur Kamera
@@ -215,7 +223,9 @@ float2 motion_of(Frame* frame, float4 current, float4 previous)
 struct ForwardOutput
 {
     float4 color : SV_Target0;
-    float2 motion : SV_Target1;
+    // xy Bewegung (R6.2); z Leuchtdichte des indirekten Lichts, w 1, wo es aus den Probes kommt
+    // (R6.7, der Denoiser filtert es)
+    float4 motion : SV_Target1;
 };
 
 // Größter Wert, den das HDR-Ziel (RGBA16F, bis 65504) sicher fasst. Darüber würde ein Pixel

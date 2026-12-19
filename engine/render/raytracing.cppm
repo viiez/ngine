@@ -195,5 +195,12 @@ struct ProbeUpdate {
 [[nodiscard]] ProbeUpdate probe_update(const ProbeGridDesc& desc, u64 frame) noexcept;
 // Richtung des Strahls i von n auf einer Fibonacci-Kugel (gleichmäßig verteilt, Länge 1).
 [[nodiscard]] math::Vec3 fibonacci_direction(u32 i, u32 n) noexcept;
+// Geschichtete Richtung (R6.7, TD-89): Strahl i von n bleibt im Band gleicher Fläche
+// 1 − 2(i + 1)/n ≤ y < 1 − 2i/n und liegt darin nach u (0 bis 1); v dreht um die Hochachse.
+// Wie probe_ray_direction() in probes.slang ohne die Drehung des Bilds.
+[[nodiscard]] math::Vec3 stratified_direction(u32 i, u32 n, f32 u, f32 v) noexcept;
+// Versatz je Bild für die Schichtung: nach dem goldenen Schnitt (u) und nach der Plastikzahl (v),
+// damit aufeinanderfolgende Bilder das Band gleichmäßig füllen.
+[[nodiscard]] math::Vec2 stratified_offset(u64 frame) noexcept;
 
 } // namespace ngine::render

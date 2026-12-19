@@ -94,6 +94,11 @@ std::span<const RendererCore::ShaderSpec> RendererCore::shader_specs() {
                    &RendererCore::terrain_rt_fragment, ShaderTier::RayTracing},
         ShaderSpec{"grass_rt.slang", shaders::grass_rt_fragment, &RendererCore::grass_rt_fragment,
                    ShaderTier::RayTracing},
+        // Impostors (R6.7).
+        ShaderSpec{"impostor.slang", shaders::impostor_vertex, &RendererCore::impostor_vertex},
+        ShaderSpec{"impostor.slang", shaders::impostor_fragment, &RendererCore::impostor_fragment},
+        ShaderSpec{"impostor_rt.slang", shaders::impostor_rt_fragment,
+                   &RendererCore::impostor_rt_fragment, ShaderTier::RayTracing},
         ShaderSpec{"raytracing.slang", shaders::tlas_instances_compute,
                    &RendererCore::tlas_instances_compute, ShaderTier::RayTracing},
         ShaderSpec{"probes.slang", shaders::probe_trace_compute, &RendererCore::probe_trace_compute,
@@ -105,6 +110,13 @@ std::span<const RendererCore::ShaderSpec> RendererCore::shader_specs() {
         ShaderSpec{"occlusion.slang", shaders::occlusion_compute, &RendererCore::occlusion_compute},
         ShaderSpec{"occlusion.slang", shaders::occlusion_apply_compute,
                    &RendererCore::occlusion_apply_compute},
+        // Denoiser (R6.7).
+        ShaderSpec{"denoise.slang", shaders::denoise_motion_compute,
+                   &RendererCore::denoise_motion_compute},
+        ShaderSpec{"denoise.slang", shaders::denoise_temporal_compute,
+                   &RendererCore::denoise_temporal_compute},
+        ShaderSpec{"denoise.slang", shaders::denoise_filter_compute,
+                   &RendererCore::denoise_filter_compute},
     };
     return specs;
 }
@@ -337,6 +349,20 @@ rhi::Result<void> RendererCore::create_pipelines() {
         return std::unexpected("Renderer, Gras: " + grass_pipeline.error());
     }
     grass = *std::move(grass_pipeline);
+    // Impostors (R6.7): Rechtecke zur Kamera, beide Seiten.
+    const rhi::Shader* impostor_fs =
+        rays && impostor_rt_fragment ? impostor_rt_fragment.get() : impostor_fragment.get();
+    auto impostor_pipeline = device->create_pipeline({.vertex = impostor_vertex.get(),
+                                                      .fragment = impostor_fs,
+                                                      .color_format = hdr_format,
+                                                      .second_color_format = motion_format,
+                                                      .depth_format = depth_format,
+                                                      .depth_compare = rhi::CompareOp::Greater,
+                                                      .cull_mode = rhi::CullMode::None});
+    if (!impostor_pipeline) {
+        return std::unexpected("Renderer, Impostors: " + impostor_pipeline.error());
+    }
+    impostor = *std::move(impostor_pipeline);
     if (meshlets) {
         auto forward = device->create_pipeline({.task = cull_task.get(),
                                                 .mesh = terrain_mesh.get(),
@@ -399,6 +425,9 @@ rhi::Result<void> RendererCore::create_pipelines() {
         ComputeSpec{"Nebel streuen", fog_inject_compute.get(), &fog_inject},
         ComputeSpec{"Nebel glätten", fog_resolve_compute.get(), &fog_resolve},
         ComputeSpec{"Nebel integrieren", fog_integrate_compute.get(), &fog_integrate},
+        ComputeSpec{"Entrauschen (Bewegung)", denoise_motion_compute.get(), &denoise_motion},
+        ComputeSpec{"Entrauschen (Verlauf)", denoise_temporal_compute.get(), &denoise_temporal},
+        ComputeSpec{"Entrauschen (Filter)", denoise_filter_compute.get(), &denoise_filter},
     };
     for (const ComputeSpec& spec : post_specs) {
         auto pipeline = device->create_compute_pipeline({.compute = spec.shader});

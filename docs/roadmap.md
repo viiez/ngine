@@ -39,7 +39,7 @@ kam [R5](iterations/R5-multiplayer.md) (Multiplayer); seine fünf Iterationen
 sind abgeschlossen, das Review des Reifegrads ebenfalls.
 Zurzeit läuft [R6](iterations/R6-rendering-ausbau.md) (Rendering-Ausbau); R6.1 bis R6.6 sind
 abgeschlossen, nach einem Vergleich mit aktuellen Engines kamen R6.7 (Ruhiges Bild und Auflösung)
-und R6.8 (Feuer, Spuren und Kamera) dazu (19.12.2026). Danach folgt als eigener Reifegrad R7 das Review und die Evaluation der ganzen Engine,
+und R6.8 (Feuer, Spuren und Kamera) dazu (19.12.2026); R6.7 ist in Arbeit. Danach folgt als eigener Reifegrad R7 das Review und die Evaluation der ganzen Engine,
 bevor die Übergabe mit dem Spiel-Prototyp beginnt.
 
 ## Phasen und Iterationen

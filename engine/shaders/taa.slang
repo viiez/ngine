@@ -4,10 +4,16 @@
 // keine Schlieren entstehen, wird der Verlauf auf die Farben der 3 × 3 Nachbarn dieses Frames
 // begrenzt (Varianz in YCoCg). Der Himmel hat keine Bewegung im Ziel; seine Lage im letzten Frame
 // folgt aus den Matrizen beider Frames.
+//
+// Hochskalieren (R6.7, TAAU): Ist das Bild der Szene kleiner als das Ziel (input_size < size),
+// rechnet der Pass je Pixel des Ziels aus den 3 × 3 nächsten Pixeln der Szene, gewichtet nach dem
+// Abstand ihrer Mitte (mit Jitter) zur Mitte des Ziel-Pixels. Wie stark das neue Bild zählt, hängt
+// davon ab, wie nah die nächste Probe liegt; über die Folge des Jitters füllt sich jedes Pixel des
+// Ziels.
 
 #include "scene.slang"
 
-// Wie render::detail::TaaPush (48 Bytes).
+// Wie render::detail::TaaPush (64 Bytes).
 struct TaaPush
 {
     Frame* frame;
@@ -22,6 +28,9 @@ struct TaaPush
     // x: Verlauf gültig, y: Anteil des neuen Bilds (z. B. 0.1)
     uint valid;
     float current_weight;
+    // Größe der Szene (Farbe, Tiefe, Bewegung); size ist die Größe des Ziels und des Verlaufs
+    uint2 input_size;
+    uint2 reserved;
 };
 
 [[vk::push_constant]]
@@ -46,7 +55,7 @@ float luma_weight(float3 ycocg)
 
 float3 load_color(int2 texel)
 {
-    let clamped = clamp(texel, int2(0, 0), int2(push.size) - 1);
+    let clamped = clamp(texel, int2(0, 0), int2(push.input_size) - 1);
     let c = bindless_textures[NonUniformResourceIndex(push.color)].Load(int3(clamped, 0)).rgb;
     // Ein NaN oder Unendlich bliebe für immer im Verlauf und breitete sich aus.
     return select(isnan(c) || isinf(c), float3(0.0), c);
@@ -54,7 +63,7 @@ float3 load_color(int2 texel)
 
 float load_depth(int2 texel)
 {
-    let clamped = clamp(texel, int2(0, 0), int2(push.size) - 1);
+    let clamped = clamp(texel, int2(0, 0), int2(push.input_size) - 1);
     return bindless_textures[NonUniformResourceIndex(push.depth)].Load(int3(clamped, 0)).x;
 }
 
@@ -88,10 +97,11 @@ float3 sample_history(float2 uv)
 }
 
 // Lage eines Pixels im letzten Frame aus den Matrizen (Himmel und alles ohne eigene Bewegung).
-float2 reproject(float2 uv, float depth)
+// jitter: Versatz der Stelle uv in NDC (ein Pixel der gezeichneten Szene hat den Jitter des
+// Frames, ein Pixel des Ziels beim Hochskalieren keinen).
+float2 reproject(float2 uv, float depth, float2 jitter)
 {
-    let ndc = float4(uv.x * 2.0 - 1.0 - push.frame.jitter.x, 1.0 - uv.y * 2.0 - push.frame.jitter.y,
-                     depth, 1.0);
+    let ndc = float4(uv.x * 2.0 - 1.0 - jitter.x, 1.0 - uv.y * 2.0 - jitter.y, depth, 1.0);
     let inv = push.frame.inverse_view_projection;
     let p = float4(dot(inv[0], ndc), dot(inv[1], ndc), dot(inv[2], ndc), dot(inv[3], ndc));
     // Tiefe 0 liegt unendlich fern: p.w ist dann 0 und nur die Richtung zählt.
@@ -114,8 +124,60 @@ void compute_main(uint3 id : SV_DispatchThreadID)
     {
         return;
     }
-    let texel = int2(id.xy);
-    let current = load_color(texel);
+    let upscale = any(push.input_size != push.size);
+    let uv = (float2(id.xy) + 0.5) / float2(push.size);
+
+    // Neues Bild an diesem Pixel und Nachbarn: Mittel und Streuung für die Begrenzung, das nächste
+    // Pixel (größte umgekehrte Tiefe) für die Bewegung, damit Kanten bewegter Dinge ihre eigene
+    // Bewegung bekommen. Ohne Hochskalieren ist das Pixel der Szene das des Ziels.
+    var current = float3(0.0);
+    var confidence = 1.0;
+    var mean = float3(0.0);
+    var square = float3(0.0);
+    int2 texel;
+    if (upscale)
+    {
+        // Lage im Bild der Szene in Pixeln; Pixel t der Szene zeigt die Stelle t + 0,5 + shift.
+        let input = float2(push.input_size);
+        let shift = float2(-push.frame.jitter.x, push.frame.jitter.y) * 0.5 * input;
+        let position = uv * input;
+        texel = int2(floor(position - shift));
+        var sum = float3(0.0);
+        var total = 0.0;
+        confidence = 0.0;
+        for (int y = -1; y <= 1; ++y)
+        {
+            for (int x = -1; x <= 1; ++x)
+            {
+                let t = texel + int2(x, y);
+                let c = load_color(t);
+                let d = position - (float2(t) + 0.5 + shift);
+                // Gauß mit etwa 0,5 Pixeln der Szene.
+                let w = exp(-2.0 * dot(d, d));
+                sum += c * w;
+                total += w;
+                confidence = max(confidence, w);
+                let ycocg = rgb_to_ycocg(c);
+                mean += ycocg;
+                square += ycocg * ycocg;
+            }
+        }
+        current = sum / max(total, 1e-6);
+    }
+    else
+    {
+        texel = int2(id.xy);
+        current = load_color(texel);
+        for (int y = -1; y <= 1; ++y)
+        {
+            for (int x = -1; x <= 1; ++x)
+            {
+                let c = rgb_to_ycocg(load_color(texel + int2(x, y)));
+                mean += c;
+                square += c * c;
+            }
+        }
+    }
     let current_ycocg = rgb_to_ycocg(current);
     if (push.valid == 0)
     {
@@ -123,10 +185,6 @@ void compute_main(uint3 id : SV_DispatchThreadID)
         return;
     }
 
-    // Nachbarn: Mittel und Streuung für die Begrenzung, das nächste Pixel (größte umgekehrte
-    // Tiefe) für die Bewegung, damit Kanten bewegter Dinge ihre eigene Bewegung bekommen.
-    var mean = float3(0.0);
-    var square = float3(0.0);
     var nearest = load_depth(texel);
     var nearest_texel = texel;
     for (int y = -1; y <= 1; ++y)
@@ -134,9 +192,6 @@ void compute_main(uint3 id : SV_DispatchThreadID)
         for (int x = -1; x <= 1; ++x)
         {
             let t = texel + int2(x, y);
-            let c = rgb_to_ycocg(load_color(t));
-            mean += c;
-            square += c * c;
             let d = load_depth(t);
             if (d > nearest)
             {
@@ -150,15 +205,14 @@ void compute_main(uint3 id : SV_DispatchThreadID)
     let low = mean - 1.25 * deviation;
     let high = mean + 1.25 * deviation;
 
-    let uv = (float2(id.xy) + 0.5) / float2(push.size);
     float2 previous_uv;
     if (nearest <= 0.0)
     {
-        previous_uv = reproject(uv, 0.0);
+        previous_uv = reproject(uv, 0.0, upscale ? float2(0.0) : push.frame.jitter.xy);
     }
     else
     {
-        let clamped = clamp(nearest_texel, int2(0, 0), int2(push.size) - 1);
+        let clamped = clamp(nearest_texel, int2(0, 0), int2(push.input_size) - 1);
         let motion =
             bindless_textures[NonUniformResourceIndex(push.motion)].Load(int3(clamped, 0)).xy;
         previous_uv = uv - motion;
@@ -182,8 +236,10 @@ void compute_main(uint3 id : SV_DispatchThreadID)
         history_ycocg = center + offset / largest;
     }
 
-    let current_w = push.current_weight * luma_weight(current_ycocg);
-    let history_w = (1.0 - push.current_weight) * luma_weight(history_ycocg);
+    // Beim Hochskalieren zählt das neue Bild nach der Nähe der nächsten Probe.
+    let weight = push.current_weight * (upscale ? clamp(confidence, 0.1, 1.0) : 1.0);
+    let current_w = weight * luma_weight(current_ycocg);
+    let history_w = (1.0 - weight) * luma_weight(history_ycocg);
     let result = (current_ycocg * current_w + history_ycocg * history_w) / (current_w + history_w);
     storage_texture(push.target)[id.xy] = float4(max(ycocg_to_rgb(result), 0.0), 1.0);
 }

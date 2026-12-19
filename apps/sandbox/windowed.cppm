@@ -415,6 +415,14 @@ export int run_windowed(const Options& options) {
 
             if (auto frame = (*device)->begin_frame()) {
                 gpu_profiler.begin_frame(*frame);
+                // Dynamische Auflösung (R6.7): GPU-Zeit des letzten fertigen Frames.
+                if (!gpu_profiler.pass_times().empty()) {
+                    ngine::render::Renderer* renderer =
+                        voxels ? voxels->renderer() : &scene->renderer();
+                    if (renderer) {
+                        renderer->gpu_time = static_cast<float>(gpu_profiler.total_ms());
+                    }
+                }
                 // Jeder Frame ist ein Render-Graph; er setzt alle Barrieren, auch die für die
                 // Präsentation am Ende.
                 ngine::render::RenderGraph graph;

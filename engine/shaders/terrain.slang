@@ -275,7 +275,7 @@ ForwardOutput fragment_main(VertexOutput input)
     color = apply_atmosphere(push.frame, color, input.world, input.position.xy);
     ForwardOutput output;
     output.color = float4(clamp_hdr(color), ambient_alpha(ambient, lit, color));
-    output.motion = motion_of(push.frame, input.clip, input.previous);
+    output.motion = float4(motion_of(push.frame, input.clip, input.previous), g_indirect_signal);
     return output;
 }
 

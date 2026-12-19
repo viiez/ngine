@@ -44,14 +44,16 @@ import :sky;
 import :terrain;
 import :vegetation;
 import :raytracing;
+import :post;
 
 namespace ngine::render::detail {
 
 inline constexpr rhi::Format hdr_format = rhi::Format::RGBA16Float;
 inline constexpr rhi::Format depth_format = rhi::Format::D32Float;
 inline constexpr rhi::Format id_format = rhi::Format::R32Uint;
-// Bewegung je Pixel in Texturkoordinaten (R6.2).
-inline constexpr rhi::Format motion_format = rhi::Format::RG16Float;
+// Bewegung je Pixel in Texturkoordinaten (R6.2); seit R6.7 dazu die Leuchtdichte des indirekten
+// Lichts und ob es aus den Probes kommt (für den Denoiser).
+inline constexpr rhi::Format motion_format = rhi::Format::RGBA16Float;
 
 // Wie PushConstants in tonemap.slang (64 Bytes).
 struct TonemapPush {
@@ -73,7 +75,8 @@ struct TonemapPush {
 };
 static_assert(sizeof(TonemapPush) == 64);
 
-// Wie TaaPush in taa.slang (48 Bytes).
+// Wie TaaPush in taa.slang (64 Bytes). size ist die Größe des Ziels, input_size die der Szene
+// (R6.7, kleiner beim Hochskalieren).
 struct TaaPush {
     u64 frame = 0;
     u32 color = 0;
@@ -85,8 +88,10 @@ struct TaaPush {
     u32 size[2] = {};
     u32 valid = 0;
     f32 current_weight = 0.1f;
+    u32 input_size[2] = {};
+    u32 reserved[2] = {};
 };
-static_assert(sizeof(TaaPush) == 48);
+static_assert(sizeof(TaaPush) == 64);
 
 // Wie BloomPush in bloom.slang (32 Bytes).
 struct BloomPush {
@@ -432,6 +437,38 @@ struct OcclusionPush {
 };
 static_assert(sizeof(OcclusionPush) == 64);
 
+// Wie DenoisePush in denoise.slang (96 Bytes, R6.7).
+struct DenoisePush {
+    u64 frame = 0;
+    u32 depth = 0;
+    u32 motion = 0;
+    u32 occlusion = 0;
+    u32 history_a = 0;
+    u32 history_b = 0;
+    u32 tiles = 0;
+    u32 source = 0;
+    u32 hdr = 0;
+    u32 geometry = 0;
+    u32 target = 0;
+    u32 target_a = 0;
+    u32 target_b = 0;
+    u32 size[2] = {};
+    u32 flags = 0;
+    u32 step = 1;
+    f32 max_history = 32.0f;
+    f32 strength = 1.0f;
+    u32 tile_size[2] = {};
+    u32 reserved = 0;
+};
+static_assert(sizeof(DenoisePush) == 96);
+static_assert(sizeof(DenoisePush) <= rhi::max_push_constant_size);
+inline constexpr u32 denoise_valid = 1;
+inline constexpr u32 denoise_occlusion = 2;
+inline constexpr u32 denoise_indirect = 4;
+inline constexpr u32 denoise_apply = 8;
+// Kantenlänge der Kacheln der Bewegung (wie denoise_tile in denoise.slang).
+inline constexpr u32 denoise_tile = 8;
+
 // Wie ProbeCascade in scene.slang (32 Bytes): Lage der Probe mit der kleinsten Zelle relativ zur
 // Kamera (xyz), Abstand (w), ihre Zelle in der Welt.
 struct GpuProbeCascade {
@@ -492,6 +529,18 @@ struct RayFrame {
     u32 probe_rays = 0;
     // Adresse der Werte der Probes in diesem Platz.
     u64 probe_address = 0;
+    // Denoiser (R6.7): läuft (mit Verdeckung und/oder indirektem Licht), filtert das indirekte
+    // Licht (nur mit Probes), Stufen des Filters im Bild, längster Verlauf in Bildern.
+    bool denoise = false;
+    bool denoise_indirect = false;
+    u32 denoise_passes = 0;
+    f32 denoise_history = 32.0f;
+
+    // Der Vorwärts-Pass lässt das Umgebungslicht für einen Pass danach offen (Alpha des HDR-Ziels):
+    // Verdeckung oder Denoiser.
+    [[nodiscard]] bool ambient_pass() const noexcept {
+        return occlusion != 0 || (denoise && denoise_indirect);
+    }
 };
 
 // Was die Passes eines Frames brauchen, festgelegt in Renderer::add_passes().
@@ -500,7 +549,10 @@ struct FrameInfo {
     u64 frame_address = 0;
     bool shadows_on = false;
     u32 shadow_resolution = 0;
+    // Größe der Szene (alles bis zum TAA) und des Ziels (TAA, Nachbearbeitung, Tone Mapping); seit
+    // R6.7 ist die Szene beim Hochskalieren kleiner.
     rhi::Extent2D extent;
+    rhi::Extent2D output_extent;
     u64 lines_address = 0;
     math::Vec3 sky_color;
     f32 exposure = 1.0f;
@@ -583,6 +635,56 @@ struct PlantKindGpu {
     std::optional<u32> mesh;
     f32 height = 0.0f;
     f32 radius = 0.0f;
+    // Impostor (R6.7): Atlas mit Grundfarbe und Normale im MaterialStore (nur eingebaute Formen),
+    // Ansichten je Achse, Kugel um das Netz.
+    std::optional<u32> impostor_albedo;
+    std::optional<u32> impostor_normal;
+    u32 impostor_frames = 0;
+    math::Vec4 impostor_sphere;
+};
+
+// Höchstens so viele Arten je Tabelle zeichnet der Renderer.
+inline constexpr u32 max_plant_kinds = 32;
+
+// Wie ImpostorKind in impostor.slang (48 Bytes, R6.7).
+struct GpuImpostorKind {
+    // Mitte (im Netz) und Radius der Kugel.
+    math::Vec4 sphere;
+    // Grundfarbe, Normale (bindlos), Ansichten je Achse, Sampler.
+    u32 textures[4] = {};
+    // Einblenden von, bis (dort endet das Netz), Ausblenden von, bis (Ende der Weite der Art).
+    f32 fade[4] = {};
+};
+static_assert(sizeof(GpuImpostorKind) == 48);
+
+// Wie ImpostorPlant in impostor.slang (32 Bytes): Fußpunkt relativ zum Anker, Größe, Drehung um die
+// Hochachse, Art.
+struct GpuImpostorPlant {
+    math::Vec4 position;
+    f32 yaw_cos = 1.0f;
+    f32 yaw_sin = 0.0f;
+    u32 kind = 0;
+    u32 reserved = 0;
+};
+static_assert(sizeof(GpuImpostorPlant) == 32);
+
+// Wie ImpostorPush in impostor.slang (32 Bytes).
+struct ImpostorPush {
+    u64 frame = 0;
+    u64 plants = 0;
+    u64 kinds = 0;
+    u32 count = 0;
+    u32 reserved = 0;
+};
+static_assert(sizeof(ImpostorPush) == 32);
+
+// Pflanzen eines Chunks als Impostor auf der GPU, neu nur bei neuer Fassung (wie die Blöcke der
+// Instanztabelle).
+struct ImpostorChunk {
+    u64 version = 0;
+    std::unique_ptr<rhi::Buffer> plants;
+    u32 count = 0;
+    u64 last_used = 0;
 };
 
 // Netze der Arten einer Tabelle der Vegetation und die Werte ihres Grases.
@@ -649,6 +751,9 @@ struct RendererCore {
     // Gras (R6.5).
     std::unique_ptr<rhi::Shader> grass_vertex;
     std::unique_ptr<rhi::Shader> grass_fragment;
+    std::unique_ptr<rhi::Shader> impostor_vertex;
+    std::unique_ptr<rhi::Shader> impostor_fragment;
+    std::unique_ptr<rhi::Shader> impostor_rt_fragment;
     // Raytracing (R6.6): Varianten der Vorwärts-Pässe mit Ray Queries (nur mit der Stufe), TLAS,
     // Probes, Verdeckung.
     std::unique_ptr<rhi::Shader> pbr_rt_fragment;
@@ -660,6 +765,9 @@ struct RendererCore {
     std::unique_ptr<rhi::Shader> occlusion_rt_compute;
     std::unique_ptr<rhi::Shader> occlusion_compute;
     std::unique_ptr<rhi::Shader> occlusion_apply_compute;
+    std::unique_ptr<rhi::Shader> denoise_motion_compute;
+    std::unique_ptr<rhi::Shader> denoise_temporal_compute;
+    std::unique_ptr<rhi::Shader> denoise_filter_compute;
     // Nur mit der Stufe Mesh Shader (R3.5).
     std::unique_ptr<rhi::Shader> cull_task;
     std::unique_ptr<rhi::Shader> pbr_mesh;
@@ -725,6 +833,17 @@ struct RendererCore {
     rhi::Extent2D occlusion_history_extent;
     u32 occlusion_history_next = 0;
     bool occlusion_history_valid = false;
+    // Denoiser (R6.7): Bewegung je Kachel, Verlauf und Filter im Bild. Verlauf im Wechsel wie bei
+    // der TAA, je zwei Texturen: A Signale, Länge, zweites Moment der Verdeckung; B Abstand,
+    // Normale, zweites Moment des indirekten Lichts.
+    std::unique_ptr<rhi::Pipeline> denoise_motion;
+    std::unique_ptr<rhi::Pipeline> denoise_temporal;
+    std::unique_ptr<rhi::Pipeline> denoise_filter;
+    std::array<std::unique_ptr<rhi::Texture>, 2> denoise_history_a;
+    std::array<std::unique_ptr<rhi::Texture>, 2> denoise_history_b;
+    rhi::Extent2D denoise_history_extent;
+    u32 denoise_history_next = 0;
+    bool denoise_history_valid = false;
     // Mesh-Shader-Pfad: dieselben Pipelines mit Task- und Mesh-Shader statt Vertex-Shader.
     std::array<std::unique_ptr<rhi::Pipeline>, 4> pbr_meshlets;
     std::unique_ptr<rhi::Pipeline> shadow_opaque_meshlets;
@@ -774,6 +893,9 @@ struct RendererCore {
     // Farbtabelle und die Werte, aus denen sie entstand.
     std::unique_ptr<rhi::Texture> lut;
     std::optional<PostProcess> lut_source;
+    // Dynamische Auflösung (R6.7): Regler und ob er im letzten Frame lief.
+    DynamicResolution dynamic_resolution;
+    bool dynamic_resolution_on = false;
     // Bewegung (R6.2): Matrix ohne Jitter, Kamera und Jitter des letzten Frames.
     bool motion_valid = false;
     math::Mat4 motion_view_projection{};
@@ -861,6 +983,12 @@ struct RendererCore {
     std::vector<detail::GrassDraw> grass_draws;
     std::vector<std::unique_ptr<rhi::Buffer>> grass_buffers;
     u64 grass_address = 0;
+    // Impostors (R6.7, impostor_pass.cpp): Pflanzen je Chunk (Schlüssel wie der Block der
+    // Instanztabelle), Draws dieses Frames, Arten je Tabelle und Platz, Pipeline.
+    std::unordered_map<u64, detail::ImpostorChunk> impostor_chunks;
+    std::vector<detail::ImpostorPush> impostor_draws;
+    std::vector<std::unique_ptr<rhi::Buffer>> impostor_kind_buffers;
+    std::unique_ptr<rhi::Pipeline> impostor;
     // Wind dieses Frames (nur mit Renderer::wind) und die Zeit des letzten Frames.
     std::optional<Wind> wind;
     WindFrame wind_values{};
@@ -995,6 +1123,23 @@ struct RendererCore {
     // Zeichnet das Gras dieses Frames (im Pass grass_pass_name, nach allem Undurchsichtigen).
     void draw_grass(rhi::CommandList& commands, const detail::FrameInfo& frame);
 
+    // --- impostor_pass.cpp (R6.7) -----------------------------------------------------------
+
+    // Backt den Atlas einer Art mit eingebauter Form und lädt ihn in den MaterialStore.
+    void create_impostor(detail::PlantKindGpu& kind, const PlantModel& model,
+                         const world::VegetationKind& desc);
+    // Gibt die Atlanten der Arten einer Tabelle frei.
+    void release_impostors(detail::PlantSet& set);
+    // Pflanzen eines Chunks als Impostor: Puffer neu bei neuer Fassung, Draw, wenn der Chunk in
+    // die Weite der Impostors reicht. kinds: Index der Arten dieser Tabelle im Puffer des Platzes.
+    void collect_impostor_chunk(u64 block, u64 version, const detail::DrawnChunk& drawn,
+                                const detail::PlantSet& set, math::DVec3 origin, f32 density,
+                                u64 kinds);
+    // Schreibt die Arten aller Tabellen in den Puffer des Platzes (Weiten dieses Frames) und
+    // liefert seine Adresse; gibt Chunks frei, die länger niemand zeichnete.
+    u64 write_impostor_kinds(const Renderer& renderer, usize slot);
+    void draw_impostors(rhi::CommandList& commands, const detail::FrameInfo& frame);
+
     // --- raytracing_pass.cpp (R6.6) ---------------------------------------------------------
 
     // Übernimmt geänderte Geometrie der Strahlen aus der Instanztabelle, plant die BLAS-Bauten
@@ -1030,6 +1175,13 @@ struct RendererCore {
                                        TextureHandle hdr, TextureHandle depth,
                                        TextureHandle motion);
     bool ensure_occlusion_history(rhi::Extent2D extent);
+    // Denoiser (R6.7): Verlauf in der Größe der Szene (neu und ungültig, wenn sie sich ändert).
+    bool ensure_denoise_history(rhi::Extent2D extent);
+    // Bewegung je Kachel, Verlauf, Filter im Bild und Auftragen auf hdr; raw ist die rohe
+    // Verdeckung (leer ohne). Liefert das neue HDR-Bild.
+    TextureHandle add_denoise_passes(RenderGraph& graph, const detail::FrameInfo& frame,
+                                     TextureHandle hdr, TextureHandle depth, TextureHandle motion,
+                                     TextureHandle raw);
 
     // --- driven.cpp ------------------------------------------------------------------------
 
@@ -1160,8 +1312,10 @@ struct RendererCore {
                           const detail::PostFrame& post, const PostTargets& image,
                           TextureHandle target);
     // ID-Puffer mit allen Instanzen dieses Frames und Kopie eines Pixels in pick_buffers[slot].
+    // pixel: das angefragte Pixel im ID-Puffer (in der Größe der Szene, R6.7).
     void add_pick_passes(RenderGraph& graph, usize slot, detail::PickRequest request,
-                         const detail::FrameInfo& frame, const DrivenHandles& handles);
+                         detail::PickRequest pixel, const detail::FrameInfo& frame,
+                         const DrivenHandles& handles);
 };
 
 } // namespace ngine::render

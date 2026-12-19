@@ -351,6 +351,14 @@ public:
                                     "Chunks",
                                     r.plants, r.plant_shadows, r.grass_chunks);
             }
+            if (r.impostor_plants > 0) {
+                text += std::format("; Impostors: {} Pflanzen auf {} Chunks", r.impostor_plants,
+                                    r.impostor_chunks);
+            }
+            if (r.resolution_scale < 1.0f) {
+                text += std::format("; Szene in {} × {} ({:.0f} %)", r.scene_width, r.scene_height,
+                                    r.resolution_scale * 100.0f);
+            }
             if (r.ray_tracing) {
                 text += std::format("; Raytracing: {} Instanzen in der TLAS ({} mit alter BLAS), "
                                     "{} BLAS ({:.1f} MiB), {} gebaut ({} Dreiecke), {} wartend; "
@@ -358,6 +366,9 @@ public:
                                     r.ray_instances, r.ray_stale, r.blas_count, mib(r.blas_bytes),
                                     r.blas_builds, r.blas_triangles, r.blas_pending, r.probes,
                                     r.probes_updated);
+                if (r.denoised) {
+                    text += ", entrauscht";
+                }
             }
         }
         if (s.plants > 0) {
@@ -430,6 +441,8 @@ public:
             flight_->group_rebuilds += renderer_->stats().groups_rebuilt ? 1 : 0;
             flight_->plants.add(static_cast<f64>(renderer_->stats().plants));
             flight_->grass.add(static_cast<f64>(renderer_->stats().grass_chunks));
+            flight_->impostors.add(static_cast<f64>(renderer_->stats().impostor_plants));
+            flight_->scale.add(static_cast<f64>(renderer_->stats().resolution_scale));
             const render::RenderStats& rays = renderer_->stats();
             if (rays.ray_tracing) {
                 ++flight_->ray_frames;
@@ -530,6 +543,13 @@ private:
         } else {
             flight_report_ += "; ohne Raytracing";
         }
+        if (renderer_) {
+            // Impostors und Auflösung der Szene (R6.7).
+            flight_report_ += std::format("; Impostors {:.0f} bis {:.0f}, Auflösung {:.0f} bis "
+                                          "{:.0f} %",
+                                          f.impostors.min, f.impostors.max, f.scale.min * 100.0,
+                                          f.scale.max * 100.0);
+        }
         log::info("{}", flight_report_);
         flight_.reset();
         const Vec3 forward = math::to_mat3(rotation_) * Vec3{0.0f, 0.0f, -1.0f};
@@ -587,6 +607,8 @@ private:
         u32 blas_pending_max = 0;
         u32 ray_stale_max = 0;
         f64 blas_mib_max = 0.0;
+        // Ruhiges Bild und Auflösung (R6.7): Pflanzen als Impostors, Faktor der Auflösung.
+        Range impostors, scale;
     };
 
     // Das Job-System lebt länger als die Welt: Der Streamer des Terrains wartet beim Zerstören auf

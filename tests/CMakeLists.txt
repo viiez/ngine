@@ -41,6 +41,9 @@ add_executable(ngine_tests
     render/vegetation_gpu_tests.cpp
     render/raytracing_tests.cpp
     render/raytracing_gpu_tests.cpp
+    render/upscale_tests.cpp
+    render/impostors_tests.cpp
+    render/calm_gpu_tests.cpp
     editor_ui/editor_ui_tests.cpp
     editor_ui/editor_ui_gpu_tests.cpp
     asset/gltf_tests.cpp

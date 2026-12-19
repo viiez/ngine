@@ -250,6 +250,30 @@ constexpr u32 grass_fragment[] = {
 #include "grass_fragment.spv.inc"
 };
 
+constexpr u32 denoise_motion_compute[] = {
+#include "denoise_motion_compute.spv.inc"
+};
+
+constexpr u32 denoise_temporal_compute[] = {
+#include "denoise_temporal_compute.spv.inc"
+};
+
+constexpr u32 denoise_filter_compute[] = {
+#include "denoise_filter_compute.spv.inc"
+};
+
+constexpr u32 impostor_vertex[] = {
+#include "impostor_vertex.spv.inc"
+};
+
+constexpr u32 impostor_fragment[] = {
+#include "impostor_fragment.spv.inc"
+};
+
+constexpr u32 impostor_rt_fragment[] = {
+#include "impostor_rt_fragment.spv.inc"
+};
+
 } // namespace ngine::shaders::detail
 
 export namespace ngine::shaders {
@@ -542,6 +566,34 @@ rhi::ShaderDesc occlusion_rt_compute() {
 
 rhi::ShaderDesc occlusion_apply_compute() {
     return {rhi::ShaderStage::Compute, detail::occlusion_apply_compute, "apply_main"};
+}
+
+// Denoiser (denoise.slang, R6.7): Bewegung je Kachel, Verlauf, Filter im Bild; Gruppen zu 8×8,
+// Push Constants wie render::detail::DenoisePush.
+rhi::ShaderDesc denoise_motion_compute() {
+    return {rhi::ShaderStage::Compute, detail::denoise_motion_compute, "motion_main"};
+}
+
+rhi::ShaderDesc denoise_temporal_compute() {
+    return {rhi::ShaderStage::Compute, detail::denoise_temporal_compute, "temporal_main"};
+}
+
+rhi::ShaderDesc denoise_filter_compute() {
+    return {rhi::ShaderStage::Compute, detail::denoise_filter_compute, "filter_main"};
+}
+
+// Impostors ferner Pflanzen (impostor.slang, R6.7): sechs Eckpunkte je Pflanze, Push Constants wie
+// render::detail::ImpostorPush; impostor_rt.slang mit Ray Queries.
+rhi::ShaderDesc impostor_vertex() {
+    return {rhi::ShaderStage::Vertex, detail::impostor_vertex, "vertex_main"};
+}
+
+rhi::ShaderDesc impostor_fragment() {
+    return {rhi::ShaderStage::Fragment, detail::impostor_fragment, "fragment_main"};
+}
+
+rhi::ShaderDesc impostor_rt_fragment() {
+    return {rhi::ShaderStage::Fragment, detail::impostor_rt_fragment, "fragment_main"};
 }
 
 } // namespace ngine::shaders

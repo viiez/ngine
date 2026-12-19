@@ -51,6 +51,12 @@ module;
 //   --no-gi         ohne indirektes Licht aus den Probes (R6.6, Vergleich)
 //   --show-indirect nur das diffuse Umgebungslicht zeigen (R6.6: Probes bzw. Himmel)
 //   --show-occlusion nur die Verdeckung zeigen (R6.6)
+//   --no-denoise    ohne Denoiser für Verdeckung und indirektes Licht (R6.7, Vergleich wie R6.6)
+//   --resolution <f> Szene mit f mal der Fenstergröße zeichnen (R6.7, 0.25 bis 1), die TAA skaliert
+//                   auf die Fenstergröße hoch; die Qualitätsstufe gibt sonst den Faktor vor
+//   --dynamic-resolution [ms] Auflösung der Szene folgt der GPU-Zeit (R6.7, Ziel Vorgabe 16.6 ms,
+//                   z. B. 33.3 für 30 fps); braucht die TAA
+//   --no-impostors  ferne Bäume und Büsche als Modelle statt als Impostors (R6.7, Vergleich)
 //   --baseline      optionale GPU-Stufen (Mesh Shader, Raytracing) abschalten, um die
 //                   Rückfallpfade auf starker Hardware zu prüfen
 //   --jobs-demo     Job-System und Speicher vorführen (ohne Fenster; mit --frames die Länge)
@@ -197,6 +203,12 @@ struct Options {
     bool no_gi = false;
     bool show_indirect = false;
     bool show_occlusion = false;
+    // Ruhiges Bild und Auflösung (R6.7): Denoiser und Impostors abschalten, Faktor der Auflösung
+    // der Szene, dynamische Auflösung mit Ziel der GPU-Zeit in Millisekunden.
+    bool no_denoise = false;
+    bool no_impostors = false;
+    std::optional<float> resolution_scale;
+    std::optional<float> gpu_target_ms;
     // Taschenlampen der Figuren von Anfang an an (für Bilder und Messungen).
     bool flashlight = false;
 };
@@ -208,7 +220,8 @@ Options parse_options(std::span<char*> args);
 // (--no-clusters, --no-local-shadows, --show-lights), seit R6.4 von Himmel und Nebel (--no-sky,
 // --no-fog), seit R6.5 von Vegetation und Wind (--no-vegetation, --no-grass, --no-wind) und seit
 // R6.6 von Raytracing und globaler Beleuchtung (--no-raytracing, --no-soft-shadows, --no-ao,
-// --no-gi, --show-indirect, --show-occlusion) für renderer.
+// --no-gi, --show-indirect, --show-occlusion) und seit R6.7 von Denoiser, Auflösung und Impostors
+// (--no-denoise, --resolution, --dynamic-resolution, --no-impostors) für renderer.
 void apply_render_options(ngine::render::Renderer& renderer, const Options& options);
 
 // Uhr und Nebel der Szene (--time, --timelapse, --night mit Himmel, --fog, R6.4), seit R6.5 die
@@ -268,6 +281,19 @@ void apply_render_options(ngine::render::Renderer& renderer, const Options& opti
     }
     renderer.show_indirect = options.show_indirect;
     renderer.show_occlusion = options.show_occlusion;
+    if (options.no_denoise) {
+        renderer.denoise = false;
+    }
+    if (options.no_impostors) {
+        renderer.impostors = false;
+    }
+    if (options.resolution_scale) {
+        renderer.resolution_scale = std::clamp(*options.resolution_scale, 0.25f, 1.0f);
+    }
+    if (options.gpu_target_ms) {
+        renderer.dynamic_resolution = true;
+        renderer.gpu_target_ms = std::max(*options.gpu_target_ms, 1.0f);
+    }
 }
 
 void apply_time_options(ngine::world::World& world, const Options& options) {
@@ -418,6 +444,10 @@ Options parse_options(std::span<char*> args) {
     cli.flag("--no-gi", o.no_gi);
     cli.flag("--show-indirect", o.show_indirect);
     cli.flag("--show-occlusion", o.show_occlusion);
+    cli.flag("--no-denoise", o.no_denoise);
+    cli.flag("--no-impostors", o.no_impostors);
+    cli.value("--resolution", o.resolution_scale);
+    cli.optional_value("--dynamic-resolution", o.gpu_target_ms, 16.6f);
     cli.flag("--flashlight", o.flashlight);
     cli.flag("--baseline", o.baseline);
     cli.flag("--far", o.far);

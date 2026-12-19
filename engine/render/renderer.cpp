@@ -341,6 +341,13 @@ rhi::Result<std::unique_ptr<Renderer>> Renderer::create(rhi::Device& device,
             return std::unexpected("Renderer, Puffer des Grases: " + grass.error());
         }
         impl->grass_buffers.push_back(*std::move(grass));
+        // Arten der Impostors je Tabelle (R6.7).
+        auto impostor_kinds = buffer(u64{detail::max_plant_sets} * detail::max_plant_kinds *
+                                     sizeof(detail::GpuImpostorKind));
+        if (!impostor_kinds) {
+            return std::unexpected("Renderer, Puffer der Impostors: " + impostor_kinds.error());
+        }
+        impl->impostor_kind_buffers.push_back(*std::move(impostor_kinds));
         // Raytracing (R6.6): Werte der Probes je Platz; Einträge der Strahlen entstehen mit der
         // ersten TLAS.
         auto probes = buffer(sizeof(detail::GpuProbes));
@@ -499,6 +506,15 @@ void Renderer::apply_settings(const RenderSettings& settings) {
     gi_cascades = settings.gi_cascades;
     gi_rays = settings.gi_rays;
     gi_update_period = settings.gi_update_period;
+    denoise = settings.denoise;
+    denoise_passes = settings.denoise_passes;
+    denoise_history = settings.denoise_history;
+    resolution_scale = settings.resolution_scale;
+    dynamic_resolution = settings.dynamic_resolution;
+    gpu_target_ms = settings.gpu_target_ms;
+    min_resolution_scale = settings.min_resolution_scale;
+    impostors = settings.impostors;
+    impostor_distance = settings.impostor_distance;
 }
 
 const RenderSettings& Renderer::settings() const noexcept {
@@ -508,11 +524,11 @@ const RenderSettings& Renderer::settings() const noexcept {
 void Renderer::add_passes(RenderGraph& graph, world::World& world, TextureHandle target) {
     NGINE_PROFILE_ZONE("Renderer::add_passes");
     Impl& r = *impl_;
-    const rhi::Extent2D extent = graph.texture_desc(target).extent;
+    const rhi::Extent2D output_extent = graph.texture_desc(target).extent;
     verify(graph.texture_desc(target).format == r.target_format,
            "Renderer::add_passes: Ziel hat nicht das Format aus create()");
-    const f32 aspect =
-        static_cast<f32>(extent.width) / static_cast<f32>(std::max(extent.height, 1u));
+    const f32 aspect = static_cast<f32>(output_extent.width) /
+                       static_cast<f32>(std::max(output_extent.height, 1u));
 
     // Puffer dieses Frames: frei, weil reihum so viele benutzt werden wie Frames im Flug.
     const usize slot = r.next_frame;
@@ -557,9 +573,39 @@ void Renderer::add_passes(RenderGraph& graph, world::World& world, TextureHandle
     // Bildaufbau (R6.2): Was die Nachbearbeitung tut, Jitter der TAA in der Matrix dieses Frames.
     // Ohne Kamera gibt es nichts zu glätten.
     const detail::PostFrame post = r.post_frame(camera, *this);
+    // Auflösung der Szene (R6.7): kleiner als das Ziel nur mit TAA, das hochskaliert; mit
+    // dynamischer Auflösung nach der GPU-Zeit.
+    f32 scale = 1.0f;
+    if (post.taa) {
+        const f32 highest = std::clamp(resolution_scale, 0.25f, 1.0f);
+        if (dynamic_resolution) {
+            if (!r.dynamic_resolution_on) {
+                r.dynamic_resolution.reset(highest);
+                r.dynamic_resolution_on = true;
+            }
+            scale = gpu_time
+                        ? r.dynamic_resolution.update(*gpu_time, gpu_target_ms,
+                                                      min_resolution_scale, highest)
+                        : std::clamp(r.dynamic_resolution.scale(),
+                                     std::clamp(min_resolution_scale, 0.25f, highest), highest);
+        } else {
+            scale = highest;
+        }
+    }
+    if (!post.taa || !dynamic_resolution) {
+        r.dynamic_resolution_on = false;
+    }
+    const rhi::Extent2D extent = scene_extent(output_extent, scale);
+    const bool upscaled =
+        extent.width != output_extent.width || extent.height != output_extent.height;
+    r.stats.scene_width = extent.width;
+    r.stats.scene_height = extent.height;
+    r.stats.resolution_scale = upscaled ? scale : 1.0f;
     const Mat4 unjittered = camera ? view_projection(*camera, aspect) : Mat4{};
     const math::Vec2 jitter =
-        post.taa ? taa_jitter(r.frame_number, extent.width, extent.height) : math::Vec2{};
+        post.taa ? taa_jitter(r.frame_number, extent.width, extent.height,
+                              upscaled ? upscale_jitter_phases(scale) : jitter_phases)
+                 : math::Vec2{};
     Mat4 jittered = unjittered;
     // clip.xy += jitter * clip.w: Zeilen x und y bekommen das Vielfache der Zeile w.
     for (u32 column = 0; column < 4; ++column) {
@@ -778,6 +824,7 @@ void Renderer::add_passes(RenderGraph& graph, world::World& world, TextureHandle
     } else {
         r.drawn_chunks.clear();
         r.grass_draws.clear();
+        r.impostor_draws.clear();
     }
     r.instance_table.end_frame();
     r.finish_skinning(slot);
@@ -869,6 +916,7 @@ void Renderer::add_passes(RenderGraph& graph, world::World& world, TextureHandle
                                   .shadows_on = shadows_on,
                                   .shadow_resolution = resolution,
                                   .extent = extent,
+                                  .output_extent = output_extent,
                                   .lines_address = lines_address,
                                   .sky_color = lighting.sky_color,
                                   .exposure = camera ? camera->camera.exposure : 1.0f,
@@ -987,12 +1035,21 @@ void Renderer::add_passes(RenderGraph& graph, world::World& world, TextureHandle
     if (r.pick_requested) {
         const detail::PickRequest request = *r.pick_requested;
         r.pick_requested.reset();
-        if (!camera || request.x >= extent.width || request.y >= extent.height || !have_buffers ||
-            !driven_ok) {
+        if (!camera || request.x >= output_extent.width || request.y >= output_extent.height ||
+            !have_buffers || !driven_ok) {
             r.pick_answered = request;
             r.pick_answer = 0;
         } else {
-            r.add_pick_passes(graph, slot, request, frame, handles);
+            // Der ID-Puffer hat die Größe der Szene (R6.7): Pixel des Ziels umrechnen, die Antwort
+            // nennt weiter das angefragte Pixel.
+            const detail::PickRequest scene_pixel{
+                .x = std::min(static_cast<u32>(static_cast<u64>(request.x) * extent.width /
+                                               output_extent.width),
+                              extent.width - 1),
+                .y = std::min(static_cast<u32>(static_cast<u64>(request.y) * extent.height /
+                                               output_extent.height),
+                              extent.height - 1)};
+            r.add_pick_passes(graph, slot, request, scene_pixel, frame, handles);
         }
     }
     if (have_buffers && driven_ok) {

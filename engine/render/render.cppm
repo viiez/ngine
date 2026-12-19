@@ -15,6 +15,8 @@
 //                (R6.1, TD-46)
 //   :terrain     Netze der Chunks aller Terrains auf der GPU (R3.1), Materialtabelle (R3.2)
 //   :settings    Qualitätsstufen und ihre Werte (R6.1)
+//   :post        Bildaufbau ohne GPU: Jitter, Belichtung, Farbtabelle (R6.2), Größe der Szene und
+//                dynamische Auflösung (R6.7)
 //   :clusters    Froxel-Gitter der Lichter: Schichten, Zellen, Prüfung von Licht und Zelle (R6.3)
 //   :local_shadows Schatten der Spot- und Punktlichter im Atlas: Auswahl, Kacheln, Matrizen;
 //                Flackern der Lichter (R6.3)
@@ -24,6 +26,7 @@
 //                der Halme (R6.5)
 //   :raytracing  BLAS je Geometrie mit Budget, Einträge der TLAS je Instanz, Gitter der Probes für
 //                indirektes Licht (R6.6)
+//   :impostors   Ansichten ferner Pflanzen in einer Atlas-Textur, gebacken auf der CPU (R6.7)
 //   :renderer    zeichnet die Welt: Schatten, PBR vorwärts in ein HDR-Ziel, Tone Mapping; seit R3.1
 //                auch Terrain aus Chunks, seit R3.2 mit Materialien und Texturen, seit R3.5
 //                GPU-getrieben mit Meshlets und Hi-Z
@@ -56,4 +59,6 @@ export import :sky;
 export import :vegetation;
 // Raytracing und globale Beleuchtung (R6.6).
 export import :raytracing;
+// Impostors ferner Pflanzen (R6.7).
+export import :impostors;
 export import :renderer;
