@@ -1,6 +1,7 @@
 module;
 
 #include <array>
+#include <atomic>
 #include <cstddef>
 #include <map>
 #include <memory>
@@ -45,6 +46,7 @@ import :terrain;
 import :vegetation;
 import :raytracing;
 import :post;
+import :impostors;
 
 namespace ngine::render::detail {
 
@@ -631,16 +633,46 @@ struct DrawnChunk {
 
 // Eine Pflanzenart auf der GPU: Netz im MeshStore (Teilnetz 0 Stamm, 1 Krone; leere fehlen) und
 // was die Instanzen brauchen.
+// Atlas eines Impostors, der im Hintergrund entsteht (R6.7), in kleinen Jobs: einer baut die
+// Form aus desc und legt den Atlas an, je Ansicht einer rastert ihre Kachel, die letzte Ansicht
+// startet je Textur einen Job für die Mip-Stufen, der letzte davon setzt baked. So hält auch ein
+// Hauptthread, der beim Warten auf andere Jobs einen davon übernimmt, nur kurz an. Der
+// Hauptthread liest die Ergebnisse erst, wenn baked gilt, lädt sie im Hintergrund hoch (ticket)
+// und gibt den Impostor frei, sobald der Upload erledigt ist.
+struct ImpostorBake {
+    world::VegetationKind desc;
+    // Form und ihre Teile (Spannen in model).
+    PlantModel model;
+    std::vector<ImpostorPart> parts;
+    // Ergebnis: Kugel und Ansichten, Mip-Ketten beider Texturen (RGBA8).
+    ImpostorAtlas atlas;
+    u32 levels = 0;
+    std::vector<std::byte> albedo;
+    std::vector<std::byte> normal;
+    // Offene Ansichten bzw. Mip-Ketten.
+    std::atomic<u32> views_left{0};
+    std::atomic<u32> chains_left{0};
+    std::atomic<bool> baked{false};
+    // Nur im Hauptthread: Texturen im MaterialStore, solange ihr Upload läuft.
+    std::optional<u32> albedo_texture;
+    std::optional<u32> normal_texture;
+    rhi::UploadTicket ticket;
+};
+
 struct PlantKindGpu {
     std::optional<u32> mesh;
     f32 height = 0.0f;
     f32 radius = 0.0f;
     // Impostor (R6.7): Atlas mit Grundfarbe und Normale im MaterialStore (nur eingebaute Formen),
-    // Ansichten je Achse, Kugel um das Netz.
+    // Ansichten je Achse, Kugel um das Netz. Gilt erst, wenn der Atlas fertig und hochgeladen ist;
+    // bis dahin ist die Art bis zum Ende ihrer Weite ein Netz.
     std::optional<u32> impostor_albedo;
     std::optional<u32> impostor_normal;
     u32 impostor_frames = 0;
     math::Vec4 impostor_sphere;
+    // Atlas, der gerade entsteht, und ob es einmal misslang (dann kein neuer Versuch).
+    std::shared_ptr<ImpostorBake> impostor_bake;
+    bool impostor_failed = false;
 };
 
 // Höchstens so viele Arten je Tabelle zeichnet der Renderer.
@@ -1125,9 +1157,13 @@ struct RendererCore {
 
     // --- impostor_pass.cpp (R6.7) -----------------------------------------------------------
 
-    // Backt den Atlas einer Art mit eingebauter Form und lädt ihn in den MaterialStore.
-    void create_impostor(detail::PlantKindGpu& kind, const PlantModel& model,
-                         const world::VegetationKind& desc);
+    // Atlanten der Arten mit eingebauter Form, die ab impostor_end als Impostor erscheinen
+    // (wanted): startet das Backen als Job im JobSystem der Ressourcen (ohne JobSystem sofort),
+    // lädt fertige Atlanten hoch und gibt sie frei, wenn der Upload erledigt ist. Nur wenn
+    // Impostors gebraucht werden; das Backen kostet je Art bis 100 ms.
+    void update_impostors(bool wanted, f32 impostor_end, f32 distance);
+    // Lädt einen fertig gebackenen Atlas hoch bzw. gibt ihn frei, wenn der Upload erledigt ist.
+    void finish_impostor(detail::PlantKindGpu& kind, const world::VegetationKind& desc);
     // Gibt die Atlanten der Arten einer Tabelle frei.
     void release_impostors(detail::PlantSet& set);
     // Pflanzen eines Chunks als Impostor: Puffer neu bei neuer Fassung, Draw, wenn der Chunk in

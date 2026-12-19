@@ -216,13 +216,16 @@ struct RenderStats {
     u32 probes = 0;
     u32 probes_updated = 0;
     // Ruhiges Bild und Auflösung (R6.7): Denoiser lief, Auflösung der Szene und ihr Faktor zur
-    // Auflösung des Ziels, Pflanzen als Impostor (in Chunks mit Draw-Aufruf).
+    // Auflösung des Ziels, Pflanzen als Impostor (in Chunks mit Draw-Aufruf), fertige Atlanten und
+    // solche, die noch im Hintergrund entstehen oder hochgeladen werden.
     bool denoised = false;
     u32 scene_width = 0;
     u32 scene_height = 0;
     f32 resolution_scale = 1.0f;
     u32 impostor_chunks = 0;
     u32 impostor_plants = 0;
+    u32 impostor_atlases = 0;
+    u32 impostor_baking = 0;
 };
 
 // Liefert SPIR-V für einen Einstiegspunkt einer Shader-Datei (z. B. „pbr.slang“), für Hot Reload

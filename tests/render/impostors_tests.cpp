@@ -8,6 +8,7 @@
 import ngine.core;
 import ngine.math;
 import ngine.asset;
+import ngine.jobs;
 import ngine.world;
 import ngine.render;
 
@@ -188,6 +189,41 @@ TEST_CASE("Impostors of the built-in plants are filled", "[render]") {
         }
         CHECK(frames_covered == atlas.frames * atlas.frames);
     }
+}
+
+TEST_CASE("Impostor views baked in parallel jobs match the whole atlas", "[render][jobs]") {
+    // Der Renderer backt die Ansichten in einzelnen Jobs (R6.7): Jede schreibt nur ihre Kachel,
+    // samt Rand. In beliebiger Reihenfolge und gleichzeitig entsteht derselbe Atlas wie am Stück.
+    const PlantModel model = build_plant_model(world::standard_vegetation().kinds[1]);
+    const std::array<ImpostorPart, 2> parts{{{.vertices = model.trunk.vertices,
+                                              .indices = model.trunk.indices,
+                                              .color = {0.3f, 0.2f, 0.1f}},
+                                             {.vertices = model.crown.vertices,
+                                              .indices = model.crown.indices,
+                                              .color = {0.1f, 0.4f, 0.1f}}}};
+    const ImpostorDesc desc{.frames = 4, .tile = 32};
+    const ImpostorAtlas whole = bake_impostor(parts, desc);
+
+    ImpostorAtlas reversed = begin_impostor(parts, desc);
+    CHECK(reversed.radius == whole.radius);
+    for (u32 view = reversed.frames * reversed.frames; view-- > 0;) {
+        bake_impostor_view(reversed, parts, view);
+    }
+    CHECK(reversed.albedo == whole.albedo);
+    CHECK(reversed.normal == whole.normal);
+
+    jobs::JobSystem jobs{{.worker_count = 3}};
+    ImpostorAtlas parallel = begin_impostor(parts, desc);
+    jobs.parallel_for(parallel.frames * parallel.frames, 1, [&](usize begin, usize end) {
+        for (usize view = begin; view < end; ++view) {
+            bake_impostor_view(parallel, parts, static_cast<u32>(view));
+        }
+    });
+    CHECK(parallel.albedo == whole.albedo);
+    CHECK(parallel.normal == whole.normal);
+    // Ansichten außerhalb des Atlas ändern nichts.
+    bake_impostor_view(parallel, parts, parallel.frames * parallel.frames);
+    CHECK(parallel.albedo == whole.albedo);
 }
 
 TEST_CASE("An empty impostor has no texels covered", "[render]") {

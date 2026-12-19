@@ -136,6 +136,9 @@ public:
     ResourceManager& operator=(const ResourceManager&) = delete;
 
     void set_database(const AssetDatabase* database) noexcept;
+    // Das JobSystem für Arbeit im Hintergrund (nullptr: alles sofort im Aufruf). Andere Nutzer
+    // wie der Renderer (Impostors, R6.7) starten dort eigene Jobs.
+    [[nodiscard]] jobs::JobSystem* jobs() const noexcept;
 
     // Wie Ressourcen vom Typ T entstehen. read läuft im Hintergrund und darf nichts anfassen,
     // was andere Threads benutzen; finish läuft im Hauptthread in update(). Mit ready wird ein

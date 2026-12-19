@@ -469,15 +469,19 @@ TEST_CASE("Dynamic resolution follows the GPU time", "[render][gpu]") {
 }
 
 TEST_CASE("Far trees and bushes are drawn as impostors", "[render][gpu]") {
+    // Die Atlanten entstehen in Jobs der Ressourcen (vor der Szene angelegt, damit sie den
+    // Renderer überleben).
+    jobs::JobSystem jobs{{.worker_count = 2}};
+    asset::ResourceManager resources{nullptr, &jobs};
     auto scene = CalmScene::create();
     if (!scene) {
         SKIP("Kein nutzbares Vulkan-Gerät");
     }
     render::Renderer& r = *scene->renderer;
+    r.set_resources(&resources);
     r.temporal_aa = false;
     const auto types = make_types();
     world::World world{types};
-    jobs::JobSystem jobs{{.worker_count = 2}};
     // Ebenes Gras mit lichtem Wald aus der eingebauten Tabelle, ohne Gras: Zwischen den Pflanzen
     // ist Boden zu sehen.
     world::VegetationTable table = world::standard_vegetation();
@@ -521,19 +525,35 @@ TEST_CASE("Far trees and bushes are drawn as impostors", "[render][gpu]") {
         return count;
     };
 
+    // Ohne Impostors backt der Renderer auch keine Atlanten (das kostet je Art bis 100 ms).
     r.impostors = false;
-    const auto meshes = scene->render(world);
+    std::vector<u8> meshes;
+    for (int i = 0; i < 2; ++i) {
+        meshes = scene->render(world);
+    }
     const u32 all = r.stats().plants;
     REQUIRE(all > 10);
     CHECK(r.stats().impostor_plants == 0);
+    CHECK(r.stats().impostor_atlases == 0);
+    CHECK(r.stats().impostor_baking == 0);
 
-    // Ab 30 m Impostors: weniger Netze, die übrigen als Impostors, etwa dieselbe Fläche.
+    // Ab 30 m Impostors. Die Atlanten entstehen im Hintergrund: Bis sie fertig und hochgeladen
+    // sind, bleiben die Pflanzen Netze, danach weniger Netze, die übrigen als Impostors, etwa
+    // dieselbe Fläche.
     r.impostors = true;
     r.impostor_distance = 30.0f;
-    std::vector<u8> mixed;
-    for (int i = 0; i < 2; ++i) {
+    std::vector<u8> mixed = scene->render(world);
+    CHECK(r.stats().impostor_baking > 0);
+    CHECK(r.stats().impostor_plants == 0);
+    CHECK(r.stats().plants == all);
+    for (int i = 0; i < 600 && (r.stats().impostor_baking > 0 || r.stats().impostor_atlases == 0);
+         ++i) {
         mixed = scene->render(world);
     }
+    REQUIRE(r.stats().impostor_baking == 0);
+    // Drei Arten mit eingebauter Form, deren Weite über 30 m reicht.
+    CHECK(r.stats().impostor_atlases == 3);
+    mixed = scene->render(world);
     const render::RenderStats& stats = r.stats();
     INFO("Netze " << stats.plants << " von " << all << ", Impostors " << stats.impostor_plants
                   << " auf " << stats.impostor_chunks << " Chunks");

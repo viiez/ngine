@@ -295,12 +295,12 @@ private:
         drag_float("Impostors ab (m)", renderer.impostor_distance, 0.5f, 10.0, 1000.0);
         ui::end_disabled();
         const render::RenderStats& stats = renderer.stats();
-        ui::text_disabled(std::format("Szene {} × {} ({:.0f} %), {}; Impostors: {} Pflanzen auf "
-                                      "{} Chunks",
-                                      stats.scene_width, stats.scene_height,
-                                      stats.resolution_scale * 100.0f,
-                                      stats.denoised ? "entrauscht" : "ohne Denoiser",
-                                      stats.impostor_plants, stats.impostor_chunks));
+        ui::text_disabled(
+            std::format("Szene {} × {} ({:.0f} %), {}; Impostors: {} Pflanzen auf "
+                        "{} Chunks, {} Atlanten ({} im Bau)",
+                        stats.scene_width, stats.scene_height, stats.resolution_scale * 100.0f,
+                        stats.denoised ? "entrauscht" : "ohne Denoiser", stats.impostor_plants,
+                        stats.impostor_chunks, stats.impostor_atlases, stats.impostor_baking));
     }
 
     static void draw_other(render::Renderer& renderer) {

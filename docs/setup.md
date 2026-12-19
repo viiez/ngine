@@ -496,7 +496,9 @@ Zeile „Szene: …“ nennt „entrauscht“, die Größe der Szene und die Imp
    1920 1080` und dasselbe mit `--no-impostors`, jeweils mit dem Bericht am Ende (Frame-Zeiten,
    „Impostors … bis …“). Abnahme: kein Einbruch auf dem Flug, der Wald reicht bis zur Weite der
    Pflanzen. Beim Hinsehen: Bäume ab 90 m (Hoch) sind Impostors; der Wechsel ist beim Fliegen kaum
-   zu sehen, kein Springen und kein Flackern.
+   zu sehen, kein Springen und kein Flackern. Die Atlanten entstehen in den ersten Sekunden im
+   Hintergrund („Atlanten der Impostors im Bau“ in der Zeile „Voxel-Terrain: …“), bis dahin sind die
+   Pflanzen Netze; der längste Frame im Bericht zeigt, ob es dabei ruckelt.
 5. **Kosten je Pass (Abnahme):** Läufe mit je 3 000 Frames auf dem Spielplatz, Figur still:
    `ngine_sandbox --playground --no-vsync --size 1920 1080 --frames 3000`, dann mit
    `--no-denoise`, mit `--resolution 0.67` und mit `--quality niedrig`. Bitte die Summe aus der

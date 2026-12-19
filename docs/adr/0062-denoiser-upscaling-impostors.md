@@ -63,10 +63,14 @@ und wer sie wählt; wie ferne Pflanzen aussehen und wann ihre Ansichten entstehe
 - **Schnittstelle für fremde Verfahren:** Hochskalieren ist ein Pass im Render-Graph von der Größe
   der Szene in die des Ziels mit Farbe, Tiefe, Bewegung und Jitter als Eingang. FSR, DLSS oder XeSS
   kommen später als Adapter an dieselbe Stelle.
-- **Impostors aus der Form beim Anlegen der Pflanzentabelle:** Für jede Art mit eingebauter Form
-  backt der Renderer auf der CPU einen Atlas mit 8 × 8 Ansichten der oberen Halbkugel
-  (halb-oktaedrisch angeordnet, je 64 × 64 Texel, 2 × 2 Proben je Texel): Grundfarbe mit Deckung
-  und Normale mit Tiefe, leere Texel mit der Farbe ihrer Nachbarn gefüllt. Ab `impostor_distance`
+- **Impostors aus der Form, im Hintergrund gebacken:** Für jede Art mit eingebauter Form backt der
+  Renderer auf der CPU einen Atlas mit 8 × 8 Ansichten der oberen Halbkugel (halb-oktaedrisch
+  angeordnet, je 64 × 64 Texel, 2 × 2 Proben je Texel): Grundfarbe mit Deckung und Normale mit
+  Tiefe, leere Texel mit der Farbe ihrer Nachbarn gefüllt. Gebacken wird erst, wenn die Art
+  Impostors braucht, in kleinen Jobs (je Ansicht einer) im JobSystem der Ressourcen, hochgeladen
+  im Hintergrund; bis dahin bleibt die Art ein Netz. Am Stück im Hauptthread kostete es auf dem PC
+  rund 200 ms in einem Frame, und ein großer Job wäre beim Warten des Hauptthreads auf andere Jobs
+  dort gelandet. Ab `impostor_distance`
   (Stufen 40 bis 130 m) zeichnet ein eigener Pass („Impostors“) je Chunk ein Rechteck je Pflanze zur
   Kamera, das die nächste Ansicht zeigt (Schnitt des Blickstrahls mit ihrer Ebene); Netz und
   Impostor teilen sich die letzten 15 % davor über ein Rauschen, das sich jedes Bild ändert, und

@@ -6,12 +6,14 @@ module;
 #include <cstddef>
 #include <memory>
 #include <span>
+#include <string_view>
 #include <unordered_map>
 #include <utility>
 #include <vector>
 
-// Impostors ferner Pflanzen (R6.7, REND-20, TD-77, ADR 0062): Atlas je Art beim Anlegen einer
-// Pflanzentabelle (impostors.cpp), Pflanzen je Chunk in einem Puffer, der nur mit einer neuen
+// Impostors ferner Pflanzen (R6.7, REND-20, TD-77, ADR 0062): Atlas je Art, gebacken im
+// Hintergrund, sobald die Art Impostors braucht (impostors.cpp, Job im JobSystem der Ressourcen),
+// und im Hintergrund hochgeladen; Pflanzen je Chunk in einem Puffer, der nur mit einer neuen
 // Fassung des Chunks neu entsteht, und ein Draw je Chunk in der Ferne (impostor.slang). Der
 // Vertex-Shader wirft Pflanzen außerhalb ihrer Weite weg; zum Netz hin blenden beide über das
 // Rauschen des TAA ineinander.
@@ -21,6 +23,7 @@ import ngine.core;
 import ngine.math;
 import ngine.rhi;
 import ngine.asset;
+import ngine.jobs;
 import ngine.voxel;
 import ngine.world;
 import :renderer_detail;
@@ -36,50 +39,168 @@ namespace {
 // Puffer von Chunks, die so viele Frames niemand zeichnete, gibt der Renderer frei.
 constexpr u64 impostor_chunk_lifetime = 120;
 
-asset::Image atlas_image(const ImpostorAtlas& atlas, const std::vector<u8>& pixels) {
-    asset::Image image{.name = "Impostor", .width = atlas.size(), .height = atlas.size()};
+asset::Image atlas_image(u32 size, const std::vector<u8>& pixels) {
+    asset::Image image{.name = "Impostor", .width = size, .height = size};
     image.pixels.resize(pixels.size());
     std::ranges::transform(pixels, image.pixels.begin(), [](u8 v) { return std::byte{v}; });
     return image;
 }
 
+// Startet function als Job, ohne JobSystem gleich hier.
+template <typename F>
+void run_job(jobs::JobSystem* jobs, F&& function) {
+    if (jobs != nullptr) {
+        jobs->run(std::forward<F>(function));
+    } else {
+        function();
+    }
+}
+
+// Mip-Kette einer der beiden Texturen; die letzte meldet den Atlas als fertig.
+void bake_chain(detail::ImpostorBake& bake, bool albedo) {
+    const u32 size = bake.atlas.size();
+    std::vector<u8>& source = albedo ? bake.atlas.albedo : bake.atlas.normal;
+    (albedo ? bake.albedo : bake.normal) =
+        asset::mip_chain(atlas_image(size, source), albedo, bake.levels);
+    source = {};
+    if (bake.chains_left.fetch_sub(1, std::memory_order_acq_rel) == 1) {
+        bake.baked.store(true, std::memory_order_release);
+    }
+}
+
+// Eine Ansicht; die letzte startet die Mip-Ketten.
+void bake_view(jobs::JobSystem* jobs, const std::shared_ptr<detail::ImpostorBake>& bake, u32 view) {
+    bake_impostor_view(bake->atlas, bake->parts, view);
+    if (bake->views_left.fetch_sub(1, std::memory_order_acq_rel) != 1) {
+        return;
+    }
+    const u32 size = bake->atlas.size();
+    bake->levels = rhi::full_mip_count({size, size});
+    bake->chains_left.store(2, std::memory_order_relaxed);
+    run_job(jobs, [bake] { bake_chain(*bake, true); });
+    run_job(jobs, [bake] { bake_chain(*bake, false); });
+}
+
+// Form bauen, Atlas anlegen, je Ansicht einen Job starten. Fasst nur bake an (eigene Kopie der
+// Art), nie den Renderer.
+void bake_start(jobs::JobSystem* jobs, const std::shared_ptr<detail::ImpostorBake>& bake) {
+    bake->model = build_plant_model(bake->desc);
+    if (!bake->model.trunk.indices.empty()) {
+        bake->parts.push_back({.vertices = bake->model.trunk.vertices,
+                               .indices = bake->model.trunk.indices,
+                               .color = bake->desc.trunk_color});
+    }
+    bake->parts.push_back({.vertices = bake->model.crown.vertices,
+                           .indices = bake->model.crown.indices,
+                           .color = bake->desc.color});
+    bake->atlas = begin_impostor(bake->parts);
+    const u32 views = bake->atlas.frames * bake->atlas.frames;
+    if (bake->atlas.radius <= 0.0f || views == 0) {
+        // Nichts zu sehen: fertig ohne Texturen, der Renderer versucht es nicht noch einmal.
+        bake->baked.store(true, std::memory_order_release);
+        return;
+    }
+    bake->views_left.store(views, std::memory_order_relaxed);
+    for (u32 view = 0; view < views; ++view) {
+        run_job(jobs, [jobs, bake, view] { bake_view(jobs, bake, view); });
+    }
+}
+
 } // namespace
 
-void RendererCore::create_impostor(detail::PlantKindGpu& kind, const PlantModel& model,
-                                   const world::VegetationKind& desc) {
-    std::vector<ImpostorPart> parts;
-    if (!model.trunk.indices.empty()) {
-        parts.push_back({.vertices = model.trunk.vertices,
-                         .indices = model.trunk.indices,
-                         .color = desc.trunk_color});
+void RendererCore::update_impostors(bool wanted, f32 impostor_end, f32 distance) {
+    jobs::JobSystem* jobs = resources != nullptr ? resources->jobs() : nullptr;
+    // Ohne Worker liefen Jobs erst beim Warten: dann lieber gleich hier backen.
+    if (jobs != nullptr && jobs->worker_count() == 0) {
+        jobs = nullptr;
     }
-    parts.push_back(
-        {.vertices = model.crown.vertices, .indices = model.crown.indices, .color = desc.color});
-    const ImpostorAtlas atlas = bake_impostor(parts);
-    if (atlas.radius <= 0.0f) {
+    for (detail::PlantSet& set : plant_sets) {
+        for (usize k = 0; k < set.kinds.size() && k < set.table.kinds.size(); ++k) {
+            detail::PlantKindGpu& kind = set.kinds[k];
+            const world::VegetationKind& desc = set.table.kinds[k];
+            if (!kind.impostor_albedo && !kind.impostor_bake && !kind.impostor_failed &&
+                desc.model == 0 && wanted && impostor_end < plant_distance(desc, distance)) {
+                // Erst backen, wenn die Art ab impostor_end als Impostor erscheinen soll (nicht
+                // mit --no-impostors, ohne Vegetation oder wenn ihre Weite davor endet). Der Job
+                // hält den Auftrag selbst, auch wenn die Tabelle vorher wegfällt.
+                auto bake = std::make_shared<detail::ImpostorBake>();
+                bake->desc = desc;
+                run_job(jobs, [jobs, bake] { bake_start(jobs, bake); });
+                kind.impostor_bake = std::move(bake);
+            }
+            if (kind.impostor_bake) {
+                finish_impostor(kind, desc);
+            }
+            if (kind.impostor_albedo) {
+                ++stats.impostor_atlases;
+            } else if (kind.impostor_bake) {
+                ++stats.impostor_baking;
+            }
+        }
+    }
+}
+
+void RendererCore::finish_impostor(detail::PlantKindGpu& kind, const world::VegetationKind& desc) {
+    detail::ImpostorBake& bake = *kind.impostor_bake;
+    if (!bake.baked.load(std::memory_order_acquire)) {
         return;
     }
-    auto albedo = materials.add_texture(atlas_image(atlas, atlas.albedo), true);
-    auto normal = materials.add_texture(atlas_image(atlas, atlas.normal), false);
-    if (!albedo || !normal) {
-        log::error("Renderer, Impostor „{}“: {}", desc.name,
-                   !albedo ? albedo.error() : normal.error());
-        if (albedo) {
+    const auto fail = [&](std::string_view error) {
+        if (!error.empty()) {
+            log::error("Renderer, Impostor „{}“: {}", desc.name, error);
+        }
+        kind.impostor_failed = true;
+        kind.impostor_bake.reset();
+    };
+    if (!bake.albedo_texture) {
+        // Fertig gebacken: beide Texturen im Hintergrund hochladen (ein Ticket für beide).
+        if (bake.albedo.empty() || bake.normal.empty()) {
+            fail({});
+            return;
+        }
+        const u32 size = bake.atlas.size();
+        rhi::UploadTicket ticket;
+        auto albedo = materials.add_texture_async({size, size}, rhi::Format::RGBA8Srgb, bake.levels,
+                                                  bake.albedo, ticket);
+        if (!albedo) {
+            fail(albedo.error());
+            return;
+        }
+        auto normal = materials.add_texture_async({size, size}, rhi::Format::RGBA8Unorm,
+                                                  bake.levels, bake.normal, ticket);
+        if (!normal) {
             materials.remove_texture(*albedo);
+            fail(normal.error());
+            return;
         }
-        if (normal) {
-            materials.remove_texture(*normal);
-        }
+        bake.albedo_texture = *albedo;
+        bake.normal_texture = *normal;
+        bake.ticket = ticket;
+        bake.albedo = {};
+        bake.normal = {};
+    }
+    if (!device->upload_done(bake.ticket)) {
         return;
     }
-    kind.impostor_albedo = *albedo;
-    kind.impostor_normal = *normal;
-    kind.impostor_frames = atlas.frames;
-    kind.impostor_sphere = math::extend(atlas.center, atlas.radius);
+    // Hochgeladen: ab jetzt zeichnet die Art in der Ferne Impostors.
+    kind.impostor_albedo = bake.albedo_texture;
+    kind.impostor_normal = bake.normal_texture;
+    kind.impostor_frames = bake.atlas.frames;
+    kind.impostor_sphere = math::extend(bake.atlas.center, bake.atlas.radius);
+    kind.impostor_bake.reset();
 }
 
 void RendererCore::release_impostors(detail::PlantSet& set) {
     for (detail::PlantKindGpu& kind : set.kinds) {
+        // Texturen, deren Upload noch läuft, gehören noch dem Auftrag; die Löschliste wartet auch
+        // auf die Kopien im Hintergrund. Ein Job, der noch backt, endet für sich allein.
+        if (kind.impostor_bake) {
+            if (kind.impostor_bake->albedo_texture) {
+                kind.impostor_albedo = kind.impostor_bake->albedo_texture;
+                kind.impostor_normal = kind.impostor_bake->normal_texture;
+            }
+            kind.impostor_bake.reset();
+        }
         if (kind.impostor_albedo) {
             materials.remove_texture(*kind.impostor_albedo);
         }

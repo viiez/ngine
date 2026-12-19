@@ -355,6 +355,10 @@ public:
                 text += std::format("; Impostors: {} Pflanzen auf {} Chunks", r.impostor_plants,
                                     r.impostor_chunks);
             }
+            // Atlanten, die noch im Hintergrund entstehen (bis dahin sind die Arten Netze).
+            if (r.impostor_baking > 0) {
+                text += std::format("; {} Atlanten der Impostors im Bau", r.impostor_baking);
+            }
             if (r.resolution_scale < 1.0f) {
                 text += std::format("; Szene in {} × {} ({:.0f} %)", r.scene_width, r.scene_height,
                                     r.resolution_scale * 100.0f);

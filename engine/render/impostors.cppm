@@ -67,6 +67,14 @@ struct ImpostorBasis {
 [[nodiscard]] ImpostorAtlas bake_impostor(std::span<const ImpostorPart> parts,
                                           const ImpostorDesc& desc = {});
 
+// Dasselbe in Schritten, damit es sich auf Jobs verteilen lässt: begin_impostor() legt den Atlas
+// an (Kugel um die Teile, alle Texel leer), bake_impostor_view() rastert Ansicht view (0 bis
+// frames² − 1) samt Rand in ihre Kachel. Verschiedene Ansichten desselben Atlas dürfen
+// gleichzeitig in verschiedenen Threads entstehen; jede schreibt nur ihre Kachel.
+[[nodiscard]] ImpostorAtlas begin_impostor(std::span<const ImpostorPart> parts,
+                                           const ImpostorDesc& desc = {});
+void bake_impostor_view(ImpostorAtlas& atlas, std::span<const ImpostorPart> parts, u32 view);
+
 // Name des Passes, der die Impostors zeichnet (GPU-Zeiten, Fenster „Rendering“).
 inline constexpr std::string_view impostor_pass_name = "Impostors";
 // Anteil der Entfernung, ab dem Netz und Impostor überblenden (die letzten 15 %).
