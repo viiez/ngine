@@ -7,7 +7,8 @@
 R6 ist der sechste Reifegrad der Konstruktion. Ursprünglich sollte er nach dem Review der Engine
 kommen; nach dem Abschluss von R5 hat viiez ihn vorgezogen, damit das Review (R7) den umgebauten
 Renderer prüft und sein Benchmark nicht gleich veraltet ([Roadmap](../roadmap.md)). Wie R1 bis R5
-ist R6 zu groß für eine Iteration; wir teilen ihn in sechs Iterationen, jede mit eigenem Dokument,
+ist R6 zu groß für eine Iteration; wir teilen ihn in acht Iterationen (ursprünglich sechs, R6.7 und
+R6.8 kamen nach R6.6 dazu, siehe [Erweiterung](#erweiterung-um-r67-und-r68)), jede mit eigenem Dokument,
 eigenem PR und eigener Abnahme auf dem PC. Dieses Dokument hält den Plan für den ganzen Reifegrad
 und am Ende sein Review.
 
@@ -26,6 +27,7 @@ schreiben.
 **Features:** REND-11 (Bloom, Belichtung, Farbkorrektur), REND-12, REND-14, REND-17 (neu:
 Kantenglättung und Qualitätsstufen), NAT-01 bis NAT-05. Schulden mit Frist R6: TD-24, TD-25,
 TD-43, TD-46 und TD-67. Dazu das Teilen großer Dateien, die R6 anfasst (aus dem Review von R5).
+Seit der Erweiterung außerdem REND-19 bis REND-24 und die Schulden TD-77, TD-89 und TD-90.
 
 ### Aufteilung
 
@@ -39,6 +41,8 @@ flowchart LR
     r64 --> r65
     r64 --> r66["R6.6<br/>Raytracing und<br/>globale Beleuchtung"]
     r65 --> r66
+    r66 --> r67["R6.7<br/>Ruhiges Bild<br/>und Auflösung"]
+    r67 --> r68["R6.8<br/>Feuer, Spuren<br/>und Kamera"]
 ```
 
 | Iteration | Inhalt | Features und Schulden | Abnahme |
@@ -49,13 +53,15 @@ flowchart LR
 | R6.4 Himmel, Tag-Nacht und Nebel | Atmosphäre mit Tabellen für Durchlässigkeit, Mehrfachstreuung und Himmel sowie Luftperspektive für ferne Flächen. Sonne und Mond nach Tageszeit, Sterne, Umgebungslicht aus dem Himmel statt fester Himmel- und Bodenfarbe. Tageszeit als globale Komponente, die der Server vorgibt und repliziert. Volumetrischer Nebel in einem Froxel-Gitter (dasselbe wie für die Lichter): Dichte aus Höhe und Rauschen, Streuung von Sonne mit Kaskaden und von Lichtern mit ihren Schatten, über Bilder geglättet; Durchsichtiges liest den Nebel mit | NAT-04, NAT-03, NAT-05 | Ein Tag im Zeitraffer ohne Sprünge in Licht und Belichtung; Nebel im Tal am Morgen; nachts ist die Taschenlampe als Lichtkegel im Nebel zu sehen; Server und zwei Clients haben dieselbe Tageszeit; auf Stufe Niedrig läuft der Nebel mit gröberem Gitter |
 | R6.5 Vegetation und Wind | Gras, Büsche und Bäume, verteilt je Chunk nach Material, Neigung und Seed in Jobs; Graben entfernt Pflanzen, wo das Terrain wegfällt. Zeichnen als GPU-getriebene Instanzen mit Meshlets, Ausblenden in der Ferne, Schatten nur in der Nähe. Wind als Feld aus Richtung, Stärke und Böen im Shader. Stämme der Bäume als Kollision in den Chunks der Stufe 0 auf Server und Client, aus derselben Verteilung | NAT-01, NAT-02 | Wiese mit Gras und Wald auf dem Spielplatz, flüssig auf dem Flug über 4 km; die Figur läuft durchs Gras und stößt an Stämme; eine Grube nimmt die Pflanzen mit, bei beiden Clients; Verteilung auf Linux und Windows bitgleich (Prüfsumme) |
 | R6.6 Raytracing und globale Beleuchtung | Beschleunigungsstrukturen in der RHI (BLAS je Mesh und je Chunk in der Nähe, TLAS pro Bild aus den Instanzen auf der GPU), Bau mit Budget pro Bild. Mit Ray Queries: weiche Schatten der Sonne, Verdeckung (AO) und indirektes Licht über ein Gitter aus Probes um die Kamera, über Bilder gefiltert. Ohne Raytracing: Schattenkarten, Verdeckung im Bildraum und Umgebungslicht aus dem Himmel | REND-14, REND-12 | Auf dem PC: weiche Schatten, Licht aus einer Öffnung fällt in eine gegrabene Höhle und hellt sie indirekt auf; Umschalten mit `--baseline` zeigt den Rückfall; ein frisch gegrabener Chunk bekommt seine Struktur ohne Ruckler; Kosten je Pass gemessen |
+| R6.7 Ruhiges Bild und Auflösung | Räumlich-zeitlicher Denoiser für indirektes Licht und Verdeckung: Verlauf über Bewegungsvektoren, verworfen nach Tiefe, Normale und Varianz der Nachbarschaft, kürzerer Verlauf für bewegte Pixel, danach ein Filter im Bild mit Kanten aus Tiefe und Normale; dazu geschichtete Richtungen der Strahlen je Probe. Hochskalieren mit dynamischer Auflösung: Szene in geringerer Auflösung, das TAA wird zum temporalen Hochskalieren (TAAU) auf die Auflösung des Fensters, die Nachbearbeitung danach; die Auflösung folgt einem Ziel für die GPU-Zeit. Externe Verfahren (FSR, DLSS, XeSS) später hinter derselben Schnittstelle. Impostors für Bäume und Büsche in der Ferne: Ansichten je Art beim Kochen in eine Atlas-Textur (oktaedrisch), Übergang mit Überblenden über das TAA | TD-89, TD-90, TD-77, REND-19, REND-20 | Die Schattenseite der Rampe ist mit `--show-indirect` ruhig, laufende Figuren und die Spielfigur über Kisten ziehen mit `--show-occlusion` keine Schlieren (Sichtprüfung, Bilder vorher und nachher); Stufe Niedrig auf der Intel-UHD in 1280 × 720 mit Hochskalieren hält 30 Bilder pro Sekunde; Wald bis zum Horizont auf dem Flug über 4 km ohne Einbruch; Kosten je Pass gemessen |
+| R6.8 Feuer, Spuren und Kamera | GPU-Partikel: Emitter als Komponente, Simulation, Sortieren und Zeichnen im Compute- und Vorwärts-Pass, weich an Geometrie, beleuchtet mit Clustern und Nebel, Flipbooks; Funken und Glut können Licht abgeben. Decals: Projektion in Boxen auf Netze und Terrain, Textur über Bindless, Einordnung in die Cluster. Lichtmasken für Spot- und Punktlichter (Textur je Licht, IES-Profile), auch im Nebel. Kameraeffekte für Horror in der Nachbearbeitung: Tiefenschärfe, Bewegungsunschärfe aus den Bewegungsvektoren, Vignette, Filmkorn, chromatische Aberration, Linsenschmutz, gesteuert über `PostProcess` und aus Skripten. Optional: Durchscheinen für Blätter und Gras | REND-21 bis REND-24 | Nachts brennen ein Lagerfeuer und Fackeln mit Funken und Rauch, der im Wind zieht und im Nebel steht; eine Blutspur und Fußspuren liegen auf Kiste und Terrain; die Taschenlampe wirft ein Muster; ein Skript lässt das Bild bei Gefahr unscharf und körnig werden; Partikel und Emitter repliziert, zwei Clients sehen dasselbe Feuer; Kosten je Pass gemessen |
 
 Nicht in R6, damit der Reifegrad in überschaubarer Zeit fertig wird:
 
 - **Benchmark:** Er ist die erste Iteration von R7 und baut auf den Qualitätsstufen und Messläufen
   aus R6 auf. R6 misst je Iteration mit `--flight` und dem Spielplatz.
-- **Hochskalieren** (FSR, DLSS, XeSS) und dynamische Auflösung: TAA ist die Grundlage dafür;
-  der Zeitpunkt hängt an den Messungen im Review.
+- **Hochskalieren mit FSR, DLSS oder XeSS:** R6.7 baut eigenes temporales Hochskalieren auf dem
+  TAA; fremde Verfahren kommen später hinter dieselbe Schnittstelle.
 - **Wetter, Wolken und Wasser** (NAT-06, NAT-07): Der Himmel bekommt in R6 keine volumetrischen
   Wolken; Regen und Wasser kommen mit dem Spiel.
 - **Raytracing-Pipelines, Spiegelungen und Pfadverfolgung:** R6 nutzt nur Ray Queries in Compute-
@@ -141,9 +147,27 @@ flowchart TB
 - Voraussichtliche ADRs: Instanzen dauerhaft auf der GPU und Qualitätsstufen (R6.1, ergänzt ADR
   0043), TAA und Nachbearbeitung (R6.2), Froxel-Gitter und Schattenatlas (R6.3, ergänzt ADR 0028),
   Atmosphäre, Tageszeit und Nebel (R6.4), Vegetation mit deterministischer Verteilung (R6.5),
-  Raytracing in der RHI und globale Beleuchtung (R6.6).
+  Raytracing in der RHI und globale Beleuchtung (R6.6), Denoiser und Hochskalieren (R6.7),
+  Partikel und Decals (R6.8).
+- **Denoiser (R6.7):** Indirektes Licht und Verdeckung bekommen einen gemeinsamen Denoiser nach dem
+  Muster von SVGF: Verlauf je Pixel über die Bewegungsvektoren, verworfen nach Tiefe, Normale und
+  Abweichung von der Nachbarschaft (Varianz), dann ein Filter im Bild mit Kanten aus Tiefe und
+  Normale. Er ersetzt das Glätten der Verdeckung aus R6.6 und arbeitet in der Auflösung der Szene,
+  also vor dem Hochskalieren.
+- **Hochskalieren (R6.7):** `RenderSettings` bekommt einen Faktor der Auflösung und ein Ziel für die
+  GPU-Zeit. Alle Pässe bis zum TAA laufen in der Auflösung der Szene, das TAA rechnet in die
+  Auflösung des Fensters hoch, Nachbearbeitung und UI laufen danach. Eine schmale Schnittstelle für
+  Verfahren zum Hochskalieren erlaubt später FSR oder DLSS als Adapter.
+- **Partikel (R6.8):** Emitter sind Komponenten mit Parametern und Kurven (reflektiert, im
+  Inspector), die Simulation läuft ganz auf der GPU in Puffern mit festem Budget je Qualitätsstufe.
+  Partikel sind Darstellung; was das Spiel braucht (Feuer an, Ort des Emitters), wird repliziert,
+  nicht die Partikel selbst. Sie lesen Cluster und Nebel wie Durchsichtiges und schreiben
+  Bewegungsvektoren, wo sie undurchsichtig sind.
+- **Decals und Lichtmasken (R6.8):** Decals stehen als Boxen in eigenen Bits der Froxel-Zellen, der
+  Vorwärts-Pass und der Terrain-Pass mischen sie in die Materialwerte. Lichtmasken sind bindlose
+  Texturen am Licht; IES-Profile werden beim Kochen zu kleinen Texturen.
 
-### Leitlinien für alle sechs Iterationen
+### Leitlinien für alle Iterationen
 
 - **Jeder Effekt hat einen Rückfall und einen Schalter:** Er läuft auf dem Pfad mit Mesh Shadern
   und auf dem mit indirekten Draws, ist in den Qualitätsstufen eingeordnet und lässt sich einzeln
@@ -186,8 +210,13 @@ flowchart TB
 - **Durchsichtiges auf der GPU:** Sortieren je Teilnetz reicht für Fenster und Glas, nicht für
   sich schneidende Flächen. Gegenmittel: ordnungsunabhängige Transparenz bleibt ein späterer
   Schritt, wenn das Spiel sie braucht.
+- **Hochskalieren und Verlauf:** Denoiser, TAA und Hochskalieren hängen alle an Bewegungsvektoren
+  und Verlauf; Fehler in einem zeigen sich im nächsten. Gegenmittel: Denoiser vor dem Hochskalieren,
+  Prüfansichten je Stufe (`--show-indirect`, `--show-occlusion`) und Bilder vorher und nachher.
+- **Partikel und TAA:** Funken und Rauch verschmieren leicht. Gegenmittel: Bewegungsvektoren für
+  undurchsichtige Partikel, Maske wie für Durchsichtiges.
 
-**Abnahme:** die Abnahmen der sechs Iterationen, dazu am Ende ein Review des ganzen Reifegrads mit
+**Abnahme:** die Abnahmen der acht Iterationen, dazu am Ende ein Review des ganzen Reifegrads mit
 Architektur-Review und einem Szenario auf dem PC: Der Spielplatz startet am späten Nachmittag als
 Listen-Server, ein zweiter Client tritt bei. Im Zeitraffer geht die Sonne unter, der Himmel färbt
 sich, Nebel steigt im Tal auf, und Gras und Bäume bewegen sich im Wind. Nachts ist es dunkel; beide
@@ -195,7 +224,10 @@ Spieler schalten ihre Taschenlampen ein, die Kegel sind im Nebel zu sehen und we
 Bäumen und Kisten, die Laterne flackert bei beiden gleich. Ein Spieler gräbt eine Höhle, die
 Pflanzen darüber verschwinden, und am Morgen fällt Licht indirekt hinein (mit Raytracing). Dasselbe
 mit `--baseline` und auf Stufe Niedrig läuft ohne Fehler; auf dem Notebook ist Stufe Niedrig
-spielbar. Messungen im Release-Build auf dem PC für alle vier Stufen.
+spielbar. Messungen im Release-Build auf dem PC für alle vier Stufen. Seit der Erweiterung dazu:
+In der Nacht brennt ein Lagerfeuer mit Funken und Rauch im Nebel, die Taschenlampe wirft ein
+Muster, eine Blutspur liegt auf dem Weg, und das indirekte Licht in der Höhle ist ruhig. Das
+Review des Reifegrads kommt nach R6.8.
 
 ### Zur Abstimmung
 
@@ -234,3 +266,30 @@ spielbar. Messungen im Release-Build auf dem PC für alle vier Stufen.
 
 **Ergebnis der Abstimmung** (viiez, 10.12.2026): Alle zehn Punkte passen wie vorgeschlagen. Der
 Monitor am PC hat 1920 × 1080; das Budget gilt für diese Auflösung.
+
+### Erweiterung um R6.7 und R6.8
+
+Nach R6.6 hat Claude im Auftrag von viiez verglichen, welche Techniken aktuelle Engines (Unreal 5.7
+und 5.8, Unity 6.3, UNIGINE 2.20 und 2.21, Enshrouded, Minecraft) nutzen und welche NGine fehlen.
+Ergebnis: Den modernen Kern hat NGine (GPU-getriebenes Zeichnen, Clustered Shading, TAA,
+Atmosphäre, Froxel-Nebel, Raytracing mit Probes, Voxel-Terrain). Es fehlen vor allem alltägliche
+Effekte, die ein Survival-Horror-Spiel braucht: Partikel, Decals, Lichtmasken, Kameraeffekte und
+Hochskalieren für schwache GPUs. Dazu kamen aus der Abnahme von R6.6 körniges indirektes Licht
+(TD-89) und Schlieren in der Verdeckung (TD-90).
+
+viiez hat am 19.12.2026 entschieden, R6 um zwei Iterationen zu verlängern und keinen eigenen
+Reifegrad vor dem Review einzuschieben. Gründe:
+
+- **Vor dem Review:** Alle Punkte bauen am Renderer und ändern, was der Benchmark in R7.1 misst. Das
+  ist dasselbe Argument, mit dem R6 vor R7 kam.
+- **Kein eigener Reifegrad:** Wasser, Wolken und Wetter, Spiel-UI, Navigation sowie Hall und
+  Verdeckung im Klang sind je so groß wie eine Iteration oder mehr. Ein Reifegrad dafür würde das
+  Review um Wochen schieben; die Spiel-UI hängt außerdem an einer Entscheidung des Reviews. Das
+  Fazit von R7 plant diese Punkte.
+- **Reihenfolge:** R6.7 nimmt zuerst die Befunde aus R6.6 auf, weil Denoiser und Hochskalieren
+  dieselben Bausteine nutzen (Bewegungsvektoren, Verlauf, Auflösung der Szene). Impostors gehören
+  zur Leistung und kommen mit. R6.8 bündelt die sichtbaren Effekte für die Stimmung.
+
+Bewusst nicht aufgenommen: virtuelle Geometrie nach Art von Nanite, stochastische Lichter nach Art
+von MegaLights, Virtual Shadow Maps und Pfadverfolgung. Sie kosten viel und lösen kein Problem, das
+NGine heute hat.

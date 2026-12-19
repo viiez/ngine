@@ -68,6 +68,14 @@ eine Komponente.
 | REND-15 | Debug-Zeichnen | Linien, Boxen, Kugeln und Achsenkreuze in der Welt (`Renderer::debug()`, R1.4); Text in der Welt über `DebugDraw::text()`, im Editor über die Zeichenliste der UI gezeichnet (R2.3) | R1.4 / R2.3 | fertig |
 | REND-18 | Clustered Shading | Lichter per Compute-Pass in Zellen des Sichtstumpfs (Froxel, exponentiell in der Tiefe) als Bitmaske je Zelle; der Vorwärts-Pass liest pro Pixel nur die Lichter seiner Zelle. Gitter je Qualitätsstufe, abschaltbar (`Renderer::clustered_lights`, `--no-clusters`), Wärmekarte der Lichter je Pixel (`--show-lights`) ([ADR 0058](adr/0058-froxel-grid-shadow-atlas.md)) | R6.3 | fertig |
 | REND-17 | Kantenglättung und Qualitätsstufen | Temporale Kantenglättung (TAA) mit Jitter, Bewegungsvektoren für Kamera, bewegte und verformte Netze und Terrain, Begrenzung auf die Nachbarschaft und Nachschärfen, abschaltbar (`Renderer::temporal_aa`, `--no-taa`, Fenster „Rendering“ im Editor; R6.2, [ADR 0057](adr/0057-taa-motion-vectors-post-chain.md)); Qualitätsstufen Niedrig, Mittel, Hoch, Ultra für alle Effekte: seit R6.1 `render::Quality` und `RenderSettings` mit Schatten und Prüfung auf Verdeckung, `Renderer::apply_settings()`, `ngine_sandbox --quality` ([ADR 0056](adr/0056-persistent-instances-anchor-quality-levels.md)), seit R6.2 mit TAA, Nachschärfen, Bloom und Belichtung | R6.1 und R6.2 | in Arbeit |
+| REND-19 | Hochskalieren und dynamische Auflösung | Szene in geringerer Auflösung, temporales Hochskalieren im TAA (TAAU), Auflösung nach einem Ziel für die GPU-Zeit; FSR, DLSS oder XeSS später als Adapter hinter derselben Schnittstelle | R6.7 | geplant |
+| REND-20 | Impostors | Ferne Bäume und Büsche als Ansichten aus einer Atlas-Textur (oktaedrisch, beim Kochen erzeugt) statt voller Form (TD-77) | R6.7 | geplant |
+| REND-21 | GPU-Partikel | Emitter als Komponente, Simulation, Sortieren und Zeichnen auf der GPU, weich an Geometrie, beleuchtet mit Clustern und Nebel, Flipbooks, Budget je Qualitätsstufe; Feuer, Funken, Rauch, Staub beim Graben | R6.8 | geplant |
+| REND-22 | Decals | Projektion in Boxen auf Netze und Terrain (Blut, Spuren, Zeichen), eingeordnet in die Froxel-Zellen | R6.8 | geplant |
+| REND-23 | Lichtmasken | Texturen (Cookies) und IES-Profile für Spot- und Punktlichter, auch im Nebel; Muster der Taschenlampe | R6.8 | geplant |
+| REND-24 | Kameraeffekte | Tiefenschärfe, Bewegungsunschärfe, Vignette, Filmkorn, chromatische Aberration und Linsenschmutz in der Nachbearbeitung, über `PostProcess` und aus Skripten steuerbar | R6.8 | geplant |
+| REND-25 | Spiegelungen | Spiegelungen im Bildraum (SSR) und per Strahl für nasse Flächen, Wasser und Metall; mit Wasser (NAT-07) | später | Idee |
+| REND-26 | Durchscheinen | Licht von hinten durch Blätter, Gras und Haut (einfaches Subsurface Scattering) | R6.8, wenn Zeit bleibt | Idee |
 
 ## Welt und ECS
 
