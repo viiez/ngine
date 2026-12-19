@@ -2,7 +2,7 @@
 
 - **Phase:** Konstruktion
 - **Status:** in Arbeit (Plan abgestimmt mit dem Merge von #66)
-- **Pull Requests:** #66 (Plan), #67 ([R6.1](R6.1-instanzen-und-aufraeumen.md)), #69 ([R6.2](R6.2-bildaufbau.md)), #70 ([R6.3](R6.3-lichter-im-dunkeln.md)), #71 ([R6.4](R6.4-himmel-tag-nacht-und-nebel.md)), #72 ([R6.5](R6.5-vegetation-und-wind.md)), #73 ([R6.6](R6.6-raytracing-und-globale-beleuchtung.md)), #76 ([R6.7](R6.7-ruhiges-bild-und-aufloesung.md))
+- **Pull Requests:** #66 (Plan), #67 ([R6.1](R6.1-instanzen-und-aufraeumen.md)), #69 ([R6.2](R6.2-bildaufbau.md)), #70 ([R6.3](R6.3-lichter-im-dunkeln.md)), #71 ([R6.4](R6.4-himmel-tag-nacht-und-nebel.md)), #72 ([R6.5](R6.5-vegetation-und-wind.md)), #73 ([R6.6](R6.6-raytracing-und-globale-beleuchtung.md)), #76 ([R6.7](R6.7-ruhiges-bild-und-aufloesung.md)), #77 ([R6.8](R6.8-feuer-spuren-und-kamera.md))
 
 R6 ist der sechste Reifegrad der Konstruktion. Ursprünglich sollte er nach dem Review der Engine
 kommen; nach dem Abschluss von R5 hat viiez ihn vorgezogen, damit das Review (R7) den umgebauten
