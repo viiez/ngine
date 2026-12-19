@@ -68,6 +68,9 @@ struct GpuMesh {
     // Meshlets, die beim Kochen jede Pose der Clips umschließen.
     math::Vec3 bounds_min{0.0f, 0.0f, 0.0f};
     math::Vec3 bounds_max{0.0f, 0.0f, 0.0f};
+    // Laufende Nummer, die jedes add() neu vergibt (R6.6): Kennung der Geometrie für die BLAS,
+    // auch wenn ein späteres Mesh dieselben Bereiche bekommt.
+    u64 generation = 0;
 };
 
 // Besitzt die Geometrie aller Meshes (REND-07). MeshRenderer verweisen über den Index darauf.
@@ -103,6 +106,7 @@ private:
     GeometryBuffer* geometry_;
     std::vector<GpuMesh> meshes_;
     std::vector<u32> free_;
+    u64 generation_ = 0;
 };
 
 } // namespace ngine::render

@@ -59,6 +59,38 @@ struct RenderSettings {
     bool grass = true;
     f32 grass_distance = 50.0f;
     f32 grass_density = 1.0f;
+    // Raytracing und globale Beleuchtung (R6.6): wirkt nur mit der Stufe Raytracing der GPU, sonst
+    // gelten die Rückfälle (Schatten aus den Kaskaden, Verdeckung im Bildraum, Umgebungslicht aus
+    // dem Himmel). Instanzen bis ray_distance Meter kommen in die TLAS, Terrain nur in den Stufen 0
+    // und 1; neue BLAS mit zusammen höchstens blas_budget Dreiecken je Bild.
+    bool ray_tracing = true;
+    f32 ray_distance = 150.0f;
+    u32 blas_budget = 250000;
+    // Weiche Schatten der Sonne per Strahl bis soft_shadow_distance Meter von der Fläche zur
+    // Sonne (was dahinter liegt, werfen die Kaskaden), die Sonne als Scheibe mit sun_angle Grad,
+    // soft_shadow_rays Strahlen je Pixel, geschichtet über die Scheibe.
+    bool soft_shadows = true;
+    f32 soft_shadow_distance = 60.0f;
+    u32 soft_shadow_rays = 4;
+    f32 sun_angle = 1.5f;
+    // Verdeckung des Umgebungslichts (AO): per Strahl (ao_rays je Pixel) mit Raytracing, sonst im
+    // Bildraum (ao_samples Proben je Pixel), bis ao_radius Meter.
+    bool ambient_occlusion = true;
+    f32 ao_radius = 1.0f;
+    f32 ao_strength = 1.0f;
+    u32 ao_samples = 8;
+    u32 ao_rays = 1;
+    // Indirektes Licht über Probes um die Kamera (nur mit Raytracing): Probes je Achse, Abstand in
+    // der feinsten Kaskade, Kaskaden (je viermal so grob), Strahlen je Probe; jede Probe kommt
+    // jedes gi_update_period-te Bild dran.
+    bool global_illumination = true;
+    u32 gi_probes_x = 24;
+    u32 gi_probes_y = 12;
+    u32 gi_probes_z = 24;
+    f32 gi_spacing = 2.0f;
+    u32 gi_cascades = 2;
+    u32 gi_rays = 96;
+    u32 gi_update_period = 4;
 };
 
 // Vorgaben einer Stufe.

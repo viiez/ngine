@@ -198,6 +198,42 @@ constexpr u32 fog_inject_compute[] = {
 #include "fog_inject_compute.spv.inc"
 };
 
+constexpr u32 pbr_rt_fragment[] = {
+#include "pbr_rt_fragment.spv.inc"
+};
+
+constexpr u32 terrain_rt_fragment[] = {
+#include "terrain_rt_fragment.spv.inc"
+};
+
+constexpr u32 grass_rt_fragment[] = {
+#include "grass_rt_fragment.spv.inc"
+};
+
+constexpr u32 tlas_instances_compute[] = {
+#include "tlas_instances_compute.spv.inc"
+};
+
+constexpr u32 probe_trace_compute[] = {
+#include "probe_trace_compute.spv.inc"
+};
+
+constexpr u32 probe_update_compute[] = {
+#include "probe_update_compute.spv.inc"
+};
+
+constexpr u32 occlusion_compute[] = {
+#include "occlusion_compute.spv.inc"
+};
+
+constexpr u32 occlusion_rt_compute[] = {
+#include "occlusion_rt_compute.spv.inc"
+};
+
+constexpr u32 occlusion_apply_compute[] = {
+#include "occlusion_apply_compute.spv.inc"
+};
+
 constexpr u32 fog_resolve_compute[] = {
 #include "fog_resolve_compute.spv.inc"
 };
@@ -462,6 +498,50 @@ rhi::ShaderDesc grass_vertex() {
 
 rhi::ShaderDesc grass_fragment() {
     return {rhi::ShaderStage::Fragment, detail::grass_fragment, "fragment_main"};
+}
+
+// Raytracing und globale Beleuchtung (R6.6, ADR 0061). Varianten der Vorwärts-Pässe mit Ray
+// Queries (nur mit der Stufe Raytracing): weiche Schatten der Sonne und Licht der Probes.
+rhi::ShaderDesc pbr_rt_fragment() {
+    return {rhi::ShaderStage::Fragment, detail::pbr_rt_fragment, "fragment_main"};
+}
+
+rhi::ShaderDesc terrain_rt_fragment() {
+    return {rhi::ShaderStage::Fragment, detail::terrain_rt_fragment, "fragment_main"};
+}
+
+rhi::ShaderDesc grass_rt_fragment() {
+    return {rhi::ShaderStage::Fragment, detail::grass_rt_fragment, "fragment_main"};
+}
+
+// Instanzen der TLAS (raytracing.slang): ein Thread je Platz, Gruppen zu 64. Push Constants wie
+// render::detail::TlasPush.
+rhi::ShaderDesc tlas_instances_compute() {
+    return {rhi::ShaderStage::Compute, detail::tlas_instances_compute, "tlas_instances_main"};
+}
+
+// Probes (probes.slang): Strahlen (ein Thread je Strahl, Gruppen zu 64) und Aktualisieren der
+// Texturen (eine Gruppe zu 144 je Probe). Push Constants wie render::detail::ProbePush.
+rhi::ShaderDesc probe_trace_compute() {
+    return {rhi::ShaderStage::Compute, detail::probe_trace_compute, "trace_main"};
+}
+
+rhi::ShaderDesc probe_update_compute() {
+    return {rhi::ShaderStage::Compute, detail::probe_update_compute, "update_main"};
+}
+
+// Verdeckung (occlusion.slang): im Bildraum, mit Strahlen (occlusion_rt.slang) und Auftragen auf
+// das HDR-Bild, Gruppen zu 8×8. Push Constants wie render::detail::OcclusionPush.
+rhi::ShaderDesc occlusion_compute() {
+    return {rhi::ShaderStage::Compute, detail::occlusion_compute, "ao_main"};
+}
+
+rhi::ShaderDesc occlusion_rt_compute() {
+    return {rhi::ShaderStage::Compute, detail::occlusion_rt_compute, "ao_main"};
+}
+
+rhi::ShaderDesc occlusion_apply_compute() {
+    return {rhi::ShaderStage::Compute, detail::occlusion_apply_compute, "apply_main"};
 }
 
 } // namespace ngine::shaders

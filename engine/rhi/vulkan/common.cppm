@@ -178,6 +178,10 @@ StateInfo state_info(ResourceState state) {
     case ResourceState::IndirectRead:
         return {VK_PIPELINE_STAGE_2_DRAW_INDIRECT_BIT, VK_ACCESS_2_INDIRECT_COMMAND_READ_BIT,
                 VK_IMAGE_LAYOUT_UNDEFINED};
+    case ResourceState::AccelerationInput:
+        // Eckpunkte, Indizes und Instanzen liest der Bau wie ein Shader (R6.6).
+        return {VK_PIPELINE_STAGE_2_ACCELERATION_STRUCTURE_BUILD_BIT_KHR,
+                VK_ACCESS_2_SHADER_READ_BIT, VK_IMAGE_LAYOUT_UNDEFINED};
     }
     return {};
 }

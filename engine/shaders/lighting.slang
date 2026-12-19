@@ -9,6 +9,14 @@
 
 static const float pi = 3.14159265359;
 
+// Raytracing (R6.6): Varianten der Shader mit NGINE_RAY_QUERY (pbr_rt.slang und andere) nehmen
+// weiche Schatten der Sonne per Strahl und indirektes Licht aus den Probes, wenn der Frame sie
+// einschaltet (Frame::ray_options); ohne bleibt alles wie vorher.
+#ifdef NGINE_RAY_QUERY
+#include "rt.slang"
+#include "gi.slang"
+#endif
+
 // GGX/Trowbridge-Reitz mit alpha = roughness².
 float distribution_ggx(float n_dot_h, float alpha)
 {
@@ -252,11 +260,101 @@ float3 local_light(Light light, float3 world, float3 n, float3 geometric, float3
     return direct(n, v, l, n_dot_v, f0, diffuse_color, alpha) * light.color_type.rgb * attenuation;
 }
 
+// Schatten der Sonne an world (R6.6): mit Raytracing ray_options.z Strahlen in einen Kegel um die
+// Richtung zur Sonne (weiche Halbschatten, über Bilder geglättet) bis ray_params.y Meter, was weiter weg zur
+// Sonne liegt aus den Kaskaden, am Punkt so weit Richtung Sonne gemessen. Zum Rand der TLAS hin
+// gehen die Strahlen in die Kaskaden über. Ohne Raytracing nur die Kaskaden.
+// Weiche Schatten per Strahl für diesen Pixel erlaubt (der Fragment-Shader schaltet sie für
+// Pflanzen im Wind ab, TD-84).
+static bool sun_rays_allowed = true;
+
+float sun_visibility(float3 world, float3 geometric, float3 l, float view_depth, float2 pixel,
+                     out uint cascade)
+{
+#ifdef NGINE_RAY_QUERY
+    let frame = push.frame;
+    if (has_tlas(frame) && (frame.ray_options.x & frame_ray_shadows) != 0 && sun_rays_allowed)
+    {
+        let distance = length(world);
+        let reach = frame.ray_params.y;
+        let range = frame.ray_params.z;
+        // Alles, was den Punkt bis reach Meter Richtung Sonne verdecken kann, liegt in der TLAS.
+        let weight = saturate((range - reach - distance) / max(range * 0.25, 1.0));
+        if (weight > 0.0)
+        {
+            var rt = 0.0;
+            if (dot(geometric, l) > 0.0)
+            {
+                // ray_options.z Strahlen geschichtet über die Scheibe der Sonne (Vogel-Spirale),
+                // je Pixel gedreht und verschoben: wenig Korn im Halbschatten, das TAA glättet.
+                let count = max(frame.ray_options.z, 1u);
+                let noise = pixel_noise(pixel, frame.ray_options.y);
+                // Etwas zur Sonne hin: Flächen, die fast parallel zum Licht stehen, treffen sich
+                // sonst selbst (Streifen auf der Schattenseite).
+                let origin = world + geometric * (0.03 + distance * 0.0008) + l * 0.02;
+                var visible = 0.0;
+                for (uint i = 0; i < count; ++i)
+                {
+                    let u = float2((float(i) + noise.x) / float(count),
+                                   frac(float(i) * 0.38196601 + noise.y));
+                    let direction = sun_cone_direction(l, frame.ray_params.x, u);
+                    visible += trace_visibility(frame, origin, direction, 0.0, reach,
+                                                ray_mask_shadow);
+                }
+                rt = visible / float(count);
+            }
+            if (rt > 0.0)
+            {
+                // Ferne Werfer: der Punkt reach Meter Richtung Sonne in den Kaskaden.
+                let far_point = world + l * reach;
+                uint far_cascade = cascade_count;
+                rt *= sun_shadow(far_point, l, l, dot(far_point, frame.camera_forward.xyz),
+                                 far_cascade);
+            }
+            cascade = cascade_count;
+            if (weight >= 1.0)
+            {
+                return rt;
+            }
+            let fallback = sun_shadow(world, geometric, l, view_depth, cascade);
+            return lerp(fallback, rt, weight);
+        }
+    }
+#endif
+    return sun_shadow(world, geometric, l, view_depth, cascade);
+}
+
+// Diffuses Umgebungslicht (wie eine Strahldichte) entlang der Normale n am Punkt world: mit
+// indirektem Licht aus den Probes (R6.6), sonst aus dem Himmel. sky_share ist der Anteil des
+// Himmels, der ankommt (für das glänzende Umgebungslicht).
+float3 diffuse_ambient(float3 world, float3 n, out float sky_share)
+{
+    let sky = hemisphere(n);
+    sky_share = 1.0;
+#ifdef NGINE_RAY_QUERY
+    let frame = push.frame;
+    if (frame.probes != nullptr && (frame.ray_options.x & frame_ray_probes) != 0)
+    {
+        let probe = probe_irradiance(frame, world, n);
+        if (probe.a > 0.0)
+        {
+            let indirect = lerp(sky, probe.rgb * frame.probes.params.w, probe.a);
+            let lum_sky = dot(sky, float3(0.2126, 0.7152, 0.0722));
+            let lum_probe = dot(indirect, float3(0.2126, 0.7152, 0.0722));
+            sky_share = saturate(lum_probe / max(lum_sky, 1e-4));
+            return indirect;
+        }
+    }
+#endif
+    return sky;
+}
+
 // Licht am Punkt world (relativ zur Kamera) einer Oberfläche mit Normale n (nach Normalenkarte)
 // und geometrischer Normale geometric, Grundfarbe base und Metallic-Roughness-Werten. pixel ist
-// die Lage im Bild (SV_Position) für die Zelle der Lichter.
-float3 shade(float3 world, float3 n, float3 geometric, float3 base, float metallic, float roughness,
-             float occlusion, float2 pixel)
+// die Lage im Bild (SV_Position) für die Zelle der Lichter. ambient ist der Anteil des
+// Umgebungslichts an der Farbe (R6.6, für die Verdeckung danach).
+float3 shade_split(float3 world, float3 n, float3 geometric, float3 base, float metallic,
+                   float roughness, float occlusion, float2 pixel, out float3 ambient)
 {
     let alpha = roughness * roughness;
     let v = normalize(-world);
@@ -270,7 +368,7 @@ float3 shade(float3 world, float3 n, float3 geometric, float3 base, float metall
     let sun = frame.sun_direction.xyz;
     let view_depth = dot(world, frame.camera_forward.xyz);
     var cascade = cascade_count;
-    let shadow = sun_shadow(world, geometric, sun, view_depth, cascade);
+    let shadow = sun_visibility(world, geometric, sun, view_depth, pixel, cascade);
     color += direct(n, v, sun, n_dot_v, f0, diffuse_color, alpha) * frame.sun_color.rgb * shadow;
 
     // Weitere Lichter: nur die der Zelle dieses Pixels (R6.3), sonst alle der Liste.
@@ -308,10 +406,21 @@ float3 shade(float3 world, float3 n, float3 geometric, float3 base, float metall
 
     // Umgebung: diffus entlang der Normale, glänzend entlang der Spiegelung. Seit R6.4 aus dem
     // Himmel (Bestrahlung als sphärische Harmonische), ohne Atmosphäre aus Himmel- und Bodenfarbe.
+    // Seit R6.6 diffus aus den Probes, wenn es sie gibt; das Glänzende sieht dann nur den Anteil
+    // des Himmels, der dort ankommt (in einer Höhle wenig).
     let r = reflect(-v, n);
     let f_ambient = f0 + (max(float3(1.0 - roughness), f0) - f0) * pow(1.0 - n_dot_v, 5.0);
-    let glossy = lerp(hemisphere(r), hemisphere(n), roughness);
-    color += (diffuse_color * hemisphere(n) + f_ambient * glossy) * occlusion;
+    var sky_share = 1.0;
+    let diffuse_light = diffuse_ambient(world, n, sky_share);
+    let glossy = lerp(hemisphere(r) * sky_share, diffuse_light, roughness);
+    ambient = (diffuse_color * diffuse_light + f_ambient * glossy) * occlusion;
+    color += ambient;
+    if ((frame.ray_options.x & frame_show_indirect) != 0)
+    {
+        // Prüfung: nur das diffuse Umgebungslicht auf weißer Fläche.
+        ambient = diffuse_light;
+        return diffuse_light;
+    }
     if (frame.options.z != 0 && cascade < cascade_count)
     {
         // Kaskaden zur Prüfung einfärben: rot, grün, blau, gelb.
@@ -330,4 +439,30 @@ float3 shade(float3 world, float3 n, float3 geometric, float3 base, float metall
         color = lights_here == 0 ? color * 0.25 : color * 0.25 + heat;
     }
     return color;
+}
+
+float3 shade(float3 world, float3 n, float3 geometric, float3 base, float metallic, float roughness,
+             float occlusion, float2 pixel)
+{
+    float3 ambient;
+    return shade_split(world, n, geometric, base, metallic, roughness, occlusion, pixel, ambient);
+}
+
+// Alpha der Vorwärts-Pässe (R6.6): Anteil des Umgebungslichts an der fertigen Farbe, wenn der
+// Frame die Verdeckung danach rechnet (frame_ambient_alpha), sonst 1. lit ist die Farbe vor
+// Luftperspektive und Nebel, final danach; Nebel, der dazukommt, verdeckt nichts.
+float ambient_alpha(float3 ambient, float3 lit, float3 final)
+{
+    if ((push.frame.ray_options.x & frame_ambient_alpha) == 0)
+    {
+        return 1.0;
+    }
+    let weights = float3(0.2126, 0.7152, 0.0722);
+    let total = dot(lit, weights);
+    if (total <= 1e-6)
+    {
+        return 0.0;
+    }
+    let share = saturate(dot(ambient, weights) / total);
+    return share * saturate(total / max(dot(final, weights), 1e-6));
 }

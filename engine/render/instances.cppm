@@ -50,6 +50,25 @@ struct InstanceLayout {
     bool operator==(const InstanceLayout&) const = default;
 };
 
+// Geometrie einer Instanz für Ray Queries (R6.6): aus ihr entsteht die BLAS, die die Instanz in
+// der TLAS hat. key 0 heißt: keine Strahlen (die Instanz fehlt in der TLAS).
+struct RayGeometry {
+    // Kennung der Dreiecke: gleiche Kennung, gleiche BLAS (Teilnetz eines Netzes, Fassung eines
+    // Chunks).
+    u64 key = 0;
+    rhi::BlasTriangles triangles;
+    // Wer die Strahlen sieht (ray_mask_*) und welche Art von Eckpunkten (ray_kind_*).
+    u32 mask = 0;
+    u32 kind = 0;
+    // Verformte Netze: BLAS in jedem Frame neu (zählt nicht ins Budget).
+    bool every_frame = false;
+    // Alpha der Grundfarbe entscheidet, ob ein Strahl trifft (Maske und Durchsichtiges): in der
+    // TLAS nicht undurchsichtig, rt.slang prüft das Material.
+    bool alpha_test = false;
+    // Vorrang beim Bau: kleiner zuerst (Abstand zur Kamera in Metern).
+    f32 priority = 0.0f;
+};
+
 class InstanceTable {
 public:
     explicit InstanceTable(u32 slots = 1);
@@ -63,7 +82,19 @@ public:
     // Beginnt einen Frame. Instanzen, die bis end_frame() nicht gesetzt werden, fallen weg.
     void begin_frame();
     // Setzt die Instanz zu key und liefert ihren Platz, der gleich bleibt, solange sie besteht.
-    u32 set(const InstanceKey& key, const GpuInstance& data, const InstanceLayout& layout);
+    // ray: Geometrie für Ray Queries (R6.6); ändert sie sich, steht der Platz in ray_changes().
+    u32 set(const InstanceKey& key, const GpuInstance& data, const InstanceLayout& layout,
+            const RayGeometry& ray = {});
+    // Blöcke (R6.6, TD-70): Instanzen, die zusammen kommen und gehen, etwa die Pflanzen eines
+    // Chunks. keep_block() liefert true, wenn der Block in dieser Fassung schon besteht; dann
+    // gelten alle seine Instanzen in diesem Frame als gesetzt, ohne sie einzeln zu vergleichen.
+    // Sonst beginnt begin_block() ihn neu: Alle set() bis end_block() gehören zum Block, und was
+    // der Block vorher hatte und nicht wieder gesetzt wird, fällt mit end_frame() weg.
+    [[nodiscard]] bool keep_block(u64 block, u64 version);
+    void begin_block(u64 block, u64 version);
+    void end_block();
+    // Instanzen im Block (Statistik, Tests); 0 für unbekannte Blöcke.
+    [[nodiscard]] u32 block_size(u64 block) const;
     // Entfernt, was in diesem Frame nicht gesetzt wurde.
     void end_frame();
 
@@ -74,6 +105,12 @@ public:
     [[nodiscard]] std::span<const InstanceLayout> layouts() const noexcept {
         return layouts_;
     }
+    [[nodiscard]] std::span<const RayGeometry> rays() const noexcept {
+        return rays_;
+    }
+    // Plätze, deren Geometrie für Ray Queries sich geändert hat (neu, anders, entfernt), seit dem
+    // letzten Aufruf, aufsteigend; leert die Liste.
+    [[nodiscard]] std::vector<u32> take_ray_changes();
     [[nodiscard]] bool live(u32 index) const noexcept {
         return index < live_.size() && live_[index] != 0;
     }
@@ -108,11 +145,23 @@ public:
 
 private:
     void mark(u32 index);
+    void mark_ray(u32 index);
 
     std::unordered_map<InstanceKey, u32, InstanceKeyHash> index_;
     std::vector<InstanceKey> keys_;
     std::vector<GpuInstance> data_;
     std::vector<InstanceLayout> layouts_;
+    std::vector<RayGeometry> rays_;
+    std::vector<u32> ray_changes_;
+    std::vector<u8> ray_marked_;
+    // Blöcke (TD-70): Fassung, Plätze und der Frame, in dem der Block zuletzt galt.
+    struct Block {
+        u64 version = 0;
+        std::vector<u32> slots;
+        u64 seen = 0;
+    };
+    std::unordered_map<u64, Block> blocks_;
+    Block* current_block_ = nullptr;
     std::vector<u8> live_;
     std::vector<u64> seen_;
     std::vector<u32> free_;

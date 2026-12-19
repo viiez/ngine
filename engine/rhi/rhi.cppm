@@ -95,6 +95,9 @@ enum class ResourceState : u8 {
     HostRead,
     // Befehle und Zähler für indirektes Zeichnen (Puffer mit BufferUsage::Indirect, R3.5).
     IndirectRead,
+    // Eingabe beim Bau von Beschleunigungsstrukturen (Eckpunkte, Indizes, Instanzen der TLAS;
+    // R6.6). Nur für Puffer.
+    AccelerationInput,
 };
 
 [[nodiscard]] constexpr bool is_write(ResourceState state) noexcept {
@@ -182,6 +185,9 @@ struct Capabilities {
     bool transfer_queue = false;
     // Texturen in BC7 lassen sich anlegen und lesen (R2.5); sonst nimmt der Renderer RGBA8.
     bool bc_compression = false;
+    // Ausrichtung des Arbeitsspeichers beim Bau von Beschleunigungsstrukturen in Bytes (R6.6);
+    // 0 ohne Features::ray_tracing.
+    u32 acceleration_scratch_alignment = 0;
 };
 
 // Bytes einer Stufe der Größe width x height; blockkomprimierte Formate zählen angefangene
@@ -363,6 +369,52 @@ struct DrawIndexedCommand {
 };
 static_assert(sizeof(DrawIndexedCommand) == 20);
 
+// --- Raytracing (R6.6, ADR 0061; nur mit Features::ray_tracing) -----------------------------
+
+// Untere Strukturen (BLAS) halten Dreiecke, obere (TLAS) Instanzen von BLAS.
+enum class AccelerationType : u8 { Bottom, Top };
+
+// Wofür der Bau optimiert: schnelle Strahlen (statische Netze) oder schneller Bau (Netze, die sich
+// jedes Bild ändern, etwa verformte Figuren und die TLAS).
+enum class BuildPreference : u8 { FastTrace, FastBuild };
+
+// Dreiecke einer BLAS. Die Lage eines Eckpunkts sind die ersten drei f32 (x, y, z), danach folgen
+// beliebige Daten bis vertex_stride; Indizes sind u32 und zählen ab vertex_address. Beide Puffer
+// sind im Zustand AccelerationInput.
+struct BlasTriangles {
+    u64 vertex_address = 0;
+    u32 vertex_stride = 0;
+    // Größter Index, der vorkommt.
+    u32 max_vertex = 0;
+    u64 index_address = 0;
+    u32 triangle_count = 0;
+    // Ohne Durchsicht (Ray Queries melden Treffer sofort als endgültig).
+    bool opaque = true;
+};
+
+// Speicher, den eine Struktur und ihr Bau brauchen.
+struct AccelerationSizes {
+    u64 structure = 0;
+    u64 scratch = 0;
+};
+
+// Eine Instanz der TLAS, wie die GPU sie liest (64 Bytes, entspricht
+// VkAccelerationStructureInstanceKHR): Zeilen einer affinen Matrix, 24 Bit eigene Kennung und
+// 8 Bit Maske, 24 Bit Versatz und 8 Bit Schalter, Adresse der BLAS (0: Instanz aus).
+struct AccelerationInstance {
+    f32 transform[12] = {};
+    u32 custom_and_mask = 0;
+    u32 offset_and_flags = 0;
+    u64 blas = 0;
+};
+static_assert(sizeof(AccelerationInstance) == 64);
+
+// Schalter einer Instanz (obere 8 Bit von offset_and_flags): Rückseiten nicht aussortieren, alle
+// Treffer endgültig bzw. alle Treffer als Kandidaten an den Shader (Alpha-Maske).
+inline constexpr u32 instance_cull_disable = 0x01;
+inline constexpr u32 instance_force_opaque = 0x04;
+inline constexpr u32 instance_force_no_opaque = 0x08;
+
 // GPU-Puffer. Shader lesen ihn über device_address().
 class Buffer : public Resource {
 public:
@@ -376,6 +428,16 @@ public:
     // noch schreibt, bekommt alte oder halbe Daten; nach dem Frame mit demselben Platz
     // (Frame::index) oder nach execute() ist der Inhalt fertig.
     virtual void read(u64 offset, std::span<std::byte> data) const = 0;
+};
+
+// Beschleunigungsstruktur für Ray Queries (R6.6). Shader erreichen eine TLAS über ihre Adresse
+// (rt.slang); eine BLAS steht über ihre Adresse in den Instanzen einer TLAS. Gebaut wird mit
+// CommandList::build_blas() bzw. build_tlas(); danach ist sie nach acceleration_barrier() lesbar.
+class AccelerationStructure : public Resource {
+public:
+    [[nodiscard]] virtual AccelerationType type() const = 0;
+    [[nodiscard]] virtual u64 size() const = 0;
+    [[nodiscard]] virtual u64 device_address() const = 0;
 };
 
 struct ShaderDesc {
@@ -526,6 +588,19 @@ public:
                                         const Buffer& buffer, u64 offset) = 0;
     // Nur mit gebundener Compute-Pipeline, außerhalb von begin_rendering().
     virtual void dispatch(u32 groups_x, u32 groups_y = 1, u32 groups_z = 1) = 0;
+    // Baut eine BLAS aus Dreiecken neu (R6.6). scratch braucht mindestens blas_sizes().scratch
+    // Bytes ab scratch_offset (ausgerichtet auf Capabilities::acceleration_scratch_alignment);
+    // Eingaben im Zustand AccelerationInput. Außerhalb von begin_rendering().
+    virtual void build_blas(AccelerationStructure& target, std::span<const BlasTriangles> geometry,
+                            BuildPreference preference, const Buffer& scratch,
+                            u64 scratch_offset) = 0;
+    // Baut eine TLAS aus count Instanzen (AccelerationInstance, Adresse durch 16 teilbar) ab offset
+    // in instances (Zustand AccelerationInput). Die BLAS der Instanzen sind fertig gebaut.
+    virtual void build_tlas(AccelerationStructure& target, const Buffer& instances, u64 offset,
+                            u32 count, const Buffer& scratch, u64 scratch_offset) = 0;
+    // Wartet, bis alle Bauten davor fertig sind, bevor weitere Bauten oder Shader Strukturen lesen
+    // oder den Arbeitsspeicher wiederverwenden.
+    virtual void acceleration_barrier() = 0;
     // Schreibt einen Zeitstempel der GPU, sobald alle Befehle davor fertig sind. Nur in Frames
     // (begin_frame()), außerhalb von begin_rendering(), index kleiner als max_frame_timestamps
     // und lückenlos ab 0; sonst und ohne Zeitstempel auf der GPU geschieht nichts. Die Werte
@@ -567,6 +642,14 @@ public:
     [[nodiscard]] virtual Result<std::unique_ptr<Buffer>> create_buffer(const BufferDesc& desc) = 0;
     [[nodiscard]] virtual Result<std::unique_ptr<Sampler>>
     create_sampler(const SamplerDesc& desc) = 0;
+
+    // Raytracing (R6.6, nur mit Features::ray_tracing): Größen für eine BLAS aus diesen Dreiecken
+    // bzw. eine TLAS mit bis zu max_instances Instanzen, und eine Struktur mit size Bytes.
+    [[nodiscard]] virtual AccelerationSizes blas_sizes(std::span<const BlasTriangles> geometry,
+                                                       BuildPreference preference) = 0;
+    [[nodiscard]] virtual AccelerationSizes tlas_sizes(u32 max_instances) = 0;
+    [[nodiscard]] virtual Result<std::unique_ptr<AccelerationStructure>>
+    create_acceleration_structure(AccelerationType type, u64 size) = 0;
 
     // Kopiert Daten über Staging-Speicher in einen Puffer, ohne auf die GPU zu warten. Die Kopie
     // läuft vor der nächsten Abgabe (end_frame() oder execute()) und ist für alles danach

@@ -111,13 +111,63 @@ struct Sky
     uint2 reserved;
 };
 
+// Wie render::GpuRayRecord (R6.6, 32 Bytes): BLAS der Instanz in der TLAS (0: keine), erster
+// Index ihrer Dreiecke (Adresse), Maske, Art der Eckpunkte und Schalter.
+struct RayRecord
+{
+    // Adresse als zwei Wörter: 64-Bit-Zahlen brauchen shaderInt64, das nur die Stufe Raytracing
+    // verlangt (rt.slang: rt_address()).
+    uint2 blas;
+    uint* indices;
+    uint mask;
+    uint flags;
+    uint2 reserved;
+};
+
+static const uint ray_mask_shadow = 1;
+static const uint ray_mask_light = 2;
+// Schalter in RayRecord::flags (wie render::ray_record_*): ältere Fassung der BLAS, Alpha-Maske.
+static const uint ray_record_stale = 0x100;
+static const uint ray_record_alpha = 0x200;
+static const uint ray_kind_mesh = 0;
+static const uint ray_kind_terrain = 1;
+
+// Eine Kaskade der Probes (wie render::detail::GpuProbeCascade, 32 Bytes): Lage der Probe mit der
+// kleinsten Zelle relativ zur Kamera (xyz) und Abstand (w); ihre Zelle im Raster der Welt.
+struct ProbeCascade
+{
+    float4 origin;
+    int4 cell;
+};
+
+// Gitter der Probes für indirektes Licht (R6.6, wie render::detail::GpuProbes, 192 Bytes).
+struct ProbeGrid
+{
+    // xyz: Probes je Achse, w: Kaskaden
+    uint4 counts;
+    // Bindlose Indizes zum Lesen: Bestrahlung, Abstand, Sampler (linear, geklemmt), frei
+    uint4 textures;
+    // x: Strahlen je Probe, y: Abstand zwischen aktualisierten Probes, z: erste davon, w: Zahl
+    uint4 update;
+    // x: Anteil des alten Werts, y: Versatz entlang der Normale (m), z: Versatz zur Kamera (m),
+    // w: Helligkeit des indirekten Lichts
+    float4 params;
+    // Zeilen einer Drehung der Strahlen in diesem Frame
+    float4 rotation[3];
+    // Zelle der Welt, deren Werte jede Probe hält (int4 je Probe und Kaskade; w = 0: keine)
+    int4* cells;
+    // Bindlose Indizes zum Schreiben (Storage): Bestrahlung, Abstand
+    uint2 storage;
+    ProbeCascade cascades[2];
+};
+
 static const uint sky_fog = 1;
 static const uint sky_aerial = 2;
 static const uint sky_fog_lights = 4;
 static const uint sky_fog_history = 8;
 static const uint sky_ambient_sh = 16;
 
-// Wie render::GpuFrame (736 Bytes).
+// Wie render::GpuFrame (816 Bytes).
 struct Frame
 {
     // Zeilen der Matrix von kamerarelativen Welt- in Clip-Koordinaten
@@ -176,7 +226,30 @@ struct Frame
     float4 wind_noise;
     // Dasselbe für den letzten Frame (Bewegungsvektoren), relativ zur Kamera dieses Frames
     float4 wind_previous;
+    // Raytracing (R6.6, rt.slang): Adresse der TLAS (0 ohne, zwei Wörter wie RayRecord::blas) und
+    // Gitter der Probes (null ohne)
+    uint2 tlas;
+    ProbeGrid* probes;
+    // x: tan des halben Winkels der Sonne, y: Länge der Schattenstrahlen (m), z: Weite der TLAS
+    // (m), w: Schatten der Pflanzen bis (m)
+    float4 ray_params;
+    // x: Schalter (frame_ray_shadows, frame_ray_probes, frame_ambient_alpha), y: Nummer des
+    // Frames (0 ohne TAA), z: Strahlen je Pixel der weichen Schatten, w: frei
+    uint4 ray_options;
+    // Einträge der Strahlen je Instanz und Instanzen dieses Frames (für Treffer)
+    RayRecord* ray_records;
+    uint2 ray_instances;
+    // Materialien der Netze für die Alpha-Maske in Strahlen (null ohne Raytracing)
+    Material* ray_materials;
+    uint2 ray_reserved;
 };
+
+static const uint frame_ray_shadows = 1;
+static const uint frame_ray_probes = 2;
+static const uint frame_ambient_alpha = 4;
+// Prüfung: nur das diffuse Umgebungslicht zeigen bzw. die Verdeckung (R6.6).
+static const uint frame_show_indirect = 8;
+static const uint frame_show_occlusion = 16;
 
 static const uint cluster_words = 8;
 static const uint clusters_on = 1;

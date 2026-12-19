@@ -100,6 +100,10 @@ ForwardOutput fragment_main(VertexOutput input, bool front : SV_IsFrontFace)
     {
         discard;
     }
+    // Pflanzen im Wind biegt nur der Shader, ihre BLAS steht still (TD-84): Strahlen träfen die
+    // eigene Krone an der Stelle ohne Wind und malten harte Flecken. Sie nehmen die Kaskaden,
+    // die die gebogene Form kennen.
+    sun_rays_allowed = (instance.flags & instance_wind) == 0;
     let m = push.materials[instance.material];
     let uv = input.uv;
 
@@ -133,13 +137,17 @@ ForwardOutput fragment_main(VertexOutput input, bool front : SV_IsFrontFace)
     let emissive = m.emissive_cutoff.xyz * sample_or(m.extra.x, m.extra.y, uv, float4(1.0)).rgb;
 
     let geometric = normalize(input.normal) * (front ? 1.0 : -1.0);
-    var color = shade(input.world, n, geometric, base.rgb, metallic, roughness, occlusion,
-                      input.position.xy);
+    float3 ambient;
+    var color = shade_split(input.world, n, geometric, base.rgb, metallic, roughness, occlusion,
+                            input.position.xy, ambient);
     color += emissive;
     // Luftperspektive und Nebel (R6.4), auch auf Durchsichtigem.
+    let lit = color;
     color = apply_atmosphere(push.frame, color, input.world, input.position.xy);
     ForwardOutput output;
-    output.color = float4(clamp_hdr(color), base.a);
+    // Undurchsichtiges hält in Alpha den Anteil des Umgebungslichts (R6.6, Verdeckung danach).
+    output.color = float4(clamp_hdr(color),
+                          m.extra.z == 2 ? base.a : ambient_alpha(ambient, lit, color));
     output.motion = motion_of(push.frame, input.clip, input.previous);
     return output;
 }

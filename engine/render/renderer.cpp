@@ -30,7 +30,9 @@ import ngine.rhi;
 import ngine.asset;
 import ngine.world;
 import ngine.animation;
+import ngine.voxel;
 import :renderer_detail;
+import :raytracing;
 
 namespace ngine::render {
 
@@ -122,8 +124,33 @@ rhi::Result<rhi::Buffer*> RendererCore::line_buffer(usize slot, usize count) {
     return buffer.get();
 }
 
+RayGeometry RendererCore::mesh_ray(const GpuMesh& mesh, u32 part, u32 mask, f32 priority,
+                                   u64 vertices, u64 skinned_key) const {
+    // Ohne Raytracing in diesem Frame (ray_reach 0) keine Strahlen.
+    if (ray_reach <= 0.0f || part >= mesh.submeshes.size() || mesh.index_buffer == nullptr ||
+        mesh.vertex_count == 0) {
+        return {};
+    }
+    const Submesh& submesh = mesh.submeshes[part];
+    if (submesh.index_count < 3) {
+        return {};
+    }
+    const bool skinned = vertices != 0 && skinned_key != 0;
+    return {.key = skinned ? skinned_key : voxel::mix_seed(mesh.generation, part + 1),
+            .triangles = {.vertex_address = skinned ? vertices : mesh.vertex_address,
+                          .vertex_stride = sizeof(asset::Vertex),
+                          .max_vertex = mesh.vertex_count - 1,
+                          .index_address = mesh.index_buffer->device_address() +
+                                           u64{submesh.first_index} * sizeof(u32),
+                          .triangle_count = submesh.index_count / 3},
+            .mask = mask,
+            .kind = ray_kind_mesh,
+            .every_frame = skinned,
+            .priority = priority};
+}
+
 u32 RendererCore::set_instance(const InstanceKey& key, GpuInstance data,
-                               const InstanceLayout& layout) {
+                               const InstanceLayout& layout, const RayGeometry& ray) {
     if (const std::optional<u32> found = instance_table.find(key)) {
         const GpuInstance& before = instance_table.data()[*found];
         for (u32 row = 0; row < 3; ++row) {
@@ -137,7 +164,7 @@ u32 RendererCore::set_instance(const InstanceKey& key, GpuInstance data,
             data.previous_model[row] = data.model[row];
         }
     }
-    return instance_table.set(key, data, layout);
+    return instance_table.set(key, data, layout, ray);
 }
 
 void RendererCore::collect_meshes(world::World& world, math::DVec3 origin, math::DVec3 camera,
@@ -178,6 +205,21 @@ void RendererCore::collect_meshes(world::World& world, math::DVec3 origin, math:
                         ? (masked ? detail::Category::MaskedDoubleSided
                                   : detail::Category::OpaqueDoubleSided)
                         : (masked ? detail::Category::Masked : detail::Category::Opaque);
+                // Strahlen sehen Teilnetze bis zur Weite der TLAS (R6.6), Durchsichtiges nur für
+                // Schatten; Masken und Durchsichtiges prüfen das Alpha des Materials. Verformte
+                // bekommen jedes Bild eine neue BLAS.
+                const f32 to_camera = math::length(center - math::to_f32(camera - origin));
+                const u32 mask =
+                    (renderer.cast_shadows ? ray_mask_shadow : 0u) | (blend ? 0u : ray_mask_light);
+                RayGeometry ray =
+                    mask == 0 || to_camera - radius > ray_reach ? RayGeometry{}
+                    : vertices.current != found->vertex_address
+                        ? mesh_ray(*found, part, mask, to_camera, vertices.current,
+                                   voxel::mix_seed(voxel::mix_seed(entity.id(), found->generation),
+                                                   part + 1) |
+                                       1)
+                        : mesh_ray(*found, part, mask, to_camera);
+                ray.alpha_test = ray.key != 0 && (blend || masked);
                 const u32 instance_index =
                     set_instance({.owner = entity.id(), .part = part},
                                  {.model = {rows[0], rows[1], rows[2]},
@@ -195,7 +237,8 @@ void RendererCore::collect_meshes(world::World& world, math::DVec3 origin, math:
                                   .previous_vertices = vertices.previous},
                                  {.category = static_cast<u8>(category),
                                   .block = found->indices.block,
-                                  .index_buffer = found->index_buffer});
+                                  .index_buffer = found->index_buffer},
+                                 ray);
                 if (blend) {
                     // Je Teilnetz sortiert (TD-43): Mitte des Teilnetzes in der Welt.
                     const math::DVec3 middle =
@@ -298,6 +341,16 @@ rhi::Result<std::unique_ptr<Renderer>> Renderer::create(rhi::Device& device,
             return std::unexpected("Renderer, Puffer des Grases: " + grass.error());
         }
         impl->grass_buffers.push_back(*std::move(grass));
+        // Raytracing (R6.6): Werte der Probes je Platz; Einträge der Strahlen entstehen mit der
+        // ersten TLAS.
+        auto probes = buffer(sizeof(detail::GpuProbes));
+        if (!probes) {
+            return std::unexpected("Renderer, Puffer der Probes: " + probes.error());
+        }
+        impl->probe_buffers.push_back(*std::move(probes));
+        impl->ray_record_buffers.emplace_back();
+        impl->ray_record_pending.emplace_back();
+        impl->ray_record_all.push_back(1);
         impl->shadow_view_buffers.push_back(*std::move(shadow_views));
         impl->cluster_buffers.push_back(*std::move(clusters));
         impl->frames.push_back(*std::move(frame));
@@ -428,6 +481,24 @@ void Renderer::apply_settings(const RenderSettings& settings) {
     grass = settings.grass;
     grass_distance = settings.grass_distance;
     grass_density = settings.grass_density;
+    ray_tracing = settings.ray_tracing;
+    ray_distance = settings.ray_distance;
+    blas_budget = settings.blas_budget;
+    soft_shadows = settings.soft_shadows;
+    soft_shadow_distance = settings.soft_shadow_distance;
+    soft_shadow_rays = settings.soft_shadow_rays;
+    sun_angle = settings.sun_angle;
+    ambient_occlusion = settings.ambient_occlusion;
+    ao_radius = settings.ao_radius;
+    ao_strength = settings.ao_strength;
+    ao_samples = settings.ao_samples;
+    ao_rays = settings.ao_rays;
+    global_illumination = settings.global_illumination;
+    gi_probes = {settings.gi_probes_x, settings.gi_probes_y, settings.gi_probes_z};
+    gi_spacing = settings.gi_spacing;
+    gi_cascades = settings.gi_cascades;
+    gi_rays = settings.gi_rays;
+    gi_update_period = settings.gi_update_period;
 }
 
 const RenderSettings& Renderer::settings() const noexcept {
@@ -695,8 +766,12 @@ void Renderer::add_passes(RenderGraph& graph, world::World& world, TextureHandle
     r.skin_jobs.clear();
     r.palette_data.clear();
     r.instance_table.begin_frame();
+    // Raytracing (R6.6): Nur mit Weite bekommen Instanzen Geometrie für Strahlen.
+    const bool rays_wanted =
+        camera.has_value() && ray_tracing && r.ray_capable() && r.tlas_fill != nullptr;
+    r.ray_reach = rays_wanted ? std::max(ray_distance, 1.0f) : 0.0f;
     if (camera) {
-        r.collect_terrain(world, anchor);
+        r.collect_terrain(world, anchor, origin);
         // Bäume, Büsche und Gras der gezeichneten Chunks (R6.5).
         r.collect_vegetation(*this, anchor, origin, frustum_planes(unjittered), slot);
         r.collect_meshes(world, anchor, origin, slot);
@@ -784,6 +859,10 @@ void Renderer::add_passes(RenderGraph& graph, world::World& world, TextureHandle
         fill_view(views[detail::first_local_job + i], local_matrices[i], view_shadow);
     }
     const bool driven_ok = r.write_driven(slot, views, mesh_shaders);
+    // BLAS, TLAS und Probes dieses Frames; trägt TLAS, Probes und Schalter in den Frame-Puffer.
+    const detail::RayFrame rays =
+        r.prepare_rays(*this, rays_wanted && driven_ok, camera.has_value(), shadows_on, slot,
+                       origin, anchor, frame_buffer);
 
     const detail::FrameInfo frame{.frame_buffer = &frame_buffer,
                                   .frame_address = frame_buffer.device_address(),
@@ -803,7 +882,8 @@ void Renderer::add_passes(RenderGraph& graph, world::World& world, TextureHandle
                                   .atlas_resolution = atlas_resolution,
                                   .cluster_count = clusters_ready ? grid.count() : 0,
                                   .clusters = cluster_push,
-                                  .sky = sky_frame};
+                                  .sky = sky_frame,
+                                  .rays = rays};
     if (!driven_ok) {
         // Ohne Puffer nichts zeichnen; Himmel und Linien bleiben. Die Gruppen entstehen im
         // nächsten Frame neu. Ohne Kacheln liest auch niemand den Atlas.
@@ -848,6 +928,8 @@ void Renderer::add_passes(RenderGraph& graph, world::World& world, TextureHandle
     // Verformte Eckpunkte vor allem, was sie liest (R4.6).
     r.add_skinning_pass(graph);
     if (have_buffers && driven_ok) {
+        // Strukturen für Strahlen nach dem Skinning, vor allem, was Strahlen schießt (R6.6).
+        r.add_ray_pass(graph, frame, slot);
         r.add_clear_pass(graph, frame, handles.counters);
         if (!mesh_shaders) {
             std::vector<detail::Job> jobs{detail::Job::Forward};
@@ -869,11 +951,15 @@ void Renderer::add_passes(RenderGraph& graph, world::World& world, TextureHandle
         const BufferHandle cluster_masks = r.add_cluster_pass(graph, frame, slot);
         const RendererCore::SkyHandles sky_handles =
             r.add_sky_passes(graph, frame, shadow_maps, atlas, cluster_masks);
+        // Indirektes Licht (R6.6): Probes nach dem Umgebungslicht des Himmels.
+        const RendererCore::ProbeHandles probe_handles =
+            r.add_probe_passes(graph, frame, sky_handles.sh);
         drawn = r.add_forward_passes(graph, frame,
                                      {.shadow_maps = shadow_maps,
                                       .atlas = atlas,
                                       .clusters = cluster_masks,
-                                      .sky = sky_handles},
+                                      .sky = sky_handles,
+                                      .probes = probe_handles},
                                      handles);
     } else {
         const detail::FrameInfo empty_frame = [&] {

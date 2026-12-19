@@ -209,6 +209,11 @@ Result<std::unique_ptr<Buffer>> create_buffer(DeviceContext& context, const Buff
     if (has(desc.usage, BufferUsage::Indirect)) {
         usage |= VK_BUFFER_USAGE_INDIRECT_BUFFER_BIT;
     }
+    // Mit Raytracing (R6.6) kann jeder Puffer Eingabe beim Bau einer Beschleunigungsstruktur sein
+    // (Geometrie, Instanzen der TLAS); auch das kostet nichts.
+    if (context.ray_tracing) {
+        usage |= VK_BUFFER_USAGE_ACCELERATION_STRUCTURE_BUILD_INPUT_READ_ONLY_BIT_KHR;
+    }
     // Puffer im GPU-Speicher sind Ziele von Uploads und gehören mit Transfer-Queue beiden
     // Familien (TD-17).
     VkSharingMode sharing = VK_SHARING_MODE_EXCLUSIVE;
@@ -491,6 +496,143 @@ Result<std::unique_ptr<Pipeline>> create_compute_pipeline(DeviceContext& context
         return std::unexpected(failed("vkCreateComputePipelines", result));
     }
     return std::make_unique<VulkanPipeline>(context, pipeline, VK_PIPELINE_BIND_POINT_COMPUTE);
+}
+
+// --- Beschleunigungsstrukturen (R6.6) ---------------------------------------------------------
+
+BlasGeometry blas_geometry(std::span<const BlasTriangles> geometry) {
+    BlasGeometry result;
+    result.geometries.reserve(geometry.size());
+    for (const BlasTriangles& triangles : geometry) {
+        result.geometries.push_back(VkAccelerationStructureGeometryKHR{
+            .sType = VK_STRUCTURE_TYPE_ACCELERATION_STRUCTURE_GEOMETRY_KHR,
+            .geometryType = VK_GEOMETRY_TYPE_TRIANGLES_KHR,
+            .geometry =
+                {.triangles =
+                     {
+                         .sType =
+                             VK_STRUCTURE_TYPE_ACCELERATION_STRUCTURE_GEOMETRY_TRIANGLES_DATA_KHR,
+                         .vertexFormat = VK_FORMAT_R32G32B32_SFLOAT,
+                         .vertexData = {.deviceAddress = triangles.vertex_address},
+                         .vertexStride = triangles.vertex_stride,
+                         .maxVertex = triangles.max_vertex,
+                         .indexType = VK_INDEX_TYPE_UINT32,
+                         .indexData = {.deviceAddress = triangles.index_address},
+                     }},
+            .flags = triangles.opaque ? VkGeometryFlagsKHR{VK_GEOMETRY_OPAQUE_BIT_KHR}
+                                      : VkGeometryFlagsKHR{0},
+        });
+        result.ranges.push_back({.primitiveCount = triangles.triangle_count});
+        result.triangle_counts.push_back(triangles.triangle_count);
+    }
+    return result;
+}
+
+VkBuildAccelerationStructureFlagsKHR build_flags(BuildPreference preference) {
+    return preference == BuildPreference::FastTrace
+               ? VK_BUILD_ACCELERATION_STRUCTURE_PREFER_FAST_TRACE_BIT_KHR
+               : VK_BUILD_ACCELERATION_STRUCTURE_PREFER_FAST_BUILD_BIT_KHR;
+}
+
+VkAccelerationStructureGeometryKHR tlas_geometry(u64 address) {
+    return VkAccelerationStructureGeometryKHR{
+        .sType = VK_STRUCTURE_TYPE_ACCELERATION_STRUCTURE_GEOMETRY_KHR,
+        .geometryType = VK_GEOMETRY_TYPE_INSTANCES_KHR,
+        .geometry =
+            {.instances =
+                 {
+                     .sType = VK_STRUCTURE_TYPE_ACCELERATION_STRUCTURE_GEOMETRY_INSTANCES_DATA_KHR,
+                     .arrayOfPointers = VK_FALSE,
+                     .data = {.deviceAddress = address},
+                 }},
+    };
+}
+
+namespace {
+
+AccelerationSizes sizes_of(VkDevice device, const VkAccelerationStructureBuildGeometryInfoKHR& info,
+                           const u32* counts) {
+    VkAccelerationStructureBuildSizesInfoKHR sizes{
+        .sType = VK_STRUCTURE_TYPE_ACCELERATION_STRUCTURE_BUILD_SIZES_INFO_KHR};
+    vkGetAccelerationStructureBuildSizesKHR(device, VK_ACCELERATION_STRUCTURE_BUILD_TYPE_DEVICE_KHR,
+                                            &info, counts, &sizes);
+    return {.structure = sizes.accelerationStructureSize, .scratch = sizes.buildScratchSize};
+}
+
+} // namespace
+
+AccelerationSizes blas_sizes(VkDevice device, std::span<const BlasTriangles> geometry,
+                             BuildPreference preference) {
+    const BlasGeometry blas = blas_geometry(geometry);
+    const VkAccelerationStructureBuildGeometryInfoKHR info{
+        .sType = VK_STRUCTURE_TYPE_ACCELERATION_STRUCTURE_BUILD_GEOMETRY_INFO_KHR,
+        .type = VK_ACCELERATION_STRUCTURE_TYPE_BOTTOM_LEVEL_KHR,
+        .flags = build_flags(preference),
+        .mode = VK_BUILD_ACCELERATION_STRUCTURE_MODE_BUILD_KHR,
+        .geometryCount = static_cast<u32>(blas.geometries.size()),
+        .pGeometries = blas.geometries.data(),
+    };
+    return sizes_of(device, info, blas.triangle_counts.data());
+}
+
+AccelerationSizes tlas_sizes(VkDevice device, u32 max_instances) {
+    const VkAccelerationStructureGeometryKHR geometry = tlas_geometry(0);
+    const VkAccelerationStructureBuildGeometryInfoKHR info{
+        .sType = VK_STRUCTURE_TYPE_ACCELERATION_STRUCTURE_BUILD_GEOMETRY_INFO_KHR,
+        .type = VK_ACCELERATION_STRUCTURE_TYPE_TOP_LEVEL_KHR,
+        .flags = VK_BUILD_ACCELERATION_STRUCTURE_PREFER_FAST_TRACE_BIT_KHR,
+        .mode = VK_BUILD_ACCELERATION_STRUCTURE_MODE_BUILD_KHR,
+        .geometryCount = 1,
+        .pGeometries = &geometry,
+    };
+    return sizes_of(device, info, &max_instances);
+}
+
+Result<std::unique_ptr<AccelerationStructure>>
+create_acceleration_structure(DeviceContext& context, AccelerationType type, u64 size) {
+    if (!context.ray_tracing) {
+        return std::unexpected("Beschleunigungsstruktur ohne die Stufe Raytracing");
+    }
+    if (size == 0) {
+        return std::unexpected("Beschleunigungsstruktur mit Größe 0");
+    }
+    const VkBufferCreateInfo buffer_info{
+        .sType = VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO,
+        .size = size,
+        .usage = VK_BUFFER_USAGE_ACCELERATION_STRUCTURE_STORAGE_BIT_KHR |
+                 VK_BUFFER_USAGE_SHADER_DEVICE_ADDRESS_BIT,
+        .sharingMode = VK_SHARING_MODE_EXCLUSIVE,
+    };
+    const VmaAllocationCreateInfo allocation_info{.usage = VMA_MEMORY_USAGE_AUTO_PREFER_DEVICE};
+    VkBuffer buffer = VK_NULL_HANDLE;
+    VmaAllocation allocation = nullptr;
+    if (const VkResult result = vmaCreateBuffer(context.allocator, &buffer_info, &allocation_info,
+                                                &buffer, &allocation, nullptr);
+        result != VK_SUCCESS) {
+        return std::unexpected(failed("vmaCreateBuffer (Beschleunigungsstruktur)", result));
+    }
+    const VkAccelerationStructureCreateInfoKHR create_info{
+        .sType = VK_STRUCTURE_TYPE_ACCELERATION_STRUCTURE_CREATE_INFO_KHR,
+        .buffer = buffer,
+        .size = size,
+        .type = type == AccelerationType::Bottom ? VK_ACCELERATION_STRUCTURE_TYPE_BOTTOM_LEVEL_KHR
+                                                 : VK_ACCELERATION_STRUCTURE_TYPE_TOP_LEVEL_KHR,
+    };
+    VkAccelerationStructureKHR handle = VK_NULL_HANDLE;
+    if (const VkResult result =
+            vkCreateAccelerationStructureKHR(context.device, &create_info, nullptr, &handle);
+        result != VK_SUCCESS) {
+        vmaDestroyBuffer(context.allocator, buffer, allocation);
+        return std::unexpected(failed("vkCreateAccelerationStructureKHR", result));
+    }
+    const VkAccelerationStructureDeviceAddressInfoKHR address_info{
+        .sType = VK_STRUCTURE_TYPE_ACCELERATION_STRUCTURE_DEVICE_ADDRESS_INFO_KHR,
+        .accelerationStructure = handle,
+    };
+    const VkDeviceAddress address =
+        vkGetAccelerationStructureDeviceAddressKHR(context.device, &address_info);
+    return std::make_unique<VulkanAccelerationStructure>(context, type, size, buffer, allocation,
+                                                         handle, address);
 }
 
 } // namespace ngine::rhi::vulkan

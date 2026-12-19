@@ -17,6 +17,7 @@ import ngine.asset;
 import ngine.voxel;
 import ngine.world;
 import :renderer_detail;
+import :raytracing;
 
 namespace ngine::render {
 
@@ -49,7 +50,7 @@ const TerrainMaterial& terrain_material_or_missing(const std::vector<TerrainMate
     return index < materials.size() ? materials[index] : missing;
 }
 
-void RendererCore::collect_terrain(world::World& world, math::DVec3 origin) {
+void RendererCore::collect_terrain(world::World& world, math::DVec3 origin, math::DVec3 camera) {
     drawn_chunks.clear();
     world.each<const world::WorldTransform, const world::TerrainState>(
         [&](world::Entity entity, const world::WorldTransform& transform,
@@ -93,10 +94,33 @@ void RendererCore::collect_terrain(world::World& world, math::DVec3 origin) {
                     .part = (u64{static_cast<u32>(coord.x)} << 32) | static_cast<u32>(coord.z),
                     .detail = (u64{1} << 63) | (u64{static_cast<u32>(coord.y)} << 8) | coord.level};
                 instance.previous_vertices = instance.vertices;
+                // Strahlen (R6.6): Chunks der Stufen 0 und 1 in der Weite der TLAS, mit einem Rand,
+                // damit die BLAS nicht bei jedem Schritt an der Grenze wechselt.
+                RayGeometry ray;
+                const f32 to_camera =
+                    math::length(math::to_f32(base + local - camera) + Vec3{half, half, half});
+                if (coord.level <= 1 && ray_reach > 0.0f &&
+                    to_camera - half * 1.7321f < ray_reach && chunk.index_count >= 3 &&
+                    chunk.index_buffer != nullptr) {
+                    ray = {.key = voxel::mix_seed(chunk.vertex_address, chunk.version),
+                           .triangles = {.vertex_address = chunk.vertex_address,
+                                         .vertex_stride = static_cast<u32>(sizeof(voxel::Vertex)),
+                                         .max_vertex = static_cast<u32>(chunk.vertices.size /
+                                                                        static_cast<u32>(sizeof(
+                                                                            voxel::Vertex))) -
+                                                       1,
+                                         .index_address = chunk.index_buffer->device_address() +
+                                                          u64{chunk.first_index} * sizeof(u32),
+                                         .triangle_count = chunk.index_count / 3},
+                           .mask = ray_mask_shadow | ray_mask_light,
+                           .kind = ray_kind_terrain,
+                           .priority = to_camera};
+                }
                 (void)set_instance(key, instance,
                                    {.category = static_cast<u8>(detail::Category::Terrain),
                                     .block = chunk.indices.block,
-                                    .index_buffer = chunk.index_buffer});
+                                    .index_buffer = chunk.index_buffer},
+                                   ray);
                 // Pflanzen und Gras folgen den Chunks, die gezeichnet werden (R6.5).
                 drawn_chunks.push_back({.data = state.data.get(),
                                         .entity = entity.id(),

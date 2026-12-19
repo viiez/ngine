@@ -31,6 +31,10 @@ RenderSettings quality_settings(Quality quality) {
         settings.vegetation_density = 0.5f;
         settings.grass_distance = 25.0f;
         settings.grass_density = 0.5f;
+        // Ohne Raytracing (integrierte Grafik): Verdeckung im Bildraum mit wenigen Proben.
+        settings.ray_tracing = false;
+        settings.global_illumination = false;
+        settings.ao_samples = 4;
         break;
     case Quality::Medium:
         settings.shadow_resolution = 1536;
@@ -48,6 +52,14 @@ RenderSettings quality_settings(Quality quality) {
         settings.vegetation_density = 0.75f;
         settings.grass_distance = 35.0f;
         settings.grass_density = 0.75f;
+        settings.ray_distance = 100.0f;
+        settings.blas_budget = 150000;
+        settings.soft_shadow_distance = 40.0f;
+        settings.soft_shadow_rays = 2;
+        settings.ao_samples = 6;
+        settings.gi_cascades = 1;
+        settings.gi_rays = 64;
+        settings.gi_update_period = 8;
         break;
     case Quality::High: settings.shadow_resolution = 2048; break;
     case Quality::Ultra:
@@ -63,6 +75,14 @@ RenderSettings quality_settings(Quality quality) {
         settings.vegetation_shadows = 120.0f;
         settings.grass_distance = 70.0f;
         settings.grass_density = 1.25f;
+        settings.ray_distance = 250.0f;
+        settings.blas_budget = 500000;
+        settings.soft_shadow_distance = 100.0f;
+        settings.soft_shadow_rays = 8;
+        settings.ao_samples = 12;
+        settings.ao_rays = 2;
+        settings.gi_rays = 128;
+        settings.gi_update_period = 2;
         break;
     }
     return settings;
