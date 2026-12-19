@@ -10,6 +10,7 @@ module ngine.render;
 
 import ngine.core;
 import ngine.math;
+import ngine.rhi;
 
 namespace ngine::render {
 
@@ -24,13 +25,68 @@ f32 halton(u32 index, u32 base) {
     return result;
 }
 
-math::Vec2 taa_jitter(u64 frame, u32 width, u32 height) {
-    const auto index = static_cast<u32>(frame % jitter_phases) + 1;
+math::Vec2 taa_jitter(u64 frame, u32 width, u32 height, u32 phases) {
+    const auto index = static_cast<u32>(frame % std::max(phases, 1u)) + 1;
     // Versatz in Pixeln (-0,5 bis 0,5), in NDC zwei Einheiten je Bildbreite.
     const f32 x = halton(index, 2) - 0.5f;
     const f32 y = halton(index, 3) - 0.5f;
     return {x * 2.0f / static_cast<f32>(std::max(width, 1u)),
             y * 2.0f / static_cast<f32>(std::max(height, 1u))};
+}
+
+u32 upscale_jitter_phases(f32 scale) {
+    const f32 clamped = std::clamp(scale, 0.25f, 1.0f);
+    const auto phases =
+        static_cast<u32>(std::ceil(static_cast<f32>(jitter_phases) / (clamped * clamped) - 1e-3f));
+    return std::clamp(phases, jitter_phases, 64u);
+}
+
+rhi::Extent2D scene_extent(rhi::Extent2D target, f32 scale) {
+    const f32 clamped = std::clamp(scale, 0.25f, 1.0f);
+    const auto axis = [clamped](u32 size) {
+        return std::max(static_cast<u32>(std::lround(static_cast<f32>(size) * clamped)), 1u);
+    };
+    return {axis(target.width), axis(target.height)};
+}
+
+f32 DynamicResolution::update(f32 gpu_ms, f32 target_ms, f32 min_scale, f32 max_scale) {
+    const f32 high = std::clamp(max_scale, 0.25f, 1.0f);
+    const f32 low = std::clamp(min_scale, 0.25f, high);
+    scale_ = std::clamp(scale_, low, high);
+    if (!(gpu_ms > 0.0f) || !(target_ms > 0.0f)) {
+        return scale_;
+    }
+    // Glätten über etwa zehn Bilder; die erste Messung gilt sofort.
+    smoothed_ = smoothed_ > 0.0f ? smoothed_ + (gpu_ms - smoothed_) * 0.1f : gpu_ms;
+    if (wait_ > 0) {
+        --wait_;
+        return scale_;
+    }
+    // Zu langsam: sofort kleiner. Schnell genug mit Luft (unter 85 % des Ziels): größer, aber
+    // nur bis 95 % des Ziels, damit der Regler nicht zwischen zwei Stufen pendelt.
+    const bool too_slow = smoothed_ > target_ms * 1.02f;
+    const bool spare = smoothed_ < target_ms * 0.85f && scale_ < high;
+    if (!too_slow && !spare) {
+        return scale_;
+    }
+    const f32 wanted = scale_ * std::sqrt(target_ms * 0.95f / smoothed_);
+    // Auf Schritte einrasten, immer zur kleineren Stufe (sicher unter dem Ziel).
+    f32 next = std::floor(wanted / scale_step + 1e-3f) * scale_step;
+    next = std::clamp(next, low, high);
+    if (std::abs(next - scale_) < scale_step * 0.5f) {
+        return scale_;
+    }
+    // Die Kosten folgen der Fläche: Schätzung für die neue Größe, bis Messungen kommen.
+    smoothed_ *= (next * next) / (scale_ * scale_);
+    scale_ = next;
+    wait_ = cooldown;
+    return scale_;
+}
+
+void DynamicResolution::reset(f32 scale) noexcept {
+    scale_ = std::clamp(scale, 0.25f, 1.0f);
+    smoothed_ = 0.0f;
+    wait_ = 0;
 }
 
 f32 exposure_from_ev(f32 ev) {
@@ -125,6 +181,10 @@ std::vector<u16> make_lut(const PostProcess& post) {
 
 bool is_post_pass(std::string_view name) {
     return std::ranges::find(post_pass_names, name) != post_pass_names.end();
+}
+
+bool is_denoise_pass(std::string_view name) {
+    return std::ranges::find(denoise_pass_names, name) != denoise_pass_names.end();
 }
 
 } // namespace ngine::render

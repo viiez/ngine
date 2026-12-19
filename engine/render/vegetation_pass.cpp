@@ -124,6 +124,7 @@ std::optional<u32> RendererCore::plant_set(const world::VegetationTable& table) 
             set.kinds.emplace_back();
             continue;
         }
+        // Den Impostor der eingebauten Form backt update_impostors() im Hintergrund (R6.7).
         set.kinds.push_back({.mesh = *mesh, .height = model.height, .radius = model.radius});
     }
     plant_sets.push_back(std::move(set));
@@ -145,6 +146,7 @@ void RendererCore::collect_vegetation(const Renderer& renderer, DVec3 origin, DV
             for (const u32 material : plant_sets[i].materials) {
                 materials.remove(material);
             }
+            release_impostors(plant_sets[i]);
             plant_sets.erase(plant_sets.begin() + static_cast<std::ptrdiff_t>(i));
         }
     }
@@ -157,6 +159,14 @@ void RendererCore::collect_vegetation(const Renderer& renderer, DVec3 origin, DV
     const f32 grass_end = std::max(renderer.grass_distance, 0.0f);
     const f32 grass_start = grass_end * 0.6f;
     const bool grass_on = renderer.grass && grass_end > 0.0f && renderer.grass_density > 0.0f;
+    // Impostors (R6.7): ab impostor_distance statt des Netzes, wenn das vor dem Ende der Weite
+    // liegt; davor blenden beide über.
+    impostor_draws.clear();
+    const f32 impostor_end = std::max(renderer.impostor_distance, 0.0f);
+    const bool impostors_on = plants_on && renderer.impostors && impostor && impostor_end > 0.0f;
+    const u64 kinds_address = impostor_kind_buffers[slot]->device_address();
+    // Atlanten backen und hochladen; neue Tabellen dieses Frames sind im nächsten dran.
+    update_impostors(impostors_on, impostor_end, distance);
 
     for (const detail::DrawnChunk& drawn : drawn_chunks) {
         const world::TerrainData& data = *drawn.data;
@@ -213,7 +223,12 @@ void RendererCore::collect_vegetation(const Renderer& renderer, DVec3 origin, DV
         }
         f32 reach_end = 0.0f;
         u64 meshes_hash = 0;
-        std::array<const GpuMesh*, 32> kind_meshes{};
+        std::array<const GpuMesh*, detail::max_plant_kinds> kind_meshes{};
+        // Arten, die ab impostor_end als Impostor erscheinen (als Maske für die Fassung des Blocks:
+        // Ein Atlas, der fertig wird, ändert, wo die Netze der Art enden).
+        std::array<bool, detail::max_plant_kinds> kind_impostor{};
+        bool any_impostor = false;
+        u64 impostor_mask = 0;
         for (u32 k = 0; k < table.kinds.size() && k < set.kinds.size(); ++k) {
             const world::VegetationKind& kind = table.kinds[k];
             reach_end = std::max(reach_end, plant_distance(kind, distance));
@@ -224,6 +239,10 @@ void RendererCore::collect_vegetation(const Renderer& renderer, DVec3 origin, DV
             }
             if (k < kind_meshes.size()) {
                 kind_meshes[k] = gpu_mesh;
+                kind_impostor[k] = impostors_on && set.kinds[k].impostor_albedo.has_value() &&
+                                   kind.model == 0 && impostor_end < plant_distance(kind, distance);
+                any_impostor = any_impostor || kind_impostor[k];
+                impostor_mask |= kind_impostor[k] ? u64{1} << k : u64{0};
             }
             meshes_hash = mix(meshes_hash, gpu_mesh != nullptr ? gpu_mesh->generation : 0);
         }
@@ -247,7 +266,23 @@ void RendererCore::collect_vegetation(const Renderer& renderer, DVec3 origin, DV
         version = mix(version, plants.size());
         // Raytracing an oder aus ändert die Geometrie der Strahlen aller Pflanzen.
         version = mix(version, ray_reach > 0.0f ? 1u : 0u);
+        // Impostors ändern, wo die Netze enden (R6.7).
+        version = mix(version, any_impostor ? std::bit_cast<u32>(impostor_end) : 0u);
+        version = mix(version, impostor_mask);
         ++stats.plant_blocks;
+        // Impostors des Chunks, wenn er über den Anfang des Überblendens hinausreicht.
+        if (any_impostor) {
+            const f64 dx = std::max(std::abs(low.x - camera.x), std::abs(high.x - camera.x));
+            const f64 dy = std::max(std::abs(low.y - camera.y), std::abs(high.y - camera.y));
+            const f64 dz = std::max(std::abs(low.z - camera.z), std::abs(high.z - camera.z));
+            const f64 farthest = std::sqrt(dx * dx + dy * dy + dz * dz);
+            if (farthest >= static_cast<f64>(impostor_end * impostor_blend)) {
+                collect_impostor_chunk(block, version, drawn, set, origin,
+                                       renderer.vegetation_density,
+                                       kinds_address + u64{*set_index} * detail::max_plant_kinds *
+                                                           sizeof(detail::GpuImpostorKind));
+            }
+        }
 
         // Zählen für die Statistik wie vor R6.6: Pflanzen in der Weite, davon mit Schatten.
         const auto count_plants = [&] {
@@ -260,7 +295,10 @@ void RendererCore::collect_vegetation(const Renderer& renderer, DVec3 origin, DV
                 const DVec3 position =
                     drawn.base + DVec3{plant.x, plant.y, plant.z} * voxel::voxel_size;
                 const auto to_camera = static_cast<f32>(math::length(position - camera));
-                if (to_camera >= plant_distance(table.kinds[plant.kind], distance)) {
+                const f32 mesh_end = kind_impostor[plant.kind]
+                                         ? impostor_end
+                                         : plant_distance(table.kinds[plant.kind], distance);
+                if (to_camera >= mesh_end) {
                     continue;
                 }
                 ++stats.plants;
@@ -295,8 +333,10 @@ void RendererCore::collect_vegetation(const Renderer& renderer, DVec3 origin, DV
             }
             const DVec3 position =
                 drawn.base + DVec3{plant.x, plant.y, plant.z} * voxel::voxel_size;
-            const f32 end = plant_distance(kind, distance);
-            const f32 start = end * 0.8f;
+            // Mit Impostor endet das Netz früher und blendet in den Impostor über (R6.7).
+            const bool far_impostor = kind_impostor[plant.kind];
+            const f32 end = far_impostor ? impostor_end : plant_distance(kind, distance);
+            const f32 start = far_impostor ? impostor_end * impostor_blend : end * 0.8f;
             const f32 size = plant.scale;
             const f32 c = std::cos(plant.yaw) * size;
             const f32 s = std::sin(plant.yaw) * size;
@@ -364,6 +404,7 @@ void RendererCore::collect_vegetation(const Renderer& renderer, DVec3 origin, DV
     rhi::Buffer& buffer = *grass_buffers[slot];
     buffer.write(0, std::as_bytes(std::span{grass_values}));
     grass_address = buffer.device_address();
+    (void)write_impostor_kinds(renderer, slot);
 }
 
 void RendererCore::draw_grass(rhi::CommandList& commands, const detail::FrameInfo& frame) {

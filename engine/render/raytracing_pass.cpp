@@ -379,7 +379,11 @@ detail::RayFrame RendererCore::prepare_rays(const Renderer& renderer, bool activ
         gpu.update[3] = update.count;
         // Anteil des alten Werts, Versätze in Abständen der Probes, Helligkeit.
         gpu.params = {0.9f, 0.2f, 0.3f, 1.0f};
-        const std::array<math::Vec4, 3> rotation = random_rotation(frame_number);
+        std::array<math::Vec4, 3> rotation = random_rotation(frame_number);
+        // Versatz der geschichteten Richtungen (R6.7) im vierten Wert der Zeilen.
+        const math::Vec2 strata = stratified_offset(frame_number);
+        rotation[0].w = strata.x;
+        rotation[1].w = strata.y;
         std::ranges::copy(rotation, std::begin(gpu.rotation));
         gpu.cells = probe_cells->device_address();
         for (usize k = 0; k < cascades.size(); ++k) {
@@ -420,6 +424,11 @@ detail::RayFrame RendererCore::prepare_rays(const Renderer& renderer, bool activ
         result.occlusion_radius = std::clamp(renderer.ao_radius, 0.05f, 10.0f);
         result.occlusion_strength = std::max(renderer.ao_strength, 0.0f);
     }
+    // Denoiser (R6.7): für die Verdeckung und das indirekte Licht der Probes, nur mit Kamera.
+    result.denoise = camera && renderer.denoise && denoise_filter != nullptr;
+    result.denoise_indirect = result.denoise && result.probes;
+    result.denoise_passes = std::clamp(renderer.denoise_passes, 1u, 5u);
+    result.denoise_history = std::clamp(renderer.denoise_history, 1.0f, 256.0f);
 
     // In den Frame-Puffer: TLAS, Probes, Werte und Schalter. Die Weite der Schatten der Pflanzen
     // (ray_params.w) gilt auch ohne Raytracing (Prüfen der Meshlets, TD-70).
@@ -449,7 +458,7 @@ detail::RayFrame RendererCore::prepare_rays(const Renderer& renderer, bool activ
     };
     tail.ray_options[0] =
         (result.shadows ? frame_ray_shadows : 0u) | (result.probes ? frame_ray_probes : 0u) |
-        (result.occlusion != 0 ? frame_ambient_alpha : 0u) |
+        (result.ambient_pass() ? frame_ambient_alpha : 0u) |
         (renderer.show_indirect ? frame_show_indirect : 0u) |
         (result.occlusion != 0 && renderer.show_occlusion ? frame_show_occlusion : 0u);
     // Rauschen der Strahlen wandert nur mit TAA über die Bilder (das glättet es); ohne TAA steht

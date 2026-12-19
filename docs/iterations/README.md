@@ -49,6 +49,7 @@ entsteht vor dem ersten PR, das Review nach dem letzten Merge.
 | [R6.4](R6.4-himmel-tag-nacht-und-nebel.md) | Konstruktion | Himmel, Tag-Nacht und Nebel | abgeschlossen |
 | [R6.5](R6.5-vegetation-und-wind.md) | Konstruktion | Vegetation und Wind | abgeschlossen |
 | [R6.6](R6.6-raytracing-und-globale-beleuchtung.md) | Konstruktion | Raytracing und globale Beleuchtung | abgeschlossen |
+| [R6.7](R6.7-ruhiges-bild-und-aufloesung.md) | Konstruktion | Ruhiges Bild und Auflösung | abgeschlossen |
 
 ## Vorlage
 

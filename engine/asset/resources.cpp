@@ -133,6 +133,10 @@ void ResourceManager::set_database(const AssetDatabase* database) noexcept {
     impl_->database = database;
 }
 
+jobs::JobSystem* ResourceManager::jobs() const noexcept {
+    return impl_->jobs;
+}
+
 void ResourceManager::set_loader(detail::TypeKey type, Loader loader) {
     impl_->loaders[type] = std::move(loader);
 }

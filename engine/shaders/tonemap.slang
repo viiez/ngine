@@ -88,8 +88,10 @@ float4 fragment_main(float4 position : SV_Position) : SV_Target
     let texel = int2(position.xy);
     if (push.show_motion != 0)
     {
-        // Bewegung in Pixeln je Frame: 0,5 still, 0 bzw. 1 bei 16 Pixeln.
-        let motion = bindless_textures[NonUniformResourceIndex(push.motion)].Load(int3(texel, 0)).xy;
+        // Bewegung in Pixeln je Frame: 0,5 still, 0 bzw. 1 bei 16 Pixeln. Die Bewegung hat die
+        // Größe der Szene (R6.7: beim Hochskalieren kleiner), daher über die Lage im Bild.
+        let motion = sample_texture_level(push.motion, push.sampler,
+                                          (position.xy) / float2(push.size)).xy;
         return float4(saturate(motion * float2(push.size) / 32.0 + 0.5), 0.5, 1.0);
     }
     var hdr = load_hdr(texel);

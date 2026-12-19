@@ -470,6 +470,45 @@ für Skripte braucht es das .NET-SDK wie in R4.4.
 6. **Alles kochen:** Im Editor „Assets > Alles kochen“: Das Log nennt neben den Modellen auch die
    Texturen des Terrains („Gekocht: terrain/… (sRGB)“), beim zweiten Mal sind alle aktuell.
 
+## R6.7 testen: Ruhiges Bild und Auflösung
+
+Am besten im Release-Build (`cmake --preset windows-msvc-release` bzw. `linux-clang-release`).
+Ein Denoiser filtert Verdeckung und indirektes Licht (`--no-denoise` zeigt den Weg aus R6.6), die
+Stufen Niedrig und Mittel rechnen die Szene mit 67 % bzw. 85 % der Fenstergröße und das TAA skaliert
+hoch (`--resolution 0.5` setzt den Faktor, `--dynamic-resolution 33.3` lässt ihn einem Ziel von
+33,3 ms folgen), und ferne Bäume und Büsche sind Impostors (`--no-impostors` zum Vergleich). Die
+Zeile „Szene: …“ nennt „entrauscht“, die Größe der Szene und die Impostors.
+
+1. **Indirektes Licht (Abnahme):** `ngine_sandbox --playground --time 16 --show-indirect`. Zur
+   Rampe laufen und auf ihre Schattenseite schauen: Die Fläche ist glatt und steht still, auch beim
+   langsamen Drehen der Kamera. Dasselbe mit `--no-denoise` zeigt das Korn aus R6.6. Bitte je ein
+   Bildschirmfoto mit und ohne `--no-denoise` von derselben Stelle in den Thread.
+2. **Schlieren (Abnahme):** `ngine_sandbox --playground --show-occlusion --animators 8`. Mit der
+   Figur über die Kisten und um die Puppen laufen: Hinter Beinen und Figur bleiben keine dunklen
+   Abdrücke stehen, Ecken an Kisten und Bäumen bleiben dunkel. Dasselbe mit `--no-denoise` zeigt
+   die Schlieren aus R6.6. Bitte je ein Bildschirmfoto mit und ohne in den Thread.
+3. **Intel-UHD (Abnahme):** Auf dem Notebook
+   `ngine_sandbox --playground --quality niedrig --size 1280 720 --no-vsync --frames 3000`, dann
+   dasselbe mit `--dynamic-resolution 33.3`. Bitte die Kopfzeile „GPU im Mittel über … Frames“ und
+   die letzte Zeile „Szene: …“ (Größe der Szene) in den Thread. Abnahme: 30 Bilder pro Sekunde
+   (GPU unter 33 ms), mit dynamischer Auflösung auch, wenn die feste Stufe es nicht schafft.
+4. **Wald bis zum Horizont (Abnahme):** `ngine_sandbox --voxel-demo --flight --no-vsync --size
+   1920 1080` und dasselbe mit `--no-impostors`, jeweils mit dem Bericht am Ende (Frame-Zeiten,
+   „Impostors … bis …“). Abnahme: kein Einbruch auf dem Flug, der Wald reicht bis zur Weite der
+   Pflanzen. Beim Hinsehen: Bäume ab 90 m (Hoch) sind Impostors; der Wechsel ist beim Fliegen kaum
+   zu sehen, kein Springen und kein Flackern. Die Atlanten entstehen in den ersten Sekunden im
+   Hintergrund („Atlanten der Impostors im Bau“ in der Zeile „Voxel-Terrain: …“), bis dahin sind die
+   Pflanzen Netze; der längste Frame im Bericht zeigt, ob es dabei ruckelt.
+5. **Kosten je Pass (Abnahme):** Läufe mit je 3 000 Frames auf dem Spielplatz, Figur still:
+   `ngine_sandbox --playground --no-vsync --size 1920 1080 --frames 3000`, dann mit
+   `--no-denoise`, mit `--resolution 0.67` und mit `--quality niedrig`. Bitte die Summe aus der
+   Kopfzeile und die Zeilen „Entrauschen (Bewegung)“, „Entrauschen (Verlauf)“, „Entrauschen
+   (Filter)“, „Verdeckung …“, „TAA“, „Impostors“ und „Vorwärts“ in den Thread.
+6. **Editor:** Im Fenster „Rendering“ (Menü „Ansicht“) der Abschnitt „Ruhiges Bild und
+   Auflösung“: Denoiser, Stufen, Länge des Verlaufs, Auflösung, dynamische Auflösung mit Ziel und
+   Untergrenze, Impostors und ihre Entfernung lassen sich ändern; unten stehen die Kosten der Pässe.
+   Ein Klick in den Viewport wählt auch mit kleinerer Auflösung das richtige Objekt.
+
 ## R6.6 testen: Raytracing und globale Beleuchtung
 
 Am besten im Release-Build (`cmake --preset windows-msvc-release` bzw. `linux-clang-release`).

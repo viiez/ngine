@@ -35,6 +35,10 @@ RenderSettings quality_settings(Quality quality) {
         settings.ray_tracing = false;
         settings.global_illumination = false;
         settings.ao_samples = 4;
+        // Integrierte Grafik: Szene in zwei Dritteln der Auflösung, früh Impostors.
+        settings.denoise_passes = 2;
+        settings.resolution_scale = 0.67f;
+        settings.impostor_distance = 40.0f;
         break;
     case Quality::Medium:
         settings.shadow_resolution = 1536;
@@ -60,6 +64,9 @@ RenderSettings quality_settings(Quality quality) {
         settings.gi_cascades = 1;
         settings.gi_rays = 64;
         settings.gi_update_period = 8;
+        settings.denoise_passes = 2;
+        settings.resolution_scale = 0.85f;
+        settings.impostor_distance = 60.0f;
         break;
     case Quality::High: settings.shadow_resolution = 2048; break;
     case Quality::Ultra:
@@ -83,6 +90,8 @@ RenderSettings quality_settings(Quality quality) {
         settings.ao_rays = 2;
         settings.gi_rays = 128;
         settings.gi_update_period = 2;
+        settings.denoise_passes = 4;
+        settings.impostor_distance = 130.0f;
         break;
     }
     return settings;

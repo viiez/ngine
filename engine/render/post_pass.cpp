@@ -160,7 +160,10 @@ RendererCore::PostTargets RendererCore::add_post_passes(RenderGraph& graph, cons
                                                         const PostFrame& post,
                                                         const ForwardTargets& forward) {
     PostTargets result{.hdr = forward.hdr, .motion = forward.motion};
-    const rhi::Extent2D extent = frame.extent;
+    // TAA rechnet von der Größe der Szene in die des Ziels (R6.7, TAAU); alles danach in der des
+    // Ziels.
+    const rhi::Extent2D input = frame.extent;
+    const rhi::Extent2D extent = frame.output_extent;
 
     // TAA: neues Bild und Verlauf in den anderen Verlauf, der danach das Bild ist.
     if (post.taa && ensure_history(extent)) {
@@ -175,7 +178,7 @@ RendererCore::PostTargets RendererCore::add_post_passes(RenderGraph& graph, cons
                                          ResourceState::ShaderRead, ResourceState::ShaderRead)
                   : TextureHandle{};
         graph.add_pass(
-            "TAA",
+            taa_pass_name,
             [&](PassBuilder& pass) {
                 pass.read(forward.hdr, ResourceState::ShaderRead);
                 pass.read(forward.depth, ResourceState::ShaderRead);
@@ -185,7 +188,7 @@ RendererCore::PostTargets RendererCore::add_post_passes(RenderGraph& graph, cons
                 }
                 pass.write(target, ResourceState::ShaderWrite);
             },
-            [this, frame, forward, target, before, valid, extent](PassContext& context) {
+            [this, frame, forward, target, before, valid, extent, input](PassContext& context) {
                 const detail::TaaPush push{
                     .frame = frame.frame_address,
                     .color = context.texture(forward.hdr).sampled_index(),
@@ -197,6 +200,7 @@ RendererCore::PostTargets RendererCore::add_post_passes(RenderGraph& graph, cons
                     .size = {extent.width, extent.height},
                     .valid = valid ? 1u : 0u,
                     .current_weight = taa_current_weight,
+                    .input_size = {input.width, input.height},
                 };
                 context.commands.bind_pipeline(*taa);
                 context.commands.push_constants(std::as_bytes(std::span{&push, 1}));
@@ -366,7 +370,7 @@ void RendererCore::add_tonemap_pass(RenderGraph& graph, const FrameInfo& frame,
         .bloom_intensity = image.bloom_on ? post.bloom_intensity : 0.0f,
         .sharpen = post.sharpen,
         .encode_srgb = rhi::is_srgb(target_format) ? 0u : 1u,
-        .size = {frame.extent.width, frame.extent.height},
+        .size = {frame.output_extent.width, frame.output_extent.height},
         .lut_size = grading ? lut_size : 0u,
         .auto_exposure = image.exposure ? 1u : 0u,
         .show_motion = post.show_motion ? 1u : 0u,

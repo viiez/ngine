@@ -702,6 +702,21 @@ public:
                                 stats.blas_builds, stats.blas_pending, stats.probes,
                                 stats.probes_updated);
         }
+        // Ruhiges Bild und Auflösung (R6.7).
+        if (stats.denoised) {
+            text += "; entrauscht";
+        }
+        if (stats.impostor_plants > 0) {
+            text += std::format("; Impostors: {} Pflanzen auf {} Chunks", stats.impostor_plants,
+                                stats.impostor_chunks);
+        }
+        if (stats.impostor_baking > 0) {
+            text += std::format("; {} Atlanten der Impostors im Bau", stats.impostor_baking);
+        }
+        if (stats.resolution_scale < 1.0f) {
+            text += std::format("; Szene in {} × {} ({:.0f} %)", stats.scene_width,
+                                stats.scene_height, stats.resolution_scale * 100.0f);
+        }
         return text;
     }
 

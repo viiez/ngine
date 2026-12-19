@@ -29,14 +29,29 @@ ConstantBuffer<ProbePush> push;
 static const uint probe_max_rays = 128;
 static const float probe_miss = 1e30;
 
-// Richtung des Strahls i von n auf einer Fibonacci-Kugel (wie render::fibonacci_direction()),
-// gedreht um die Drehung dieses Bilds.
-float3 probe_ray_direction(ProbeGrid* grid, uint i, uint n)
+// Zahl in [0, 1) aus einer Ganzzahl (Hash nach Wang), für den Versatz je Probe.
+float probe_hash(uint x)
+{
+    x = (x ^ 61u) ^ (x >> 16);
+    x *= 9u;
+    x = x ^ (x >> 4);
+    x *= 0x27d4eb2du;
+    x = x ^ (x >> 15);
+    return float(x >> 8) * (1.0 / 16777216.0);
+}
+
+// Richtung des Strahls i von n der Probe probe (ProbeAt::key): geschichtet auf einer
+// Fibonacci-Kugel (wie render::stratified_direction()). Jeder Strahl bleibt in seinem Band gleicher
+// Fläche und wandert darin je Bild weiter (R6.7, TD-89): Versatz je Probe aus einem Hash, je Bild
+// nach dem goldenen Schnitt (rotation[0].w, rotation[1].w). Danach die Drehung dieses Bilds.
+float3 probe_ray_direction(ProbeGrid* grid, uint i, uint n, uint probe)
 {
     let golden_angle = 2.39996323;
-    let y = 1.0 - (float(i) + 0.5) * 2.0 / float(max(n, 1u));
+    let u = frac(probe_hash(probe * 2u) + grid.rotation[0].w);
+    let v = frac(probe_hash(probe * 2u + 1u) + grid.rotation[1].w);
+    let y = 1.0 - (float(i) + u) * 2.0 / float(max(n, 1u));
     let r = sqrt(max(1.0 - y * y, 0.0));
-    let phi = float(i) * golden_angle;
+    let phi = float(i) * golden_angle + v * 6.28318531;
     let d = float3(cos(phi) * r, y, sin(phi) * r);
     return normalize(float3(dot(grid.rotation[0].xyz, d), dot(grid.rotation[1].xyz, d),
                             dot(grid.rotation[2].xyz, d)));
@@ -47,6 +62,10 @@ float3 probe_ray_direction(ProbeGrid* grid, uint i, uint n)
 struct ProbeAt
 {
     uint linear;
+    // Nummer der Probe in ihrer Kaskade nach ihrer Lage im Gitter um die Kamera (nicht nach dem
+    // Platz im Speicher): Schlüssel für den Versatz ihrer Strahlen, damit dieselbe Szene fern vom
+    // Ursprung dieselben Strahlen schießt.
+    uint key;
     int3 slot;
     uint cascade;
     int3 cell;
@@ -66,6 +85,8 @@ ProbeAt probe_at(ProbeGrid* grid, uint u)
     let cascade = grid.cascades[probe.cascade];
     let index = probe_grid_index(cascade, probe.slot, counts);
     probe.cell = cascade.cell.xyz + index;
+    probe.key = probe.cascade * per_cascade +
+                uint(index.x + counts.x * (index.y + counts.y * index.z));
     probe.spacing = cascade.origin.w;
     probe.position = cascade.origin.xyz + float3(index) * probe.spacing;
     return probe;
@@ -85,7 +106,7 @@ void trace_main(uint3 id : SV_DispatchThreadID)
     let u = id.x / rays;
     let r = id.x % rays;
     let probe = probe_at(grid, u);
-    let direction = probe_ray_direction(grid, r, rays);
+    let direction = probe_ray_direction(grid, r, rays, probe.key);
     let hit = trace_closest(frame, probe.position, direction, frame.ray_params.z, ray_mask_light);
     var result = float4(hemisphere(direction), probe_miss);
     if (hit.hit)
@@ -171,14 +192,14 @@ void update_main(uint3 group : SV_GroupID, uint thread : SV_GroupIndex)
     let grid = frame.probes;
     let rays = min(grid.update.x, probe_max_rays);
     let u = group.x;
+    let probe = probe_at(grid, u);
     for (uint i = thread; i < rays; i += 144)
     {
         probe_ray_values[i] = push.rays[u * grid.update.x + i];
-        probe_ray_directions[i] = probe_ray_direction(grid, i, grid.update.x);
+        probe_ray_directions[i] = probe_ray_direction(grid, i, grid.update.x, probe.key);
     }
     GroupMemoryBarrierWithGroupSync();
 
-    let probe = probe_at(grid, u);
     let counts = int3(grid.counts.xyz);
     let stored = grid.cells[probe.linear];
     // Hielt der Platz bisher eine andere Zelle, zählt nur das Neue.
