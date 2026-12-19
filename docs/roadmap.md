@@ -152,6 +152,11 @@ Vorschlag für den Ablauf (der Plan von R7 entsteht nach R6):
    Renderer; Voxel-Terrain; Physik, Animation und Audio; Scripting; Netz und Replikation; Apps und
    Editor. Jede Iteration liefert Befunde, einen Refactoring-Plan und gemessene Vorschläge; kleine
    Umbauten setzen wir gleich um, große kommen als Schulden mit Frist ins Register.
+   **Wasser im Voxel-Terrain vorbereiten** (Wunsch von viiez, 19.12.2026): Die Iteration zum
+   Voxel-Terrain legt fest, wie Wasser in den Daten eines Samples (z. B. Füllstand neben Dichte
+   und Material), in den Deltas, in den Regionen-Dateien und in der Übertragung übers Netz Platz
+   findet, und hält das als ADR fest. Umgesetzt wird Wasser erst im eigenen Reifegrad nach dem
+   Review (NAT-07); so muss das Format dann nicht noch einmal umgebaut werden.
 3. **Fazit:** Was vor dem Prototyp umgebaut sein muss, was warten kann, und die Entscheidungen, die
    bis dahin offen sind (z. B. die Bibliothek der Spiel-UI, UI-01).
 
