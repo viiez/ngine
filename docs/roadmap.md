@@ -119,6 +119,8 @@ Enshrouded und Minecraft zeigte, dass NGine vor allem alltägliche Effekte fehle
 Lichtmasken, Kameraeffekte, Hochskalieren). Sie ändern den Renderer und damit den Benchmark, also
 kommen sie vor R7. Wasser, Wolken und Wetter, Spiel-UI, Navigation sowie Hall und Verdeckung im
 Klang plant das Fazit von R7 (siehe [Erweiterung im Plan von R6](iterations/R6-rendering-ausbau.md#erweiterung-um-r67-und-r68)).
+Wasser bekommt nach dem Wunsch von viiez einen eigenen Reifegrad nach dem Review, weil es
+(Oberfläche, Spiegelungen, Strömung im veränderbaren Terrain, Physik) komplexer ist als ein Effekt.
 
 ### R7 Review und Evaluation der Engine
 

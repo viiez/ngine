@@ -285,7 +285,8 @@ Reifegrad vor dem Review einzuschieben. Gründe:
 - **Kein eigener Reifegrad:** Wasser, Wolken und Wetter, Spiel-UI, Navigation sowie Hall und
   Verdeckung im Klang sind je so groß wie eine Iteration oder mehr. Ein Reifegrad dafür würde das
   Review um Wochen schieben; die Spiel-UI hängt außerdem an einer Entscheidung des Reviews. Das
-  Fazit von R7 plant diese Punkte.
+  Fazit von R7 plant diese Punkte. Wasser bekommt nach dem Wunsch von viiez einen eigenen
+  Reifegrad nach dem Review.
 - **Reihenfolge:** R6.7 nimmt zuerst die Befunde aus R6.6 auf, weil Denoiser und Hochskalieren
   dieselben Bausteine nutzen (Bewegungsvektoren, Verlauf, Auflösung der Szene). Impostors gehören
   zur Leistung und kommen mit. R6.8 bündelt die sichtbaren Effekte für die Stimmung.

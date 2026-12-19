@@ -119,7 +119,7 @@ Aus der Spielidee abgeleitet: faszinierende Natur mit Horror-Elementen.
 | NAT-04 | Himmel und Atmosphäre | Atmosphäre nach Hillaire aus Tabellen (Durchlässigkeit, Mehrfachstreuung, Himmelsansicht, Luftperspektive 32³), Himmel mit Sonne, Mond und Sternen, Umgebungslicht aus dem Himmel als sphärische Harmonische statt fester Farben; Werte der Luft in der Komponente `Atmosphere`; abschaltbar (`Renderer::sky`, `--no-sky`) ([ADR 0059](adr/0059-atmosphere-time-of-day-volumetric-fog.md)) | R6.4 | fertig |
 | NAT-05 | Volumetrischer Nebel | Nebel in einem Froxel-Gitter (Hoch 160 × 90 × 64, je Stufe gröber oder feiner): Dichte aus Höhe, Nebel der Nacht und Schwaden im Wind, Streuung von Sonne und Mond mit Kaskaden und von lokalen Lichtern mit Schatten aus dem Atlas, über Bilder geglättet und auf die Nachbarzellen begrenzt (bewegte Lichter ziehen keine Schlieren); Vorwärts-, Terrain- und Durchsichtiges lesen ihn mit. Abschaltbar (`Renderer::fog`, `--no-fog`), Dichte zum Prüfen mit `--fog` ([ADR 0059](adr/0059-atmosphere-time-of-day-volumetric-fog.md)) | R6.4 | fertig |
 | NAT-06 | Wetter | Regen, Sturm, Wolken | später | Idee |
-| NAT-07 | Wasser | Flüsse, Seen | später | Idee |
+| NAT-07 | Wasser | Flüsse, Seen; eigener Reifegrad nach dem Review (R7), zusammen mit Spiegelungen (REND-25) | nach R7 | Idee |
 
 ## Physik
 
