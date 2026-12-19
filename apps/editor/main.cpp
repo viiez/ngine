@@ -791,6 +791,10 @@ int run(const Options& options, const std::shared_ptr<log::RingSink>& log_ring) 
 
             if (auto frame = (*device)->begin_frame()) {
                 gpu_profiler.begin_frame(*frame);
+                // Dynamische Auflösung (R6.7): GPU-Zeit des letzten fertigen Frames.
+                if (!gpu_profiler.pass_times().empty()) {
+                    (*scene)->renderer().gpu_time = static_cast<f32>(gpu_profiler.total_ms());
+                }
                 render::RenderGraph graph;
                 const auto target = graph.import_texture(
                     "Viewport", *viewport.texture,

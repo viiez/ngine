@@ -10,9 +10,9 @@ module;
 // Fenster „Rendering“ des Editors (R6.2): Qualitätsstufe, Schalter und Regler des Bildaufbaus
 // (TAA, Nachschärfen, Bloom, automatische Belichtung), seit R6.3 der Lichter (Zellen, Schatten der
 // Spot- und Punktlichter), seit R6.4 von Himmel und Nebel, seit R6.5 von Vegetation und Wind, seit
-// R6.6 von Raytracing und globaler Beleuchtung und weitere Schalter des Renderers, dazu die Kosten
-// der Pässe des Bildaufbaus, der Lichter, des Himmels, des Grases und der Strahlen auf der GPU. Die
-// Werte der
+// R6.6 von Raytracing und globaler Beleuchtung, seit R6.7 von Denoiser, Auflösung und Impostors und
+// weitere Schalter des Renderers, dazu die Kosten der Pässe des Bildaufbaus, der Lichter, des
+// Himmels, des Grases, der Strahlen, des Denoisers und der Impostors auf der GPU. Die Werte der
 // Kamera (Grenzen der Belichtung, Bloom, Farbkorrektur) stehen in ihrer Komponente PostProcess im
 // Inspector.
 export module editor.rendering;
@@ -49,6 +49,8 @@ public:
             draw_vegetation(renderer, world);
             ui::separator();
             draw_rays(renderer);
+            ui::separator();
+            draw_calm(renderer);
             ui::separator();
             draw_other(renderer);
             ui::separator();
@@ -259,6 +261,48 @@ private:
                                                             : "aus"));
     }
 
+    // Ruhiges Bild und Auflösung (R6.7): Denoiser für Verdeckung und indirektes Licht, Auflösung
+    // der Szene (fest oder nach GPU-Zeit) und Impostors für ferne Pflanzen.
+    static void draw_calm(render::Renderer& renderer) {
+        ui::text("Ruhiges Bild und Auflösung");
+        const auto drag_float = [](std::string_view label, f32& value, f32 speed, f64 min,
+                                   f64 max) {
+            ui::set_next_item_width(160.0f);
+            (void)ui::drag_scalars(label, ui::DataType::F32, &value, 1, speed, &min, &max, "%.2f");
+        };
+        ui::checkbox("Denoiser (Verdeckung, indirektes Licht)", renderer.denoise);
+        ui::begin_disabled(!renderer.denoise);
+        constexpr f64 min_passes = 1.0;
+        constexpr f64 max_passes = 5.0;
+        ui::set_next_item_width(160.0f);
+        ui::drag_scalars("Stufen des Filters", ui::DataType::U32, &renderer.denoise_passes, 1,
+                         0.05f, &min_passes, &max_passes);
+        drag_float("Länge des Verlaufs (Bilder)", renderer.denoise_history, 0.2f, 1.0, 256.0);
+        ui::end_disabled();
+        ui::begin_disabled(!renderer.temporal_aa);
+        drag_float("Auflösung der Szene", renderer.resolution_scale, 0.005f, 0.25, 1.0);
+        ui::checkbox("Dynamische Auflösung", renderer.dynamic_resolution);
+        ui::begin_disabled(!renderer.dynamic_resolution);
+        drag_float("Ziel der GPU-Zeit (ms)", renderer.gpu_target_ms, 0.1f, 1.0, 100.0);
+        drag_float("Kleinste Auflösung", renderer.min_resolution_scale, 0.005f, 0.25, 1.0);
+        ui::end_disabled();
+        ui::end_disabled();
+        if (!renderer.temporal_aa) {
+            ui::text_disabled("Ohne TAA rechnet die Szene in voller Größe.");
+        }
+        ui::checkbox("Impostors für ferne Pflanzen", renderer.impostors);
+        ui::begin_disabled(!renderer.impostors);
+        drag_float("Impostors ab (m)", renderer.impostor_distance, 0.5f, 10.0, 1000.0);
+        ui::end_disabled();
+        const render::RenderStats& stats = renderer.stats();
+        ui::text_disabled(std::format("Szene {} × {} ({:.0f} %), {}; Impostors: {} Pflanzen auf "
+                                      "{} Chunks",
+                                      stats.scene_width, stats.scene_height,
+                                      stats.resolution_scale * 100.0f,
+                                      stats.denoised ? "entrauscht" : "ohne Denoiser",
+                                      stats.impostor_plants, stats.impostor_chunks));
+    }
+
     static void draw_other(render::Renderer& renderer) {
         ui::text("Weiteres");
         ui::checkbox("Schatten der Sonne", renderer.shadows.enabled);
@@ -290,10 +334,11 @@ private:
         ui::text(std::format("  {:<20} {:7.3f} ms von {:.3f} ms", "Bildaufbau", sum,
                              profiler.total_ms()));
         // Lichter (R6.3): Zellen, Atlas und die Vorwärts-Pässe, die sie lesen; seit R6.4 Himmel
-        // und Nebel.
+        // und Nebel, seit R6.7 Denoiser und Impostors.
         for (const render::PassGroup& group : render::grouped_pass_times(profiler)) {
             if (render::is_light_pass(group.name) || render::is_sky_pass(group.name) ||
-                group.name == render::grass_pass_name || render::is_ray_pass(group.name)) {
+                group.name == render::grass_pass_name || render::is_ray_pass(group.name) ||
+                render::is_denoise_pass(group.name) || group.name == render::impostor_pass_name) {
                 ui::text(std::format("  {:<20} {:7.3f} ms", group.name, group.milliseconds));
             }
         }

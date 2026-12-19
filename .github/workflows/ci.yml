@@ -328,6 +328,10 @@ jobs:
           # fliegt 300 m und misst Frame-Zeiten (im Log).
           xvfb-run -a "$exe" --voxel-demo --frames 120 --view 400
           xvfb-run -a "$exe" --voxel-demo --frames 60 --baseline --view 400
+          # Seit R6.7 mit dynamischer Auflösung: lavapipe braucht viel länger als 16,6 ms, die
+          # Szene schrumpft deshalb gleich auf die kleinste Stufe (50 %), das TAA skaliert hoch.
+          xvfb-run -a "$exe" --voxel-demo --frames 60 --view 400 --dynamic-resolution | tee "$RUNNER_TEMP/dynamisch.log"
+          grep -q "Szene in .* (50 %)" "$RUNNER_TEMP/dynamisch.log"
           xvfb-run -a "$exe" --voxel-demo --view 400 --flight 300 | tee "$RUNNER_TEMP/flug.log"
           grep -q "Flug: 0.3 km" "$RUNNER_TEMP/flug.log"
           "$exe" --voxel-demo --frames 40 --view 400 --image build/${{ matrix.preset }}/voxel-demo.ppm
@@ -340,7 +344,7 @@ jobs:
           # ebenso). Stark abweichende Bytes bleiben so selten wie vorher. Seit R6.5 stehen
           # Bäume in der Demo, deren Schatten viele weitere Kanten ergeben (lokal 5,3 %, mit
           # --no-vegetation 3,6 %; der Wind trägt nichts bei). Seit R6.6 mit Raytracing und Probes
-          # auf dem Raster der Welt: lokal 5,6 %.
+          # auf dem Raster der Welt: lokal 5,6 %. Seit R6.7 mit Denoiser und Impostors: lokal 6,0 %.
           "$exe" --voxel-demo --frames 40 --view 400 --far --image build/${{ matrix.preset }}/voxel-demo-far.ppm
           python3 - build/${{ matrix.preset }}/voxel-demo.ppm build/${{ matrix.preset }}/voxel-demo-far.ppm <<'PY'
           import sys
@@ -394,6 +398,8 @@ jobs:
           "$exe" --playground --night --flashlight --lights 64 --image $out/spielplatz-nacht.ppm
           # Seit R6.4: Spielplatz am Morgen mit Himmel, Luftperspektive und Nebel in den Senken.
           "$exe" --playground --time 6:30 --image $out/spielplatz-morgen.ppm
+          # Seit R6.7: Szene in halber Auflösung, das TAA skaliert auf die Größe des Bilds hoch.
+          "$exe" --playground --resolution 0.5 --image $out/spielplatz-halb.ppm
           # 10 000 km vom Ursprung rasten die Schattenkarten auf ein anderes Texelgitter ein:
           # Schattenkanten verschieben sich um Bruchteile eines Texels, sonst bleibt das Bild gleich.
           python3 - $out/scene.ppm $out/scene-far.ppm <<'PY'
