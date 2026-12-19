@@ -40,6 +40,7 @@ import ngine.world;
 import app.prefabs;
 import app.physics;
 import app.player;
+import app.dust;
 import app.terrain_materials;
 import app.vegetation;
 
@@ -232,6 +233,8 @@ public:
                 scripts_->run(script::ScriptPhase::Frame, world_.time().delta);
             }
             dig_players(world_.time().delta);
+            // Staubwolken vom Graben (R6.8) anlegen und alte entfernen.
+            dust_.update(world_, world_.time().delta);
             // Sonne und Mond folgen der Uhr (R6.4), auf jedem Rechner; vor dem Rechnen der Lagen.
             render::apply_time_of_day(world_);
         });
@@ -322,6 +325,11 @@ public:
     // nein (sie folgen dem Server).
     void set_clock(bool clock) noexcept {
         clock_ = clock;
+    }
+
+    // Staubwolke an einer Stelle, an der gegraben wurde (R6.8); entsteht im nächsten Bild.
+    void puff_dust(math::DVec3 point) {
+        dust_.add(point);
     }
 
     // Ob ein laufendes Skript Spielersteuerung die Figur steuert.
@@ -538,6 +546,7 @@ private:
             const auto target = figure_dig_target(world_, figure, physics_);
             if (input != nullptr && target) {
                 dig(*target, *input, slot.actions->down("fast"));
+                dust_.add(target->point);
                 slot.dig.used();
             }
         }
@@ -561,6 +570,8 @@ private:
     bool clock_ = true;
     input::ActionState* actions_ = nullptr;
     std::vector<PlayerSlot> players_;
+    // Staub beim Graben ohne Skript (R6.8).
+    DustPuffs dust_;
     std::function<void()> before_physics_;
     std::function<void()> after_step_;
     // Ereignisse der Physik für die Skripte; nach Welt und Physik angelegt, damit die Skripte vor

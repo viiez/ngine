@@ -266,6 +266,9 @@ ForwardOutput fragment_main(VertexOutput input)
     }
     albedo /= total;
     roughness /= total;
+    // Decals (R6.8): Blut, Spuren und Brandflecken auf dem Boden.
+    apply_decals(input.world, n, input.position.xy, ddx(input.world), ddy(input.world), albedo,
+                 roughness);
     let shading = dot(normal, normal) > 1e-8 ? normalize(normal) : n;
     float3 ambient;
     var color = shade_split(input.world, shading, n, albedo, 0.0, clamp(roughness, 0.03, 1.0), 1.0,

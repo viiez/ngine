@@ -10,11 +10,12 @@ module;
 // Fenster „Rendering“ des Editors (R6.2): Qualitätsstufe, Schalter und Regler des Bildaufbaus
 // (TAA, Nachschärfen, Bloom, automatische Belichtung), seit R6.3 der Lichter (Zellen, Schatten der
 // Spot- und Punktlichter), seit R6.4 von Himmel und Nebel, seit R6.5 von Vegetation und Wind, seit
-// R6.6 von Raytracing und globaler Beleuchtung, seit R6.7 von Denoiser, Auflösung und Impostors und
-// weitere Schalter des Renderers, dazu die Kosten der Pässe des Bildaufbaus, der Lichter, des
-// Himmels, des Grases, der Strahlen, des Denoisers und der Impostors auf der GPU. Die Werte der
-// Kamera (Grenzen der Belichtung, Bloom, Farbkorrektur) stehen in ihrer Komponente PostProcess im
-// Inspector.
+// R6.6 von Raytracing und globaler Beleuchtung, seit R6.7 von Denoiser, Auflösung und Impostors,
+// seit R6.8 von Partikeln, Decals, Lichtmasken und Kameraeffekten und weitere Schalter des
+// Renderers, dazu die Kosten der Pässe des Bildaufbaus, der Lichter, des Himmels, des Grases, der
+// Strahlen, des Denoisers, der Impostors, der Partikel und der Kameraeffekte auf der GPU. Die Werte
+// der Kamera (Grenzen der Belichtung, Bloom, Farbkorrektur) stehen in ihrer Komponente PostProcess
+// im Inspector.
 export module editor.rendering;
 
 import ngine.core;
@@ -51,6 +52,8 @@ public:
             draw_rays(renderer);
             ui::separator();
             draw_calm(renderer);
+            ui::separator();
+            draw_effects(renderer);
             ui::separator();
             draw_other(renderer);
             ui::separator();
@@ -303,6 +306,42 @@ private:
                         stats.impostor_chunks, stats.impostor_atlases, stats.impostor_baking));
     }
 
+    // Feuer, Spuren und Kamera (R6.8). Die Werte der Effekte stehen in den Komponenten
+    // (ParticleEmitter, Decal, SpotLight, PostProcess der Kamera).
+    static void draw_effects(render::Renderer& renderer) {
+        ui::text("Feuer, Spuren und Kamera");
+        ui::checkbox("GPU-Partikel", renderer.particles);
+        ui::begin_disabled(!renderer.particles);
+        constexpr f64 min_budget = 256.0;
+        constexpr f64 max_budget = 262144.0;
+        ui::set_next_item_width(160.0f);
+        ui::drag_scalars("Budget (Partikel)", ui::DataType::U32, &renderer.particle_budget, 1,
+                         64.0f, &min_budget, &max_budget);
+        ui::checkbox("Weich vor Flächen", renderer.soft_particles);
+        ui::end_disabled();
+        ui::checkbox("Decals", renderer.decals);
+        ui::checkbox("Lichtmasken und Lichtprofile (IES)", renderer.light_masks);
+        ui::checkbox("Kameraeffekte", renderer.camera_effects);
+        ui::begin_disabled(!renderer.camera_effects);
+        constexpr f64 min_samples = 1.0;
+        constexpr f64 max_dof = 64.0;
+        constexpr f64 max_blur = 32.0;
+        ui::set_next_item_width(160.0f);
+        ui::drag_scalars("Proben der Tiefenschärfe", ui::DataType::U32, &renderer.dof_samples, 1,
+                         0.1f, &min_samples, &max_dof);
+        ui::set_next_item_width(160.0f);
+        ui::drag_scalars("Proben der Bewegungsunschärfe", ui::DataType::U32,
+                         &renderer.motion_blur_samples, 1, 0.1f, &min_samples, &max_blur);
+        ui::end_disabled();
+        const render::RenderStats& stats = renderer.stats();
+        ui::text_disabled(std::format(
+            "{} Emitter ({} Plätze, {} ohne Platz), {} Decals ({} ohne), {} Lichter mit Maske{}{}",
+            stats.emitters, stats.particle_slots, stats.emitters_skipped, stats.decals,
+            stats.decals_skipped, stats.masked_lights,
+            stats.depth_of_field ? ", Tiefenschärfe" : "",
+            stats.motion_blur ? ", Bewegungsunschärfe" : ""));
+    }
+
     static void draw_other(render::Renderer& renderer) {
         ui::text("Weiteres");
         ui::checkbox("Schatten der Sonne", renderer.shadows.enabled);
@@ -334,11 +373,12 @@ private:
         ui::text(std::format("  {:<20} {:7.3f} ms von {:.3f} ms", "Bildaufbau", sum,
                              profiler.total_ms()));
         // Lichter (R6.3): Zellen, Atlas und die Vorwärts-Pässe, die sie lesen; seit R6.4 Himmel
-        // und Nebel, seit R6.7 Denoiser und Impostors.
+        // und Nebel, seit R6.7 Denoiser und Impostors, seit R6.8 Partikel und Kameraeffekte.
         for (const render::PassGroup& group : render::grouped_pass_times(profiler)) {
             if (render::is_light_pass(group.name) || render::is_sky_pass(group.name) ||
                 group.name == render::grass_pass_name || render::is_ray_pass(group.name) ||
-                render::is_denoise_pass(group.name) || group.name == render::impostor_pass_name) {
+                render::is_denoise_pass(group.name) || group.name == render::impostor_pass_name ||
+                render::is_effect_pass(group.name)) {
                 ui::text(std::format("  {:<20} {:7.3f} ms", group.name, group.milliseconds));
             }
         }

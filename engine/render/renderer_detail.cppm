@@ -47,6 +47,7 @@ import :vegetation;
 import :raytracing;
 import :post;
 import :impostors;
+import :effects;
 
 namespace ngine::render::detail {
 
@@ -57,7 +58,7 @@ inline constexpr rhi::Format id_format = rhi::Format::R32Uint;
 // Lichts und ob es aus den Probes kommt (für den Denoiser).
 inline constexpr rhi::Format motion_format = rhi::Format::RGBA16Float;
 
-// Wie PushConstants in tonemap.slang (64 Bytes).
+// Wie PushConstants in tonemap.slang (96 Bytes).
 struct TonemapPush {
     u64 exposure_state = 0;
     u32 hdr = 0;
@@ -74,8 +75,17 @@ struct TonemapPush {
     // Bewegungsvektoren statt des Bilds zeigen (Renderer::show_motion), ihr Index.
     u32 show_motion = 0;
     u32 motion = 0;
+    // Kameraeffekte (R6.8): Linsenschmutz (Index), Vignette, Filmkorn, chromatische Aberration,
+    // Linsenschmutz (Stärke), Nummer des Bilds.
+    u32 dirt = 0;
+    f32 vignette = 0.0f;
+    f32 grain = 0.0f;
+    f32 aberration = 0.0f;
+    f32 lens_dirt = 0.0f;
+    u32 frame_index = 0;
+    u32 reserved[2] = {};
 };
-static_assert(sizeof(TonemapPush) == 64);
+static_assert(sizeof(TonemapPush) == 96);
 
 // Wie TaaPush in taa.slang (64 Bytes). size ist die Größe des Ziels, input_size die der Szene
 // (R6.7, kleiner beim Hochskalieren).
@@ -145,6 +155,124 @@ struct PostFrame {
     bool show_motion = false;
     // Einstellungen der Kamera, wenn sie welche hat (für die Farbtabelle).
     std::optional<PostProcess> settings;
+    // Kameraeffekte (R6.8, nur mit Renderer::camera_effects): eigene Pässe für Tiefenschärfe und
+    // Bewegungsunschärfe mit ihren Proben, der Rest im Tone Mapping. near_plane: nahe Ebene der
+    // Kamera (Tiefe aus dem Tiefenpuffer).
+    bool depth_of_field = false;
+    bool motion_blur = false;
+    u32 dof_samples = 16;
+    u32 motion_blur_samples = 8;
+    f32 vignette = 0.0f;
+    f32 grain = 0.0f;
+    f32 aberration = 0.0f;
+    f32 lens_dirt = 0.0f;
+    f32 near_plane = 0.1f;
+};
+
+// Wie CameraPush in camera.slang (80 Bytes, R6.8).
+struct CameraPush {
+    u64 frame = 0;
+    u32 color = 0;
+    u32 depth = 0;
+    u32 motion = 0;
+    u32 target = 0;
+    u32 sampler = 0;
+    u32 samples = 1;
+    u32 size[2] = {};
+    u32 input_size[2] = {};
+    f32 focus_distance = 10.0f;
+    f32 focus_range = 4.0f;
+    f32 blur = 0.0f;
+    f32 near = 0.1f;
+    f32 shutter = 0.0f;
+    f32 max_length = 0.05f;
+    u32 frame_index = 0;
+    u32 reserved = 0;
+};
+static_assert(sizeof(CameraPush) == 80);
+
+// --- Partikel (R6.8, REND-21, ADR 0063) ----------------------------------------------------------
+
+// Wie Particle in particles.slang (96 Bytes).
+struct GpuParticle {
+    math::Vec4 position_age;
+    math::Vec4 velocity_life;
+    math::Vec4 params;
+    math::Vec4 light;
+    math::Vec4 fog_scale;
+    math::Vec4 fog_add;
+};
+static_assert(sizeof(GpuParticle) == 96);
+
+// Wie Emitter in particles.slang (160 Bytes).
+struct GpuEmitter {
+    math::Vec4 position;
+    math::Vec4 axis;
+    math::Vec4 motion;
+    math::Vec4 life;
+    math::Vec4 size;
+    math::Vec4 color_start;
+    math::Vec4 color_end;
+    math::Vec4 look;
+    u32 range[4] = {};
+    u32 seed[4] = {};
+};
+static_assert(sizeof(GpuEmitter) == 160);
+
+// Schalter in GpuEmitter::seed[2] (wie in particles.slang).
+inline constexpr u32 emitter_additive = 1;
+inline constexpr u32 emitter_stretch = 2;
+inline constexpr u32 emitter_fresh = 4;
+// Wörter am Anfang des Sortierpuffers: Fächer, Zahl der lebenden, frei (wie sort_header).
+inline constexpr u32 particle_sort_header = particle_sort_bins + 4;
+// Wörter des Befehlspuffers: DrawIndexedCommand, ab Wort 8 die Zahl der Befehle.
+inline constexpr u64 particle_command_bytes = 12 * sizeof(u32);
+inline constexpr u64 particle_count_offset = 8 * sizeof(u32);
+
+// Wie ParticlePush in particles.slang (96 Bytes).
+struct ParticlePush {
+    u64 frame = 0;
+    u64 particles = 0;
+    u64 emitters = 0;
+    u64 sort = 0;
+    u64 command = 0;
+    u32 emitter = 0;
+    u32 capacity = 0;
+    f32 dt = 0.0f;
+    u32 atlas = 0;
+    u32 sampler = 0;
+    u32 depth = 0;
+    math::Vec4 shift;
+    u32 view[4] = {};
+};
+static_assert(sizeof(ParticlePush) == 96);
+static_assert(sizeof(ParticlePush) <= rhi::max_push_constant_size);
+
+// Ein Emitter über Bilder: sein Bereich im Puffer, wie viele Partikel er nach der Zeit der Welt
+// schon erzeugt hat, wo er als Nächstes schreibt, Seed, ob der Bereich neu ist (alte Partikel
+// ungültig), ob er im letzten Bild lief (Ausbruch beim Einschalten) und wann er zuletzt gebraucht
+// wurde.
+struct EmitterState {
+    ParticleRange range;
+    u64 emitted = 0;
+    u32 next = 0;
+    u32 seed = 0;
+    bool fresh = true;
+    bool was_active = false;
+    u64 last_used = 0;
+};
+
+// Was die Partikel in einem Frame tun, festgelegt in prepare_particles().
+struct ParticleFrame {
+    bool active = false;
+    // Emitter dieses Bilds (in emitter_buffers[slot]) und ihre größte Zahl an Plätzen.
+    u32 emitters = 0;
+    u32 largest = 0;
+    f32 dt = 0.0f;
+    // xyz: Sprung des Ankers seit dem letzten Bild der Partikel, w: Zeit der Welt (gekürzt).
+    math::Vec4 shift;
+    bool soft = true;
+    f32 near_plane = 0.1f;
 };
 
 // Wie ClusterPush in clusters.slang (112 Bytes, R6.3).
@@ -158,7 +286,8 @@ struct ClusterPush {
     math::Vec4 params;
     // Zellen in x, y, z und Zahl der Lichter.
     u32 grid[4] = {};
-    u32 reserved[4] = {};
+    // Zahl der Decals (R6.8), ihre Bitmasken hinter denen der Lichter.
+    u32 decals[4] = {};
 };
 static_assert(sizeof(ClusterPush) == 112);
 static_assert(sizeof(ClusterPush) <= rhi::max_push_constant_size);
@@ -576,6 +705,8 @@ struct FrameInfo {
     SkyFrame sky;
     // Raytracing und globale Beleuchtung (R6.6).
     RayFrame rays;
+    // Partikel (R6.8).
+    ParticleFrame particles;
 };
 
 // --- Vegetation (R6.5, ADR 0060) ---------------------------------------------------------------
@@ -800,6 +931,15 @@ struct RendererCore {
     std::unique_ptr<rhi::Shader> denoise_motion_compute;
     std::unique_ptr<rhi::Shader> denoise_temporal_compute;
     std::unique_ptr<rhi::Shader> denoise_filter_compute;
+    // Feuer, Spuren und Kamera (R6.8): Partikel, Tiefenschärfe, Bewegungsunschärfe.
+    std::unique_ptr<rhi::Shader> particle_clear_compute;
+    std::unique_ptr<rhi::Shader> particle_simulate_compute;
+    std::unique_ptr<rhi::Shader> particle_prefix_compute;
+    std::unique_ptr<rhi::Shader> particle_scatter_compute;
+    std::unique_ptr<rhi::Shader> particle_vertex;
+    std::unique_ptr<rhi::Shader> particle_fragment;
+    std::unique_ptr<rhi::Shader> dof_compute;
+    std::unique_ptr<rhi::Shader> motion_blur_compute;
     // Nur mit der Stufe Mesh Shader (R3.5).
     std::unique_ptr<rhi::Shader> cull_task;
     std::unique_ptr<rhi::Shader> pbr_mesh;
@@ -871,6 +1011,14 @@ struct RendererCore {
     std::unique_ptr<rhi::Pipeline> denoise_motion;
     std::unique_ptr<rhi::Pipeline> denoise_temporal;
     std::unique_ptr<rhi::Pipeline> denoise_filter;
+    // Feuer, Spuren und Kamera (R6.8, particle_pass.cpp, effects_pass.cpp).
+    std::unique_ptr<rhi::Pipeline> particle_clear;
+    std::unique_ptr<rhi::Pipeline> particle_simulate;
+    std::unique_ptr<rhi::Pipeline> particle_prefix;
+    std::unique_ptr<rhi::Pipeline> particle_scatter;
+    std::unique_ptr<rhi::Pipeline> particle_draw;
+    std::unique_ptr<rhi::Pipeline> depth_of_field;
+    std::unique_ptr<rhi::Pipeline> motion_blur;
     std::array<std::unique_ptr<rhi::Texture>, 2> denoise_history_a;
     std::array<std::unique_ptr<rhi::Texture>, 2> denoise_history_b;
     rhi::Extent2D denoise_history_extent;
@@ -1062,6 +1210,35 @@ struct RendererCore {
     std::unordered_map<asset::AssetId, asset::Handle<ColorTexture>> color_textures;
     std::unordered_map<asset::AssetId, asset::Handle<DataTexture>> data_textures;
     u32 terrain_sampler = rhi::invalid_index;
+
+    // Feuer, Spuren und Kamera (R6.8). Eingebaute Texturen im MaterialStore (bindlose Indizes,
+    // invalid_index, solange sie fehlen): Flipbooks der Partikel, Atlas der Decals, Linsenschmutz,
+    // Lichtmasken je LightCookie (None bleibt leer).
+    u32 particle_atlas = rhi::invalid_index;
+    u32 decal_atlas = rhi::invalid_index;
+    u32 lens_dirt_texture = rhi::invalid_index;
+    std::array<u32, light_cookie_count> cookie_textures{rhi::invalid_index, rhi::invalid_index,
+                                                        rhi::invalid_index, rhi::invalid_index};
+    // Partikel: ein Puffer für alle Emitter, Fächer und Liste der Sortierung, Befehl zum Zeichnen,
+    // feste Indizes für Vierecke; Emitter dieses Bilds je Platz. Bereiche je Entity über Bilder.
+    std::unique_ptr<rhi::Buffer> particle_buffer;
+    std::unique_ptr<rhi::Buffer> particle_sort;
+    std::unique_ptr<rhi::Buffer> particle_command;
+    std::unique_ptr<rhi::Buffer> particle_indices;
+    std::vector<std::unique_ptr<rhi::Buffer>> emitter_buffers;
+    u32 particle_capacity_now = 0;
+    bool particles_valid = false;
+    ParticleAllocator particle_allocator;
+    std::unordered_map<u64, detail::EmitterState> emitter_states;
+    // Plätze je Emitter dieses Bilds (Größe der Aufrufe der Simulation).
+    std::vector<u32> emitter_counts;
+    // Anker und Zeit der Welt beim letzten Bild der Partikel.
+    std::optional<math::DVec3> particle_anchor;
+    std::optional<f64> particle_time;
+    // Decals dieses Bilds je Platz.
+    std::vector<std::unique_ptr<rhi::Buffer>> decal_buffers;
+    // Lichtprofile aus IES-Dateien (R6.8).
+    std::unordered_map<asset::AssetId, asset::Handle<LightProfileTexture>> ies_textures;
 
     explicit RendererCore(rhi::Device& device_)
         : device{&device_}, geometry{device_}, meshes{geometry}, terrain_meshes{geometry},
@@ -1321,6 +1498,38 @@ struct RendererCore {
     };
     ForwardTargets add_forward_passes(RenderGraph& graph, const detail::FrameInfo& frame,
                                       const LightInputs& inputs, const DrivenHandles& handles);
+    // --- particle_pass.cpp (R6.8) ------------------------------------------------------------
+
+    // Puffer der Partikel für ein Budget (neu und leer, wenn es sich ändert).
+    bool ensure_particles(u32 budget);
+    // Emitter der Welt: die nächsten max_emitters zur Kamera bekommen einen Bereich, ihre Werte
+    // kommen in den Puffer des Platzes. frame_anchor: Anker der Instanzen; time: Zeit der Welt.
+    detail::ParticleFrame prepare_particles(world::World& world, const Renderer& renderer,
+                                            bool active, math::DVec3 origin,
+                                            math::DVec3 frame_anchor, f64 time, f32 near_plane,
+                                            usize slot);
+    // Simulation, Sortieren und Zeichnen in das HDR-Bild (nach allem Undurchsichtigen und
+    // Durchsichtigen). Liest dieselben Lichter, Schatten und Nebel wie der Vorwärts-Pass.
+    void add_particle_passes(RenderGraph& graph, const detail::FrameInfo& frame,
+                             const LightInputs& inputs, const ForwardTargets& targets, usize slot);
+
+    // --- effects_pass.cpp (R6.8) -------------------------------------------------------------
+
+    // Eingebaute Texturen von Partikeln, Decals, Lichtmasken und Linsenschmutz.
+    void create_effect_textures();
+    // Decals der Welt (die nächsten max_decals im Blick) in den Puffer des Platzes; liefert ihre
+    // Zahl. planes: Stumpf der Kamera (kamerarelativ).
+    u32 collect_decals(world::World& world, math::DVec3 origin,
+                       const std::array<math::Vec4, 6>& planes, usize slot);
+    // Lichtmasken und Lichtprofile der Lichter (LightList::masks) als bindlose Indizes in die
+    // Lichter; Texturen aus Dateien laden im Hintergrund, bis dahin bleibt das Licht ohne.
+    // Liefert die Zahl der Lichter mit Maske oder Profil.
+    u32 resolve_light_masks(LightList& list);
+    // Tiefenschärfe und Bewegungsunschärfe auf das Bild nach der TAA; liefert das neue Bild.
+    TextureHandle add_camera_passes(RenderGraph& graph, const detail::FrameInfo& frame,
+                                    const detail::PostFrame& post, TextureHandle color,
+                                    const ForwardTargets& forward);
+
     // --- post_pass.cpp (R6.2) --------------------------------------------------------------
 
     // Was die Nachbearbeitung in diesem Frame tut; misst die Zeit seit dem letzten Frame.

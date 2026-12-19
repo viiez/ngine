@@ -442,7 +442,8 @@ detail::RayFrame RendererCore::prepare_rays(const Renderer& renderer, bool activ
         u64 ray_materials = 0;
         u64 ray_reserved = 0;
     };
-    static_assert(sizeof(RayTail) == sizeof(GpuFrame) - offsetof(GpuFrame, tlas));
+    // Danach folgen die Decals und Effekte (R6.8), die renderer.cpp schreibt.
+    static_assert(sizeof(RayTail) == offsetof(GpuFrame, decals) - offsetof(GpuFrame, tlas));
     constexpr f32 degrees = 3.14159265358979f / 180.0f;
     const f32 reach = result.distance;
     RayTail tail{

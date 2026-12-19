@@ -885,7 +885,7 @@ TEST_CASE("Game scripts steer the player and switch the lantern", "[script]") {
     }
     INFO(status.last_build->output);
     REQUIRE(status.last_build->ok);
-    CHECK(status.classes == std::vector<std::string>{"Laterne", "Schritte", "Spaziergang",
+    CHECK(status.classes == std::vector<std::string>{"Gefahr", "Laterne", "Schritte", "Spaziergang",
                                                      "Spielersteuerung", "Taschenlampe"});
     system->add_to(simulation);
     simulation.set_after_fixed_step([&] { actions.end_fixed_step(); });
@@ -981,9 +981,41 @@ TEST_CASE("Game scripts steer the player and switch the lantern", "[script]") {
     CHECK(light.get<render::PointLight>()->intensity == 6.0f);
     CHECK_FALSE(light.get<render::PointLight>()->active);
 
+    // Gefahr (R6.8): Die Figur steht in der Zone, das Bild der Kamera wird unscharf, körnig und
+    // dunkel am Rand; ohne die Zone kommt das alte PostProcess zurück.
+    world::Entity camera = w.create("Kamera");
+    camera.set(world::Transform{.position = {0.0, 2.0, 5.0}})
+        .set(render::Camera{})
+        .set(render::PostProcess{.vignette = 0.2f});
+    world::Entity danger = w.create("Gefahr");
+    danger.set(world::Transform{.position = {1.0, 0.0, 0.5}});
+    const reflect::TypeInfo* zone = types.find("Gefahr");
+    REQUIRE(zone != nullptr);
+    field<f32>(w.ensure(danger.id(), w.component(*zone)), *zone, "Tempo") = 20.0f;
+    for (int i = 0; i < 20; ++i) {
+        frame();
+    }
+    const auto* post = camera.get<render::PostProcess>();
+    CHECK(post->dof_blur > 0.01f);
+    CHECK(post->film_grain > 0.5f);
+    CHECK(post->vignette > 0.6f);
+    CHECK(post->chromatic_aberration > 0.5f);
+    CHECK(post->focus_distance == Catch::Approx(1.5f));
+    w.remove(danger.id(), w.component(*zone));
+    frame();
+    post = camera.get<render::PostProcess>();
+    CHECK(post->dof_blur == 0.0f);
+    CHECK(post->film_grain == 0.0f);
+    CHECK(post->vignette == 0.2f);
+    CHECK(post->focus_distance == 10.0f);
+    // Beim Entladen mit laufender Zone ist keine Welt mehr gebunden: kein Fehler.
+    (void)w.ensure(danger.id(), w.component(*zone));
+    frame();
+
     system->bind_audio(nullptr, nullptr);
     system->bind(nullptr);
     system.reset();
+    CHECK_FALSE(capture()->contains("Fehler in Gefahr"));
     std::error_code ignored;
     std::filesystem::remove_all(cache, ignored);
 }

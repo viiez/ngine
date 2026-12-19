@@ -117,6 +117,20 @@ std::span<const RendererCore::ShaderSpec> RendererCore::shader_specs() {
                    &RendererCore::denoise_temporal_compute},
         ShaderSpec{"denoise.slang", shaders::denoise_filter_compute,
                    &RendererCore::denoise_filter_compute},
+        // Feuer, Spuren und Kamera (R6.8).
+        ShaderSpec{"particles.slang", shaders::particle_clear_compute,
+                   &RendererCore::particle_clear_compute},
+        ShaderSpec{"particles.slang", shaders::particle_simulate_compute,
+                   &RendererCore::particle_simulate_compute},
+        ShaderSpec{"particles.slang", shaders::particle_prefix_compute,
+                   &RendererCore::particle_prefix_compute},
+        ShaderSpec{"particles.slang", shaders::particle_scatter_compute,
+                   &RendererCore::particle_scatter_compute},
+        ShaderSpec{"particles.slang", shaders::particle_vertex, &RendererCore::particle_vertex},
+        ShaderSpec{"particles.slang", shaders::particle_fragment, &RendererCore::particle_fragment},
+        ShaderSpec{"camera.slang", shaders::dof_compute, &RendererCore::dof_compute},
+        ShaderSpec{"camera.slang", shaders::motion_blur_compute,
+                   &RendererCore::motion_blur_compute},
     };
     return specs;
 }
@@ -363,6 +377,17 @@ rhi::Result<void> RendererCore::create_pipelines() {
         return std::unexpected("Renderer, Impostors: " + impostor_pipeline.error());
     }
     impostor = *std::move(impostor_pipeline);
+    // Partikel (R6.8): Vierecke zur Kamera, vormultipliziertes Alpha, ohne Tiefenpuffer (der
+    // Shader vergleicht selbst mit der Tiefe der Szene, für weiches Ausblenden).
+    auto particle_pipeline = device->create_pipeline({.vertex = particle_vertex.get(),
+                                                      .fragment = particle_fragment.get(),
+                                                      .color_format = hdr_format,
+                                                      .cull_mode = rhi::CullMode::None,
+                                                      .blend = rhi::BlendMode::Premultiplied});
+    if (!particle_pipeline) {
+        return std::unexpected("Renderer, Partikel: " + particle_pipeline.error());
+    }
+    particle_draw = *std::move(particle_pipeline);
     if (meshlets) {
         auto forward = device->create_pipeline({.task = cull_task.get(),
                                                 .mesh = terrain_mesh.get(),
@@ -428,6 +453,13 @@ rhi::Result<void> RendererCore::create_pipelines() {
         ComputeSpec{"Entrauschen (Bewegung)", denoise_motion_compute.get(), &denoise_motion},
         ComputeSpec{"Entrauschen (Verlauf)", denoise_temporal_compute.get(), &denoise_temporal},
         ComputeSpec{"Entrauschen (Filter)", denoise_filter_compute.get(), &denoise_filter},
+        // Feuer, Spuren und Kamera (R6.8).
+        ComputeSpec{"Partikel leeren", particle_clear_compute.get(), &particle_clear},
+        ComputeSpec{"Partikel simulieren", particle_simulate_compute.get(), &particle_simulate},
+        ComputeSpec{"Partikel zählen", particle_prefix_compute.get(), &particle_prefix},
+        ComputeSpec{"Partikel sortieren", particle_scatter_compute.get(), &particle_scatter},
+        ComputeSpec{"Tiefenschärfe", dof_compute.get(), &depth_of_field},
+        ComputeSpec{"Bewegungsunschärfe", motion_blur_compute.get(), &motion_blur},
     };
     for (const ComputeSpec& spec : post_specs) {
         auto pipeline = device->create_compute_pipeline({.compute = spec.shader});

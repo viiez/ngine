@@ -62,8 +62,8 @@ LightList collect_lights(world::World& world, math::DVec3 origin, f64 time) {
             }
             (void)push({.position_range = {0.0f, 0.0f, 0.0f, 0.0f},
                         .color_type = math::extend(radiance, light_type(LightType::Directional)),
-                        .direction = math::extend(direction, 0.0f),
-                        .spot = {0.0f, 0.0f, -1.0f, 0.0f}});
+                        .direction = math::extend(direction, light_mask_bits(no_light_mask)),
+                        .spot = {0.0f, 0.0f, -1.0f, light_mask_bits(no_light_mask)}});
         });
     world.each<const world::WorldTransform, const PointLight>(
         [&](const world::WorldTransform& transform, const PointLight& light) {
@@ -73,12 +73,15 @@ LightList collect_lights(world::World& world, math::DVec3 origin, f64 time) {
             const Vec3 position = math::to_f32(transform.position() - origin);
             const f32 intensity = light.intensity * flickered(transform.position(), light.flicker);
             const auto index = static_cast<u32>(list.lights.size());
-            if (push({.position_range = math::extend(position, std::max(light.range, 0.0f)),
-                      .color_type =
-                          math::extend(light.color * intensity, light_type(LightType::Point)),
-                      .direction = {0.0f, -1.0f, 0.0f, 0.0f},
-                      .spot = {0.0f, 0.0f, -1.0f, 0.0f}}) &&
-                light.cast_shadows) {
+            const bool pushed = push(
+                {.position_range = math::extend(position, std::max(light.range, 0.0f)),
+                 .color_type = math::extend(light.color * intensity, light_type(LightType::Point)),
+                 .direction = math::extend(forward(transform), light_mask_bits(no_light_mask)),
+                 .spot = {0.0f, 0.0f, -1.0f, light_mask_bits(no_light_mask)}});
+            if (pushed && light.ies.valid()) {
+                list.masks.push_back({.light = index, .ies = light.ies});
+            }
+            if (pushed && light.cast_shadows) {
                 list.shadows.push_back({.light = index,
                                         .type = LightType::Point,
                                         .position = position,
@@ -99,12 +102,19 @@ LightList collect_lights(world::World& world, math::DVec3 origin, f64 time) {
             const Vec3 direction = forward(transform);
             const f32 intensity = light.intensity * flickered(transform.position(), light.flicker);
             const auto index = static_cast<u32>(list.lights.size());
-            if (push({.position_range = math::extend(position, std::max(light.range, 0.0f)),
-                      .color_type =
-                          math::extend(light.color * intensity, light_type(LightType::Spot)),
-                      .direction = math::extend(direction, 0.0f),
-                      .spot = {scale, -cos_outer * scale, -1.0f, 0.0f}}) &&
-                light.cast_shadows) {
+            const bool pushed = push(
+                {.position_range = math::extend(position, std::max(light.range, 0.0f)),
+                 .color_type = math::extend(light.color * intensity, light_type(LightType::Spot)),
+                 .direction = math::extend(direction, light_mask_bits(no_light_mask)),
+                 .spot = {scale, -cos_outer * scale, -1.0f, light_mask_bits(no_light_mask)}});
+            if (pushed && (light.cookie != LightCookie::None || light.cookie_texture.valid() ||
+                           light.ies.valid())) {
+                list.masks.push_back({.light = index,
+                                      .cookie = light.cookie,
+                                      .cookie_texture = light.cookie_texture,
+                                      .ies = light.ies});
+            }
+            if (pushed && light.cast_shadows) {
                 list.shadows.push_back({.light = index,
                                         .type = LightType::Spot,
                                         .position = position,
@@ -113,6 +123,22 @@ LightList collect_lights(world::World& world, math::DVec3 origin, f64 time) {
                                         .outer_angle = outer,
                                         .priority = light.shadow_priority});
             }
+        });
+    // Feuer und Glut (R6.8): Licht eines Emitters als flackerndes Punktlicht ohne Schatten.
+    world.each<const world::WorldTransform, const ParticleEmitter>(
+        [&](const world::WorldTransform& transform, const ParticleEmitter& emitter) {
+            if (!emitter.active || emitter.light_intensity <= 0.0f) {
+                return;
+            }
+            const Vec3 position = math::to_f32(transform.position() - origin);
+            const f32 intensity =
+                emitter.light_intensity * flickered(transform.position(), emitter.light_flicker);
+            (void)push(
+                {.position_range = math::extend(position, std::max(emitter.light_range, 0.0f)),
+                 .color_type =
+                     math::extend(emitter.light_color * intensity, light_type(LightType::Point)),
+                 .direction = math::extend(Vec3{0.0f, -1.0f, 0.0f}, light_mask_bits(no_light_mask)),
+                 .spot = {0.0f, 0.0f, -1.0f, light_mask_bits(no_light_mask)}});
         });
     return list;
 }

@@ -1,0 +1,390 @@
+{
+  "format": "ngine.prefab",
+  "version": 1,
+  "entities": [
+    {
+      "id": 1,
+      "components": {
+        "Name": {
+          "value": "Lagerfeuer"
+        },
+        "Transform": {
+          "position": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          "rotation": {
+            "x": 0,
+            "y": 0,
+            "z": 0,
+            "w": 1
+          },
+          "scale": {
+            "x": 1,
+            "y": 1,
+            "z": 1
+          }
+        }
+      }
+    },
+    {
+      "id": 2,
+      "parent": 1,
+      "components": {
+        "Name": {
+          "value": "Scheit 1"
+        },
+        "Transform": {
+          "position": {
+            "x": 0,
+            "y": 0.08,
+            "z": 0
+          },
+          "rotation": {
+            "x": 0.0,
+            "y": 0.0,
+            "z": 0.0,
+            "w": 1.0
+          },
+          "scale": {
+            "x": 1.0,
+            "y": 0.14,
+            "z": 0.14
+          }
+        },
+        "MeshRenderer": {
+          "mesh": {
+            "asset": 9730113247301520891,
+            "index": 1
+          },
+          "material": {
+            "asset": 0,
+            "index": 0
+          },
+          "cast_shadows": true
+        }
+      }
+    },
+    {
+      "id": 3,
+      "parent": 1,
+      "components": {
+        "Name": {
+          "value": "Scheit 2"
+        },
+        "Transform": {
+          "position": {
+            "x": 0,
+            "y": 0.08,
+            "z": 0
+          },
+          "rotation": {
+            "x": 0.0,
+            "y": 0.5000010603626028,
+            "z": 0.0,
+            "w": 0.866024791582939
+          },
+          "scale": {
+            "x": 1.0,
+            "y": 0.14,
+            "z": 0.14
+          }
+        },
+        "MeshRenderer": {
+          "mesh": {
+            "asset": 9730113247301520891,
+            "index": 1
+          },
+          "material": {
+            "asset": 0,
+            "index": 0
+          },
+          "cast_shadows": true
+        }
+      }
+    },
+    {
+      "id": 4,
+      "parent": 1,
+      "components": {
+        "Name": {
+          "value": "Scheit 3"
+        },
+        "Transform": {
+          "position": {
+            "x": 0,
+            "y": 0.08,
+            "z": 0
+          },
+          "rotation": {
+            "x": 0.0,
+            "y": 0.8660266281835431,
+            "z": 0.0,
+            "w": 0.4999978792725457
+          },
+          "scale": {
+            "x": 1.0,
+            "y": 0.14,
+            "z": 0.14
+          }
+        },
+        "MeshRenderer": {
+          "mesh": {
+            "asset": 9730113247301520891,
+            "index": 1
+          },
+          "material": {
+            "asset": 0,
+            "index": 0
+          },
+          "cast_shadows": true
+        }
+      }
+    },
+    {
+      "id": 5,
+      "parent": 1,
+      "components": {
+        "Name": {
+          "value": "Flammen"
+        },
+        "Transform": {
+          "position": {
+            "x": 0,
+            "y": 0.15,
+            "z": 0
+          },
+          "rotation": {
+            "x": 0,
+            "y": 0,
+            "z": 0,
+            "w": 1
+          },
+          "scale": {
+            "x": 1,
+            "y": 1,
+            "z": 1
+          }
+        },
+        "ParticleEmitter": {
+          "active": true,
+          "shape": "Flame",
+          "rate": 45.0,
+          "burst": 0,
+          "lifetime": 0.8,
+          "lifetime_spread": 0.3,
+          "speed": 0.9,
+          "speed_spread": 0.4,
+          "spread_angle": 0.25,
+          "radius": 0.22,
+          "size_start": 0.55,
+          "size_end": 0.2,
+          "spin": 0.8,
+          "color_start": {
+            "x": 1.0,
+            "y": 0.62,
+            "z": 0.28
+          },
+          "alpha_start": 1.0,
+          "color_end": {
+            "x": 1.0,
+            "y": 0.28,
+            "z": 0.06
+          },
+          "alpha_end": 0.7,
+          "fade_in": 0.1,
+          "fade_out": 0.4,
+          "emissive": 2.5,
+          "additive": true,
+          "gravity": -1.2,
+          "drag": 1.5,
+          "wind": 0.35,
+          "turbulence": 0.35,
+          "soft_distance": 0.25,
+          "light_color": {
+            "x": 1.0,
+            "y": 0.55,
+            "z": 0.25
+          },
+          "light_intensity": 8.0,
+          "light_range": 9.0,
+          "light_flicker": 0.35
+        }
+      }
+    },
+    {
+      "id": 6,
+      "parent": 1,
+      "components": {
+        "Name": {
+          "value": "Funken"
+        },
+        "Transform": {
+          "position": {
+            "x": 0,
+            "y": 0.3,
+            "z": 0
+          },
+          "rotation": {
+            "x": 0,
+            "y": 0,
+            "z": 0,
+            "w": 1
+          },
+          "scale": {
+            "x": 1,
+            "y": 1,
+            "z": 1
+          }
+        },
+        "ParticleEmitter": {
+          "active": true,
+          "shape": "Spark",
+          "rate": 10.0,
+          "burst": 0,
+          "lifetime": 1.6,
+          "lifetime_spread": 0.5,
+          "speed": 2.8,
+          "speed_spread": 0.5,
+          "spread_angle": 0.45,
+          "radius": 0.2,
+          "size_start": 0.05,
+          "size_end": 0.03,
+          "spin": 0.0,
+          "color_start": {
+            "x": 1.0,
+            "y": 0.75,
+            "z": 0.35
+          },
+          "alpha_start": 1.0,
+          "color_end": {
+            "x": 1.0,
+            "y": 0.35,
+            "z": 0.1
+          },
+          "alpha_end": 1.0,
+          "fade_in": 0.02,
+          "fade_out": 0.35,
+          "emissive": 14.0,
+          "additive": true,
+          "gravity": 1.5,
+          "drag": 0.7,
+          "wind": 1.0,
+          "turbulence": 1.2,
+          "soft_distance": 0.0,
+          "light_intensity": 0.0
+        }
+      }
+    },
+    {
+      "id": 7,
+      "parent": 1,
+      "components": {
+        "Name": {
+          "value": "Rauch"
+        },
+        "Transform": {
+          "position": {
+            "x": 0,
+            "y": 0.9,
+            "z": 0
+          },
+          "rotation": {
+            "x": 0,
+            "y": 0,
+            "z": 0,
+            "w": 1
+          },
+          "scale": {
+            "x": 1,
+            "y": 1,
+            "z": 1
+          }
+        },
+        "ParticleEmitter": {
+          "active": true,
+          "shape": "Smoke",
+          "rate": 7.0,
+          "burst": 0,
+          "lifetime": 6.0,
+          "lifetime_spread": 0.3,
+          "speed": 0.9,
+          "speed_spread": 0.3,
+          "spread_angle": 0.3,
+          "radius": 0.25,
+          "size_start": 0.5,
+          "size_end": 2.6,
+          "spin": 0.3,
+          "color_start": {
+            "x": 0.28,
+            "y": 0.27,
+            "z": 0.26
+          },
+          "alpha_start": 0.55,
+          "color_end": {
+            "x": 0.4,
+            "y": 0.4,
+            "z": 0.42
+          },
+          "alpha_end": 0.0,
+          "fade_in": 0.15,
+          "fade_out": 0.6,
+          "emissive": 0.0,
+          "additive": false,
+          "gravity": -0.15,
+          "drag": 0.8,
+          "wind": 1.0,
+          "turbulence": 0.3,
+          "soft_distance": 0.6,
+          "light_intensity": 0.0
+        }
+      }
+    },
+    {
+      "id": 8,
+      "parent": 1,
+      "components": {
+        "Name": {
+          "value": "Asche"
+        },
+        "Transform": {
+          "position": {
+            "x": 0,
+            "y": 0.0,
+            "z": 0
+          },
+          "rotation": {
+            "x": 0,
+            "y": 0,
+            "z": 0,
+            "w": 1
+          },
+          "scale": {
+            "x": 1,
+            "y": 1,
+            "z": 1
+          }
+        },
+        "Decal": {
+          "active": true,
+          "shape": "Scorch",
+          "size": {
+            "x": 1.8,
+            "y": 0.5,
+            "z": 1.8
+          },
+          "color": {
+            "x": 1,
+            "y": 1,
+            "z": 1
+          },
+          "opacity": 0.9,
+          "roughness": 0.95,
+          "angle_fade": 1.0,
+          "rotation": 0.0
+        }
+      }
+    }
+  ]
+}

@@ -49,6 +49,21 @@ struct PostProcess {
     f32 temperature = 0.0f;
     f32 tint = 0.0f;
     math::Vec3 color_filter{1.0f, 1.0f, 1.0f};
+    // Kameraeffekte (R6.8, REND-24), alle aus bei 0. Tiefenschärfe: scharf um focus_distance
+    // (Meter) ± focus_range, davor und dahinter unscharf bis zum Radius dof_blur (Anteil der
+    // Bildhöhe, z. B. 0,01). Bewegungsunschärfe: Anteil der Zeit eines Bilds, in dem der
+    // Verschluss offen ist (0 bis 1), entlang der Bewegungsvektoren. Vignette (0 bis 1) dunkelt
+    // die Ränder, Filmkorn (0 bis 1) rauscht in den dunklen Tönen, chromatische Aberration (0 bis
+    // 1) verschiebt Rot und Blau zum Rand hin, Linsenschmutz (0 bis 1) lässt helles Licht im Bloom
+    // auf Flecken der Linse aufleuchten.
+    f32 focus_distance = 10.0f;
+    f32 focus_range = 4.0f;
+    f32 dof_blur = 0.0f;
+    f32 motion_blur = 0.0f;
+    f32 vignette = 0.0f;
+    f32 film_grain = 0.0f;
+    f32 chromatic_aberration = 0.0f;
+    f32 lens_dirt = 0.0f;
 };
 
 // Zeichnet ein Mesh an der Lage von WorldTransform. Seit R2.4 verweist die Komponente über
@@ -93,7 +108,15 @@ struct PointLight {
     bool cast_shadows = false;
     bool shadow_priority = false;
     f32 flicker = 0.0f;
+    // Lichtprofil (R6.8, REND-23): Verteilung nach einer IES-Datei (Asset), um die lokale -z-Achse.
+    asset::AssetRef ies;
 };
+
+// Muster einer Lichtmaske (R6.8, REND-23): eingebaute Texturen, die ein Spotlicht in seinen Kegel
+// projiziert. Taschenlampe: heller Kern, Ringe des Reflektors und ein dunkler Fleck in der Mitte;
+// Fenster: Sprossen; Blätter: Licht durch ein Blätterdach.
+enum class LightCookie : u8 { None, Flashlight, Window, Leaves };
+inline constexpr u32 light_cookie_count = 4;
 
 // Spotlicht: wie ein Punktlicht, aber auf einen Kegel um -z begrenzt. Innerhalb von inner_angle
 // volle Stärke, bis outer_angle (halber Öffnungswinkel, Bogenmaß) weich auf null.
@@ -108,10 +131,93 @@ struct SpotLight {
     bool cast_shadows = false;
     bool shadow_priority = false;
     f32 flicker = 0.0f;
+    // Lichtmaske (R6.8): eingebautes Muster oder ein Bild (Asset, geht vor) über den Kegel bis
+    // outer_angle, farbig möglich; Lichtprofil wie bei PointLight. Beides wirkt auch im Nebel.
+    LightCookie cookie = LightCookie::None;
+    asset::AssetRef cookie_texture;
+    asset::AssetRef ies;
 };
 
-// Registriert Camera, PostProcess, MeshRenderer und die Lichter in der Reflection (nach
-// world::register_types()).
+// Form der Partikel eines Emitters (R6.8, REND-21): je eine Folge von 16 Bildern (Flipbook) im
+// eingebauten Atlas. Glut ist ein weicher Punkt, Funken werden entlang ihrer Bewegung gestreckt.
+enum class ParticleShape : u8 { Glow, Flame, Smoke, Spark, Dust };
+inline constexpr u32 particle_shape_count = 5;
+
+// Emitter von GPU-Partikeln (R6.8, REND-21) an der Lage von WorldTransform; er sprüht entlang
+// seiner lokalen +y-Achse. Die Partikel selbst sind Darstellung: Sie entstehen und leben nur auf
+// der GPU, aus der Zeit der Welt und dem Ort des Emitters, so sehen alle Clients dasselbe Feuer,
+// ohne dass ein Partikel über das Netz geht. Repliziert wird der Emitter.
+struct ParticleEmitter {
+    bool active = true;
+    ParticleShape shape = ParticleShape::Glow;
+    // Partikel je Sekunde; burst einmalig beim Erscheinen des Emitters (Staub beim Graben).
+    f32 rate = 20.0f;
+    u32 burst = 0;
+    // Lebensdauer in Sekunden und ihre Streuung (Anteil, 0 bis 1).
+    f32 lifetime = 2.0f;
+    f32 lifetime_spread = 0.3f;
+    // Startgeschwindigkeit (m/s) mit Streuung (Anteil), Öffnungswinkel des Kegels um +y (halber
+    // Winkel, Bogenmaß), Radius der Kugel, in der Partikel entstehen (m).
+    f32 speed = 1.0f;
+    f32 speed_spread = 0.3f;
+    f32 spread_angle = 0.3f;
+    f32 radius = 0.1f;
+    // Größe am Anfang und am Ende des Lebens (Kantenlänge in m), Drehung (rad/s, zufällig in beide
+    // Richtungen).
+    f32 size_start = 0.2f;
+    f32 size_end = 0.4f;
+    f32 spin = 0.5f;
+    // Farbe (linear) und Deckung am Anfang und am Ende des Lebens, dazwischen linear. Ein- und
+    // Ausblenden der Deckung über den Anteil des Lebens am Anfang bzw. Ende.
+    math::Vec3 color_start{1.0f, 1.0f, 1.0f};
+    f32 alpha_start = 1.0f;
+    math::Vec3 color_end{1.0f, 1.0f, 1.0f};
+    f32 alpha_end = 1.0f;
+    f32 fade_in = 0.1f;
+    f32 fade_out = 0.3f;
+    // Selbstleuchten (Faktor auf die Farbe; Feuer und Funken), sonst beleuchtet von Sonne,
+    // Lichtern und Himmel. additive: Licht kommt dazu, ohne zu verdecken (Feuer, Funken).
+    f32 emissive = 0.0f;
+    bool additive = false;
+    // Schwerkraft in m/s² (negativ: steigt auf, Rauch), Luftwiderstand (1/s), Anteil des Winds der
+    // Welt, Unruhe (m/s, Wirbel).
+    f32 gravity = 0.0f;
+    f32 drag = 0.5f;
+    f32 wind = 1.0f;
+    f32 turbulence = 0.2f;
+    // Weich an Geometrie: Auf diesem Abstand (m) blendet ein Partikel vor einer Fläche aus.
+    f32 soft_distance = 0.3f;
+    // Licht (Feuer, Glut): Punktlicht an der Lage des Emitters mit Flackern, 0 ohne.
+    math::Vec3 light_color{1.0f, 0.55f, 0.25f};
+    f32 light_intensity = 0.0f;
+    f32 light_range = 8.0f;
+    f32 light_flicker = 0.3f;
+};
+
+// Form eines Decals (R6.8, REND-22) im eingebauten Atlas.
+enum class DecalShape : u8 { Blood, BloodDrops, Footprint, Symbol, Scorch };
+inline constexpr u32 decal_shape_count = 5;
+
+// Decal (R6.8, REND-22): projiziert ein Bild aus dem Atlas in einer Box auf Netze und Terrain. Die
+// Box ist size groß (Meter, mit der Skalierung von WorldTransform) und projiziert entlang ihrer
+// lokalen -y-Achse; Flächen, deren Normale weiter als angle_fade von +y abweicht, bekommen nichts.
+struct Decal {
+    bool active = true;
+    DecalShape shape = DecalShape::Blood;
+    math::Vec3 size{1.0f, 0.5f, 1.0f};
+    // Farbe (linear, Faktor auf das Bild) und Deckung.
+    math::Vec3 color{1.0f, 1.0f, 1.0f};
+    f32 opacity = 1.0f;
+    // Roughness der Fläche unter dem Decal (Blut glänzt), negativ: unverändert.
+    f32 roughness = -1.0f;
+    // Grenze des Winkels zwischen Normale und +y (Bogenmaß), ab dem das Decal ausblendet.
+    f32 angle_fade = 1.2f;
+    // Drehung des Bilds um die Achse der Projektion (Bogenmaß).
+    f32 rotation = 0.0f;
+};
+
+// Registriert Camera, PostProcess, MeshRenderer, die Lichter und (R6.8) ParticleEmitter und Decal
+// in der Reflection (nach world::register_types()).
 void register_types(reflect::TypeRegistry& types);
 
 } // namespace ngine::render

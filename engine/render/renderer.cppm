@@ -103,8 +103,19 @@ struct GpuFrame {
     // Materialien der Netze (GpuMaterial) für die Alpha-Maske in Strahlen, frei.
     u64 ray_materials = 0;
     u64 ray_reserved = 0;
+    // Feuer, Spuren und Kamera (R6.8): Decals dieses Bilds (GpuDecal), Schalter
+    // (frame_decal_cells), frei; Zahl der Decals, Atlas der Decals, Sampler linear geklemmt
+    // (Decals, Lichtmasken), Sampler linear in u wiederholt (Lichtprofile).
+    u64 decals = 0;
+    u32 decal_flags = 0;
+    u32 effects_reserved = 0;
+    u32 effects[4] = {};
 };
-static_assert(sizeof(GpuFrame) == 816);
+static_assert(sizeof(GpuFrame) == 848);
+
+// Schalter in GpuFrame::decal_flags (wie scene.slang): Die Bitmasken der Decals stehen in den
+// Zellen hinter denen der Lichter.
+inline constexpr u32 frame_decal_cells = 1;
 
 // Schalter in GpuFrame::ray_options[0] (wie scene.slang): weiche Schatten der Sonne per Strahl,
 // indirektes Licht aus den Probes, Anteil des Umgebungslichts in Alpha des HDR-Ziels (für die
@@ -226,6 +237,17 @@ struct RenderStats {
     u32 impostor_plants = 0;
     u32 impostor_atlases = 0;
     u32 impostor_baking = 0;
+    // Feuer, Spuren und Kamera (R6.8): Emitter mit Plätzen, ihre Plätze zusammen, Emitter ohne
+    // Platz (über max_emitters oder Budget), Decals im Bild und über max_decals, Lichter mit Maske
+    // oder Profil, Tiefenschärfe und Bewegungsunschärfe liefen.
+    u32 emitters = 0;
+    u32 particle_slots = 0;
+    u32 emitters_skipped = 0;
+    u32 decals = 0;
+    u32 decals_skipped = 0;
+    u32 masked_lights = 0;
+    bool depth_of_field = false;
+    bool motion_blur = false;
 };
 
 // Liefert SPIR-V für einen Einstiegspunkt einer Shader-Datei (z. B. „pbr.slang“), für Hot Reload
@@ -282,8 +304,9 @@ public:
 
     // Qualitätsstufe (R6.1): übernimmt die Werte in shadows, occlusion_culling, (R6.2)
     // temporal_aa, sharpen, bloom, bloom_levels und auto_exposure, (R6.3) clusters und
-    // local_shadows, (R6.4) Himmel und Nebel, (R6.5) Vegetation und Gras, (R6.6) Raytracing sowie
-    // (R6.7) Denoiser, Auflösung und Impostors; danach lassen sich einzelne Werte überschreiben.
+    // local_shadows, (R6.4) Himmel und Nebel, (R6.5) Vegetation und Gras, (R6.6) Raytracing,
+    // (R6.7) Denoiser, Auflösung und Impostors sowie (R6.8) Partikel, Decals, Lichtmasken und
+    // Kameraeffekte; danach lassen sich einzelne Werte überschreiben.
     // settings() liefert die zuletzt übernommenen.
     void apply_settings(const RenderSettings& settings);
     [[nodiscard]] const RenderSettings& settings() const noexcept;
@@ -396,6 +419,22 @@ public:
     // gebacken); auf den letzten 15 % davor blenden Netz und Impostor über das TAA ineinander.
     bool impostors = true;
     f32 impostor_distance = 90.0f;
+    // Feuer, Spuren und Kamera (R6.8, ADR 0063). Partikel: Jeder ParticleEmitter bekommt Plätze
+    // im Puffer der Partikel (zusammen höchstens particle_budget), die GPU lässt sie entstehen,
+    // bewegt sie, sortiert sie nach der Tiefe und zeichnet sie nach allem anderen, beleuchtet aus
+    // den Zellen und im Nebel; soft_particles blendet sie vor Flächen aus. Decals: Boxen in eigenen
+    // Bits der Zellen, gemischt in Grundfarbe und Roughness von Netzen und Terrain. Lichtmasken:
+    // Muster und Lichtprofile (IES) der Spot- und Punktlichter. Kameraeffekte: Tiefenschärfe und
+    // Bewegungsunschärfe nach dem TAA, Vignette, Filmkorn, Aberration und Linsenschmutz im Tone
+    // Mapping, alles nach PostProcess der Kamera.
+    bool particles = true;
+    u32 particle_budget = 16384;
+    bool soft_particles = true;
+    bool decals = true;
+    bool light_masks = true;
+    bool camera_effects = true;
+    u32 dof_samples = 16;
+    u32 motion_blur_samples = 8;
     // Zeit der Welt in Sekunden für flackernde Lichter (R6.3). Clients setzen die Zeit des Servers,
     // damit alle dasselbe Flackern sehen; ohne zählt der Renderer die Zeit seiner Frames.
     std::optional<f64> world_time;
@@ -463,6 +502,12 @@ public:
 
 // Bild als lineare Textur (Normalen, Masken).
 class DataTexture : public GpuTexture {
+public:
+    using GpuTexture::GpuTexture;
+};
+
+// Lichtprofil aus einer IES-Datei (R6.8, REND-23) als kleine lineare Textur (render::bake_ies()).
+class LightProfileTexture : public GpuTexture {
 public:
     using GpuTexture::GpuTexture;
 };

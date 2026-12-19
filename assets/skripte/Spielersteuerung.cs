@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using NGine;
 
 namespace Spiel;
@@ -6,16 +7,24 @@ namespace Spiel;
 // Steuerung der Spielfigur (R4.4; bis R4.3 apply_controls() in apps/common/player.cppm). Blick,
 // Kamera und Graben pro Bild in Update, die Bewegung im festen Schritt. Die Bewegung rechnet die
 // Physik (CharacterController), die Kamera bleibt in C++ (player_view()) und liest PlayerInput.
-// Seit R4.6 setzt das Skript auch die Parameter der Animation.
+// Seit R4.6 setzt das Skript auch die Parameter der Animation, seit R6.8 wirbelt jeder Pinselstrich
+// eine Staubwolke auf (eine Entity mit ParticleEmitter, nach Staubdauer Sekunden wieder weg; wie
+// app::DustPuffs ohne Skript). Im Netz entsteht sie auf dem Server und kommt repliziert zu allen.
 public class Spielersteuerung : Script
 {
     // Pause zwischen zwei Pinselstrichen beim gehaltenen Graben, in Sekunden.
     [Range(0, 2)] public float Grabpause = 0.15f;
+    // Staub beim Graben (R6.8): Partikel je Pinselstrich (0: kein Staub) und wie lange die Wolke
+    // lebt, in Sekunden.
+    [Range(0, 200)] public int Staub = 24;
+    [Range(0, 10)] public float Staubdauer = 3.0f;
     // Wie schnell Tempo der Geschwindigkeit folgt (1/s); höher heißt härter (R4.6).
     [Range(0, 30)] public float Glaettung = 10.0f;
 
     private float pause;
     private float tempo;
+    // Staubwolken mit ihrem Ende (Time.Elapsed).
+    private readonly Queue<(Entity cloud, double end)> dust = new();
 
     public override void Update()
     {
@@ -38,7 +47,62 @@ public class Spielersteuerung : Script
         {
             pause = Grabpause;
         }
+        while (dust.Count > 0 && dust.Peek().end <= Time.Elapsed)
+        {
+            Entity cloud = dust.Dequeue().cloud;
+            if (cloud.Alive)
+            {
+                cloud.Destroy();
+            }
+        }
         Animate();
+    }
+
+    public override void Stop()
+    {
+        foreach (var (cloud, _) in dust)
+        {
+            if (cloud.Alive)
+            {
+                cloud.Destroy();
+            }
+        }
+        dust.Clear();
+    }
+
+    // Eine Staubwolke am getroffenen Punkt: ein Ausbruch erdfarbener Partikel, kein Dauerstrom.
+    private void Puff(DVec3 point)
+    {
+        if (Staub <= 0)
+        {
+            return;
+        }
+        Entity cloud = World.Create("Staub")
+            .Set(new Transform { Position = point, Rotation = Quat.Identity, Scale = new Vec3(1, 1, 1) })
+            .Set(new ParticleEmitter
+            {
+                Shape = ParticleShape.Dust,
+                Rate = 0.0f,
+                Burst = (uint)Staub,
+                Lifetime = 1.8f,
+                LifetimeSpread = 0.4f,
+                Speed = 1.6f,
+                SpeedSpread = 0.5f,
+                SpreadAngle = 0.9f,
+                Radius = 0.25f,
+                SizeStart = 0.25f,
+                SizeEnd = 0.9f,
+                ColorStart = new Vec3(0.42f, 0.34f, 0.25f),
+                AlphaStart = 0.7f,
+                ColorEnd = new Vec3(0.5f, 0.44f, 0.36f),
+                AlphaEnd = 0.0f,
+                Gravity = 2.0f,
+                Drag = 2.5f,
+                Wind = 0.6f,
+                Turbulence = 0.3f,
+                SoftDistance = 0.3f,
+            });
+        dust.Enqueue((cloud, Time.Elapsed + Staubdauer));
     }
 
     // Parameter des Automaten (figuren/spielfigur.animgraph) aus dem Zustand der Physik. Ohne
@@ -102,6 +166,7 @@ public class Spielersteuerung : Script
             return false;
         }
         Terrains.Edit(target.Entity, target.Point, input.DigRadius, add);
+        Puff(target.Point);
         return true;
     }
 }

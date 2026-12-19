@@ -38,6 +38,12 @@ void register_types(reflect::TypeRegistry& types) {
             .range(0.0, 100.0, 0.01)
             .field("active", &Camera::active);
     }
+    if (types.find<asset::AssetRef>() == nullptr) {
+        types.add<asset::AssetRef>("AssetRef")
+            .field("asset", &asset::AssetRef::asset)
+            .hint(reflect::Hint::Asset)
+            .field("index", &asset::AssetRef::index);
+    }
     if (types.find<PostProcess>() == nullptr) {
         types.add<PostProcess>("PostProcess")
             .field("auto_exposure", &PostProcess::auto_exposure)
@@ -60,7 +66,23 @@ void register_types(reflect::TypeRegistry& types) {
             .field("tint", &PostProcess::tint)
             .range(-1.0, 1.0, 0.01)
             .field("color_filter", &PostProcess::color_filter)
-            .hint(reflect::Hint::Color);
+            .hint(reflect::Hint::Color)
+            .field("focus_distance", &PostProcess::focus_distance)
+            .range(0.05, 1000.0, 0.05)
+            .field("focus_range", &PostProcess::focus_range)
+            .range(0.0, 1000.0, 0.05)
+            .field("dof_blur", &PostProcess::dof_blur)
+            .range(0.0, 0.05, 0.0005)
+            .field("motion_blur", &PostProcess::motion_blur)
+            .range(0.0, 1.0, 0.01)
+            .field("vignette", &PostProcess::vignette)
+            .range(0.0, 1.0, 0.01)
+            .field("film_grain", &PostProcess::film_grain)
+            .range(0.0, 1.0, 0.01)
+            .field("chromatic_aberration", &PostProcess::chromatic_aberration)
+            .range(0.0, 1.0, 0.01)
+            .field("lens_dirt", &PostProcess::lens_dirt)
+            .range(0.0, 1.0, 0.01);
     }
     if (types.find<DirectionalLight>() == nullptr) {
         types.add<DirectionalLight>("DirectionalLight")
@@ -85,7 +107,16 @@ void register_types(reflect::TypeRegistry& types) {
             .field("cast_shadows", &PointLight::cast_shadows)
             .field("shadow_priority", &PointLight::shadow_priority)
             .field("flicker", &PointLight::flicker)
-            .range(0.0, 1.0, 0.01);
+            .range(0.0, 1.0, 0.01)
+            .field("ies", &PointLight::ies);
+    }
+    // Lichtmasken (R6.8).
+    if (types.find<LightCookie>() == nullptr) {
+        types.add<LightCookie>("LightCookie")
+            .value("None", LightCookie::None)
+            .value("Flashlight", LightCookie::Flashlight)
+            .value("Window", LightCookie::Window)
+            .value("Leaves", LightCookie::Leaves);
     }
     if (types.find<SpotLight>() == nullptr) {
         types.add<SpotLight>("SpotLight")
@@ -106,7 +137,107 @@ void register_types(reflect::TypeRegistry& types) {
             .field("cast_shadows", &SpotLight::cast_shadows)
             .field("shadow_priority", &SpotLight::shadow_priority)
             .field("flicker", &SpotLight::flicker)
+            .range(0.0, 1.0, 0.01)
+            .field("cookie", &SpotLight::cookie)
+            .field("cookie_texture", &SpotLight::cookie_texture)
+            .field("ies", &SpotLight::ies);
+    }
+    // Partikel und Decals (R6.8): Emitter und Decals gehen an die Clients, die Partikel nicht.
+    if (types.find<ParticleShape>() == nullptr) {
+        types.add<ParticleShape>("ParticleShape")
+            .value("Glow", ParticleShape::Glow)
+            .value("Flame", ParticleShape::Flame)
+            .value("Smoke", ParticleShape::Smoke)
+            .value("Spark", ParticleShape::Spark)
+            .value("Dust", ParticleShape::Dust);
+    }
+    if (types.find<ParticleEmitter>() == nullptr) {
+        types.add<ParticleEmitter>("ParticleEmitter")
+            .replicated()
+            .field("active", &ParticleEmitter::active)
+            .field("shape", &ParticleEmitter::shape)
+            .field("rate", &ParticleEmitter::rate)
+            .range(0.0, 10000.0, 0.5)
+            .field("burst", &ParticleEmitter::burst)
+            .range(0.0, 10000.0, 1.0)
+            .field("lifetime", &ParticleEmitter::lifetime)
+            .range(0.01, 60.0, 0.05)
+            .field("lifetime_spread", &ParticleEmitter::lifetime_spread)
+            .range(0.0, 1.0, 0.01)
+            .field("speed", &ParticleEmitter::speed)
+            .range(0.0, 100.0, 0.05)
+            .field("speed_spread", &ParticleEmitter::speed_spread)
+            .range(0.0, 1.0, 0.01)
+            .field("spread_angle", &ParticleEmitter::spread_angle)
+            .hint(reflect::Hint::Angle)
+            .range(0.0, 3.14159265358979, 0.005)
+            .field("radius", &ParticleEmitter::radius)
+            .range(0.0, 100.0, 0.01)
+            .field("size_start", &ParticleEmitter::size_start)
+            .range(0.001, 100.0, 0.01)
+            .field("size_end", &ParticleEmitter::size_end)
+            .range(0.001, 100.0, 0.01)
+            .field("spin", &ParticleEmitter::spin)
+            .range(0.0, 20.0, 0.05)
+            .field("color_start", &ParticleEmitter::color_start)
+            .hint(reflect::Hint::Color)
+            .field("alpha_start", &ParticleEmitter::alpha_start)
+            .range(0.0, 1.0, 0.01)
+            .field("color_end", &ParticleEmitter::color_end)
+            .hint(reflect::Hint::Color)
+            .field("alpha_end", &ParticleEmitter::alpha_end)
+            .range(0.0, 1.0, 0.01)
+            .field("fade_in", &ParticleEmitter::fade_in)
+            .range(0.0, 1.0, 0.01)
+            .field("fade_out", &ParticleEmitter::fade_out)
+            .range(0.0, 1.0, 0.01)
+            .field("emissive", &ParticleEmitter::emissive)
+            .range(0.0, 1000.0, 0.1)
+            .field("additive", &ParticleEmitter::additive)
+            .field("gravity", &ParticleEmitter::gravity)
+            .range(-100.0, 100.0, 0.05)
+            .field("drag", &ParticleEmitter::drag)
+            .range(0.0, 20.0, 0.05)
+            .field("wind", &ParticleEmitter::wind)
+            .range(0.0, 2.0, 0.01)
+            .field("turbulence", &ParticleEmitter::turbulence)
+            .range(0.0, 20.0, 0.05)
+            .field("soft_distance", &ParticleEmitter::soft_distance)
+            .range(0.0, 10.0, 0.01)
+            .field("light_color", &ParticleEmitter::light_color)
+            .hint(reflect::Hint::Color)
+            .field("light_intensity", &ParticleEmitter::light_intensity)
+            .range(0.0, 100000.0, 0.1)
+            .field("light_range", &ParticleEmitter::light_range)
+            .range(0.0, 1000.0, 0.05)
+            .field("light_flicker", &ParticleEmitter::light_flicker)
             .range(0.0, 1.0, 0.01);
+    }
+    if (types.find<DecalShape>() == nullptr) {
+        types.add<DecalShape>("DecalShape")
+            .value("Blood", DecalShape::Blood)
+            .value("BloodDrops", DecalShape::BloodDrops)
+            .value("Footprint", DecalShape::Footprint)
+            .value("Symbol", DecalShape::Symbol)
+            .value("Scorch", DecalShape::Scorch);
+    }
+    if (types.find<Decal>() == nullptr) {
+        types.add<Decal>("Decal")
+            .replicated()
+            .field("active", &Decal::active)
+            .field("shape", &Decal::shape)
+            .field("size", &Decal::size)
+            .field("color", &Decal::color)
+            .hint(reflect::Hint::Color)
+            .field("opacity", &Decal::opacity)
+            .range(0.0, 1.0, 0.01)
+            .field("roughness", &Decal::roughness)
+            .range(-1.0, 1.0, 0.01)
+            .field("angle_fade", &Decal::angle_fade)
+            .hint(reflect::Hint::Angle)
+            .range(0.0, 3.14159265358979, 0.005)
+            .field("rotation", &Decal::rotation)
+            .hint(reflect::Hint::Angle);
     }
     // Himmel, Tag-Nacht und Nebel (R6.4): Uhrzeit, Atmosphäre und welches DirectionalLight Sonne
     // oder Mond ist. Alle drei gehen an die Clients; die Uhr zählt nur der Server.
@@ -199,12 +330,6 @@ void register_types(reflect::TypeRegistry& types) {
     }
     if (types.find<Celestial>() == nullptr) {
         types.add<Celestial>("Celestial").replicated().field("body", &Celestial::body);
-    }
-    if (types.find<asset::AssetRef>() == nullptr) {
-        types.add<asset::AssetRef>("AssetRef")
-            .field("asset", &asset::AssetRef::asset)
-            .hint(reflect::Hint::Asset)
-            .field("index", &asset::AssetRef::index);
     }
     if (types.find<MeshRenderer>() == nullptr) {
         types.add<MeshRenderer>("MeshRenderer")

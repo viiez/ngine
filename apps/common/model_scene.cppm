@@ -717,6 +717,27 @@ public:
             text += std::format("; Szene in {} × {} ({:.0f} %)", stats.scene_width,
                                 stats.scene_height, stats.resolution_scale * 100.0f);
         }
+        // Feuer, Spuren und Kamera (R6.8).
+        if (stats.emitters > 0 || stats.emitters_skipped > 0) {
+            text += std::format("; Partikel: {} Emitter mit {} Plätzen", stats.emitters,
+                                stats.particle_slots);
+            if (stats.emitters_skipped > 0) {
+                text += std::format(" ({} ohne Platz)", stats.emitters_skipped);
+            }
+        }
+        if (stats.decals > 0) {
+            text += std::format("; {} Decals", stats.decals);
+            if (stats.decals_skipped > 0) {
+                text += std::format(" ({} weggelassen)", stats.decals_skipped);
+            }
+        }
+        if (stats.masked_lights > 0) {
+            text += std::format("; {} Lichter mit Maske", stats.masked_lights);
+        }
+        if (stats.depth_of_field || stats.motion_blur) {
+            text += std::format("; Kamera:{}{}", stats.depth_of_field ? " Tiefenschärfe" : "",
+                                stats.motion_blur ? " Bewegungsunschärfe" : "");
+        }
         return text;
     }
 
@@ -855,6 +876,7 @@ private:
         const auto* input = player.get<PlayerInput>();
         if (const auto target = app::dig_target(world_, player, view, physics_)) {
             app::dig(*target, *input, controls.run);
+            game_.puff_dust(target->point);
             dig_timer_.used();
         }
     }

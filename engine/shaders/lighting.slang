@@ -213,8 +213,57 @@ uint cube_face(float3 d)
     return d.z >= 0.0 ? 4 : 5;
 }
 
+// Achsen quer zur Richtung eines Lichts (wie render::light_basis()).
+void light_basis(float3 axis, out float3 right, out float3 up)
+{
+    let reference = abs(axis.y) < 0.99 ? float3(0.0, 1.0, 0.0) : float3(1.0, 0.0, 0.0);
+    right = normalize(cross(axis, reference));
+    up = cross(right, axis);
+}
+
+// Lichtmaske und Lichtprofil (R6.8, REND-23): farbiger Faktor auf das Licht für einen Punkt in
+// Richtung -l vom Licht. Die Maske eines Spots liegt über seinem Kegel (wie render::cookie_uv()),
+// das Profil (IES) über den Winkeln zur Achse des Lichts (wie render::bake_ies()).
+float3 light_mask(Light light, float3 l)
+{
+    let cookie = asuint(light.direction.w);
+    let ies = asuint(light.spot.w);
+    if (cookie == no_texture && ies == no_texture)
+    {
+        return float3(1.0);
+    }
+    let frame = push.frame;
+    let d = -l;
+    let axis = light.direction.xyz;
+    float3 right;
+    float3 up;
+    light_basis(axis, right, up);
+    var mask = float3(1.0);
+    if (ies != no_texture)
+    {
+        let vertical = acos(clamp(dot(d, axis), -1.0, 1.0)) / pi;
+        var horizontal = atan2(dot(d, up), dot(d, right)) / (2.0 * pi);
+        horizontal = horizontal < 0.0 ? horizontal + 1.0 : horizontal;
+        mask *= sample_texture_level(ies, frame.effects.w, float2(horizontal, vertical)).r;
+    }
+    if (cookie != no_texture)
+    {
+        let along = dot(d, axis);
+        if (along <= 1e-4)
+        {
+            return float3(0.0);
+        }
+        let cos_outer = light.spot.x > 0.0 ? clamp(-light.spot.y / light.spot.x, 1e-3, 1.0) : 1.0;
+        let tan_outer = sqrt(max(1.0 - cos_outer * cos_outer, 0.0)) / cos_outer;
+        let spread = along * max(tan_outer, 1e-3);
+        let uv = float2(0.5 + 0.5 * dot(d, right) / spread, 0.5 - 0.5 * dot(d, up) / spread);
+        mask *= sample_texture_level(cookie, frame.effects.z, uv).rgb;
+    }
+    return mask;
+}
+
 // Beitrag eines Lichts der Liste: Abfall mit der Entfernung, weiches Ende an der Reichweite, Kegel
-// des Spots, Schatten aus dem Atlas.
+// des Spots, Schatten aus dem Atlas, seit R6.8 Lichtmaske und Lichtprofil.
 float3 local_light(Light light, float3 world, float3 n, float3 geometric, float3 v, float n_dot_v,
                    float3 f0, float3 diffuse_color, float alpha)
 {
@@ -257,7 +306,88 @@ float3 local_light(Light light, float3 world, float3 n, float3 geometric, float3
         }
         attenuation *= local_shadow(view, world, geometric, n_dot_l, distance);
     }
-    return direct(n, v, l, n_dot_v, f0, diffuse_color, alpha) * light.color_type.rgb * attenuation;
+    if (attenuation <= 0.0)
+    {
+        return float3(0.0);
+    }
+    return direct(n, v, l, n_dot_v, f0, diffuse_color, alpha) * light.color_type.rgb *
+           light_mask(light, l) * attenuation;
+}
+
+// --- Decals (R6.8, REND-22) ---------------------------------------------------------------------
+
+// Ein Decal auf den Punkt world mit geometrischer Normale geometric: in der Box, zur Achse
+// geneigt und weich zum Rand der Tiefe hin. dx, dy sind die Ableitungen von world im Bild (für die
+// Mip-Stufe, weil die Schleife über die Decals die Pixel eines Blocks trennt).
+void apply_decal(Decal decal, float3 world, float3 geometric, float3 dx, float3 dy,
+                 inout float3 albedo, inout float roughness)
+{
+    let p = float4(world, 1.0);
+    let local = float3(dot(decal.rows[0], p), dot(decal.rows[1], p), dot(decal.rows[2], p));
+    if (any(abs(local) > 0.5))
+    {
+        return;
+    }
+    let facing = dot(geometric, decal.axis.xyz);
+    let angle = saturate((facing - decal.axis.w) / max(1.0 - decal.axis.w, 1e-3) * 4.0);
+    let depth = saturate((0.5 - abs(local.y)) * 8.0);
+    if (angle * depth <= 0.0)
+    {
+        return;
+    }
+    let c = decal.params.z;
+    let s = decal.params.w;
+    let uv = float2(c * local.x - s * local.z + 0.5, s * local.x + c * local.z + 0.5);
+    let lx = float2(dot(decal.rows[0].xyz, dx), dot(decal.rows[2].xyz, dx));
+    let ly = float2(dot(decal.rows[0].xyz, dy), dot(decal.rows[2].xyz, dy));
+    let shapes = float(decal_shape_count);
+    let atlas_uv = float2((decal.params.x + uv.x) / shapes, 1.0 - uv.y);
+    let ddx_uv = float2((c * lx.x - s * lx.y) / shapes, -(s * lx.x + c * lx.y));
+    let ddy_uv = float2((c * ly.x - s * ly.y) / shapes, -(s * ly.x + c * ly.y));
+    let frame = push.frame;
+    let texel = sample_texture_grad(frame.effects.y, frame.effects.z, atlas_uv, ddx_uv, ddy_uv);
+    let a = texel.a * decal.color.a * angle * depth;
+    albedo = lerp(albedo, texel.rgb * decal.color.rgb, a);
+    if (decal.params.y >= 0.0)
+    {
+        roughness = lerp(roughness, decal.params.y, a);
+    }
+}
+
+// Alle Decals am Punkt world (kamerarelativ) im Pixel pixel: nur die der Zelle (wie die Lichter),
+// ohne Zellen alle. Ändert Grundfarbe und Roughness vor dem Licht.
+void apply_decals(float3 world, float3 geometric, float2 pixel, float3 dx, float3 dy,
+                  inout float3 albedo, inout float roughness)
+{
+    let frame = push.frame;
+    let count = frame.effects.x;
+    if (count == 0)
+    {
+        return;
+    }
+    if ((frame.decal_flags & frame_decal_cells) != 0)
+    {
+        let grid = frame.cluster_grid;
+        let cell = cluster_of(pixel, dot(world, frame.camera_forward.xyz));
+        let base = grid.x * grid.y * grid.z * cluster_words + cell * decal_words;
+        for (uint word = 0; word < decal_words; ++word)
+        {
+            var bits = frame.cluster_masks[base + word];
+            while (bits != 0)
+            {
+                let i = word * 32 + firstbitlow(bits);
+                bits &= bits - 1;
+                apply_decal(frame.decals[i], world, geometric, dx, dy, albedo, roughness);
+            }
+        }
+    }
+    else
+    {
+        for (uint i = 0; i < count; ++i)
+        {
+            apply_decal(frame.decals[i], world, geometric, dx, dy, albedo, roughness);
+        }
+    }
 }
 
 // Schatten der Sonne an world (R6.6): mit Raytracing ray_options.z Strahlen in einen Kegel um die

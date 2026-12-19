@@ -404,15 +404,17 @@ Result<std::unique_ptr<Pipeline>> create_pipeline(DeviceContext& context,
         .depthCompareOp = compare,
     };
     const bool alpha = desc.blend == BlendMode::Alpha;
+    const bool premultiplied = desc.blend == BlendMode::Premultiplied;
     std::array<VkPipelineColorBlendAttachmentState, 2> blend_attachments{};
     VkPipelineColorBlendAttachmentState& blend_attachment = blend_attachments[0];
     blend_attachment = {
-        .blendEnable = alpha ? VK_TRUE : VK_FALSE,
-        .srcColorBlendFactor = VK_BLEND_FACTOR_SRC_ALPHA,
+        .blendEnable = alpha || premultiplied ? VK_TRUE : VK_FALSE,
+        .srcColorBlendFactor = premultiplied ? VK_BLEND_FACTOR_ONE : VK_BLEND_FACTOR_SRC_ALPHA,
         .dstColorBlendFactor = VK_BLEND_FACTOR_ONE_MINUS_SRC_ALPHA,
         .colorBlendOp = VK_BLEND_OP_ADD,
-        .srcAlphaBlendFactor = VK_BLEND_FACTOR_ONE,
-        .dstAlphaBlendFactor = VK_BLEND_FACTOR_ONE_MINUS_SRC_ALPHA,
+        .srcAlphaBlendFactor = premultiplied ? VK_BLEND_FACTOR_ZERO : VK_BLEND_FACTOR_ONE,
+        .dstAlphaBlendFactor =
+            premultiplied ? VK_BLEND_FACTOR_ONE : VK_BLEND_FACTOR_ONE_MINUS_SRC_ALPHA,
         .alphaBlendOp = VK_BLEND_OP_ADD,
         .colorWriteMask = VK_COLOR_COMPONENT_R_BIT | VK_COLOR_COMPONENT_G_BIT |
                           VK_COLOR_COMPONENT_B_BIT | VK_COLOR_COMPONENT_A_BIT,

@@ -116,7 +116,9 @@ float3 local_in_scatter(Light light, float3 world, float3 view, float g)
         }
         attenuation *= local_shadow(shadow_view, world, float3(0.0), 1.0, distance);
     }
-    return light.color_type.rgb * attenuation * henyey_greenstein(dot(view, -l), g);
+    // Lichtmaske und Lichtprofil (R6.8): Das Muster der Taschenlampe steht auch im Nebel.
+    return light.color_type.rgb * light_mask(light, l) * attenuation *
+           henyey_greenstein(dot(view, -l), g);
 }
 
 [shader("compute")]

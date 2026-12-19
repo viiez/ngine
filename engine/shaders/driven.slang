@@ -23,6 +23,8 @@ static const uint instance_no_shadow = 2;
 static const uint instance_wind = 4;
 // Ausblenden in der Ferne (R6.5): palette hält Beginn und Ende als Bits von f32 (Meter).
 static const uint instance_fade = 8;
+// Bekommt keine Decals (R6.8): verformte Figuren.
+static const uint instance_no_decals = 16;
 
 // Wie render::GpuMeshlet (48 Bytes).
 struct Meshlet

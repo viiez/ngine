@@ -83,7 +83,19 @@ PostFrame RendererCore::post_frame(const std::optional<CameraView>& camera,
         post.adapt = 1.0f - std::exp(-dt * std::max(camera_post.adaptation_speed, 0.0f));
         post.grading = !grading_is_identity(camera_post);
         post.settings = camera_post;
+        // Kameraeffekte (R6.8): Unschärfe in eigenen Pässen, der Rest im Tone Mapping.
+        if (renderer.camera_effects) {
+            post.depth_of_field = has_depth_of_field(camera_post);
+            post.motion_blur = has_motion_blur(camera_post);
+            post.dof_samples = std::clamp(renderer.dof_samples, 1u, 64u);
+            post.motion_blur_samples = std::clamp(renderer.motion_blur_samples, 1u, 32u);
+            post.vignette = std::clamp(camera_post.vignette, 0.0f, 1.0f);
+            post.grain = std::clamp(camera_post.film_grain, 0.0f, 1.0f);
+            post.aberration = std::clamp(camera_post.chromatic_aberration, 0.0f, 1.0f);
+            post.lens_dirt = std::clamp(camera_post.lens_dirt, 0.0f, 1.0f);
+        }
     }
+    post.near_plane = camera->camera.near_plane;
     return post;
 }
 
@@ -213,6 +225,10 @@ RendererCore::PostTargets RendererCore::add_post_passes(RenderGraph& graph, cons
     } else {
         history_valid = false;
     }
+
+    // Tiefenschärfe und Bewegungsunschärfe (R6.8) auf dem geglätteten Bild, vor Bloom und
+    // Belichtung.
+    result.hdr = add_camera_passes(graph, frame, post, result.hdr, forward);
 
     // Bloom: abwärts in immer halb so große Bilder, dann aufwärts zurück bis zur halben Größe.
     if (post.bloom) {
@@ -374,7 +390,17 @@ void RendererCore::add_tonemap_pass(RenderGraph& graph, const FrameInfo& frame,
         .lut_size = grading ? lut_size : 0u,
         .auto_exposure = image.exposure ? 1u : 0u,
         .show_motion = post.show_motion ? 1u : 0u,
+        .vignette = post.vignette,
+        .grain = post.grain,
+        .aberration = post.aberration,
+        .lens_dirt = image.bloom_on ? post.lens_dirt : 0.0f,
+        .frame_index = static_cast<u32>(frame_number),
     };
+    // Linsenschmutz (R6.8): eingebaute Textur, erst wenn sie jemand braucht.
+    if (base.lens_dirt > 0.0f && lens_dirt_texture == rhi::invalid_index) {
+        create_effect_textures();
+    }
+    const u32 dirt = lens_dirt_texture;
     graph.add_pass(
         "Tone Mapping",
         [&](PassBuilder& pass) {
@@ -390,7 +416,7 @@ void RendererCore::add_tonemap_pass(RenderGraph& graph, const FrameInfo& frame,
             }
             pass.write(target, ResourceState::ColorTarget);
         },
-        [this, image, target, base, grading](PassContext& context) {
+        [this, image, target, base, grading, dirt](PassContext& context) {
             detail::TonemapPush push = base;
             // Was nicht gilt, zeigt auf das HDR-Bild, damit jeder Index gültig ist.
             push.hdr = context.texture(image.hdr).sampled_index();
@@ -398,6 +424,10 @@ void RendererCore::add_tonemap_pass(RenderGraph& graph, const FrameInfo& frame,
             push.lut = grading ? lut->sampled_index() : push.hdr;
             push.motion =
                 push.show_motion != 0 ? context.texture(image.motion).sampled_index() : push.hdr;
+            push.dirt = dirt != rhi::invalid_index ? dirt : push.hdr;
+            if (dirt == rhi::invalid_index) {
+                push.lens_dirt = 0.0f;
+            }
             context.commands.begin_rendering(context.texture(target), std::nullopt);
             context.commands.bind_pipeline(*tonemap);
             context.commands.push_constants(std::as_bytes(std::span{&push, 1}));

@@ -39,6 +39,10 @@ RenderSettings quality_settings(Quality quality) {
         settings.denoise_passes = 2;
         settings.resolution_scale = 0.67f;
         settings.impostor_distance = 40.0f;
+        // Wenige Partikel, kurze Unschärfe.
+        settings.particle_budget = 4096;
+        settings.dof_samples = 8;
+        settings.motion_blur_samples = 4;
         break;
     case Quality::Medium:
         settings.shadow_resolution = 1536;
@@ -67,6 +71,9 @@ RenderSettings quality_settings(Quality quality) {
         settings.denoise_passes = 2;
         settings.resolution_scale = 0.85f;
         settings.impostor_distance = 60.0f;
+        settings.particle_budget = 8192;
+        settings.dof_samples = 12;
+        settings.motion_blur_samples = 6;
         break;
     case Quality::High: settings.shadow_resolution = 2048; break;
     case Quality::Ultra:
@@ -92,6 +99,9 @@ RenderSettings quality_settings(Quality quality) {
         settings.gi_update_period = 2;
         settings.denoise_passes = 4;
         settings.impostor_distance = 130.0f;
+        settings.particle_budget = 32768;
+        settings.dof_samples = 24;
+        settings.motion_blur_samples = 12;
         break;
     }
     return settings;

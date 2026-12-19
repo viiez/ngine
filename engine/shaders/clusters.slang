@@ -17,7 +17,8 @@ struct ClusterPush
     float4 params;
     // xyz: Zellen, w: Zahl der Lichter
     uint4 grid;
-    uint4 reserved;
+    // x: Zahl der Decals (R6.8), deren Bitmasken hinter denen der Lichter stehen
+    uint4 decals;
 };
 
 [[vk::push_constant]]
@@ -114,5 +115,33 @@ void compute_main(uint3 id : SV_DispatchThreadID)
     for (uint w = 0; w < cluster_words; ++w)
     {
         push.masks[cell * cluster_words + w] = words[w];
+    }
+
+    // Decals (R6.8): Kugel um die Box gegen die Zelle, wie ein Punktlicht.
+    if (push.decals.x == 0)
+    {
+        return;
+    }
+    uint decal_bits[decal_words];
+    for (uint w = 0; w < decal_words; ++w)
+    {
+        decal_bits[w] = 0;
+    }
+    let decals = push.frame.decals;
+    for (uint i = 0; i < push.decals.x; ++i)
+    {
+        let b = decals[i].bounds;
+        let position = float3(dot(b.xyz, push.right.xyz), dot(b.xyz, push.up.xyz),
+                              dot(b.xyz, push.forward.xyz));
+        let offset = clamp(position, low, high) - position;
+        if (dot(offset, offset) <= b.w * b.w)
+        {
+            decal_bits[i / 32] |= 1u << (i % 32);
+        }
+    }
+    let base = count * cluster_words + cell * decal_words;
+    for (uint w = 0; w < decal_words; ++w)
+    {
+        push.masks[base + w] = decal_bits[w];
     }
 }

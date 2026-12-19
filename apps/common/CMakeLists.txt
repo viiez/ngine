@@ -2,7 +2,7 @@
 add_library(ngine_app_common)
 target_sources(ngine_app_common PUBLIC FILE_SET CXX_MODULES FILES
     game_world.cppm model_scene.cppm model_scene_camera.cppm model_scene_content.cppm prefabs.cppm paths.cppm input_bindings.cppm physics_scene.cppm
-    player.cppm prediction.cppm scripting.cppm terrain_materials.cppm vegetation_library.cppm net_client.cppm command_line.cppm
+    player.cppm dust.cppm prediction.cppm scripting.cppm terrain_materials.cppm vegetation_library.cppm net_client.cppm command_line.cppm
     game_server.cppm
     game_server_shared.cppm game_server_players.cppm game_server_session.cppm game_server_listen.cppm)
 target_link_libraries(ngine_app_common PUBLIC

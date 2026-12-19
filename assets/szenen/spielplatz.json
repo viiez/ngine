@@ -29,7 +29,7 @@
             "z": 1.0
           },
           "star_brightness": 0.5,
-          "min_ambient": 5e-04,
+          "min_ambient": 0.0005,
           "planet_radius": 6360.0,
           "atmosphere_height": 100.0,
           "rayleigh_scattering": {
@@ -3180,6 +3180,795 @@
           "model": 0,
           "mesh": 0,
           "sensor": false
+        }
+      }
+    },
+    {
+      "id": 49,
+      "prefab": 4301469978455835633,
+      "overrides": [
+        {
+          "node": 1,
+          "components": {
+            "Transform": {
+              "position": {
+                "x": 14.0,
+                "y": 1.3774139404296875,
+                "z": -6.0
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": 50,
+      "prefab": 6360407550744626659,
+      "overrides": [
+        {
+          "node": 1,
+          "components": {
+            "Transform": {
+              "position": {
+                "x": 10.5,
+                "y": 1.3774139404296875,
+                "z": -3.6
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": 51,
+      "prefab": 6360407550744626659,
+      "overrides": [
+        {
+          "node": 1,
+          "components": {
+            "Transform": {
+              "position": {
+                "x": 21.5,
+                "y": 1.3774139404296875,
+                "z": -3.6
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": 52,
+      "components": {
+        "Name": {
+          "value": "Blut an der Kiste"
+        },
+        "Transform": {
+          "position": {
+            "x": -0.5,
+            "y": -0.05,
+            "z": 0.0
+          },
+          "rotation": {
+            "x": 0.0,
+            "y": 0.0,
+            "z": 0.7071067811865476,
+            "w": 0.7071067811865476
+          },
+          "scale": {
+            "x": 1,
+            "y": 1,
+            "z": 1
+          }
+        },
+        "Decal": {
+          "active": true,
+          "shape": "Blood",
+          "size": {
+            "x": 0.8,
+            "y": 0.4,
+            "z": 0.75
+          },
+          "color": {
+            "x": 0.55,
+            "y": 0.02,
+            "z": 0.02
+          },
+          "opacity": 0.95,
+          "roughness": 0.25,
+          "angle_fade": 1.2,
+          "rotation": 0.35
+        }
+      },
+      "parent": 6
+    },
+    {
+      "id": 53,
+      "components": {
+        "Name": {
+          "value": "Blutstropfen 1"
+        },
+        "Transform": {
+          "position": {
+            "x": 17.3,
+            "y": 1.3774139404296875,
+            "z": -9.1
+          },
+          "rotation": {
+            "x": 0.0,
+            "y": 0.0,
+            "z": 0.0,
+            "w": 1.0
+          },
+          "scale": {
+            "x": 1,
+            "y": 1,
+            "z": 1
+          }
+        },
+        "Decal": {
+          "active": true,
+          "shape": "BloodDrops",
+          "size": {
+            "x": 0.7,
+            "y": 0.6,
+            "z": 0.7
+          },
+          "color": {
+            "x": 0.5,
+            "y": 0.02,
+            "z": 0.02
+          },
+          "opacity": 0.9,
+          "roughness": 0.3,
+          "angle_fade": 1.2,
+          "rotation": 0.0
+        }
+      }
+    },
+    {
+      "id": 54,
+      "components": {
+        "Name": {
+          "value": "Blutstropfen 2"
+        },
+        "Transform": {
+          "position": {
+            "x": 16.6,
+            "y": 1.3774139404296875,
+            "z": -8.3
+          },
+          "rotation": {
+            "x": 0.0,
+            "y": 0.34289780745545134,
+            "z": 0.0,
+            "w": 0.9393727128473789
+          },
+          "scale": {
+            "x": 1,
+            "y": 1,
+            "z": 1
+          }
+        },
+        "Decal": {
+          "active": true,
+          "shape": "BloodDrops",
+          "size": {
+            "x": 0.7,
+            "y": 0.6,
+            "z": 0.7
+          },
+          "color": {
+            "x": 0.5,
+            "y": 0.02,
+            "z": 0.02
+          },
+          "opacity": 0.9,
+          "roughness": 0.3,
+          "angle_fade": 1.2,
+          "rotation": 0.0
+        }
+      }
+    },
+    {
+      "id": 55,
+      "components": {
+        "Name": {
+          "value": "Blutstropfen 3"
+        },
+        "Transform": {
+          "position": {
+            "x": 15.9,
+            "y": 1.3774139404296875,
+            "z": -7.5
+          },
+          "rotation": {
+            "x": 0.0,
+            "y": 0.644217687237691,
+            "z": 0.0,
+            "w": 0.7648421872844885
+          },
+          "scale": {
+            "x": 1,
+            "y": 1,
+            "z": 1
+          }
+        },
+        "Decal": {
+          "active": true,
+          "shape": "BloodDrops",
+          "size": {
+            "x": 0.7,
+            "y": 0.6,
+            "z": 0.7
+          },
+          "color": {
+            "x": 0.5,
+            "y": 0.02,
+            "z": 0.02
+          },
+          "opacity": 0.9,
+          "roughness": 0.3,
+          "angle_fade": 1.2,
+          "rotation": 0.0
+        }
+      }
+    },
+    {
+      "id": 56,
+      "components": {
+        "Name": {
+          "value": "Blutstropfen 4"
+        },
+        "Transform": {
+          "position": {
+            "x": 15.2,
+            "y": 1.3774139404296875,
+            "z": -6.9
+          },
+          "rotation": {
+            "x": 0.0,
+            "y": 0.8674232255940169,
+            "z": 0.0,
+            "w": 0.4975710478917271
+          },
+          "scale": {
+            "x": 1,
+            "y": 1,
+            "z": 1
+          }
+        },
+        "Decal": {
+          "active": true,
+          "shape": "BloodDrops",
+          "size": {
+            "x": 0.7,
+            "y": 0.6,
+            "z": 0.7
+          },
+          "color": {
+            "x": 0.5,
+            "y": 0.02,
+            "z": 0.02
+          },
+          "opacity": 0.9,
+          "roughness": 0.3,
+          "angle_fade": 1.2,
+          "rotation": 0.0
+        }
+      }
+    },
+    {
+      "id": 57,
+      "components": {
+        "Name": {
+          "value": "Zeichen"
+        },
+        "Transform": {
+          "position": {
+            "x": 11.5,
+            "y": 1.3774139404296875,
+            "z": -9.5
+          },
+          "rotation": {
+            "x": 0.0,
+            "y": 0.14943813247359922,
+            "z": 0.0,
+            "w": 0.9887710779360422
+          },
+          "scale": {
+            "x": 1,
+            "y": 1,
+            "z": 1
+          }
+        },
+        "Decal": {
+          "active": true,
+          "shape": "Symbol",
+          "size": {
+            "x": 1.8,
+            "y": 0.6,
+            "z": 1.8
+          },
+          "color": {
+            "x": 0.35,
+            "y": 0.03,
+            "z": 0.02
+          },
+          "opacity": 0.85,
+          "roughness": 0.6,
+          "angle_fade": 1.2,
+          "rotation": 0.0
+        }
+      }
+    },
+    {
+      "id": 58,
+      "components": {
+        "Name": {
+          "value": "Fußspur 1"
+        },
+        "Transform": {
+          "position": {
+            "x": 14.718,
+            "y": 1.3774139404296875,
+            "z": -4.654
+          },
+          "rotation": {
+            "x": 0.0,
+            "y": -0.977459269236908,
+            "z": 0.0,
+            "w": 0.21112407959029658
+          },
+          "scale": {
+            "x": 1,
+            "y": 1,
+            "z": 1
+          }
+        },
+        "Decal": {
+          "active": true,
+          "shape": "Footprint",
+          "size": {
+            "x": 0.16,
+            "y": 0.5,
+            "z": 0.34
+          },
+          "color": {
+            "x": 0.25,
+            "y": 0.05,
+            "z": 0.04
+          },
+          "opacity": 0.8,
+          "roughness": 0.9,
+          "angle_fade": 1.2,
+          "rotation": 0.0
+        }
+      }
+    },
+    {
+      "id": 59,
+      "components": {
+        "Name": {
+          "value": "Fußspur 2"
+        },
+        "Transform": {
+          "position": {
+            "x": 14.804,
+            "y": 1.3774139404296875,
+            "z": -3.835
+          },
+          "rotation": {
+            "x": 0.0,
+            "y": -0.977459269236908,
+            "z": 0.0,
+            "w": 0.21112407959029658
+          },
+          "scale": {
+            "x": 1,
+            "y": 1,
+            "z": 1
+          }
+        },
+        "Decal": {
+          "active": true,
+          "shape": "Footprint",
+          "size": {
+            "x": 0.16,
+            "y": 0.5,
+            "z": 0.34
+          },
+          "color": {
+            "x": 0.25,
+            "y": 0.05,
+            "z": 0.04
+          },
+          "opacity": 0.8,
+          "roughness": 0.9,
+          "angle_fade": 1.2,
+          "rotation": 0.0
+        }
+      }
+    },
+    {
+      "id": 60,
+      "components": {
+        "Name": {
+          "value": "Fußspur 3"
+        },
+        "Transform": {
+          "position": {
+            "x": 15.363,
+            "y": 1.3774139404296875,
+            "z": -3.231
+          },
+          "rotation": {
+            "x": 0.0,
+            "y": -0.977459269236908,
+            "z": 0.0,
+            "w": 0.21112407959029658
+          },
+          "scale": {
+            "x": 1,
+            "y": 1,
+            "z": 1
+          }
+        },
+        "Decal": {
+          "active": true,
+          "shape": "Footprint",
+          "size": {
+            "x": 0.16,
+            "y": 0.5,
+            "z": 0.34
+          },
+          "color": {
+            "x": 0.25,
+            "y": 0.05,
+            "z": 0.04
+          },
+          "opacity": 0.8,
+          "roughness": 0.9,
+          "angle_fade": 1.2,
+          "rotation": 0.0
+        }
+      }
+    },
+    {
+      "id": 61,
+      "components": {
+        "Name": {
+          "value": "Fußspur 4"
+        },
+        "Transform": {
+          "position": {
+            "x": 15.448,
+            "y": 1.0,
+            "z": -2.413
+          },
+          "rotation": {
+            "x": 0.0,
+            "y": -0.977459269236908,
+            "z": 0.0,
+            "w": 0.21112407959029658
+          },
+          "scale": {
+            "x": 1,
+            "y": 1,
+            "z": 1
+          }
+        },
+        "Decal": {
+          "active": true,
+          "shape": "Footprint",
+          "size": {
+            "x": 0.16,
+            "y": 2.4,
+            "z": 0.34
+          },
+          "color": {
+            "x": 0.22,
+            "y": 0.18,
+            "z": 0.14
+          },
+          "opacity": 0.8,
+          "roughness": 0.9,
+          "angle_fade": 1.2,
+          "rotation": 0.0
+        }
+      }
+    },
+    {
+      "id": 62,
+      "components": {
+        "Name": {
+          "value": "Fußspur 5"
+        },
+        "Transform": {
+          "position": {
+            "x": 16.007,
+            "y": 1.0,
+            "z": -1.809
+          },
+          "rotation": {
+            "x": 0.0,
+            "y": -0.977459269236908,
+            "z": 0.0,
+            "w": 0.21112407959029658
+          },
+          "scale": {
+            "x": 1,
+            "y": 1,
+            "z": 1
+          }
+        },
+        "Decal": {
+          "active": true,
+          "shape": "Footprint",
+          "size": {
+            "x": 0.16,
+            "y": 2.4,
+            "z": 0.34
+          },
+          "color": {
+            "x": 0.22,
+            "y": 0.18,
+            "z": 0.14
+          },
+          "opacity": 0.8,
+          "roughness": 0.9,
+          "angle_fade": 1.2,
+          "rotation": 0.0
+        }
+      }
+    },
+    {
+      "id": 63,
+      "components": {
+        "Name": {
+          "value": "Fußspur 6"
+        },
+        "Transform": {
+          "position": {
+            "x": 16.093,
+            "y": 1.0,
+            "z": -0.991
+          },
+          "rotation": {
+            "x": 0.0,
+            "y": -0.977459269236908,
+            "z": 0.0,
+            "w": 0.21112407959029658
+          },
+          "scale": {
+            "x": 1,
+            "y": 1,
+            "z": 1
+          }
+        },
+        "Decal": {
+          "active": true,
+          "shape": "Footprint",
+          "size": {
+            "x": 0.16,
+            "y": 2.4,
+            "z": 0.34
+          },
+          "color": {
+            "x": 0.22,
+            "y": 0.18,
+            "z": 0.14
+          },
+          "opacity": 0.8,
+          "roughness": 0.9,
+          "angle_fade": 1.2,
+          "rotation": 0.0
+        }
+      }
+    },
+    {
+      "id": 64,
+      "components": {
+        "Name": {
+          "value": "Fußspur 7"
+        },
+        "Transform": {
+          "position": {
+            "x": 16.652,
+            "y": 1.0,
+            "z": -0.387
+          },
+          "rotation": {
+            "x": 0.0,
+            "y": -0.977459269236908,
+            "z": 0.0,
+            "w": 0.21112407959029658
+          },
+          "scale": {
+            "x": 1,
+            "y": 1,
+            "z": 1
+          }
+        },
+        "Decal": {
+          "active": true,
+          "shape": "Footprint",
+          "size": {
+            "x": 0.16,
+            "y": 2.4,
+            "z": 0.34
+          },
+          "color": {
+            "x": 0.22,
+            "y": 0.18,
+            "z": 0.14
+          },
+          "opacity": 0.8,
+          "roughness": 0.9,
+          "angle_fade": 1.2,
+          "rotation": 0.0
+        }
+      }
+    },
+    {
+      "id": 65,
+      "components": {
+        "Name": {
+          "value": "Fußspur 8"
+        },
+        "Transform": {
+          "position": {
+            "x": 16.737,
+            "y": 1.0,
+            "z": 0.431
+          },
+          "rotation": {
+            "x": 0.0,
+            "y": -0.977459269236908,
+            "z": 0.0,
+            "w": 0.21112407959029658
+          },
+          "scale": {
+            "x": 1,
+            "y": 1,
+            "z": 1
+          }
+        },
+        "Decal": {
+          "active": true,
+          "shape": "Footprint",
+          "size": {
+            "x": 0.16,
+            "y": 2.4,
+            "z": 0.34
+          },
+          "color": {
+            "x": 0.22,
+            "y": 0.18,
+            "z": 0.14
+          },
+          "opacity": 0.8,
+          "roughness": 0.9,
+          "angle_fade": 1.2,
+          "rotation": 0.0
+        }
+      }
+    },
+    {
+      "id": 66,
+      "components": {
+        "Name": {
+          "value": "Fußspur 9"
+        },
+        "Transform": {
+          "position": {
+            "x": 17.296,
+            "y": 1.0,
+            "z": 1.035
+          },
+          "rotation": {
+            "x": 0.0,
+            "y": -0.977459269236908,
+            "z": 0.0,
+            "w": 0.21112407959029658
+          },
+          "scale": {
+            "x": 1,
+            "y": 1,
+            "z": 1
+          }
+        },
+        "Decal": {
+          "active": true,
+          "shape": "Footprint",
+          "size": {
+            "x": 0.16,
+            "y": 2.4,
+            "z": 0.34
+          },
+          "color": {
+            "x": 0.22,
+            "y": 0.18,
+            "z": 0.14
+          },
+          "opacity": 0.8,
+          "roughness": 0.9,
+          "angle_fade": 1.2,
+          "rotation": 0.0
+        }
+      }
+    },
+    {
+      "id": 67,
+      "components": {
+        "Name": {
+          "value": "Fußspur 10"
+        },
+        "Transform": {
+          "position": {
+            "x": 17.382,
+            "y": 1.0,
+            "z": 1.854
+          },
+          "rotation": {
+            "x": 0.0,
+            "y": -0.977459269236908,
+            "z": 0.0,
+            "w": 0.21112407959029658
+          },
+          "scale": {
+            "x": 1,
+            "y": 1,
+            "z": 1
+          }
+        },
+        "Decal": {
+          "active": true,
+          "shape": "Footprint",
+          "size": {
+            "x": 0.16,
+            "y": 2.4,
+            "z": 0.34
+          },
+          "color": {
+            "x": 0.22,
+            "y": 0.18,
+            "z": 0.14
+          },
+          "opacity": 0.8,
+          "roughness": 0.9,
+          "angle_fade": 1.2,
+          "rotation": 0.0
+        }
+      }
+    },
+    {
+      "id": 68,
+      "components": {
+        "Name": {
+          "value": "Gefahr"
+        },
+        "Transform": {
+          "position": {
+            "x": 11.5,
+            "y": 1.3774139404296875,
+            "z": -9.5
+          },
+          "rotation": {
+            "x": 0,
+            "y": 0,
+            "z": 0,
+            "w": 1
+          },
+          "scale": {
+            "x": 1,
+            "y": 1,
+            "z": 1
+          }
+        },
+        "Gefahr": {
+          "Radius": 7.0,
+          "Kern": 1.5
         }
       }
     }

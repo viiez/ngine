@@ -460,6 +460,9 @@ enum class BlendMode : u8 {
     None,
     // Klassisches Überblenden: src * a + dst * (1 - a).
     Alpha,
+    // Vormultipliziert: src + dst * (1 - a). Mit a = 0 addiert die Farbe (Funken, Glut), sonst
+    // deckt sie ab (Rauch). Das Alpha des Ziels bleibt unverändert (R6.8).
+    Premultiplied,
 };
 
 // Dreiecke gegen den Uhrzeigersinn sind Vorderseiten. Geometrie kommt nicht über Vertex-Attribute,

@@ -46,6 +46,8 @@ inline constexpr u32 instance_no_shadow = 2;
 inline constexpr u32 instance_wind = 4;
 // Ausblenden in der Ferne (R6.5): palette hält Beginn und Ende in Metern (Bits von f32).
 inline constexpr u32 instance_fade = 8;
+// Bekommt keine Decals (R6.8): verformte Figuren, die durch eine Spur laufen.
+inline constexpr u32 instance_no_decals = 16;
 
 // Ein Netz, das der Renderer in diesem Frame zeichnet: ein Teilnetz eines MeshRenderers oder ein
 // Chunk eines Terrains, wie driven.slang es liest.
