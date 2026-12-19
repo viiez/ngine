@@ -48,7 +48,7 @@ entsteht vor dem ersten PR, das Review nach dem letzten Merge.
 | [R6.3](R6.3-lichter-im-dunkeln.md) | Konstruktion | Lichter im Dunkeln | abgeschlossen |
 | [R6.4](R6.4-himmel-tag-nacht-und-nebel.md) | Konstruktion | Himmel, Tag-Nacht und Nebel | abgeschlossen |
 | [R6.5](R6.5-vegetation-und-wind.md) | Konstruktion | Vegetation und Wind | abgeschlossen |
-| [R6.6](R6.6-raytracing-und-globale-beleuchtung.md) | Konstruktion | Raytracing und globale Beleuchtung | in Arbeit |
+| [R6.6](R6.6-raytracing-und-globale-beleuchtung.md) | Konstruktion | Raytracing und globale Beleuchtung | abgeschlossen |
 
 ## Vorlage
 
