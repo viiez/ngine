@@ -470,6 +470,50 @@ für Skripte braucht es das .NET-SDK wie in R4.4.
 6. **Alles kochen:** Im Editor „Assets > Alles kochen“: Das Log nennt neben den Modellen auch die
    Texturen des Terrains („Gekocht: terrain/… (sRGB)“), beim zweiten Mal sind alle aktuell.
 
+## R6.8 testen: Feuer, Spuren und Kamera
+
+Am besten im Release-Build (`cmake --preset windows-msvc-release` bzw. `linux-clang-release`). Auf
+dem Spielplatz brennen ein Lagerfeuer (auf der Plattform zwischen Rampe und Kistenstapel) und zwei
+Fackeln, Blut klebt an der Seite der untersten Kiste des Stapels und tropft zum Feuer, Fußspuren
+führen von der Plattform auf das Terrain, ein Zeichen ist neben der Rampe in die Plattform geritzt. Die
+Zeile „Szene: …“ nennt Partikel (Emitter und Plätze), Decals und Lichter mit Maske.
+
+1. **Feuer in der Nacht (Abnahme):** `ngine_sandbox --playground --night --fog 0.03`. Zum
+   Lagerfeuer laufen: Flammen züngeln, Funken steigen auf und verglühen, Rauch zieht mit dem Wind
+   und steht im Nebel, das Feuer und die Fackeln beleuchten Boden und Kisten und flackern. Funken
+   und Flammen verschwinden hinter Kisten und dem Rand der Plattform, wo sie dahinter liegen, und
+   schneiden nicht hart in den Boden (weich). Mit `--no-particles` sind Feuer und Licht weg. Bitte
+   ein Bildschirmfoto vom Feuer in den Thread.
+2. **Blut und Spuren (Abnahme):** Am Tag (`ngine_sandbox --playground`) zum Kistenstapel: Blut an
+   der Seite der untersten Kiste, Tropfen über die Plattform, Fußabdrücke von der Plattform auf das
+   Terrain. Die Abdrücke folgen dem Terrain und erscheinen nicht auf Gras, Pflanzen oder der
+   Spielfigur. Den Stapel umstoßen: Das Blut bleibt an seiner Kiste. Mit `--no-decals` ist alles
+   weg. Bitte ein Bildschirmfoto in den Thread.
+3. **Taschenlampe mit Muster (Abnahme):** `ngine_sandbox --playground --night --flashlight --fog
+   0.03`. Der Kegel zeigt einen hellen Kern, Ringe und etwas Schmutz, auch im Nebel. Mit
+   `--no-light-masks` ein glatter Kegel wie in R6.3.
+4. **Gefahr (Abnahme):** Auf dem Spielplatz (Nacht oder Tag) zum geritzten Zeichen laufen: Ab etwa
+   7 m wird das Bild langsam unscharf (vorn und hinten, scharf nur in der Nähe), körnig, an den
+   Rändern dunkel und farbig verschoben; im Kreis voll, beim Weggehen klingt es ab. Ohne Skripte
+   (`--no-scripts`) passiert nichts. `--danger 1` zeigt die volle Stärke von Anfang an, auch für
+   Bilder; mit `--no-camera-effects` sind alle Effekte aus.
+5. **Staub beim Graben:** Mit der Spielfigur graben (linke Maustaste): Bei jedem Strich wirbelt
+   eine kleine Staubwolke auf und legt sich nach drei Sekunden.
+6. **Zwei Clients (Abnahme):** `ngine_sandbox --server --scene szenen/spielplatz.json --night` und
+   zweimal `ngine_sandbox --client 127.0.0.1`. Beide Clients nebeneinander auf das Lagerfeuer
+   schauen: Flammen, Funken und Rauch sehen gleich aus (dieselben Funken zur selben Zeit). Gräbt
+   ein Client, sieht der andere den Staub an derselben Stelle.
+7. **Kosten je Pass (Abnahme):** Läufe mit je 3 000 Frames auf dem Spielplatz in der Nacht, mit
+   Blick auf das Feuer, Figur still: `ngine_sandbox --playground --night --no-vsync --size 1920 1080
+   --frames 3000`, dann mit `--danger 1`, mit `--no-particles --no-decals --no-light-masks` und mit
+   `--quality niedrig`. Bitte die Summe aus der Kopfzeile, die Zeilen „Partikel (Simulation)“,
+   „Partikel“, „Tiefenschärfe“, „Bewegungsunschärfe“, „Vorwärts“, „Lichter einsortieren“ und
+   „Tone Mapping“ und die letzte Zeile „Szene: …“ in den Thread.
+8. **Editor:** Im Fenster „Rendering“ (Menü „Ansicht“) der Abschnitt „Feuer, Spuren und Kamera“:
+   Partikel, Budget, weiches Ausblenden, Decals, Lichtmasken, Kameraeffekte und ihre Proben lassen
+   sich ändern; unten stehen die Kosten der Pässe. Im Inspector an „Flammen“ (Lagerfeuer) Rate,
+   Farbe und Größe ziehen, an der Kamera die Felder der Kameraeffekte.
+
 ## R6.7 testen: Ruhiges Bild und Auflösung
 
 Am besten im Release-Build (`cmake --preset windows-msvc-release` bzw. `linux-clang-release`).

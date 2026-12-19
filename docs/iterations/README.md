@@ -50,6 +50,7 @@ entsteht vor dem ersten PR, das Review nach dem letzten Merge.
 | [R6.5](R6.5-vegetation-und-wind.md) | Konstruktion | Vegetation und Wind | abgeschlossen |
 | [R6.6](R6.6-raytracing-und-globale-beleuchtung.md) | Konstruktion | Raytracing und globale Beleuchtung | abgeschlossen |
 | [R6.7](R6.7-ruhiges-bild-und-aufloesung.md) | Konstruktion | Ruhiges Bild und Auflösung | abgeschlossen |
+| [R6.8](R6.8-feuer-spuren-und-kamera.md) | Konstruktion | Feuer, Spuren und Kamera | in Arbeit |
 
 ## Vorlage
 
