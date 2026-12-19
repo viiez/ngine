@@ -26,6 +26,7 @@ target_sources(ngine_render
             sky.cppm
             vegetation.cppm
             raytracing.cppm
+            impostors.cppm
             renderer.cppm
             renderer_detail.cppm
     PRIVATE
@@ -61,7 +62,9 @@ target_sources(ngine_render
         vegetation_pass.cpp
         raytracing.cpp
         raytracing_pass.cpp
-        occlusion_pass.cpp)
+        occlusion_pass.cpp
+        impostors.cpp
+        impostor_pass.cpp)
 
 # Laufzeit-Schicht: kennt die RHI (nie Vulkan), die Welt für Kamera und MeshRenderer und die
 # Ressourcen-Schicht für Modelle.

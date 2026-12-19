@@ -96,7 +96,8 @@ ForwardOutput fragment_main(VertexOutput input, bool front : SV_IsFrontFace)
 {
     let instance = push.instances[input.instance];
     // Pflanzen blenden in der Ferne über ein Raster aus (R6.5).
-    if (faded_out(instance.flags, instance.palette, length(input.world), input.position.xy))
+    if (faded_out(instance.flags, instance.palette, length(input.world), input.position.xy,
+                  push.frame.ray_options.y))
     {
         discard;
     }
@@ -148,6 +149,6 @@ ForwardOutput fragment_main(VertexOutput input, bool front : SV_IsFrontFace)
     // Undurchsichtiges hält in Alpha den Anteil des Umgebungslichts (R6.6, Verdeckung danach).
     output.color = float4(clamp_hdr(color),
                           m.extra.z == 2 ? base.a : ambient_alpha(ambient, lit, color));
-    output.motion = motion_of(push.frame, input.clip, input.previous);
+    output.motion = float4(motion_of(push.frame, input.clip, input.previous), g_indirect_signal);
     return output;
 }

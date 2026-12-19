@@ -324,6 +324,11 @@ float sun_visibility(float3 world, float3 geometric, float3 l, float view_depth,
     return sun_shadow(world, geometric, l, view_depth, cascade);
 }
 
+// Leuchtdichte des diffusen Umgebungslichts aus den Probes am Pixel dieses Aufrufs und 1, wenn es
+// sie gibt (R6.7): diffuse_ambient() setzt es, die Vorwärts-Pässe legen es neben der
+// Bewegung für den Denoiser ab.
+static float2 g_indirect_signal = float2(0.0, 0.0);
+
 // Diffuses Umgebungslicht (wie eine Strahldichte) entlang der Normale n am Punkt world: mit
 // indirektem Licht aus den Probes (R6.6), sonst aus dem Himmel. sky_share ist der Anteil des
 // Himmels, der ankommt (für das glänzende Umgebungslicht).
@@ -342,6 +347,7 @@ float3 diffuse_ambient(float3 world, float3 n, out float sky_share)
             let lum_sky = dot(sky, float3(0.2126, 0.7152, 0.0722));
             let lum_probe = dot(indirect, float3(0.2126, 0.7152, 0.0722));
             sky_share = saturate(lum_probe / max(lum_sky, 1e-4));
+            g_indirect_signal = float2(lum_probe, 1.0);
             return indirect;
         }
     }

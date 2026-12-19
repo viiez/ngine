@@ -91,6 +91,24 @@ struct RenderSettings {
     u32 gi_cascades = 2;
     u32 gi_rays = 96;
     u32 gi_update_period = 4;
+    // Ruhiges Bild (R6.7): Denoiser für Verdeckung und indirektes Licht nach dem Muster von SVGF,
+    // Verlauf je Pixel über die Bewegungsvektoren (höchstens denoise_history Bilder), danach
+    // denoise_passes Stufen eines Filters im Bild mit Kanten aus Tiefe und Normale.
+    bool denoise = true;
+    u32 denoise_passes = 3;
+    f32 denoise_history = 32.0f;
+    // Hochskalieren (R6.7): Die Szene rechnet in resolution_scale mal der Auflösung des Fensters,
+    // das TAA rechnet auf die volle Auflösung hoch (TAAU). Mit dynamic_resolution folgt der Faktor
+    // einem Ziel für die GPU-Zeit (gpu_target_ms) zwischen min_resolution_scale und
+    // resolution_scale.
+    f32 resolution_scale = 1.0f;
+    bool dynamic_resolution = false;
+    f32 gpu_target_ms = 16.6f;
+    f32 min_resolution_scale = 0.5f;
+    // Impostors (R6.7, TD-77): Bäume und Büsche ab impostor_distance Metern als Ansicht aus einer
+    // Atlas-Textur statt als Netz, die letzten 15 % davor überblendet.
+    bool impostors = true;
+    f32 impostor_distance = 90.0f;
 };
 
 // Vorgaben einer Stufe.

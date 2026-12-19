@@ -341,4 +341,21 @@ math::Vec3 fibonacci_direction(u32 i, u32 n) noexcept {
     return {std::cos(phi) * r, y, std::sin(phi) * r};
 }
 
+math::Vec3 stratified_direction(u32 i, u32 n, f32 u, f32 v) noexcept {
+    constexpr f32 golden_angle = 2.39996323f;
+    constexpr f32 two_pi = 6.28318531f;
+    const f32 y = 1.0f - (static_cast<f32>(i) + u) * 2.0f / static_cast<f32>(std::max(n, 1u));
+    const f32 r = std::sqrt(std::max(1.0f - y * y, 0.0f));
+    const f32 phi = static_cast<f32>(i) * golden_angle + v * two_pi;
+    return {std::cos(phi) * r, y, std::sin(phi) * r};
+}
+
+math::Vec2 stratified_offset(u64 frame) noexcept {
+    // Bruchteile in f64, damit große Nummern der Bilder nicht an Genauigkeit verlieren.
+    const auto f = static_cast<f64>(frame % 1000003u);
+    const f64 u = f * 0.6180339887498949;
+    const f64 v = f * 0.7548776662466927;
+    return {static_cast<f32>(u - std::floor(u)), static_cast<f32>(v - std::floor(v))};
+}
+
 } // namespace ngine::render

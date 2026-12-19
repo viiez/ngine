@@ -215,6 +215,14 @@ struct RenderStats {
     u32 ambient_occlusion = 0;
     u32 probes = 0;
     u32 probes_updated = 0;
+    // Ruhiges Bild und Auflösung (R6.7): Denoiser lief, Auflösung der Szene und ihr Faktor zur
+    // Auflösung des Ziels, Pflanzen als Impostor (in Chunks mit Draw-Aufruf).
+    bool denoised = false;
+    u32 scene_width = 0;
+    u32 scene_height = 0;
+    f32 resolution_scale = 1.0f;
+    u32 impostor_chunks = 0;
+    u32 impostor_plants = 0;
 };
 
 // Liefert SPIR-V für einen Einstiegspunkt einer Shader-Datei (z. B. „pbr.slang“), für Hot Reload
@@ -271,9 +279,9 @@ public:
 
     // Qualitätsstufe (R6.1): übernimmt die Werte in shadows, occlusion_culling, (R6.2)
     // temporal_aa, sharpen, bloom, bloom_levels und auto_exposure, (R6.3) clusters und
-    // local_shadows, (R6.4) Himmel und Nebel sowie (R6.5) Vegetation und Gras; danach lassen sich
-    // einzelne Werte überschreiben. settings() liefert die
-    // zuletzt übernommenen.
+    // local_shadows, (R6.4) Himmel und Nebel, (R6.5) Vegetation und Gras, (R6.6) Raytracing sowie
+    // (R6.7) Denoiser, Auflösung und Impostors; danach lassen sich einzelne Werte überschreiben.
+    // settings() liefert die zuletzt übernommenen.
     void apply_settings(const RenderSettings& settings);
     [[nodiscard]] const RenderSettings& settings() const noexcept;
 
@@ -359,6 +367,32 @@ public:
     // Verdeckung bzw. Bestrahlung der Probes statt des Bilds zeigen (Prüfung).
     bool show_occlusion = false;
     bool show_indirect = false;
+    // Ruhiges Bild (R6.7, ADR 0062): Denoiser für Verdeckung und indirektes Licht. Verlauf je
+    // Pixel über die Bewegungsvektoren mit höchstens denoise_history Bildern, verworfen nach
+    // Abstand, Normale und Bewegung der Nachbarn (bewegte Pixel kürzer und auf die Nachbarschaft
+    // begrenzt), danach denoise_passes Stufen eines Filters im Bild (À-trous) mit Kanten aus Tiefe,
+    // Normale und Varianz. Aus: Verdeckung wie in R6.6 (5 × 5 Pixel und kurzer Verlauf), das
+    // indirekte Licht ungefiltert.
+    bool denoise = true;
+    u32 denoise_passes = 3;
+    f32 denoise_history = 32.0f;
+    // Hochskalieren (R6.7): Alles bis zum TAA rechnet in resolution_scale mal der Größe des Ziels
+    // (0,25 bis 1), das TAA rechnet auf die Größe des Ziels hoch (TAAU); Bloom, Belichtung und
+    // Tone Mapping laufen danach. Ohne TAA rechnet die Szene immer in voller Größe. Mit
+    // dynamic_resolution folgt der Faktor gpu_target_ms (Millisekunden der GPU je Bild, aus
+    // gpu_time) zwischen min_resolution_scale und resolution_scale.
+    f32 resolution_scale = 1.0f;
+    bool dynamic_resolution = false;
+    f32 gpu_target_ms = 16.6f;
+    f32 min_resolution_scale = 0.5f;
+    // GPU-Zeit eines fertigen Frames in Millisekunden (GpuProfiler::total_ms()), von der Anwendung
+    // jedes Bild gesetzt; ohne bleibt die dynamische Auflösung stehen.
+    std::optional<f32> gpu_time;
+    // Impostors (R6.7, TD-77): Bäume und Büsche mit eingebauter Form ab impostor_distance Metern
+    // als Ansicht aus einer Atlas-Textur (oktaedrisch, beim Anlegen der Pflanzentabelle auf der CPU
+    // gebacken); auf den letzten 15 % davor blenden Netz und Impostor über das TAA ineinander.
+    bool impostors = true;
+    f32 impostor_distance = 90.0f;
     // Zeit der Welt in Sekunden für flackernde Lichter (R6.3). Clients setzen die Zeit des Servers,
     // damit alle dasselbe Flackern sehen; ohne zählt der Renderer die Zeit seiner Frames.
     std::optional<f64> world_time;
