@@ -96,11 +96,12 @@ struct FlarePush {
     u32 sampler = 0;
     u32 auto_exposure = 0;
     u32 size[2] = {};
-    // Faktor auf das Bild (Kamera), Schwelle nach der Belichtung, Zahl und Abstand der Geister.
+    // Faktor auf das Bild (Kamera), Schwelle und größter Anteil darüber (beide nach der
+    // Belichtung), Zahl der Geister.
     f32 exposure = 1.0f;
-    f32 threshold = 1.0f;
+    f32 threshold = 12.0f;
+    f32 cap = 2.0f;
     u32 ghosts = 5;
-    f32 spacing = 0.37f;
 };
 static_assert(sizeof(FlarePush) == 48);
 

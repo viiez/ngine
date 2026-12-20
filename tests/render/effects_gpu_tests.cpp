@@ -647,6 +647,23 @@ TEST_CASE("Lens flare mirrors a bright light through the center", "[render][gpu]
     // Die Lampe selbst bleibt hell.
     CHECK(mean_in(flared, lamp_x - 1, lamp_y - 1, lamp_x + 2, lamp_y + 2) > 200.0);
 
+    // Ein Feuer direkt vor der Kamera (heller Fleck über ein Drittel des Bilds): Die Reflexe
+    // bleiben ein Schleier und überdecken das Bild nicht (Obergrenze über der Schwelle; 60 von 255
+    // im sRGB-Bild sind etwa 4 % Helligkeit).
+    const asset::AssetRef blaze = scene->mesh(asset::make_box({1.2f, 1.6f, 0.05f}), lamp_material);
+    world::Entity big = world.create("Feuer vor der Kamera")
+                            .set(world::Transform{.position = origin + DVec3{-0.9, 0.0, 0.2}})
+                            .set(render::MeshRenderer{.mesh = blaze});
+    post()->lens_flare = 0.0f;
+    const Image near_plain = scene->render(world);
+    post()->lens_flare = 1.0f;
+    const Image near_flared = scene->render(world);
+    const f64 veil = mean_in(near_flared, image_size / 2, 0, image_size, image_size) -
+                     mean_in(near_plain, image_size / 2, 0, image_size, image_size);
+    CHECK(veil > 0.0);
+    CHECK(veil < 60.0);
+    big.destroy();
+
     // Ohne Bloom keine Reflexe.
     post()->bloom_intensity = 0.0f;
     const Image no_bloom = scene->render(world);

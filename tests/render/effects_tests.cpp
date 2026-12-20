@@ -407,12 +407,15 @@ TEST_CASE("Lens flare ghosts mirror bright spots through the center", "[render][
     const math::Vec2 first = lens_flare_ghost(spot, 0);
     CHECK(first.x == Approx(0.8f));
     CHECK(first.y == Approx(0.7f));
-    // Alle liegen auf der Geraden durch die Stelle und die Mitte, die späteren auf ihrer Seite.
-    for (u32 i = 1; i < lens_flare_ghosts; ++i) {
+    // Alle liegen auf der Geraden durch die Stelle und die Mitte und lesen weiter außen als das
+    // Pixel: Kein Geist ist größer als seine Quelle.
+    for (u32 i = 0; i < lens_flare_ghosts; ++i) {
+        CHECK(std::abs(lens_flare_scale(i)) >= 1.0f);
         const math::Vec2 ghost = lens_flare_ghost(spot, i);
         const f32 cross = (ghost.x - 0.5f) * (spot.y - 0.5f) - (ghost.y - 0.5f) * (spot.x - 0.5f);
         CHECK(std::abs(cross) < 1.0e-5f);
     }
+    // Einer liegt auf der Seite der Stelle selbst.
     const math::Vec2 last = lens_flare_ghost(spot, lens_flare_ghosts - 1);
     CHECK((last.x - 0.5f) * (spot.x - 0.5f) > 0.0f);
     // Die Mitte spiegelt sich in sich selbst.

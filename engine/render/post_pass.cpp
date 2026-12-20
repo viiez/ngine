@@ -390,8 +390,8 @@ RendererCore::PostTargets RendererCore::add_post_passes(RenderGraph& graph, cons
             .size = {flare_size.width, flare_size.height},
             .exposure = frame.exposure,
             .threshold = lens_flare_threshold,
+            .cap = lens_flare_cap,
             .ghosts = lens_flare_ghosts,
-            .spacing = lens_flare_spacing,
         };
         const rhi::Extent2D size = flare_size;
         graph.add_pass(

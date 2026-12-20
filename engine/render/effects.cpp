@@ -692,12 +692,15 @@ bool has_lens_flare(const PostProcess& post) {
     return post.lens_flare > 0.0f && post.bloom_intensity > 0.0f;
 }
 
-math::Vec2 lens_flare_ghost(math::Vec2 uv, u32 index, f32 spacing) {
-    const math::Vec2 flipped{1.0f - uv.x, 1.0f - uv.y};
-    const f32 step = spacing * static_cast<f32>(index);
-    const auto wrap = [](f32 v) { return v - std::floor(v); };
-    return {wrap(flipped.x + (0.5f - flipped.x) * step),
-            wrap(flipped.y + (0.5f - flipped.y) * step)};
+f32 lens_flare_scale(u32 index) {
+    // Wie ghost_scale() in flare.slang.
+    constexpr f32 scales[lens_flare_ghosts] = {-1.0f, -1.6f, -2.7f, 1.8f, 3.5f};
+    return scales[index % lens_flare_ghosts];
+}
+
+math::Vec2 lens_flare_ghost(math::Vec2 uv, u32 index) {
+    const f32 scale = lens_flare_scale(index);
+    return {0.5f + (uv.x - 0.5f) * scale, 0.5f + (uv.y - 0.5f) * scale};
 }
 
 asset::Image make_lens_dirt(u32 size, u32 seed) {

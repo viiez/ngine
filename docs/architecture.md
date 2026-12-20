@@ -908,7 +908,8 @@ flowchart LR
   `tonemap.slang` (`TonemapPush` 96 Bytes). Linsenreflexe: Nach Bloom und Belichtung liest der
   Pass „Linsenreflexe“ (`flare.slang`, `detail::FlarePush`) die Stufe des Bloom in einem Viertel
   der Größe und schreibt Geisterbilder und Ring in ein eigenes Ziel, das das Tone Mapping addiert;
-  `lens_flare_ghost()` beschreibt die Lage der Geister wie der Shader. `RenderStats::depth_of_field`,
+  `lens_flare_scale()` und `lens_flare_ghost()` beschreiben die Geister wie der Shader (um die
+  Bildmitte skalierte Kopien), `lens_flare_threshold` und `lens_flare_cap` Schwelle und Obergrenze. `RenderStats::depth_of_field`,
   `motion_blur` und `lens_flare` zeigen, ob die Pässe liefen.
 - **Eingebaute Texturen:** `create_effect_textures()` legt Flipbooks, Atlas der Decals,
   Linsenschmutz und Lichtmasken an, wenn der erste Effekt sie braucht; `Renderer::create()` bleibt

@@ -490,7 +490,8 @@ Zeile „Szene: …“ nennt Partikel (Emitter und Plätze), Decals und Lichter 
    Spielfigur. Den Stapel umstoßen: Das Blut bleibt an seiner Kiste. Mit `--no-decals` ist alles
    weg. Bitte ein Bildschirmfoto in den Thread.
 3. **Taschenlampe mit Muster (Abnahme):** `ngine_sandbox --playground --night --flashlight --fog
-   0.03`. Der Kegel zeigt einen hellen Kern, Ringe und etwas Schmutz, auch im Nebel. Mit
+   0.03`. Der Kegel zeigt einen hellen Kern, Ringe und etwas Schmutz, auch im Nebel. Dicht vor
+   einer Kiste oder mit Blick auf den Boden rauscht die Spitze des Kegels im Nebel kaum. Mit
    `--no-light-masks` ein glatter Kegel wie in R6.3.
 4. **Gefahr (Abnahme):** Auf dem Spielplatz (Nacht oder Tag) zum geritzten Zeichen laufen: Ab etwa
    7 m wird das Bild langsam unscharf (vorn und hinten, scharf nur in der Nähe), körnig, an den
@@ -499,9 +500,10 @@ Zeile „Szene: …“ nennt Partikel (Emitter und Plätze), Decals und Lichter 
    Bilder; mit `--no-camera-effects` sind alle Effekte aus.
 5. **Linsenreflexe:** `ngine_sandbox --playground --night --lens-flare 1` und auf das Lagerfeuer
    oder eine Fackel schauen, dann am Tag (`--time 7:00 --lens-flare 1`) in Richtung Sonne: Auf der
-   Geraden durch die Bildmitte erscheinen farbige Geisterbilder, um die Mitte ein schwacher Ring;
-   sie wandern beim Drehen gegenläufig mit. Die Taschenlampe auf dem Boden und der Himmel werfen
-   keine. Im Editor `lens_flare` an einer Testkamera ziehen (siehe Punkt 9). Bitte sagen, ob Stärke
+   Geraden durch die Bildmitte erscheinen blasse Geisterbilder, um die Mitte ein schwacher Ring;
+   sie wandern beim Drehen gegenläufig mit. Dicht vor dem Lagerfeuer liegt nur ein schwacher
+   Schleier über dem Bild, das Feuer bleibt gut zu sehen. Die Taschenlampe auf dem Boden und der
+   Himmel werfen keine. Im Editor `lens_flare` an einer Testkamera ziehen (siehe Punkt 9). Bitte sagen, ob Stärke
    und Schwelle passen, und ein Bildschirmfoto in den Thread.
 6. **Staub beim Graben:** Mit der Spielfigur graben (rechte Maustaste): Bei jedem Strich wirbelt
    eine kleine Staubwolke auf und legt sich nach drei Sekunden.

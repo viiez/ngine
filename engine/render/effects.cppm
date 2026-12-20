@@ -177,16 +177,20 @@ inline constexpr u32 ies_height = 64;
 [[nodiscard]] bool has_motion_blur(const PostProcess& post);
 [[nodiscard]] bool has_lens_flare(const PostProcess& post);
 
-// Linsenreflexe (wie flare.slang): Geisterbild index einer Stelle uv (0 bis 1 im Bild). Die
-// Geister liegen auf der Geraden von der Stelle durch die Bildmitte, das erste genau gespiegelt,
-// die weiteren um spacing mal den Weg zur Mitte versetzt (am Rand umgebrochen).
+// Linsenreflexe (wie flare.slang, nach dem bildbasierten Lens Flare in Unreal und dem Screen
+// Space Lens Flare in Unitys HDRP): Jeder Geist ist eine um die Bildmitte skalierte, meist
+// gespiegelte Kopie der hellen Stellen. Das Pixel uv liest für Geist index die Stelle
+// 0,5 + (uv − 0,5) · Faktor; mit |Faktor| ≥ 1 ist der Geist höchstens so groß wie die Quelle und
+// liegt näher an der Mitte. Außerhalb des Bilds liest er nichts (kein Umbruch).
 inline constexpr u32 lens_flare_ghosts = 5;
-inline constexpr f32 lens_flare_spacing = 0.37f;
-// Nur was nach der Belichtung heller als diese Schwelle ist, wirft Reflexe (Sonne, Feuer, Lampen;
-// nicht der Himmel und nicht der Fleck der Taschenlampe in der Nacht).
+[[nodiscard]] f32 lens_flare_scale(u32 index);
+[[nodiscard]] math::Vec2 lens_flare_ghost(math::Vec2 uv, u32 index);
+// Nur was nach der Belichtung heller als die Schwelle ist, wirft Reflexe (Sonne, Feuer, Lampen;
+// nicht der Himmel und nicht der Fleck der Taschenlampe in der Nacht), und davon höchstens cap
+// (ebenfalls nach der Belichtung): Ein Feuer direkt vor der Kamera füllt sonst das Bild mit
+// Reflexen.
 inline constexpr f32 lens_flare_threshold = 12.0f;
-[[nodiscard]] math::Vec2 lens_flare_ghost(math::Vec2 uv, u32 index,
-                                          f32 spacing = lens_flare_spacing);
+inline constexpr f32 lens_flare_cap = 2.0f;
 
 // Flecken und Schlieren einer Linse (RGBA8 linear, Helligkeit in rgb) für den Linsenschmutz.
 inline constexpr u32 lens_dirt_size = 256;

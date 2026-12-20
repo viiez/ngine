@@ -223,8 +223,10 @@ void light_basis(float3 axis, out float3 right, out float3 up)
 
 // Lichtmaske und Lichtprofil (R6.8, REND-23): farbiger Faktor auf das Licht für einen Punkt in
 // Richtung -l vom Licht. Die Maske eines Spots liegt über seinem Kegel (wie render::cookie_uv()),
-// das Profil (IES) über den Winkeln zur Achse des Lichts (wie render::bake_ies()).
-float3 light_mask(Light light, float3 l)
+// das Profil (IES) über den Winkeln zur Achse des Lichts (wie render::bake_ies()). level ist die
+// Stufe der Maske: Der Nebel nimmt eine weiche, damit feine Ringe und Kratzer in seinen groben
+// Zellen nicht rauschen.
+float3 light_mask_level(Light light, float3 l, float level)
 {
     let cookie = asuint(light.direction.w);
     let ies = asuint(light.spot.w);
@@ -257,9 +259,17 @@ float3 light_mask(Light light, float3 l)
         let tan_outer = sqrt(max(1.0 - cos_outer * cos_outer, 0.0)) / cos_outer;
         let spread = along * max(tan_outer, 1e-3);
         let uv = float2(0.5 + 0.5 * dot(d, right) / spread, 0.5 - 0.5 * dot(d, up) / spread);
-        mask *= sample_texture_level(cookie, frame.effects.z, uv).rgb;
+        mask *= bindless_textures[NonUniformResourceIndex(cookie)]
+                    .SampleLevel(bindless_samplers[NonUniformResourceIndex(frame.effects.z)], uv,
+                                 level)
+                    .rgb;
     }
     return mask;
+}
+
+float3 light_mask(Light light, float3 l)
+{
+    return light_mask_level(light, l, 0.0);
 }
 
 // Beitrag eines Lichts der Liste: Abfall mit der Entfernung, weiches Ende an der Reichweite, Kegel

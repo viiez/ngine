@@ -71,10 +71,15 @@ Bildaufbau die Kameraeffekte laufen.
   (Proben entlang der Bewegungsvektoren, der Himmel aus den Matrizen) sind Compute-Pässe nach dem
   TAA in der Größe des Ziels, vor Bloom und Belichtung. Aberration, Linsenschmutz, Vignette und Korn
   rechnet der Tone-Mapping-Pass ohne eigenen Pass. Linsenreflexe (auf Wunsch während R6.8
-  ergänzt) sind ein Lens Flare im Bildraum nach Chapman: ein Compute-Pass liest die Stufe des
-  Bloom in einem Viertel der Größe, nimmt nur, was nach der Belichtung über einer Schwelle liegt,
-  und sammelt Geisterbilder auf der Geraden durch die Bildmitte und einen Ring mit leichtem
-  Farbversatz; das Tone Mapping addiert sie (heller auf dem Linsenschmutz). Kein Verdeckungstest
+  ergänzt) sind ein Lens Flare im Bildraum nach dem Vorbild des bildbasierten Lens Flare in
+  Unreal und des Screen Space Lens Flare in Unitys HDRP: ein Compute-Pass liest die Stufe des
+  Bloom in einem Viertel der Größe, nimmt nur, was nach der Belichtung über einer Schwelle (12)
+  liegt, begrenzt die Helligkeit darüber (2) und nimmt ihr die halbe Sättigung. Die Geister sind
+  um die Bildmitte skalierte Kopien davon (Faktoren −1, −1,6, −2,7, 1,8 und 3,5, ohne Umbruch am
+  Rand), dazu ein schwacher Ring mit leichtem Farbversatz; das Tone Mapping addiert sie (heller
+  auf dem Linsenschmutz). Weil jeder Geist um mindestens den Faktor 1 vergrößert, bleibt er so groß
+  wie die Quelle oder größer und damit schwächer als sie; ein Feuer dicht vor der Kamera wird zum
+  Schleier statt zu großen farbigen Flecken (die erste Fassung nach Chapman mit Umbruch tat das). Kein Verdeckungstest
   und keine Sprites je Lichtquelle: Jede helle Stelle im Bild wirft Reflexe, auch Feuer und Lampen.
   Skripte setzen die Felder wie jede Komponente.
 - **Schalter und Stufen:** `particles`, `particle_budget`, `soft_particles`, `decals`,
