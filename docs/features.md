@@ -46,6 +46,7 @@ eine Komponente.
 | PLAT-05 | Virtuelles Dateisystem | Archive, Mounts, einheitliche Pfade | R2 | Idee |
 | PLAT-06 | Hot Reload von Dateien | Änderungen an Shadern und Assets zur Laufzeit erkennen: `FileWatcher` über Polling, Shader über Slang zur Laufzeit (`ngine.shader_compiler`), Modelle und Texturen über den Ressourcen-Manager ([ADR 0034](adr/0034-hot-reload-polling-slang-runtime.md)) | R2.4 | fertig |
 | PLAT-07 | Einstellungsdatei | Grafik-, Audio- und Steuerungseinstellungen in einer dokumentierten Datei im Benutzerordner, beim Start gelesen, jeder Wert der Qualitätsstufen einzeln setzbar; so können externe Werkzeuge wie die NVIDIA App (Optimale Einstellungen) oder Spieler sie anpassen. Vermerkt von viiez am 20.12.2026, das Fazit von R7 ordnet sie ein | R7.12 | Idee |
+| PLAT-08 | Empfohlene Einstellungen aus der Hardware | Zur Laufzeit Informationen zur Hardware bereitstellen (GPU, Treiber, VRAM, Stufen wie Mesh Shader und Raytracing über Vulkan, dazu CPU-Kerne und Arbeitsspeicher) und daraus selbst empfohlene Einstellungen vorschlagen, z. B. beim ersten Start; ergänzt PLAT-07. Vermerkt von viiez am 20.12.2026, das Fazit von R7 ordnet sie ein | R7.12 | Idee |
 
 ## Rendering
 

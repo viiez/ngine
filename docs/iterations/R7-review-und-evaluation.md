@@ -39,6 +39,8 @@ muss und was warten kann.
   Testen bereitsteht.
 - **Vermerkt für später:** Konfigurierbare Einstellungen der Engine in einer Datei, die externe
   Werkzeuge wie die NVIDIA App optimieren können (PLAT-07, das Fazit ordnet sie ein).
+- **Vermerkt für später:** Informationen zur Hardware zur Laufzeit (über Vulkan) und daraus eigene
+  empfohlene Einstellungen (PLAT-08, das Fazit ordnet sie ein).
 
 **Features und Schulden:** TOOL-09 (Benchmark), TOOL-10 (schnelle CI, neu), TOOL-11 (Sanitizer und
 statische Analyse, neu), dazu die Schulden mit Frist R7: TD-95, TD-96, TD-98, TD-101, TD-102 und
@@ -71,7 +73,7 @@ flowchart LR
 | R7.9 Scripting | Hosting von .NET, Bindungen, Aufrufkosten zwischen C++ und C# | `script` | – |
 | R7.10 Netz und Replikation | Transport, Replikation, Vorhersage, Terrain übers Netz, Bandbreite | `net`, `replication` | TD-103 |
 | R7.11 Apps und Editor | Sandbox, Editor, gemeinsamer Code der Apps, Logik ohne UI | `apps/`, `edit`, `editor_ui` | – |
-| R7.12 Fazit | Zielbild, Vision, Roadmap und Feature-Katalog anpassen; was vor dem Prototyp umgebaut sein muss und was warten kann; offene Entscheidungen (z. B. Bibliothek der Spiel-UI, UI-01); Planung von Wasser, Wolken und Wetter, Spiel-UI, Navigation und Klang; Einordnung von PLAT-07 | – | – |
+| R7.12 Fazit | Zielbild, Vision, Roadmap und Feature-Katalog anpassen; was vor dem Prototyp umgebaut sein muss und was warten kann; offene Entscheidungen (z. B. Bibliothek der Spiel-UI, UI-01); Planung von Wasser, Wolken und Wetter, Spiel-UI, Navigation und Klang; Einordnung von PLAT-07 und PLAT-08 | – | – |
 
 Reihenfolge der Detail-Reviews: von unten nach oben in den Schichten, damit Umbauten im Fundament
 (z. B. SIMD in der Mathematik) den Modulen darüber zugutekommen, bevor wir diese prüfen. Der
@@ -162,4 +164,5 @@ Wir gehen die Punkte einzeln durch; jeder bekommt hier sein Ergebnis.
    nach dem Prototyp wartet.
 7. **Zusätzliche Prüfungen:** Fuzzing für Serialisierung und Netzpakete, Lade- und Bauzeiten,
    zweite GPU (viiez prüft die Verfügbarkeit).
-8. **Einstellungen für externe Werkzeuge** (PLAT-07): nur vermerkt; das Fazit ordnet sie ein.
+8. **Einstellungen für externe Werkzeuge und eigene Empfehlungen** (PLAT-07, PLAT-08): nur
+   vermerkt; das Fazit ordnet sie ein.
