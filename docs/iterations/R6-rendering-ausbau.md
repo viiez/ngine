@@ -1,7 +1,7 @@
 # R6: Rendering-Ausbau
 
 - **Phase:** Konstruktion
-- **Status:** in Arbeit (Plan abgestimmt mit dem Merge von #66)
+- **Status:** abgeschlossen (Plan abgestimmt mit dem Merge von #66, Szenario abgenommen am 20.12.2026)
 - **Pull Requests:** #66 (Plan), #67 ([R6.1](R6.1-instanzen-und-aufraeumen.md)), #69 ([R6.2](R6.2-bildaufbau.md)), #70 ([R6.3](R6.3-lichter-im-dunkeln.md)), #71 ([R6.4](R6.4-himmel-tag-nacht-und-nebel.md)), #72 ([R6.5](R6.5-vegetation-und-wind.md)), #73 ([R6.6](R6.6-raytracing-und-globale-beleuchtung.md)), #76 ([R6.7](R6.7-ruhiges-bild-und-aufloesung.md)), #77 ([R6.8](R6.8-feuer-spuren-und-kamera.md))
 
 R6 ist der sechste Reifegrad der Konstruktion. Ursprünglich sollte er nach dem Review der Engine
@@ -294,3 +294,136 @@ Reifegrad vor dem Review einzuschieben. Gründe:
 Bewusst nicht aufgenommen: virtuelle Geometrie nach Art von Nanite, stochastische Lichter nach Art
 von MegaLights, Virtual Shadow Maps und Pfadverfolgung. Sie kosten viel und lösen kein Problem, das
 NGine heute hat.
+
+## Review
+
+**Ergebnis:** Aus der gut beleuchteten Testwelt ist eine Welt mit Stimmung geworden. Die Sonne
+wandert über einen aus der Luft gerechneten Himmel, die Nacht ist dunkel, Nebel liegt im Tal und
+streut Taschenlampe, Laterne, Fackeln und Feuer mit ihren Schatten. Gras und Bäume wachsen bitgleich
+auf allen Rechnern und biegen sich im Wind. Mit Raytracing kommen weiche Schatten, Verdeckung und
+indirektes Licht aus Probes dazu, ein Denoiser hält es ruhig, ohne Raytracing gelten einfachere
+Verfahren. Das Bild ist geglättet und lässt sich hochskalieren; Partikel, Decals, Lichtmasken und
+Kameraeffekte geben dem Horror sein Werkzeug. Jeder Effekt hat eine Qualitätsstufe (REND-17), die
+Instanzen bleiben dauerhaft auf der GPU.
+
+| Iteration | Pull Request | Ergebnis |
+| --- | --- | --- |
+| [R6.1](R6.1-instanzen-und-aufraeumen.md) Instanzen auf der GPU und Aufräumen | #67 | Feste Plätze in `InstanceTable`, Anker an der Kamera, Durchsichtiges auf der GPU sortiert, `Quality` und `RenderSettings`, große Dateien geteilt |
+| [R6.2](R6.2-bildaufbau.md) Bildaufbau | #69 | Bewegungsvektoren, TAA, Bloom, automatische Belichtung, Farbkorrektur |
+| [R6.3](R6.3-lichter-im-dunkeln.md) Lichter im Dunkeln | #70 | Froxel-Gitter für 256 Lichter, Schattenatlas für Spots und Punktlichter, Taschenlampe, Laterne gleich auf allen Rechnern |
+| [R6.4](R6.4-himmel-tag-nacht-und-nebel.md) Himmel, Tag-Nacht und Nebel | #71 | Atmosphäre nach Hillaire, Uhr vom Server, Sonne, Mond und Sterne, volumetrischer Nebel |
+| [R6.5](R6.5-vegetation-und-wind.md) Vegetation und Wind | #72 | Bitgleiche Verteilung je Chunk, Bäume als Meshlets, Gras im Vertex-Shader, Wind mit Böen, Stämme mit Kollision |
+| [R6.6](R6.6-raytracing-und-globale-beleuchtung.md) Raytracing und globale Beleuchtung | #73 | BLAS und TLAS in der RHI, weiche Schatten, Verdeckung per Strahl, indirektes Licht aus Probes, Rückfallpfade |
+| [R6.7](R6.7-ruhiges-bild-und-aufloesung.md) Ruhiges Bild und Auflösung | #76 | Denoiser nach SVGF, Hochskalieren im TAA mit dynamischer Auflösung, Impostors |
+| [R6.8](R6.8-feuer-spuren-und-kamera.md) Feuer, Spuren und Kamera | #77 | GPU-Partikel, Decals, Lichtmasken und IES, Kameraeffekte mit Linsenreflexen, Skript `Gefahr` |
+
+**Abnahme:** Alle acht Iterationen sind abgenommen, jede mit grüner CI auf Linux, unter
+ThreadSanitizer und auf Windows und mit Sichtprüfung und Messung auf dem PC. Das Szenario des
+Reifegrads hat viiez am 20.12.2026 auf dem PC bestanden: Spielplatz ab dem späten Nachmittag im
+Zeitraffer mit zwei Clients, Sonnenuntergang, Nebel und Wind, Taschenlampen mit Muster im Nebel,
+Laterne und Lagerfeuer bei beiden gleich, Blutspur, gegrabene Höhle mit indirektem Licht am Morgen,
+dazu `--baseline` und Stufe Niedrig ohne Fehler. Damit ist R6 abgeschlossen.
+
+**Messung der vier Stufen** (20.12.2026, RTX 3060 Ti, Windows 11, Release mit MSVC, `d949fdd`,
+1920 × 1080, `--no-vsync`; je drei Läufe im Wechsel, die Tabellen zeigen den mittleren Lauf, GPU-Zeit
+in ms). Tag: `--playground --frames 3000`; Nacht: `--playground --night --fog 0.03 --flashlight
+--frames 3000`; Flug: `--voxel-demo --flight`.
+
+| GPU gesamt | Niedrig | Mittel | Hoch | Ultra |
+| --- | --- | --- | --- | --- |
+| Tag, Mittel | 2,32 | 4,88 | **8,30** | 13,40 |
+| Tag, alle Läufe | 2,19 bis 2,33 | 4,65 bis 4,91 | 8,06 bis 8,38 | 13,24 bis 13,47 |
+| Tag, ab 6 s¹ | 2,9 | 5,9 | **9,9** | 15,8 |
+| Nacht, Mittel | 2,56 | 5,29 | **9,38** | 16,46 |
+| Nacht, alle Läufe | 2,56 bis 2,57 | 5,26 bis 5,31 | 9,34 bis 9,39 | 16,43 bis 16,67 |
+| Nacht, ab 6 s¹ | 3,2 | 6,5 | **11,1** | 19,5 |
+| Flug, Mittel | 2,90 | 5,01 | **7,10** | 11,25 |
+| Flug, alle Läufe | 2,89 bis 2,94 | 4,98 bis 5,01 | 7,10 bis 7,13 | 11,10 bis 11,32 |
+
+¹ Median der Einzelwerte im Log ab 6 s. Die Mittel auf dem Spielplatz enthalten die ersten Sekunden
+ohne fertiges Terrain und sind deshalb zu niedrig; auf Niedrig sind es nur 6 Einzelwerte.
+
+| Frame-Zeit auf dem Flug (4 km, 80 m/s) | Niedrig | Mittel | Hoch | Ultra |
+| --- | --- | --- | --- | --- |
+| Median | 2,96 | 5,08 | 7,19 | 11,36 |
+| 99. Perzentil | 4,86 | 7,79 | 9,95 | 14,72 |
+| Längster Frame, alle Läufe | 10,5 bis 11,8 | 12,5 bis 14,0 | 18,2 bis 21,7 | 19,7 bis 31,1 |
+
+| Teuerste Pässe in der Nacht | Niedrig | Mittel | Hoch | Ultra |
+| --- | --- | --- | --- | --- |
+| Vorwärts | 0,70 | 1,66 | 3,55 | 6,96 |
+| Raytracing (Strukturen, Probes, Verdeckung) | – | 0,93 | 1,52 | 2,48 |
+| Entrauschen | 0,49 | 0,80 | 1,32 | 1,42 |
+| Schatten (Sonne oder Mond und Lichter) | 0,26 | 0,46 | 0,75 | 1,44 |
+| Nebel | 0,10 | 0,22 | 0,53 | 1,62 |
+| Gras | 0,05 | 0,18 | 0,50 | 1,20 |
+| TAA | 0,21 | 0,21 | 0,23 | 0,23 |
+| Partikel mit Simulation | 0,13 | 0,14 | 0,16 | 0,16 |
+
+- **Das Budget für Hoch (unter 8 ms, Punkt 9 der Abstimmung) hält nur der Flug ein** (7,1 ms). Auf
+  dem Spielplatz liegt Hoch mit geladenem Terrain bei rund 9,9 ms am Tag und 11,1 ms in der Nacht.
+  Größter Posten ist der Vorwärts-Pass. viiez hat entschieden, das Budget zu halten und Hoch in R7
+  zu optimieren (TD-102).
+- **Mittel hält überall 8 ms ein,** auch nachts mit geladenem Terrain (höchster Einzelwert 6,9 ms).
+  Ultra liegt nachts bei rund 19,5 ms, also etwa 50 Bildern pro Sekunde.
+- **Kein großer Ruckler auf dem Flug:** Der längste Frame in 12 Flügen dauerte 31 ms (Ultra, ein
+  Lauf). Alle 36 Läufe endeten ohne Fehlercode.
+- In zwei Läufen auf Ultra steht „SymInitialize FAILED“ (0xc0000004) im Log; beide liefen normal zu
+  Ende. Der Code von NGine ruft `SymInitialize` nicht auf; vermutlich meldet es eine Bibliothek, die
+  unter Windows Symbole über DbgHelp auflöst. Nicht untersucht, ein Befund für R7.
+
+**Abweichungen vom Plan:**
+
+- **Zwei Iterationen mehr** (R6.7 und R6.8, viiez 19.12.2026, siehe
+  [Erweiterung](#erweiterung-um-r67-und-r68)).
+- **Nur der PC:** Die Messung auf der Intel-UHD entfällt seit R6.7, das Notebook kann die Läufe nicht
+  ausführen. Ob Stufe Niedrig dort 30 Bilder pro Sekunde schafft, bleibt offen.
+- **Das Szenario lief mit dem dedizierten Server** statt mit einem Listen-Server: `--host`
+  übernimmt Uhr, Zeitraffer und Nebel nicht in die Welt des Servers (TD-103).
+- **Budget für Hoch auf dem Spielplatz verfehlt** (TD-102), siehe oben.
+- Durchscheinen (REND-26) blieb eine Idee.
+
+**Erkenntnisse:**
+
+- Ein festes Budget je Iteration reicht nicht: Jede Iteration lag für sich unter 8 ms, zusammen
+  liegt Hoch auf dem Spielplatz darüber. Die Messung aller Stufen gehört an das Ende jedes
+  Reifegrads, besser schon in den Benchmark von R7.1.
+- Rückfallpfade (`--baseline`, `--no-raytracing`, Stufe Niedrig) zu jedem Effekt hielten die Engine
+  auf schwacher Hardware lauffähig und waren in den Tests über lavapipe leicht zu prüfen.
+- Was die Clients selbst rechnen können, geht nicht übers Netz: Uhr, Flackern der Laterne,
+  Vegetation und Partikel entstehen auf allen Rechnern gleich aus der Zeit der Welt und Seeds.
+- Bilder auf lavapipe finden Fehler im Aufbau, aber nicht im Eindruck: Rauschen im Nebel, zu starke
+  Linsenreflexe und Korn im indirekten Licht fand erst die Sichtprüfung auf dem PC, oft in der
+  Ich-Perspektive dicht vor Flächen.
+- Ein Blick auf andere Engines (Unreal, Unity, UNIGINE) hat zweimal geholfen: bei der Auswahl für
+  R6.7 und R6.8 und bei den Linsenreflexen.
+
+**Architektur-Review des Reifegrads:**
+
+- Schichten wie geplant: `ngine.rhi` hängt nur an Core; `ngine.render` hängt an RHI, Welt, Voxel,
+  Assets, Animation, Meshlets und Jobs, nicht an Netz, Physik, Skripten oder Audio. Raytracing steht
+  hinter der RHI (Beschleunigungsstrukturen, Ray Queries) als optionale Stufe in
+  `Capabilities::features`. Server und `--headless` laufen weiter ohne GPU.
+- Neue ADRs: 0056 (dauerhafte Instanzen, Anker, Qualitätsstufen), 0057 (TAA, Bewegungsvektoren,
+  Nachbearbeitung), 0058 (Froxel-Gitter, Schattenatlas), 0059 (Atmosphäre, Tag-Nacht, Nebel), 0060
+  (Vegetation mit bitgleicher Verteilung), 0061 (Raytracing in der RHI, globale Beleuchtung), 0062
+  (Denoiser, Hochskalieren, Impostors), 0063 (Partikel, Decals, Lichtmasken, Kameraeffekte).
+- Größte Dateien: `engine/render/renderer_detail.cppm` (rund 1 590 Zeilen) und
+  `engine/render/renderer.cpp` (rund 1 120) sind die neuen Spitzenreiter; der Renderer hat mit
+  rund 17 400 Zeilen C++ und 8 200 Zeilen Slang die meisten Zeilen der Engine.
+  `renderer_detail.cppm` sammelt Push-Konstanten, Pipelines und Ziele aller Pässe und ist ein
+  Kandidat für die Evaluation in R7. `model_scene.cppm` ist nach der Teilung in R6.1 von rund 1 140
+  auf rund 970 Zeilen geschrumpft.
+- Schulden: Alle mit Frist R6 sind abgebaut (TD-24, TD-25, TD-43, TD-46, TD-67, dazu aus der
+  Erweiterung TD-77, TD-89 und TD-90). Mit Frist R7 offen sind TD-95, TD-96, TD-98 und TD-101 bis
+  TD-103.
+- 626 Testfälle (478 am Ende von R5), dazu Bilder des Spielplatzes bei Tag und Nacht in der CI über
+  lavapipe und Fensterläufe unter Xvfb.
+
+### Zur Abstimmung des Reviews
+
+1. **Weiter mit R7 (Review und Evaluation der Engine)** nach der [Roadmap](../roadmap.md#r7-review-und-evaluation-der-engine):
+   zuerst der Plan von R7 mit dem Benchmark als R7.1. Der Benchmark nimmt die Läufe dieser Messung
+   auf (Tag, Nacht, Flug auf allen vier Stufen), damit die Optimierung von Hoch (TD-102) einen
+   Vergleich vorher und nachher hat.
+
