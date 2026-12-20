@@ -37,10 +37,11 @@ kam [R5](iterations/R5-multiplayer.md) (Multiplayer); seine fünf Iterationen
 [R5.4](iterations/R5.4-terrain-uebers-netz.md) (Terrain übers Netz) und
 [R5.5](iterations/R5.5-listen-server-und-skripte-im-netz.md) (Listen-Server und Skripte im Netz)
 sind abgeschlossen, das Review des Reifegrads ebenfalls.
-Zurzeit läuft [R6](iterations/R6-rendering-ausbau.md) (Rendering-Ausbau); R6.1 bis R6.7 sind
-abgeschlossen, nach einem Vergleich mit aktuellen Engines kamen R6.7 (Ruhiges Bild und Auflösung)
-und R6.8 (Feuer, Spuren und Kamera) dazu (19.12.2026). Danach folgt als eigener Reifegrad R7 das Review und die Evaluation der ganzen Engine,
-bevor die Übergabe mit dem Spiel-Prototyp beginnt.
+[R6](iterations/R6-rendering-ausbau.md) (Rendering-Ausbau) ist mit acht Iterationen abgeschlossen;
+nach einem Vergleich mit aktuellen Engines kamen R6.7 (Ruhiges Bild und Auflösung) und R6.8 (Feuer,
+Spuren und Kamera) dazu (19.12.2026). Das Szenario und die Messung aller Stufen hat viiez am
+20.12.2026 abgenommen. Als Nächstes folgt als eigener Reifegrad R7 das Review und die Evaluation der
+ganzen Engine, bevor die Übergabe mit dem Spiel-Prototyp beginnt.
 
 ## Phasen und Iterationen
 
@@ -146,7 +147,9 @@ Engine. Was viiez sich dafür vorstellt:
 Vorschlag für den Ablauf (der Plan von R7 entsteht nach R6):
 
 1. **R7.1 Benchmark** zuerst, damit jedes spätere Refactoring und jede Optimierung einen Vergleich
-   vorher und nachher hat. Er baut auf den Qualitätsstufen und Messläufen aus R6 auf.
+   vorher und nachher hat. Er baut auf den Qualitätsstufen und Messläufen aus R6 auf (Tag, Nacht
+   und Flug auf allen vier Stufen, Review von R6). Erster Fall für ihn: Stufe Hoch liegt auf dem
+   Spielplatz über dem Budget von 8 ms und soll in R7 optimiert werden (TD-102).
 2. **Danach je ein Subsystem pro Iteration,** in einer Reihenfolge, die der Plan von R7 festlegt,
    zum Beispiel: Core, Jobs und Speicher; Welt, ECS, Reflection und Serialisierung; RHI und
    Renderer; Voxel-Terrain; Physik, Animation und Audio; Scripting; Netz und Replikation; Apps und
