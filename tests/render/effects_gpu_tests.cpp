@@ -598,3 +598,66 @@ TEST_CASE("Camera effects blur, darken the corners and add grain", "[render][gpu
     CHECK_FALSE(r.stats().depth_of_field);
     CHECK(scene->device->validation_errors() == 0);
 }
+
+TEST_CASE("Lens flare mirrors a bright light through the center", "[render][gpu][effects]") {
+    // REND-24, Linsenreflexe: Ein helles Licht oben links wirft Geisterbilder auf die Gerade durch
+    // die Bildmitte; unten rechts wird der dunkle Hintergrund heller. Nur mit Bloom.
+    auto scene = EffectScene::create();
+    if (!scene) {
+        SKIP("Kein nutzbares Vulkan-Gerät");
+    }
+    render::Renderer& r = *scene->renderer;
+    r.bloom = true;
+    r.lighting = {.sky_color = {0.01f, 0.01f, 0.01f}, .ground_color = {0.01f, 0.01f, 0.01f}};
+    const render::Material wall_material{.base_color = {0.1f, 0.1f, 0.1f, 1.0f}, .roughness = 1.0f};
+    const render::Material lamp_material{.base_color = {1.0f, 1.0f, 1.0f, 1.0f},
+                                         .emissive = {60.0f, 55.0f, 45.0f}};
+    const asset::AssetRef wall = scene->mesh(asset::make_box({8.0f, 8.0f, 0.1f}), wall_material);
+    const asset::AssetRef lamp = scene->mesh(asset::make_box({0.25f, 0.25f, 0.05f}), lamp_material);
+    const auto types = make_types();
+    world::World world{types};
+    const DVec3 origin{-2.0e5, 1.0, 3.0e5};
+    world.create("Wand")
+        .set(world::Transform{.position = origin})
+        .set(render::MeshRenderer{.mesh = wall});
+    const DVec3 lamp_at = origin + DVec3{-0.9, 0.7, 0.1};
+    world.create("Lampe")
+        .set(world::Transform{.position = lamp_at})
+        .set(render::MeshRenderer{.mesh = lamp});
+    world::Entity camera = look_at(world, origin + DVec3{0.0, 0.0, 3.0}, origin);
+    camera.set(render::PostProcess{.auto_exposure = false, .bloom_intensity = 0.04f});
+    const auto post = [&] { return camera.get_mut<render::PostProcess>(); };
+
+    const Image plain = scene->render(world);
+    CHECK_FALSE(r.stats().lens_flare);
+    const auto [lamp_x, lamp_y] = pixel_of(world, lamp_at);
+    REQUIRE(lamp_x < image_size / 2);
+    REQUIRE(lamp_y < image_size / 2);
+    // Um die gespiegelte Stelle unten rechts, wo das erste Geisterbild liegt.
+    const usize mirror_x = image_size - 1 - lamp_x;
+    const usize mirror_y = image_size - 1 - lamp_y;
+    const auto around = [&](const Image& image) {
+        return mean_in(image, mirror_x - 4, mirror_y - 4, mirror_x + 5, mirror_y + 5);
+    };
+
+    post()->lens_flare = 1.0f;
+    const Image flared = scene->render(world);
+    CHECK(r.stats().lens_flare);
+    CHECK(around(flared) > around(plain) + 4.0);
+    // Die Lampe selbst bleibt hell.
+    CHECK(mean_in(flared, lamp_x - 1, lamp_y - 1, lamp_x + 2, lamp_y + 2) > 200.0);
+
+    // Ohne Bloom keine Reflexe.
+    post()->bloom_intensity = 0.0f;
+    const Image no_bloom = scene->render(world);
+    CHECK_FALSE(r.stats().lens_flare);
+    post()->bloom_intensity = 0.04f;
+
+    // Schalter aus: wie ohne.
+    r.camera_effects = false;
+    const Image off = scene->render(world);
+    CHECK_FALSE(r.stats().lens_flare);
+    CHECK(difference(off, plain).second <= 2);
+    CHECK(around(no_bloom) <= around(plain) + 1.0);
+    CHECK(scene->device->validation_errors() == 0);
+}

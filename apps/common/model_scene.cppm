@@ -734,9 +734,10 @@ public:
         if (stats.masked_lights > 0) {
             text += std::format("; {} Lichter mit Maske", stats.masked_lights);
         }
-        if (stats.depth_of_field || stats.motion_blur) {
-            text += std::format("; Kamera:{}{}", stats.depth_of_field ? " Tiefenschärfe" : "",
-                                stats.motion_blur ? " Bewegungsunschärfe" : "");
+        if (stats.depth_of_field || stats.motion_blur || stats.lens_flare) {
+            text += std::format("; Kamera:{}{}{}", stats.depth_of_field ? " Tiefenschärfe" : "",
+                                stats.motion_blur ? " Bewegungsunschärfe" : "",
+                                stats.lens_flare ? " Linsenreflexe" : "");
         }
         return text;
     }

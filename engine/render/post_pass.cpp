@@ -93,6 +93,8 @@ PostFrame RendererCore::post_frame(const std::optional<CameraView>& camera,
             post.grain = std::clamp(camera_post.film_grain, 0.0f, 1.0f);
             post.aberration = std::clamp(camera_post.chromatic_aberration, 0.0f, 1.0f);
             post.lens_dirt = std::clamp(camera_post.lens_dirt, 0.0f, 1.0f);
+            post.lens_flare =
+                has_lens_flare(camera_post) ? std::clamp(camera_post.lens_flare, 0.0f, 1.0f) : 0.0f;
         }
     }
     post.near_plane = camera->camera.near_plane;
@@ -231,6 +233,9 @@ RendererCore::PostTargets RendererCore::add_post_passes(RenderGraph& graph, cons
     result.hdr = add_camera_passes(graph, frame, post, result.hdr, forward);
 
     // Bloom: abwärts in immer halb so große Bilder, dann aufwärts zurück bis zur halben Größe.
+    // Die Stufe in einem Viertel der Größe liest danach der Pass der Linsenreflexe (R6.8).
+    std::optional<TextureHandle> flare_source;
+    rhi::Extent2D flare_size{};
     if (post.bloom) {
         std::vector<TextureHandle> down;
         std::vector<rhi::Extent2D> sizes;
@@ -268,6 +273,9 @@ RendererCore::PostTargets RendererCore::add_post_passes(RenderGraph& graph, cons
                                               groups_for(target_size.height, 8));
                 });
         }
+        const usize flare_level = std::min<usize>(1, down.size() - 1);
+        flare_source = down[flare_level];
+        flare_size = sizes[flare_level];
         TextureHandle smaller = down.back();
         for (usize level = down.size() - 1; level-- > 0;) {
             const TextureHandle detail_level = down[level];
@@ -367,6 +375,45 @@ RendererCore::PostTargets RendererCore::add_post_passes(RenderGraph& graph, cons
         // Beim Wiedereinschalten beginnt die Belichtung beim Ziel, nicht bei einem alten Wert.
         exposure_valid = false;
     }
+
+    // Linsenreflexe (R6.8): Geister und Ring aus der Stufe des Bloom in einem Viertel der Größe,
+    // mit der Belichtung dieses Frames (die Schwelle gilt im belichteten Bild).
+    if (post.lens_flare > 0.0f && flare_source && lens_flare && ensure_exposure()) {
+        const TextureHandle source = *flare_source;
+        const TextureHandle target =
+            graph.create_texture("Linsenreflexe", {.extent = flare_size, .format = hdr_format});
+        const std::optional<BufferHandle> state = result.exposure;
+        const detail::FlarePush base{
+            .exposure_state = exposure_state->device_address(),
+            .sampler = linear_clamp,
+            .auto_exposure = state ? 1u : 0u,
+            .size = {flare_size.width, flare_size.height},
+            .exposure = frame.exposure,
+            .threshold = lens_flare_threshold,
+            .ghosts = lens_flare_ghosts,
+            .spacing = lens_flare_spacing,
+        };
+        const rhi::Extent2D size = flare_size;
+        graph.add_pass(
+            lens_flare_pass_name,
+            [&](PassBuilder& pass) {
+                pass.read(source, ResourceState::ShaderRead);
+                if (state) {
+                    pass.read(*state, ResourceState::ShaderRead);
+                }
+                pass.write(target, ResourceState::ShaderWrite);
+            },
+            [this, source, target, base, size](PassContext& context) {
+                detail::FlarePush push = base;
+                push.source = context.texture(source).sampled_index();
+                push.target = context.texture(target).storage_index();
+                context.commands.bind_pipeline(*lens_flare);
+                context.commands.push_constants(std::as_bytes(std::span{&push, 1}));
+                context.commands.dispatch(groups_for(size.width, 8), groups_for(size.height, 8));
+            });
+        result.flare = target;
+        stats.lens_flare = true;
+    }
     return result;
 }
 
@@ -395,6 +442,7 @@ void RendererCore::add_tonemap_pass(RenderGraph& graph, const FrameInfo& frame,
         .aberration = post.aberration,
         .lens_dirt = image.bloom_on ? post.lens_dirt : 0.0f,
         .frame_index = static_cast<u32>(frame_number),
+        .lens_flare = image.flare ? post.lens_flare : 0.0f,
     };
     // Linsenschmutz (R6.8): eingebaute Textur, erst wenn sie jemand braucht.
     if (base.lens_dirt > 0.0f && lens_dirt_texture == rhi::invalid_index) {
@@ -414,6 +462,9 @@ void RendererCore::add_tonemap_pass(RenderGraph& graph, const FrameInfo& frame,
             if (post.show_motion) {
                 pass.read(image.motion, ResourceState::ShaderRead);
             }
+            if (image.flare) {
+                pass.read(*image.flare, ResourceState::ShaderRead);
+            }
             pass.write(target, ResourceState::ColorTarget);
         },
         [this, image, target, base, grading, dirt](PassContext& context) {
@@ -425,6 +476,7 @@ void RendererCore::add_tonemap_pass(RenderGraph& graph, const FrameInfo& frame,
             push.motion =
                 push.show_motion != 0 ? context.texture(image.motion).sampled_index() : push.hdr;
             push.dirt = dirt != rhi::invalid_index ? dirt : push.hdr;
+            push.flare = image.flare ? context.texture(*image.flare).sampled_index() : push.hdr;
             if (dirt == rhi::invalid_index) {
                 push.lens_dirt = 0.0f;
             }

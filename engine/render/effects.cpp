@@ -688,6 +688,18 @@ bool has_motion_blur(const PostProcess& post) {
     return post.motion_blur > 0.0f;
 }
 
+bool has_lens_flare(const PostProcess& post) {
+    return post.lens_flare > 0.0f && post.bloom_intensity > 0.0f;
+}
+
+math::Vec2 lens_flare_ghost(math::Vec2 uv, u32 index, f32 spacing) {
+    const math::Vec2 flipped{1.0f - uv.x, 1.0f - uv.y};
+    const f32 step = spacing * static_cast<f32>(index);
+    const auto wrap = [](f32 v) { return v - std::floor(v); };
+    return {wrap(flipped.x + (0.5f - flipped.x) * step),
+            wrap(flipped.y + (0.5f - flipped.y) * step)};
+}
+
 asset::Image make_lens_dirt(u32 size, u32 seed) {
     size = std::max(size, 4u);
     asset::Image image = blank_image("Linsenschmutz", size, size);
@@ -731,7 +743,8 @@ asset::Image make_lens_dirt(u32 size, u32 seed) {
 
 bool is_effect_pass(std::string_view name) {
     return name == particle_simulate_pass_name || name == particle_draw_pass_name ||
-           name == depth_of_field_pass_name || name == motion_blur_pass_name;
+           name == depth_of_field_pass_name || name == motion_blur_pass_name ||
+           name == lens_flare_pass_name;
 }
 
 } // namespace ngine::render

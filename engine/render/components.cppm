@@ -55,7 +55,8 @@ struct PostProcess {
     // Verschluss offen ist (0 bis 1), entlang der Bewegungsvektoren. Vignette (0 bis 1) dunkelt
     // die Ränder, Filmkorn (0 bis 1) rauscht in den dunklen Tönen, chromatische Aberration (0 bis
     // 1) verschiebt Rot und Blau zum Rand hin, Linsenschmutz (0 bis 1) lässt helles Licht im Bloom
-    // auf Flecken der Linse aufleuchten.
+    // auf Flecken der Linse aufleuchten. Linsenreflexe (0 bis 1): helle Stellen spiegeln sich als
+    // Geisterbilder durch die Bildmitte und als Ring um sie (Lens Flare, nur mit Bloom).
     f32 focus_distance = 10.0f;
     f32 focus_range = 4.0f;
     f32 dof_blur = 0.0f;
@@ -64,6 +65,7 @@ struct PostProcess {
     f32 film_grain = 0.0f;
     f32 chromatic_aberration = 0.0f;
     f32 lens_dirt = 0.0f;
+    f32 lens_flare = 0.0f;
 };
 
 // Zeichnet ein Mesh an der Lage von WorldTransform. Seit R2.4 verweist die Komponente über

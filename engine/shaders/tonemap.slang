@@ -3,8 +3,8 @@
 // Das Vollbild-Dreieck kommt aus fullscreen.slang. Seit R6.2 vorher Nachschärfen nach der TAA,
 // Bloom und Belichtung aus dem Puffer der automatischen Belichtung, danach Farbkorrektur über eine
 // 3D-Tabelle (als Streifen von Schichten in einer 2D-Textur). Seit R6.8 (REND-24) dazu Kameraeffekte
-// ohne eigenen Pass: chromatische Aberration und Linsenschmutz im HDR-Bild, Vignette und Filmkorn
-// am Ende.
+// ohne eigenen Pass: chromatische Aberration, Linsenschmutz und Linsenreflexe (aus flare.slang) im
+// HDR-Bild, Vignette und Filmkorn am Ende.
 
 #include "bindless.slang"
 
@@ -35,14 +35,16 @@ struct PushConstants
     uint show_motion;
     uint motion;
     // Kameraeffekte (R6.8): Linsenschmutz (Index der Textur), Stärke von Vignette, Filmkorn,
-    // chromatischer Aberration und Linsenschmutz (0 aus), Nummer des Bilds (Korn), frei
+    // chromatischer Aberration und Linsenschmutz (0 aus), Nummer des Bilds (Korn), Linsenreflexe
+    // (Index und Stärke, 0 aus)
     uint dirt;
     float vignette;
     float grain;
     float aberration;
     float lens_dirt;
     uint frame_index;
-    uint2 reserved;
+    uint flare;
+    float lens_flare;
 };
 
 [[vk::push_constant]]
@@ -139,11 +141,18 @@ float4 fragment_main(float4 position : SV_Position) : SV_Target
     {
         let bloom = sample_texture(push.bloom, push.sampler, uv).rgb;
         hdr = lerp(hdr, bloom, push.bloom_intensity);
+        var dirt = float3(0.0, 0.0, 0.0);
         if (push.lens_dirt > 0.0)
         {
             // Helles Licht leuchtet auf den Flecken der Linse auf.
-            let dirt = sample_texture(push.dirt, push.sampler, uv).rgb;
+            dirt = sample_texture(push.dirt, push.sampler, uv).rgb;
             hdr += bloom * dirt * push.lens_dirt * 2.0;
+        }
+        if (push.lens_flare > 0.0)
+        {
+            // Linsenreflexe, auf den Flecken der Linse heller.
+            let flare = sample_texture(push.flare, push.sampler, uv).rgb;
+            hdr += flare * push.lens_flare * (1.0 + dirt * push.lens_dirt * 4.0);
         }
     }
     var exposure = push.exposure;

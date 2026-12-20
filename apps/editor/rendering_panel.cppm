@@ -334,12 +334,13 @@ private:
                          &renderer.motion_blur_samples, 1, 0.1f, &min_samples, &max_blur);
         ui::end_disabled();
         const render::RenderStats& stats = renderer.stats();
-        ui::text_disabled(std::format(
-            "{} Emitter ({} Plätze, {} ohne Platz), {} Decals ({} ohne), {} Lichter mit Maske{}{}",
-            stats.emitters, stats.particle_slots, stats.emitters_skipped, stats.decals,
-            stats.decals_skipped, stats.masked_lights,
-            stats.depth_of_field ? ", Tiefenschärfe" : "",
-            stats.motion_blur ? ", Bewegungsunschärfe" : ""));
+        ui::text_disabled(std::format("{} Emitter ({} Plätze, {} ohne Platz), {} Decals ({} ohne), "
+                                      "{} Lichter mit Maske{}{}{}",
+                                      stats.emitters, stats.particle_slots, stats.emitters_skipped,
+                                      stats.decals, stats.decals_skipped, stats.masked_lights,
+                                      stats.depth_of_field ? ", Tiefenschärfe" : "",
+                                      stats.motion_blur ? ", Bewegungsunschärfe" : "",
+                                      stats.lens_flare ? ", Linsenreflexe" : ""));
     }
 
     static void draw_other(render::Renderer& renderer) {

@@ -239,7 +239,7 @@ struct RenderStats {
     u32 impostor_baking = 0;
     // Feuer, Spuren und Kamera (R6.8): Emitter mit Plätzen, ihre Plätze zusammen, Emitter ohne
     // Platz (über max_emitters oder Budget), Decals im Bild und über max_decals, Lichter mit Maske
-    // oder Profil, Tiefenschärfe und Bewegungsunschärfe liefen.
+    // oder Profil, Tiefenschärfe, Bewegungsunschärfe und Linsenreflexe liefen.
     u32 emitters = 0;
     u32 particle_slots = 0;
     u32 emitters_skipped = 0;
@@ -248,6 +248,7 @@ struct RenderStats {
     u32 masked_lights = 0;
     bool depth_of_field = false;
     bool motion_blur = false;
+    bool lens_flare = false;
 };
 
 // Liefert SPIR-V für einen Einstiegspunkt einer Shader-Datei (z. B. „pbr.slang“), für Hot Reload

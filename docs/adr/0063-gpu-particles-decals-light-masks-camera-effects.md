@@ -70,7 +70,13 @@ Bildaufbau die Kameraeffekte laufen.
   Linsenschmutz. Tiefenschärfe (Proben auf einer Spirale, nach Gustafsson) und Bewegungsunschärfe
   (Proben entlang der Bewegungsvektoren, der Himmel aus den Matrizen) sind Compute-Pässe nach dem
   TAA in der Größe des Ziels, vor Bloom und Belichtung. Aberration, Linsenschmutz, Vignette und Korn
-  rechnet der Tone-Mapping-Pass ohne eigenen Pass. Skripte setzen die Felder wie jede Komponente.
+  rechnet der Tone-Mapping-Pass ohne eigenen Pass. Linsenreflexe (auf Wunsch während R6.8
+  ergänzt) sind ein Lens Flare im Bildraum nach Chapman: ein Compute-Pass liest die Stufe des
+  Bloom in einem Viertel der Größe, nimmt nur, was nach der Belichtung über einer Schwelle liegt,
+  und sammelt Geisterbilder auf der Geraden durch die Bildmitte und einen Ring mit leichtem
+  Farbversatz; das Tone Mapping addiert sie (heller auf dem Linsenschmutz). Kein Verdeckungstest
+  und keine Sprites je Lichtquelle: Jede helle Stelle im Bild wirft Reflexe, auch Feuer und Lampen.
+  Skripte setzen die Felder wie jede Komponente.
 - **Schalter und Stufen:** `particles`, `particle_budget`, `soft_particles`, `decals`,
   `light_masks`, `camera_effects`, `dof_samples` und `motion_blur_samples` im Renderer und in den
   Qualitätsstufen; eingebaute Texturen entstehen erst, wenn ein Effekt sie braucht.

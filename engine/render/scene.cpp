@@ -82,6 +82,8 @@ void register_types(reflect::TypeRegistry& types) {
             .field("chromatic_aberration", &PostProcess::chromatic_aberration)
             .range(0.0, 1.0, 0.01)
             .field("lens_dirt", &PostProcess::lens_dirt)
+            .range(0.0, 1.0, 0.01)
+            .field("lens_flare", &PostProcess::lens_flare)
             .range(0.0, 1.0, 0.01);
     }
     if (types.find<DirectionalLight>() == nullptr) {

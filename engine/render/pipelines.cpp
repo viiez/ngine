@@ -131,6 +131,7 @@ std::span<const RendererCore::ShaderSpec> RendererCore::shader_specs() {
         ShaderSpec{"camera.slang", shaders::dof_compute, &RendererCore::dof_compute},
         ShaderSpec{"camera.slang", shaders::motion_blur_compute,
                    &RendererCore::motion_blur_compute},
+        ShaderSpec{"flare.slang", shaders::lens_flare_compute, &RendererCore::lens_flare_compute},
     };
     return specs;
 }
@@ -460,6 +461,7 @@ rhi::Result<void> RendererCore::create_pipelines() {
         ComputeSpec{"Partikel sortieren", particle_scatter_compute.get(), &particle_scatter},
         ComputeSpec{"Tiefenschärfe", dof_compute.get(), &depth_of_field},
         ComputeSpec{"Bewegungsunschärfe", motion_blur_compute.get(), &motion_blur},
+        ComputeSpec{"Linsenreflexe", lens_flare_compute.get(), &lens_flare},
     };
     for (const ComputeSpec& spec : post_specs) {
         auto pipeline = device->create_compute_pipeline({.compute = spec.shader});

@@ -306,6 +306,10 @@ constexpr u32 motion_blur_compute[] = {
 #include "motion_blur_compute.spv.inc"
 };
 
+constexpr u32 lens_flare_compute[] = {
+#include "lens_flare_compute.spv.inc"
+};
+
 } // namespace ngine::shaders::detail
 
 export namespace ngine::shaders {
@@ -662,6 +666,12 @@ rhi::ShaderDesc dof_compute() {
 
 rhi::ShaderDesc motion_blur_compute() {
     return {rhi::ShaderStage::Compute, detail::motion_blur_compute, "motion_main"};
+}
+
+// Linsenreflexe (flare.slang, R6.8): Geisterbilder und Ring aus einer Stufe des Bloom, Gruppen zu
+// 8×8, Push Constants wie render::detail::FlarePush.
+rhi::ShaderDesc lens_flare_compute() {
+    return {rhi::ShaderStage::Compute, detail::lens_flare_compute, "flare_main"};
 }
 
 } // namespace ngine::shaders

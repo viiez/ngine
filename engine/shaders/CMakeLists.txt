@@ -84,6 +84,7 @@ ngine_compile_shader(ngine_shaders SOURCE particles.slang ENTRY vertex_main STAG
 ngine_compile_shader(ngine_shaders SOURCE particles.slang ENTRY fragment_main STAGE fragment NAME particle_fragment DEPENDS ${ngine_particle_depends})
 ngine_compile_shader(ngine_shaders SOURCE camera.slang ENTRY dof_main STAGE compute NAME dof_compute DEPENDS bindless.slang scene.slang)
 ngine_compile_shader(ngine_shaders SOURCE camera.slang ENTRY motion_main STAGE compute NAME motion_blur_compute DEPENDS bindless.slang scene.slang)
+ngine_compile_shader(ngine_shaders SOURCE flare.slang ENTRY flare_main STAGE compute NAME lens_flare_compute DEPENDS bindless.slang)
 ngine_compile_shader(ngine_shaders SOURCE hiz.slang ENTRY compute_main STAGE compute NAME hiz_compute DEPENDS bindless.slang)
 ngine_compile_shader(ngine_shaders SOURCE tonemap.slang ENTRY fragment_main STAGE fragment NAME tonemap_fragment DEPENDS bindless.slang)
 ngine_compile_shader(ngine_shaders SOURCE taa.slang ENTRY compute_main STAGE compute NAME taa_compute DEPENDS bindless.slang scene.slang)

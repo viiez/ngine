@@ -62,10 +62,11 @@ module;
 //   --particle-budget <n> höchstens n Partikel auf der GPU (R6.8, sonst nach Qualitätsstufe)
 //   --no-decals     ohne Decals (R6.8, Vergleich)
 //   --no-light-masks Lichter ohne Muster und Lichtprofile (R6.8, Vergleich)
-//   --no-camera-effects ohne Tiefenschärfe, Bewegungsunschärfe, Vignette, Korn, Aberration und
-//                   Linsenschmutz (R6.8, Vergleich)
+//   --no-camera-effects ohne Tiefenschärfe, Bewegungsunschärfe, Vignette, Korn, Aberration,
+//                   Linsenschmutz und Linsenreflexe (R6.8, Vergleich)
 //   --danger <f>    Kameraeffekte der Gefahr mit Stärke f (0 bis 1) von Anfang an (R6.8, für Bilder
 //                   und Messungen; sonst setzt sie das Skript Gefahr nach der Nähe der Figur)
+//   --lens-flare <f> Linsenreflexe der Kameras mit Stärke f (0 bis 1, R6.8; nur mit Bloom)
 //   --baseline      optionale GPU-Stufen (Mesh Shader, Raytracing) abschalten, um die
 //                   Rückfallpfade auf starker Hardware zu prüfen
 //   --jobs-demo     Job-System und Speicher vorführen (ohne Fenster; mit --frames die Länge)
@@ -225,6 +226,7 @@ struct Options {
     bool no_light_masks = false;
     bool no_camera_effects = false;
     std::optional<float> danger;
+    std::optional<float> lens_flare;
     std::optional<float> resolution_scale;
     std::optional<float> gpu_target_ms;
     // Taschenlampen der Figuren von Anfang an an (für Bilder und Messungen).
@@ -245,8 +247,9 @@ Options parse_options(std::span<char*> args);
 void apply_render_options(ngine::render::Renderer& renderer, const Options& options);
 
 // Uhr und Nebel der Szene (--time, --timelapse, --night mit Himmel, --fog, R6.4), seit R6.5 die
-// Stärke des Winds (--wind), seit R6.8 die Kameraeffekte der Gefahr (--danger). Ohne TimeOfDay,
-// Atmosphere, Wind bzw. Kamera mit PostProcess in der Welt passiert nichts.
+// Stärke des Winds (--wind), seit R6.8 die Kameraeffekte der Gefahr (--danger) und Linsenreflexe
+// (--lens-flare). Ohne TimeOfDay, Atmosphere, Wind bzw. Kamera mit PostProcess in der Welt
+// passiert nichts.
 void apply_time_options(ngine::world::World& world, const Options& options);
 
 } // namespace sandbox
@@ -350,6 +353,11 @@ void apply_time_options(ngine::world::World& world, const Options& options) {
                 post.chromatic_aberration = 0.7f * f;
                 post.lens_dirt = 0.3f * f;
             });
+    }
+    if (options.lens_flare) {
+        const f32 f = std::clamp(*options.lens_flare, 0.0f, 1.0f);
+        world.each<render::Camera, render::PostProcess>(
+            [&](render::Camera&, render::PostProcess& post) { post.lens_flare = f; });
     }
     if (options.wind_speed) {
         world.each<render::Wind>([&](world::Entity entity, render::Wind& wind) {
@@ -507,6 +515,7 @@ Options parse_options(std::span<char*> args) {
     cli.flag("--no-light-masks", o.no_light_masks);
     cli.flag("--no-camera-effects", o.no_camera_effects);
     cli.value("--danger", o.danger);
+    cli.value("--lens-flare", o.lens_flare);
     cli.value("--resolution", o.resolution_scale);
     cli.optional_value("--dynamic-resolution", o.gpu_target_ms, 16.6f);
     cli.flag("--flashlight", o.flashlight);

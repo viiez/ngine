@@ -497,19 +497,26 @@ Zeile „Szene: …“ nennt Partikel (Emitter und Plätze), Decals und Lichter 
    Rändern dunkel und farbig verschoben; im Kreis voll, beim Weggehen klingt es ab. Ohne Skripte
    (`--no-scripts`) passiert nichts. `--danger 1` zeigt die volle Stärke von Anfang an, auch für
    Bilder; mit `--no-camera-effects` sind alle Effekte aus.
-5. **Staub beim Graben:** Mit der Spielfigur graben (linke Maustaste): Bei jedem Strich wirbelt
+5. **Linsenreflexe:** `ngine_sandbox --playground --night --lens-flare 1` und auf das Lagerfeuer
+   oder eine Fackel schauen, dann am Tag (`--time 7:00 --lens-flare 1`) in Richtung Sonne: Auf der
+   Geraden durch die Bildmitte erscheinen farbige Geisterbilder, um die Mitte ein schwacher Ring;
+   sie wandern beim Drehen gegenläufig mit. Die Taschenlampe auf dem Boden und der Himmel werfen
+   keine. Im Inspector an der Kamera `lens_flare` ziehen. Bitte sagen, ob Stärke und Schwelle
+   passen, und ein Bildschirmfoto in den Thread.
+6. **Staub beim Graben:** Mit der Spielfigur graben (linke Maustaste): Bei jedem Strich wirbelt
    eine kleine Staubwolke auf und legt sich nach drei Sekunden.
-6. **Zwei Clients (Abnahme):** `ngine_sandbox --server --scene szenen/spielplatz.json --night` und
+7. **Zwei Clients (Abnahme):** `ngine_sandbox --server --scene szenen/spielplatz.json --night` und
    zweimal `ngine_sandbox --client 127.0.0.1`. Beide Clients nebeneinander auf das Lagerfeuer
    schauen: Flammen, Funken und Rauch sehen gleich aus (dieselben Funken zur selben Zeit). Gräbt
    ein Client, sieht der andere den Staub an derselben Stelle.
-7. **Kosten je Pass (Abnahme):** Läufe mit je 3 000 Frames auf dem Spielplatz in der Nacht, mit
+8. **Kosten je Pass (Abnahme):** Läufe mit je 3 000 Frames auf dem Spielplatz in der Nacht, mit
    Blick auf das Feuer, Figur still: `ngine_sandbox --playground --night --no-vsync --size 1920 1080
-   --frames 3000`, dann mit `--danger 1`, mit `--no-particles --no-decals --no-light-masks` und mit
-   `--quality niedrig`. Bitte die Summe aus der Kopfzeile, die Zeilen „Partikel (Simulation)“,
-   „Partikel“, „Tiefenschärfe“, „Bewegungsunschärfe“, „Vorwärts“, „Lichter einsortieren“ und
-   „Tone Mapping“ und die letzte Zeile „Szene: …“ in den Thread.
-8. **Editor:** Im Fenster „Rendering“ (Menü „Ansicht“) der Abschnitt „Feuer, Spuren und Kamera“:
+   --frames 3000`, dann mit `--danger 1 --lens-flare 1`, mit `--no-particles --no-decals
+   --no-light-masks` und mit `--quality niedrig`. Bitte die Summe aus der Kopfzeile, die Zeilen
+   „Partikel (Simulation)“, „Partikel“, „Tiefenschärfe“, „Bewegungsunschärfe“, „Linsenreflexe“,
+   „Vorwärts“, „Lichter einsortieren“ und „Tone Mapping“ und die letzte Zeile „Szene: …“ in den
+   Thread.
+9. **Editor:** Im Fenster „Rendering“ (Menü „Ansicht“) der Abschnitt „Feuer, Spuren und Kamera“:
    Partikel, Budget, weiches Ausblenden, Decals, Lichtmasken, Kameraeffekte und ihre Proben lassen
    sich ändern; unten stehen die Kosten der Pässe. Im Inspector an „Flammen“ (Lagerfeuer) Rate,
    Farbe und Größe ziehen, an der Kamera die Felder der Kameraeffekte.

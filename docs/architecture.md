@@ -905,8 +905,11 @@ flowchart LR
   `Renderer::camera_effects` an ist. `add_camera_passes()` hängt nach dem TAA bis zu zwei
   Compute-Pässe in der Größe des Ziels ein (`camera.slang`, `detail::CameraPush`); Aberration,
   Linsenschmutz (Textur aus `make_lens_dirt()`, nur mit Bloom), Vignette und Korn rechnet
-  `tonemap.slang` (`TonemapPush` 96 Bytes). `RenderStats::depth_of_field` und `motion_blur` zeigen,
-  ob die Pässe liefen.
+  `tonemap.slang` (`TonemapPush` 96 Bytes). Linsenreflexe: Nach Bloom und Belichtung liest der
+  Pass „Linsenreflexe“ (`flare.slang`, `detail::FlarePush`) die Stufe des Bloom in einem Viertel
+  der Größe und schreibt Geisterbilder und Ring in ein eigenes Ziel, das das Tone Mapping addiert;
+  `lens_flare_ghost()` beschreibt die Lage der Geister wie der Shader. `RenderStats::depth_of_field`,
+  `motion_blur` und `lens_flare` zeigen, ob die Pässe liefen.
 - **Eingebaute Texturen:** `create_effect_textures()` legt Flipbooks, Atlas der Decals,
   Linsenschmutz und Lichtmasken an, wenn der erste Effekt sie braucht; `Renderer::create()` bleibt
   so schnell wie vorher.

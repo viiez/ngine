@@ -76,16 +76,33 @@ struct TonemapPush {
     u32 show_motion = 0;
     u32 motion = 0;
     // Kameraeffekte (R6.8): Linsenschmutz (Index), Vignette, Filmkorn, chromatische Aberration,
-    // Linsenschmutz (Stärke), Nummer des Bilds.
+    // Linsenschmutz (Stärke), Nummer des Bilds, Linsenreflexe (Index und Stärke).
     u32 dirt = 0;
     f32 vignette = 0.0f;
     f32 grain = 0.0f;
     f32 aberration = 0.0f;
     f32 lens_dirt = 0.0f;
     u32 frame_index = 0;
-    u32 reserved[2] = {};
+    u32 flare = 0;
+    f32 lens_flare = 0.0f;
 };
 static_assert(sizeof(TonemapPush) == 96);
+
+// Wie FlarePush in flare.slang (48 Bytes, R6.8): Linsenreflexe aus einer Stufe des Bloom.
+struct FlarePush {
+    u64 exposure_state = 0;
+    u32 source = 0;
+    u32 target = 0;
+    u32 sampler = 0;
+    u32 auto_exposure = 0;
+    u32 size[2] = {};
+    // Faktor auf das Bild (Kamera), Schwelle nach der Belichtung, Zahl und Abstand der Geister.
+    f32 exposure = 1.0f;
+    f32 threshold = 1.0f;
+    u32 ghosts = 5;
+    f32 spacing = 0.37f;
+};
+static_assert(sizeof(FlarePush) == 48);
 
 // Wie TaaPush in taa.slang (64 Bytes). size ist die Größe des Ziels, input_size die der Szene
 // (R6.7, kleiner beim Hochskalieren).
@@ -166,6 +183,8 @@ struct PostFrame {
     f32 grain = 0.0f;
     f32 aberration = 0.0f;
     f32 lens_dirt = 0.0f;
+    // Linsenreflexe (nur mit Bloom): eigener Pass auf einer Stufe des Bloom.
+    f32 lens_flare = 0.0f;
     f32 near_plane = 0.1f;
 };
 
@@ -940,6 +959,7 @@ struct RendererCore {
     std::unique_ptr<rhi::Shader> particle_fragment;
     std::unique_ptr<rhi::Shader> dof_compute;
     std::unique_ptr<rhi::Shader> motion_blur_compute;
+    std::unique_ptr<rhi::Shader> lens_flare_compute;
     // Nur mit der Stufe Mesh Shader (R3.5).
     std::unique_ptr<rhi::Shader> cull_task;
     std::unique_ptr<rhi::Shader> pbr_mesh;
@@ -1019,6 +1039,7 @@ struct RendererCore {
     std::unique_ptr<rhi::Pipeline> particle_draw;
     std::unique_ptr<rhi::Pipeline> depth_of_field;
     std::unique_ptr<rhi::Pipeline> motion_blur;
+    std::unique_ptr<rhi::Pipeline> lens_flare;
     std::array<std::unique_ptr<rhi::Texture>, 2> denoise_history_a;
     std::array<std::unique_ptr<rhi::Texture>, 2> denoise_history_b;
     rhi::Extent2D denoise_history_extent;
@@ -1550,6 +1571,8 @@ struct RendererCore {
         std::optional<BufferHandle> exposure;
         // Bewegung des Vorwärts-Passes (für Renderer::show_motion).
         TextureHandle motion;
+        // Linsenreflexe (R6.8), wenn sie in diesem Frame laufen.
+        std::optional<TextureHandle> flare;
     };
     PostTargets add_post_passes(RenderGraph& graph, const detail::FrameInfo& frame,
                                 const detail::PostFrame& post, const ForwardTargets& forward);

@@ -175,6 +175,18 @@ inline constexpr u32 ies_height = 64;
 // Ob die Kameraeffekte einer Kamera etwas tun.
 [[nodiscard]] bool has_depth_of_field(const PostProcess& post);
 [[nodiscard]] bool has_motion_blur(const PostProcess& post);
+[[nodiscard]] bool has_lens_flare(const PostProcess& post);
+
+// Linsenreflexe (wie flare.slang): Geisterbild index einer Stelle uv (0 bis 1 im Bild). Die
+// Geister liegen auf der Geraden von der Stelle durch die Bildmitte, das erste genau gespiegelt,
+// die weiteren um spacing mal den Weg zur Mitte versetzt (am Rand umgebrochen).
+inline constexpr u32 lens_flare_ghosts = 5;
+inline constexpr f32 lens_flare_spacing = 0.37f;
+// Nur was nach der Belichtung heller als diese Schwelle ist, wirft Reflexe (Sonne, Feuer, Lampen;
+// nicht der Himmel und nicht der Fleck der Taschenlampe in der Nacht).
+inline constexpr f32 lens_flare_threshold = 12.0f;
+[[nodiscard]] math::Vec2 lens_flare_ghost(math::Vec2 uv, u32 index,
+                                          f32 spacing = lens_flare_spacing);
 
 // Flecken und Schlieren einer Linse (RGBA8 linear, Helligkeit in rgb) für den Linsenschmutz.
 inline constexpr u32 lens_dirt_size = 256;
@@ -185,6 +197,7 @@ inline constexpr std::string_view particle_simulate_pass_name = "Partikel (Simul
 inline constexpr std::string_view particle_draw_pass_name = "Partikel";
 inline constexpr std::string_view depth_of_field_pass_name = "Tiefenschärfe";
 inline constexpr std::string_view motion_blur_pass_name = "Bewegungsunschärfe";
+inline constexpr std::string_view lens_flare_pass_name = "Linsenreflexe";
 [[nodiscard]] bool is_effect_pass(std::string_view name);
 
 } // namespace ngine::render

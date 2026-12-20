@@ -393,6 +393,34 @@ TEST_CASE("Lens dirt has spots on a dark lens", "[render][effects]") {
 
 // --- Komponenten, Lichter und Stufen ------------------------------------------------------------
 
+TEST_CASE("Lens flare ghosts mirror bright spots through the center", "[render][effects]") {
+    PostProcess post;
+    CHECK_FALSE(has_lens_flare(post));
+    post.lens_flare = 0.5f;
+    CHECK(has_lens_flare(post));
+    // Nur mit Bloom: Die Reflexe kommen aus seiner Stufe in einem Viertel der Größe.
+    post.bloom_intensity = 0.0f;
+    CHECK_FALSE(has_lens_flare(post));
+
+    // Das erste Geisterbild liegt genau gespiegelt durch die Mitte.
+    const math::Vec2 spot{0.2f, 0.3f};
+    const math::Vec2 first = lens_flare_ghost(spot, 0);
+    CHECK(first.x == Approx(0.8f));
+    CHECK(first.y == Approx(0.7f));
+    // Alle liegen auf der Geraden durch die Stelle und die Mitte, die späteren auf ihrer Seite.
+    for (u32 i = 1; i < lens_flare_ghosts; ++i) {
+        const math::Vec2 ghost = lens_flare_ghost(spot, i);
+        const f32 cross = (ghost.x - 0.5f) * (spot.y - 0.5f) - (ghost.y - 0.5f) * (spot.x - 0.5f);
+        CHECK(std::abs(cross) < 1.0e-5f);
+    }
+    const math::Vec2 last = lens_flare_ghost(spot, lens_flare_ghosts - 1);
+    CHECK((last.x - 0.5f) * (spot.x - 0.5f) > 0.0f);
+    // Die Mitte spiegelt sich in sich selbst.
+    const math::Vec2 center = lens_flare_ghost({0.5f, 0.5f}, 3);
+    CHECK(center.x == Approx(0.5f));
+    CHECK(center.y == Approx(0.5f));
+}
+
 TEST_CASE("Effect components are reflected and replicated", "[render][effects]") {
     reflect::TypeRegistry types;
     world::register_types(types);
@@ -412,7 +440,7 @@ TEST_CASE("Effect components are reflected and replicated", "[render][effects]")
     const reflect::TypeInfo* post = types.find("PostProcess");
     REQUIRE(post != nullptr);
     for (const char* name : {"focus_distance", "dof_blur", "motion_blur", "vignette", "film_grain",
-                             "chromatic_aberration", "lens_dirt"}) {
+                             "chromatic_aberration", "lens_dirt", "lens_flare"}) {
         CHECK(post->find_field(name) != nullptr);
     }
 }
@@ -462,5 +490,6 @@ TEST_CASE("Effect passes are named for the editor", "[render][effects]") {
     CHECK(is_effect_pass(particle_draw_pass_name));
     CHECK(is_effect_pass(depth_of_field_pass_name));
     CHECK(is_effect_pass(motion_blur_pass_name));
+    CHECK(is_effect_pass(lens_flare_pass_name));
     CHECK_FALSE(is_effect_pass("Vorwärts"));
 }
