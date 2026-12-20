@@ -1,0 +1,165 @@
+# R7: Review und Evaluation der Engine
+
+- **Phase:** Konstruktion
+- **Status:** in Planung (Reihenfolge abgestimmt am 20.12.2026, die Iterationen planen wir einzeln)
+- **Pull Requests:** –
+
+R7 ist der letzte Reifegrad der Konstruktion und führt zum Meilenstein M3. Die Engine ist in R1 bis
+R6 schnell gewachsen (rund 83 000 Zeilen C++ in Engine und Apps mit 27 Systemen unter `engine/`,
+dazu rund 8 200 Zeilen Slang); bevor der Spiel-Prototyp auf ihr aufbaut, treten viiez und Claude
+einen Schritt zurück. R7 prüft die ganze Engine, misst sie mit einem eigenen Benchmark, räumt sie
+auf und richtet sie auf ein neues Ziel aus: Leistung auf dem Niveau großer Engines.
+Dieses Dokument hält den Plan für den ganzen Reifegrad und am Ende sein Review. Wie bisher bekommt
+jede Iteration ein eigenes Dokument, einen eigenen PR und eine eigene Abnahme.
+
+## Plan
+
+**Ziel:** Am Ende von R7 kennen wir die Engine im Ganzen und im Detail und haben sie aufgeräumt.
+Ein reproduzierbarer Benchmark fordert sie und zeigt jede Änderung als Vorher und Nachher. Jeder
+Themenbereich ist geprüft: Struktur, Schnittstellen, Bugs, Engpässe und der Stand der Technik, mit
+gemessenen Vorschlägen zur Leistung. Die Doku beschreibt jedes Modul so, wie es wirklich ist, und
+`CLAUDE.md` ist ein schlanker Index mit Konventionen. Die CI gibt schnell Rückmeldung. Vision,
+Zielbild und Roadmap sind an die Befunde angepasst, und klar ist, was vor dem Prototyp umgebaut sein
+muss und was warten kann.
+
+**Wünsche von viiez** (20.12.2026):
+
+- **Architektur-Review (Big Picture) und Design-Review je Themenbereich:** Die Engine ist schnell
+  gewachsen und muss aufgeräumt werden. Dazu gehört, Bugs und mögliche Engpässe der Leistung zu
+  finden.
+- **Doku:** Die Module aktuell dokumentieren, `CLAUDE.md` als Index mit Konventionen, damit Claude
+  effizient arbeiten kann.
+- **Benchmarks nach dem Vorbild von UNIGINE,** die die Engine fordern. Sie sind der Baustein für
+  jede Optimierung.
+- **Stand der Technik:** Prüfen, mit welchen Algorithmen, Datenstrukturen und Techniken (SSE, AVX
+  usw.) wir Spitzenleistung erreichen. Neues Ziel: mit den großen Engines mithalten.
+- **Zielbild anpassen** nach den Befunden und den daraus abgeleiteten Maßnahmen.
+- **CI optimieren:** Sie läuft sehr lange (siehe [Ausgangslage der CI](#ausgangslage-der-ci)).
+- **Referenz-Hardware:** Die RTX 3060 Ti bleibt Referenz; viiez prüft, ob eine zweite GPU zum
+  Testen bereitsteht.
+- **Vermerkt für später:** Konfigurierbare Einstellungen der Engine in einer Datei, die externe
+  Werkzeuge wie die NVIDIA App optimieren können (PLAT-07, das Fazit ordnet sie ein).
+
+**Features und Schulden:** TOOL-09 (Benchmark), TOOL-10 (schnelle CI, neu), TOOL-11 (Sanitizer und
+statische Analyse, neu), dazu die Schulden mit Frist R7: TD-95, TD-96, TD-98, TD-101, TD-102 und
+TD-103.
+
+### Aufteilung
+
+Grundsatz aus der [Roadmap](../roadmap.md#r7-review-und-evaluation-der-engine): Schritt für Schritt
+statt Big Bang, ein Themenbereich pro Iteration. Erst schaffen wir die Grundlagen (Überblick,
+Werkzeuge, Messung), dann das Bild des Ganzen, dann die Details, zuletzt das Fazit.
+
+```mermaid
+flowchart LR
+    r71["R7.1<br/>Bestandsaufnahme,<br/>Werkzeuge und CI"] --> r72["R7.2<br/>Benchmark"]
+    r72 --> r73["R7.3<br/>Architektur-Review<br/>und Zielbild"]
+    r73 --> det["R7.4 bis R7.11<br/>Design-Review<br/>je Themenbereich"]
+    det --> r712["R7.12<br/>Fazit"]
+```
+
+| Iteration | Inhalt | Module | Schulden |
+| --- | --- | --- | --- |
+| R7.1 Bestandsaufnahme, Werkzeuge und CI | Landkarte der Engine (Module, Abhängigkeitsgraph, Zeilen, Tests und Abdeckung je Modul). `CLAUDE.md` als schlanker Index mit Konventionen und Verweisen in `docs/`. Werkzeuge, die Fehler automatisch finden: AddressSanitizer und UndefinedBehaviorSanitizer neben ThreadSanitizer, clang-tidy, Abdeckung der Tests; ihre Funde ergeben die erste Liste der Befunde. CI deutlich schneller | alle (Überblick), CI, `cmake/` | TD-06 (prüfen) |
+| R7.2 Benchmark | Benchmark nach dem Vorbild von UNIGINE Superposition und Valley: feste Szenen mit Kameraflug, Stufen und Auflösung wählbar, Bilder pro Sekunde (Mittel, Minimum, Perzentile), CPU- und GPU-Zeit je System und Pass, Punktzahl, Bericht als Datei. Dazu Stressszenen über den Bedarf des Spielplatzes hinaus und Mikrobenchmarks der CPU-Systeme, die in der CI laufen können. Nimmt die Läufe aus dem Review von R6 auf | `apps/`, `ngine.profile`, Tests | TD-96 (Ursache messen) |
+| R7.3 Architektur-Review und Zielbild | Das Ganze: Schichten und Abhängigkeiten, Verantwortungen der Module, Ablauf eines Bildes und Threading-Modell, Speicher, Fehlerbehandlung, Konfiguration. Übergreifende Entscheidungen zur Leistung (datenorientiertes Design, SIMD und Befehlssätze). Messbare Leistungsziele und Entwurf des Zielbilds, an dem sich die Detail-Reviews ausrichten | alle (Struktur) | – |
+| R7.4 Fundament | Core, Jobs, Speicher, Mathematik (SIMD), Profiling, Plattform, Dateisystem, Eingabe | `core`, `jobs`, `memory`, `math`, `profile`, `platform`, `filesystem`, `input` | – |
+| R7.5 Welt und Daten | ECS, Reflection, Serialisierung, Assets und Kochen, Prefabs | `world`, `reflect`, `serialize`, `asset`, `cook` | – |
+| R7.6 RHI und Renderer | Größter Brocken (rund 17 400 Zeilen C++ und 8 200 Zeilen Slang); wird bei Bedarf geteilt, z. B. RHI und Render-Graph, dann die Pässe. Stufe Hoch zurück ins Budget | `rhi`, `render`, `meshlet`, `shaders`, `shader_compiler` | TD-102, TD-95, TD-98, TD-101 |
+| R7.7 Voxel-Terrain | Chunks, Meshing, Streaming, LOD, Deltas, Generator. Wasser in den Daten vorbereiten (ADR, siehe Roadmap) | `voxel` | – |
+| R7.8 Physik, Animation, Audio | Adapter für Jolt, Terrain-Kollision, Spielfigur, Animation, Mixer | `physics`, `animation`, `audio` | TD-48 (mit der SIMD-Entscheidung) |
+| R7.9 Scripting | Hosting von .NET, Bindungen, Aufrufkosten zwischen C++ und C# | `script` | – |
+| R7.10 Netz und Replikation | Transport, Replikation, Vorhersage, Terrain übers Netz, Bandbreite | `net`, `replication` | TD-103 |
+| R7.11 Apps und Editor | Sandbox, Editor, gemeinsamer Code der Apps, Logik ohne UI | `apps/`, `edit`, `editor_ui` | – |
+| R7.12 Fazit | Zielbild, Vision, Roadmap und Feature-Katalog anpassen; was vor dem Prototyp umgebaut sein muss und was warten kann; offene Entscheidungen (z. B. Bibliothek der Spiel-UI, UI-01); Planung von Wasser, Wolken und Wetter, Spiel-UI, Navigation und Klang; Einordnung von PLAT-07 | – | – |
+
+Reihenfolge der Detail-Reviews: von unten nach oben in den Schichten, damit Umbauten im Fundament
+(z. B. SIMD in der Mathematik) den Modulen darüber zugutekommen, bevor wir diese prüfen. Der
+Renderer kommt früh, weil dort das größte Problem der Leistung liegt (TD-102). Den genauen Zuschnitt
+von R7.4 bis R7.11 legen wir nach R7.3 fest; die Befunde der ersten drei Iterationen können ihn
+ändern.
+
+**Warum nicht strikt der Benchmark zuerst,** wie in der Roadmap vorgeschlagen: Die Bestandsaufnahme
+ist klein, macht jeden späteren Schritt schneller (Landkarte, Index in `CLAUDE.md`, schnelle CI) und
+liefert über die Sanitizer eine erste Liste von Bugs, ohne dass wir den Code von Hand lesen. Der
+Benchmark folgt direkt danach und steht vor jedem Umbau und jeder Optimierung.
+
+**Warum das Big Picture vor den Details:** Die Detail-Reviews sollen sich am Zielbild ausrichten.
+Umgekehrt würden wir Module einzeln polieren, die das Zielbild danach anders schneidet.
+
+### Ausgangslage der CI
+
+Letzter Lauf auf `main` (`566ed13`, 20.12.2026): rund 92 Minuten bis grün. Die drei Jobs laufen
+parallel; die Dauer bestimmt der längste.
+
+| Job | Dauer | Größte Schritte |
+| --- | --- | --- |
+| Linux (Clang 20, ThreadSanitizer) | 92 min | ThreadSanitizer 85 min (fünf Durchläufe der Tests; in früheren Läufen bis 125 min), Bauen 5 min |
+| Windows (MSVC) | 75 min | Konfigurieren 40 min (vcpkg baut, obwohl der Cache bei anderen Läufen trifft), Testen 19 min, Bauen 7 min |
+| Linux (Clang 20) | 71 min | Bilder und Fensterläufe über lavapipe und Xvfb 14 + 15 + 13 min, Testen 11 min, Bauen 10 min |
+
+Ansätze für R7.1 (Auswahl in der Detailplanung):
+
+- **Doku-PRs ohne Bauen:** Änderungen nur unter `docs/` brauchen keinen Bau (Filter auf Pfade), nur
+  eine Prüfung der Doku (TOOL-05).
+- **ThreadSanitizer:** ein Durchlauf pro PR, fünf Durchläufe nachts oder auf `main`; Build mit
+  Optimierung (`-O1`), Tests aufteilen und parallel.
+- **Windows:** klären, warum vcpkg beim Konfigurieren baut (Schlüssel des Caches, Binär-Cache von
+  vcpkg), Tests parallel.
+- **Linux:** Fensterläufe und Bilder im Release-Build statt im Debug-Build, in einem eigenen Job
+  parallel zu den Tests, Tests mit `ctest -j`.
+- **Bauen:** Cache für Kompilate prüfen (ccache oder sccache mit C++-Modulen), eigenes Image mit
+  Werkzeugen (TD-06).
+
+### Leitlinien für alle Iterationen
+
+- **Messen vor Optimieren:** Jede Optimierung hat einen Messwert vorher und nachher aus dem
+  Benchmark oder einem Mikrobenchmark, im Release-Build auf der Referenz (RTX 3060 Ti, 1920 × 1080).
+  Ohne Messung kein Umbau aus Gründen der Leistung.
+- **Refactoring ändert kein Verhalten:** Tests, Prüfsummen (Generator, Vegetation) und Bilder der
+  CI bleiben gleich. Was Verhalten ändert, ist ein eigener, benannter Schritt.
+- **Befunde mit Schwere und Art:** Jedes Review hält seine Befunde in einer Tabelle fest (Art: Bug,
+  Struktur, Leistung, Doku; Schwere; Maßnahme). Kleine Umbauten setzen wir gleich um, große kommen
+  mit Frist ins [Schuldenregister](../tech-debt.md).
+- **Stand der Technik mit Quellen:** Vorschläge nennen Verfahren, Quelle (Vortrag, Paper, Engine)
+  und den erwarteten Gewinn und Aufwand.
+- **Doku im selben PR:** Jede Iteration bringt die Doku ihrer Module auf den Stand des Codes.
+- **Bugs zuerst mit Test:** Ein gefundener Bug bekommt einen Test, der ihn zeigt, und dann die
+  Korrektur.
+
+**Risiken:**
+
+- **Umfang:** Zwölf Iterationen über die ganze Engine. Gegenmittel: feste Reihenfolge, je
+  Iteration ein Themenbereich, große Umbauten als Schulden mit Frist statt sofort.
+- **Refactoring bricht Verhalten:** Gegenmittel: Tests, Prüfsummen und Bilder als Netz, Benchmark
+  vorher und nachher, kleine Schritte.
+- **Optimierung ohne Ende:** Gegenmittel: messbare Ziele aus R7.3; was das Ziel erreicht, ist fertig.
+- **Nur eine Referenz-GPU:** Ergebnisse können für NVIDIA passen und auf AMD oder Intel nicht.
+  Gegenmittel: zweite GPU, wenn verfügbar; lavapipe in der CI prüft nur Korrektheit.
+
+**Abnahme:** die Abnahmen der Iterationen, dazu am Ende ein Review des ganzen Reifegrads mit dem
+Benchmark auf allen Stufen (vorher, also Stand R6, und nachher) und dem Szenario aus R6 ohne
+Fehler.
+
+### Zur Abstimmung
+
+Wir gehen die Punkte einzeln durch; jeder bekommt hier sein Ergebnis.
+
+1. **Reihenfolge der Aufgaben:** Bestandsaufnahme, Werkzeuge und CI; Benchmark;
+   Architektur-Review und Zielbild; Design-Reviews von unten nach oben; Fazit. **Ergebnis**
+   (viiez, 20.12.2026): passt, dazu die Optimierung der CI und die Einstellungen für externe
+   Werkzeuge als Vermerk.
+2. **R7.1 im Detail:** Inhalt der Landkarte, Form der Doku je Modul (z. B. eigene Seiten unter
+   `docs/modules/` statt eines großen `architecture.md`), Aufbau von `CLAUDE.md` als Index, Auswahl
+   der Werkzeuge, Ziel für die Dauer der CI.
+3. **Benchmark im Detail:** Szenen und Flüge, Stressszenen, Punktzahl, Format des Berichts,
+   Mikrobenchmarks (Catch2 oder eigene Bibliothek), Regressionen in der CI.
+4. **Messbare Leistungsziele:** Was „mithalten mit großen Engines“ für NGine heißt (Bildzeit je
+   Stufe und Auflösung, Sichtweite, Zahl der Objekte, Lichter und Figuren, Ladezeiten).
+5. **SIMD und Befehlssätze:** Mindest-Befehlssatz (z. B. x86-64-v2 oder v3 mit AVX2) oder Auswahl
+   zur Laufzeit, eigene Mathematik oder Bibliothek, Zusammenhang mit TD-48 (Jolt).
+6. **Umgang mit Befunden:** was sofort umgebaut wird, was als Schuld mit Frist kommt, was bis
+   nach dem Prototyp wartet.
+7. **Zusätzliche Prüfungen:** Fuzzing für Serialisierung und Netzpakete, Lade- und Bauzeiten,
+   zweite GPU (viiez prüft die Verfügbarkeit).
+8. **Einstellungen für externe Werkzeuge** (PLAT-07): nur vermerkt; das Fazit ordnet sie ein.
