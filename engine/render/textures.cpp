@@ -3,6 +3,8 @@ module;
 #include <ngine/profile.hpp>
 
 #include <expected>
+#include <format>
+#include <string>
 #include <utility>
 
 // Texturen aus Bilddateien über den Ressourcen-Manager (R3.2), z. B. für die Materialien des
@@ -14,6 +16,8 @@ import ngine.core;
 import ngine.profile;
 import ngine.rhi;
 import ngine.asset;
+import ngine.filesystem;
+import :effects;
 import :renderer_detail;
 
 namespace ngine::render {
@@ -121,12 +125,42 @@ void add_texture_loader(asset::ResourceManager& resources, Renderer& renderer,
         [&renderer](const T& texture) { return renderer.device().upload_done(texture.ticket()); });
 }
 
+// Lichtprofile aus IES-Dateien (R6.8): Text lesen, Profil als Textur backen, ohne Mip-Stufen.
+void add_light_profile_loader(asset::ResourceManager& resources, Renderer& renderer) {
+    resources.add_loader<LightProfileTexture, asset::TextureData>(
+        [](const asset::LoadContext& context) -> asset::Result<asset::TextureData> {
+            NGINE_PROFILE_ZONE("render::read_ies");
+            auto text = filesystem::read_text(context.path);
+            if (!text) {
+                return std::unexpected(std::move(text.error()));
+            }
+            auto profile = parse_ies(*text);
+            if (!profile) {
+                return std::unexpected(std::format("{}: {}", context.path, profile.error()));
+            }
+            return asset::texture_from_image(bake_ies(*profile), false, false);
+        },
+        [&renderer](asset::TextureData& data) -> asset::Result<LightProfileTexture> {
+            rhi::UploadTicket ticket;
+            auto index = renderer.materials().add_texture_async(
+                {data.width, data.height}, rhi::Format::RGBA8Unorm, data.levels, data.data, ticket);
+            if (!index) {
+                return std::unexpected(std::move(index.error()));
+            }
+            return LightProfileTexture{renderer, *index, ticket};
+        },
+        [&renderer](const LightProfileTexture& texture) {
+            return renderer.device().upload_done(texture.ticket());
+        });
+}
+
 } // namespace
 
 void register_texture_loaders(asset::ResourceManager& resources, Renderer& renderer,
                               const asset::AssetCache* cache, asset::ImageCooker cook) {
     add_texture_loader<ColorTexture, true>(resources, renderer, cache, cook);
     add_texture_loader<DataTexture, false>(resources, renderer, cache, std::move(cook));
+    add_light_profile_loader(resources, renderer);
 }
 
 } // namespace detail

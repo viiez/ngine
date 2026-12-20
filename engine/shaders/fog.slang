@@ -74,6 +74,12 @@ float value_noise(float3 p)
     return lerp(a, b, u.z);
 }
 
+// Stufe der Lichtmasken im Nebel (256 Texel: Stufe 3 hat 32).
+static const float fog_mask_level = 3.0;
+// Proben der lokalen Lichter je Zelle, über ihre Tiefe verteilt: Nah an einer Lampe ändert sich
+// ihr Licht innerhalb einer Zelle stark, eine einzelne Probe mit Jitter rauschte dort (TD-76).
+static const uint fog_light_samples = 4;
+
 // Licht eines Lichts der Liste, das am Punkt world in Richtung der Kamera gestreut wird (ohne
 // Dichte): Abfall, Kegel, Schatten aus dem Atlas, Phase.
 float3 local_in_scatter(Light light, float3 world, float3 view, float g)
@@ -116,7 +122,25 @@ float3 local_in_scatter(Light light, float3 world, float3 view, float g)
         }
         attenuation *= local_shadow(shadow_view, world, float3(0.0), 1.0, distance);
     }
-    return light.color_type.rgb * attenuation * henyey_greenstein(dot(view, -l), g);
+    // Lichtmaske und Lichtprofil (R6.8): Das Muster der Taschenlampe steht auch im Nebel, aus
+    // einer weichen Stufe der Maske (eine Zelle ist viel gröber als ihre Ringe).
+    return light.color_type.rgb * light_mask_level(light, l, fog_mask_level) * attenuation *
+           henyey_greenstein(dot(view, -l), g);
+}
+
+// Mittel von local_in_scatter() über die Tiefe einer Zelle (start bis end entlang der Blickrichtung
+// view): fog_light_samples Proben in gleichen Abschnitten, alle um denselben Jitter versetzt.
+float3 local_in_scatter_cell(Light light, float start, float end, float jitter, float3 view,
+                             float3 forward, float g)
+{
+    let along = 1.0 / max(dot(view, forward), 1e-3);
+    var sum = float3(0.0, 0.0, 0.0);
+    for (uint k = 0; k < fog_light_samples; ++k)
+    {
+        let t = (float(k) + jitter) / float(fog_light_samples);
+        sum += local_in_scatter(light, view * (lerp(start, end, t) * along), view, g);
+    }
+    return sum / float(fog_light_samples);
 }
 
 [shader("compute")]
@@ -136,7 +160,9 @@ void inject_main(uint3 id : SV_DispatchThreadID)
     // Tiefe in der Schicht, von Bild zu Bild versetzt (über Bilder geglättet wird daraus das
     // Mittel der Schicht).
     let jitter = frac(sky.screen.z * 0.618034 + hash(float3(id.xy, 7.0)) * 0.37);
-    let depth = lerp(slice_start(sky, id.z), slice_end(sky, id.z), jitter);
+    let start = slice_start(sky, id.z);
+    let end = slice_end(sky, id.z);
+    let depth = lerp(start, end, jitter);
     let world = view * (depth / max(dot(view, forward), 1e-3));
 
     // Dichte: Höhe, dazu Schwaden aus Rauschen, die der Wind schiebt. Drei Lagen (ganzzahlige
@@ -175,7 +201,8 @@ void inject_main(uint3 id : SV_DispatchThreadID)
                     {
                         let i = word * 32 + firstbitlow(bits);
                         bits &= bits - 1;
-                        light += local_in_scatter(frame.lights[i], world, view, g);
+                        light += local_in_scatter_cell(frame.lights[i], start, end, jitter, view,
+                                                       forward, g);
                     }
                 }
             }
@@ -183,7 +210,8 @@ void inject_main(uint3 id : SV_DispatchThreadID)
             {
                 for (uint i = 0; i < frame.options.x; ++i)
                 {
-                    light += local_in_scatter(frame.lights[i], world, view, g);
+                    light += local_in_scatter_cell(frame.lights[i], start, end, jitter, view,
+                                                   forward, g);
                 }
             }
         }

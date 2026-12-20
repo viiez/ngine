@@ -167,7 +167,28 @@ static const uint sky_fog_lights = 4;
 static const uint sky_fog_history = 8;
 static const uint sky_ambient_sh = 16;
 
-// Wie render::GpuFrame (816 Bytes).
+// Ein Decal (R6.8, wie render::GpuDecal, 112 Bytes): Box, in die ein Bild aus dem Atlas
+// projiziert wird.
+struct Decal
+{
+    // Zeilen der Abbildung von kamerarelativen Weltkoordinaten in die Box [-0,5; 0,5]³
+    float4 rows[3];
+    // xyz: +y der Box in der Welt, w: cos des Winkels, ab dem das Decal ausblendet
+    float4 axis;
+    // rgb: Farbe, a: Deckung
+    float4 color;
+    // x: Form (Kachel im Atlas), y: Roughness (negativ: unverändert), zw: cos und sin der Drehung
+    float4 params;
+    // xyz: Mitte relativ zur Kamera, w: Radius
+    float4 bounds;
+};
+
+static const uint decal_words = 2;
+static const uint decal_shape_count = 5;
+// Schalter in Frame::decal_flags: Decals stehen in den Zellen hinter den Lichtern.
+static const uint frame_decal_cells = 1;
+
+// Wie render::GpuFrame (848 Bytes).
 struct Frame
 {
     // Zeilen der Matrix von kamerarelativen Welt- in Clip-Koordinaten
@@ -242,6 +263,13 @@ struct Frame
     // Materialien der Netze für die Alpha-Maske in Strahlen (null ohne Raytracing)
     Material* ray_materials;
     uint2 ray_reserved;
+    // Feuer, Spuren und Kamera (R6.8): Decals dieses Bilds, Schalter (frame_decal_cells), frei;
+    // x: Zahl der Decals, y: Atlas der Decals, z: Sampler linear geklemmt (Decals, Lichtmasken),
+    // w: Sampler linear, in u wiederholt (Lichtprofile)
+    Decal* decals;
+    uint decal_flags;
+    uint effects_reserved;
+    uint4 effects;
 };
 
 static const uint frame_ray_shadows = 1;

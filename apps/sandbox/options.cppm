@@ -57,6 +57,16 @@ module;
 //   --dynamic-resolution [ms] Auflösung der Szene folgt der GPU-Zeit (R6.7, Ziel Vorgabe 16.6 ms,
 //                   z. B. 33.3 für 30 fps); braucht die TAA
 //   --no-impostors  ferne Bäume und Büsche als Modelle statt als Impostors (R6.7, Vergleich)
+//   --no-particles  ohne GPU-Partikel (R6.8, Vergleich; Lichter der Emitter bleiben)
+//   --no-soft-particles Partikel ohne weiches Ausblenden vor Flächen (R6.8, Vergleich)
+//   --particle-budget <n> höchstens n Partikel auf der GPU (R6.8, sonst nach Qualitätsstufe)
+//   --no-decals     ohne Decals (R6.8, Vergleich)
+//   --no-light-masks Lichter ohne Muster und Lichtprofile (R6.8, Vergleich)
+//   --no-camera-effects ohne Tiefenschärfe, Bewegungsunschärfe, Vignette, Korn, Aberration,
+//                   Linsenschmutz und Linsenreflexe (R6.8, Vergleich)
+//   --danger <f>    Kameraeffekte der Gefahr mit Stärke f (0 bis 1) von Anfang an (R6.8, für Bilder
+//                   und Messungen; sonst setzt sie das Skript Gefahr nach der Nähe der Figur)
+//   --lens-flare <f> Linsenreflexe der Kameras mit Stärke f (0 bis 1, R6.8; nur mit Bloom)
 //   --baseline      optionale GPU-Stufen (Mesh Shader, Raytracing) abschalten, um die
 //                   Rückfallpfade auf starker Hardware zu prüfen
 //   --jobs-demo     Job-System und Speicher vorführen (ohne Fenster; mit --frames die Länge)
@@ -207,6 +217,16 @@ struct Options {
     // der Szene, dynamische Auflösung mit Ziel der GPU-Zeit in Millisekunden.
     bool no_denoise = false;
     bool no_impostors = false;
+    // Feuer, Spuren und Kamera (R6.8): abschalten zum Vergleich, Budget, Kameraeffekte von Anfang
+    // an.
+    bool no_particles = false;
+    bool no_soft_particles = false;
+    std::optional<unsigned> particle_budget;
+    bool no_decals = false;
+    bool no_light_masks = false;
+    bool no_camera_effects = false;
+    std::optional<float> danger;
+    std::optional<float> lens_flare;
     std::optional<float> resolution_scale;
     std::optional<float> gpu_target_ms;
     // Taschenlampen der Figuren von Anfang an an (für Bilder und Messungen).
@@ -220,12 +240,16 @@ Options parse_options(std::span<char*> args);
 // (--no-clusters, --no-local-shadows, --show-lights), seit R6.4 von Himmel und Nebel (--no-sky,
 // --no-fog), seit R6.5 von Vegetation und Wind (--no-vegetation, --no-grass, --no-wind) und seit
 // R6.6 von Raytracing und globaler Beleuchtung (--no-raytracing, --no-soft-shadows, --no-ao,
-// --no-gi, --show-indirect, --show-occlusion) und seit R6.7 von Denoiser, Auflösung und Impostors
-// (--no-denoise, --resolution, --dynamic-resolution, --no-impostors) für renderer.
+// --no-gi, --show-indirect, --show-occlusion), seit R6.7 von Denoiser, Auflösung und Impostors
+// (--no-denoise, --resolution, --dynamic-resolution, --no-impostors) und seit R6.8 von Partikeln,
+// Decals, Lichtmasken und Kameraeffekten (--no-particles, --no-soft-particles, --particle-budget,
+// --no-decals, --no-light-masks, --no-camera-effects) für renderer.
 void apply_render_options(ngine::render::Renderer& renderer, const Options& options);
 
 // Uhr und Nebel der Szene (--time, --timelapse, --night mit Himmel, --fog, R6.4), seit R6.5 die
-// Stärke des Winds (--wind). Ohne TimeOfDay, Atmosphere bzw. Wind in der Welt passiert nichts.
+// Stärke des Winds (--wind), seit R6.8 die Kameraeffekte der Gefahr (--danger) und Linsenreflexe
+// (--lens-flare). Ohne TimeOfDay, Atmosphere, Wind bzw. Kamera mit PostProcess in der Welt
+// passiert nichts.
 void apply_time_options(ngine::world::World& world, const Options& options);
 
 } // namespace sandbox
@@ -287,6 +311,24 @@ void apply_render_options(ngine::render::Renderer& renderer, const Options& opti
     if (options.no_impostors) {
         renderer.impostors = false;
     }
+    if (options.no_particles) {
+        renderer.particles = false;
+    }
+    if (options.no_soft_particles) {
+        renderer.soft_particles = false;
+    }
+    if (options.particle_budget) {
+        renderer.particle_budget = std::clamp(*options.particle_budget, 256u, 262144u);
+    }
+    if (options.no_decals) {
+        renderer.decals = false;
+    }
+    if (options.no_light_masks) {
+        renderer.light_masks = false;
+    }
+    if (options.no_camera_effects) {
+        renderer.camera_effects = false;
+    }
     if (options.resolution_scale) {
         renderer.resolution_scale = std::clamp(*options.resolution_scale, 0.25f, 1.0f);
     }
@@ -297,6 +339,26 @@ void apply_render_options(ngine::render::Renderer& renderer, const Options& opti
 }
 
 void apply_time_options(ngine::world::World& world, const Options& options) {
+    if (options.danger) {
+        // Wie das Skript Gefahr bei voller Gefahr, mit Stärke f (R6.8).
+        const f32 f = std::clamp(*options.danger, 0.0f, 1.0f);
+        world.each<render::Camera, render::PostProcess>(
+            [&](render::Camera&, render::PostProcess& post) {
+                post.dof_blur = 0.012f * f;
+                post.focus_distance = 2.5f;
+                post.focus_range = 1.25f;
+                post.motion_blur = 0.5f * f;
+                post.film_grain = 0.6f * f;
+                post.vignette = 0.75f * f;
+                post.chromatic_aberration = 0.7f * f;
+                post.lens_dirt = 0.3f * f;
+            });
+    }
+    if (options.lens_flare) {
+        const f32 f = std::clamp(*options.lens_flare, 0.0f, 1.0f);
+        world.each<render::Camera, render::PostProcess>(
+            [&](render::Camera&, render::PostProcess& post) { post.lens_flare = f; });
+    }
     if (options.wind_speed) {
         world.each<render::Wind>([&](world::Entity entity, render::Wind& wind) {
             wind.speed = std::max(*options.wind_speed, 0.0f);
@@ -446,6 +508,14 @@ Options parse_options(std::span<char*> args) {
     cli.flag("--show-occlusion", o.show_occlusion);
     cli.flag("--no-denoise", o.no_denoise);
     cli.flag("--no-impostors", o.no_impostors);
+    cli.flag("--no-particles", o.no_particles);
+    cli.flag("--no-soft-particles", o.no_soft_particles);
+    cli.value("--particle-budget", o.particle_budget);
+    cli.flag("--no-decals", o.no_decals);
+    cli.flag("--no-light-masks", o.no_light_masks);
+    cli.flag("--no-camera-effects", o.no_camera_effects);
+    cli.value("--danger", o.danger);
+    cli.value("--lens-flare", o.lens_flare);
     cli.value("--resolution", o.resolution_scale);
     cli.optional_value("--dynamic-resolution", o.gpu_target_ms, 16.6f);
     cli.flag("--flashlight", o.flashlight);

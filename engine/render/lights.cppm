@@ -1,5 +1,6 @@
 module;
 
+#include <bit>
 #include <optional>
 #include <vector>
 
@@ -11,6 +12,7 @@ export module ngine.render:lights;
 import ngine.core;
 import ngine.math;
 import ngine.world;
+import ngine.asset;
 import :components;
 
 export namespace ngine::render {
@@ -26,13 +28,35 @@ struct GpuLight {
     math::Vec4 position_range;
     // rgb: Farbe mal Stärke, w: LightType
     math::Vec4 color_type;
-    // xyz: Richtung, in die das Licht leuchtet (normiert), w: unbenutzt
+    // xyz: Richtung, in die das Licht leuchtet (normiert; beim Punktlicht die Achse des
+    // Lichtprofils), w: bindloser Index der Lichtmaske als Bits eines u32 (R6.8, no_light_mask
+    // ohne)
     math::Vec4 direction;
     // x: Faktor, y: Versatz für den weichen Rand des Spotkegels (wie in KHR_lights_punctual),
-    // z: erster Blick des Schattens im Atlas (R6.3, −1 ohne Schatten), w: unbenutzt
+    // z: erster Blick des Schattens im Atlas (R6.3, −1 ohne Schatten), w: bindloser Index des
+    // Lichtprofils als Bits eines u32 (R6.8, no_light_mask ohne)
     math::Vec4 spot;
 };
 static_assert(sizeof(GpuLight) == 64);
+
+// Kein Bild für Lichtmaske oder Lichtprofil (wie no_texture in den Shadern).
+inline constexpr u32 no_light_mask = ~u32{0};
+[[nodiscard]] inline f32 light_mask_bits(u32 index) noexcept {
+    return std::bit_cast<f32>(index);
+}
+[[nodiscard]] inline u32 light_mask_index(f32 bits) noexcept {
+    return std::bit_cast<u32>(bits);
+}
+
+// Lichtmaske und Lichtprofil eines Lichts der Liste (R6.8): Der Renderer lädt die Bilder und
+// trägt ihre Indizes in GpuLight::direction.w und spot.w ein.
+struct LightMaskRequest {
+    // Index in LightList::lights.
+    u32 light = 0;
+    LightCookie cookie = LightCookie::None;
+    asset::AssetRef cookie_texture;
+    asset::AssetRef ies;
+};
 
 struct Sun {
     // Richtung zur Sonne (normiert).
@@ -61,10 +85,13 @@ struct LightList {
     std::vector<GpuLight> lights;
     // Lichter, die Schatten werfen möchten (R6.3).
     std::vector<ShadowRequest> shadows;
+    // Lichter mit Lichtmaske oder Lichtprofil (R6.8).
+    std::vector<LightMaskRequest> masks;
 };
 
 // Sammelt die aktiven Lichter der Welt; Positionen relativ zu origin (der Kamera). WorldTransform
-// muss aktuell sein. time ist die Zeit der Welt in Sekunden für flackernde Lichter (R6.3).
+// muss aktuell sein. time ist die Zeit der Welt in Sekunden für flackernde Lichter (R6.3). Seit
+// R6.8 auch das Licht aktiver ParticleEmitter (Feuer) als flackerndes Punktlicht.
 [[nodiscard]] LightList collect_lights(world::World& world, math::DVec3 origin, f64 time = 0.0);
 
 } // namespace ngine::render

@@ -115,7 +115,7 @@ ForwardOutput fragment_main(VertexOutput input, bool front : SV_IsFrontFace)
     }
     let mr = sample_or(m.textures.y, m.samplers.y, uv, float4(1.0));
     let metallic = saturate(m.params.x * mr.b);
-    let roughness = clamp(m.params.y * mr.g, 0.03, 1.0);
+    var roughness = clamp(m.params.y * mr.g, 0.03, 1.0);
 
     var n = normalize(input.normal);
     if (!front)
@@ -138,8 +138,18 @@ ForwardOutput fragment_main(VertexOutput input, bool front : SV_IsFrontFace)
     let emissive = m.emissive_cutoff.xyz * sample_or(m.extra.x, m.extra.y, uv, float4(1.0)).rgb;
 
     let geometric = normalize(input.normal) * (front ? 1.0 : -1.0);
+    // Decals (R6.8) auf allem außer Pflanzen, verformten Figuren und Durchsichtigem; die
+    // Ableitungen vor der Verzweigung.
+    let world_dx = ddx(input.world);
+    let world_dy = ddy(input.world);
+    var albedo = base.rgb;
+    if ((instance.flags & (instance_wind | instance_fade | instance_no_decals)) == 0 && m.extra.z != 2)
+    {
+        apply_decals(input.world, geometric, input.position.xy, world_dx, world_dy, albedo, roughness);
+        roughness = clamp(roughness, 0.03, 1.0);
+    }
     float3 ambient;
-    var color = shade_split(input.world, n, geometric, base.rgb, metallic, roughness, occlusion,
+    var color = shade_split(input.world, n, geometric, albedo, metallic, roughness, occlusion,
                             input.position.xy, ambient);
     color += emissive;
     // Luftperspektive und Nebel (R6.4), auch auf Durchsichtigem.

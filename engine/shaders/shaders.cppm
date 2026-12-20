@@ -274,6 +274,42 @@ constexpr u32 impostor_rt_fragment[] = {
 #include "impostor_rt_fragment.spv.inc"
 };
 
+constexpr u32 particle_clear_compute[] = {
+#include "particle_clear_compute.spv.inc"
+};
+
+constexpr u32 particle_simulate_compute[] = {
+#include "particle_simulate_compute.spv.inc"
+};
+
+constexpr u32 particle_prefix_compute[] = {
+#include "particle_prefix_compute.spv.inc"
+};
+
+constexpr u32 particle_scatter_compute[] = {
+#include "particle_scatter_compute.spv.inc"
+};
+
+constexpr u32 particle_vertex[] = {
+#include "particle_vertex.spv.inc"
+};
+
+constexpr u32 particle_fragment[] = {
+#include "particle_fragment.spv.inc"
+};
+
+constexpr u32 dof_compute[] = {
+#include "dof_compute.spv.inc"
+};
+
+constexpr u32 motion_blur_compute[] = {
+#include "motion_blur_compute.spv.inc"
+};
+
+constexpr u32 lens_flare_compute[] = {
+#include "lens_flare_compute.spv.inc"
+};
+
 } // namespace ngine::shaders::detail
 
 export namespace ngine::shaders {
@@ -594,6 +630,48 @@ rhi::ShaderDesc impostor_fragment() {
 
 rhi::ShaderDesc impostor_rt_fragment() {
     return {rhi::ShaderStage::Fragment, detail::impostor_rt_fragment, "fragment_main"};
+}
+
+// GPU-Partikel (particles.slang, R6.8): Leeren, Simulation je Emitter, Anfänge der Fächer (ein
+// Thread), Sortieren, vier Ecken je Partikel; Push Constants wie render::detail::ParticlePush.
+rhi::ShaderDesc particle_clear_compute() {
+    return {rhi::ShaderStage::Compute, detail::particle_clear_compute, "clear_main"};
+}
+
+rhi::ShaderDesc particle_simulate_compute() {
+    return {rhi::ShaderStage::Compute, detail::particle_simulate_compute, "simulate_main"};
+}
+
+rhi::ShaderDesc particle_prefix_compute() {
+    return {rhi::ShaderStage::Compute, detail::particle_prefix_compute, "prefix_main"};
+}
+
+rhi::ShaderDesc particle_scatter_compute() {
+    return {rhi::ShaderStage::Compute, detail::particle_scatter_compute, "scatter_main"};
+}
+
+rhi::ShaderDesc particle_vertex() {
+    return {rhi::ShaderStage::Vertex, detail::particle_vertex, "vertex_main"};
+}
+
+rhi::ShaderDesc particle_fragment() {
+    return {rhi::ShaderStage::Fragment, detail::particle_fragment, "fragment_main"};
+}
+
+// Kameraeffekte (camera.slang, R6.8): Tiefenschärfe und Bewegungsunschärfe, Gruppen zu 8×8,
+// Push Constants wie render::detail::CameraPush.
+rhi::ShaderDesc dof_compute() {
+    return {rhi::ShaderStage::Compute, detail::dof_compute, "dof_main"};
+}
+
+rhi::ShaderDesc motion_blur_compute() {
+    return {rhi::ShaderStage::Compute, detail::motion_blur_compute, "motion_main"};
+}
+
+// Linsenreflexe (flare.slang, R6.8): Geisterbilder und Ring aus einer Stufe des Bloom, Gruppen zu
+// 8×8, Push Constants wie render::detail::FlarePush.
+rhi::ShaderDesc lens_flare_compute() {
+    return {rhi::ShaderStage::Compute, detail::lens_flare_compute, "flare_main"};
 }
 
 } // namespace ngine::shaders

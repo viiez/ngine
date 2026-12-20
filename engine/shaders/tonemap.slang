@@ -2,11 +2,13 @@
 // Neutral, das Farben bis zur Kompression unverändert lässt (wie der glTF-Viewer es anbietet).
 // Das Vollbild-Dreieck kommt aus fullscreen.slang. Seit R6.2 vorher Nachschärfen nach der TAA,
 // Bloom und Belichtung aus dem Puffer der automatischen Belichtung, danach Farbkorrektur über eine
-// 3D-Tabelle (als Streifen von Schichten in einer 2D-Textur).
+// 3D-Tabelle (als Streifen von Schichten in einer 2D-Textur). Seit R6.8 (REND-24) dazu Kameraeffekte
+// ohne eigenen Pass: chromatische Aberration, Linsenschmutz und Linsenreflexe (aus flare.slang) im
+// HDR-Bild, Vignette und Filmkorn am Ende.
 
 #include "bindless.slang"
 
-// Wie render::detail::TonemapPush (64 Bytes).
+// Wie render::detail::TonemapPush (96 Bytes).
 struct PushConstants
 {
     // Zustand der automatischen Belichtung (x: Faktor), gilt nur mit auto_exposure. Alle Zeiger
@@ -32,6 +34,17 @@ struct PushConstants
     // 1: Bewegungsvektoren (Index motion) statt des Bilds zeigen
     uint show_motion;
     uint motion;
+    // Kameraeffekte (R6.8): Linsenschmutz (Index der Textur), Stärke von Vignette, Filmkorn,
+    // chromatischer Aberration und Linsenschmutz (0 aus), Nummer des Bilds (Korn), Linsenreflexe
+    // (Index und Stärke, 0 aus)
+    uint dirt;
+    float vignette;
+    float grain;
+    float aberration;
+    float lens_dirt;
+    uint frame_index;
+    uint flare;
+    float lens_flare;
 };
 
 [[vk::push_constant]]
@@ -82,6 +95,18 @@ float3 grade(float3 color)
     return lerp(a, b, t);
 }
 
+// Zufallszahl in [0, 1) je Pixel und Bild (Filmkorn).
+float grain_noise(uint2 pixel, uint frame)
+{
+    var x = pixel.x * 1973u + pixel.y * 9277u + frame * 26699u;
+    x ^= x >> 16;
+    x *= 0x7feb352du;
+    x ^= x >> 15;
+    x *= 0x846ca68bu;
+    x ^= x >> 16;
+    return float(x >> 8) * (1.0 / 16777216.0);
+}
+
 [shader("fragment")]
 float4 fragment_main(float4 position : SV_Position) : SV_Target
 {
@@ -103,11 +128,32 @@ float4 fragment_main(float4 position : SV_Position) : SV_Target
                      0.25;
         hdr = max(hdr + (hdr - around) * push.sharpen, 0.0);
     }
+    let uv = (position.xy) / float2(push.size);
+    let from_center = uv - 0.5;
+    if (push.aberration > 0.0)
+    {
+        // Rot und Blau zum Rand hin gegeneinander verschoben, in der Mitte nichts.
+        let shift = from_center * dot(from_center, from_center) * push.aberration * 0.05;
+        hdr.r = sample_texture_level(push.hdr, push.sampler, uv - shift).r;
+        hdr.b = sample_texture_level(push.hdr, push.sampler, uv + shift).b;
+    }
     if (push.bloom_intensity > 0.0)
     {
-        let uv = (position.xy) / float2(push.size);
         let bloom = sample_texture(push.bloom, push.sampler, uv).rgb;
         hdr = lerp(hdr, bloom, push.bloom_intensity);
+        var dirt = float3(0.0, 0.0, 0.0);
+        if (push.lens_dirt > 0.0)
+        {
+            // Helles Licht leuchtet auf den Flecken der Linse auf.
+            dirt = sample_texture(push.dirt, push.sampler, uv).rgb;
+            hdr += bloom * dirt * push.lens_dirt * 2.0;
+        }
+        if (push.lens_flare > 0.0)
+        {
+            // Linsenreflexe, auf den Flecken der Linse heller.
+            let flare = sample_texture(push.flare, push.sampler, uv).rgb;
+            hdr += flare * push.lens_flare * (1.0 + dirt * push.lens_dirt * 4.0);
+        }
     }
     var exposure = push.exposure;
     if (push.auto_exposure != 0)
@@ -118,6 +164,22 @@ float4 fragment_main(float4 position : SV_Position) : SV_Target
     if (push.lut_size != 0)
     {
         color = grade(color);
+    }
+    if (push.vignette > 0.0)
+    {
+        // 0 in der Mitte, 1 in den Ecken (mit dem Seitenverhältnis).
+        let aspect = float(push.size.x) / float(push.size.y);
+        let r = length(from_center * float2(aspect, 1.0)) / length(float2(aspect, 1.0) * 0.5);
+        color *= 1.0 - push.vignette * smoothstep(0.3, 1.0, r);
+    }
+    if (push.grain > 0.0)
+    {
+        // Korn in etwa gleichabständigen Tönen, stärker im Dunkeln, jedes Bild neu.
+        let n = grain_noise(uint2(texel), push.frame_index) - 0.5;
+        var g = sqrt(color);
+        let luma = dot(g, float3(0.2126, 0.7152, 0.0722));
+        g = saturate(g + n * push.grain * 0.12 * (1.0 - 0.7 * luma));
+        color = g * g;
     }
     if (push.encode_srgb != 0)
     {

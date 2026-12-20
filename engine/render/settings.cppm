@@ -109,6 +109,18 @@ struct RenderSettings {
     // Atlas-Textur statt als Netz, die letzten 15 % davor überblendet.
     bool impostors = true;
     f32 impostor_distance = 90.0f;
+    // Feuer, Spuren und Kamera (R6.8): GPU-Partikel mit höchstens particle_budget Partikeln
+    // gleichzeitig (verteilt auf die Emitter), weich an Geometrie; Decals; Lichtmasken und
+    // Lichtprofile; Kameraeffekte mit dof_samples Proben der Tiefenschärfe und
+    // motion_blur_samples Proben der Bewegungsunschärfe je Pixel.
+    bool particles = true;
+    u32 particle_budget = 16384;
+    bool soft_particles = true;
+    bool decals = true;
+    bool light_masks = true;
+    bool camera_effects = true;
+    u32 dof_samples = 16;
+    u32 motion_blur_samples = 8;
 };
 
 // Vorgaben einer Stufe.

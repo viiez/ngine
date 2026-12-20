@@ -400,6 +400,15 @@ jobs:
           "$exe" --playground --time 6:30 --image $out/spielplatz-morgen.ppm
           # Seit R6.7: Szene in halber Auflösung, das TAA skaliert auf die Größe des Bilds hoch.
           "$exe" --playground --resolution 0.5 --image $out/spielplatz-halb.ppm
+          # Seit R6.8: Spielplatz in der Nacht mit Lagerfeuer und Fackeln (Partikel mit Licht),
+          # Blut und Spuren (Decals), Taschenlampe mit Muster und Nebel; am Tag mit den
+          # Kameraeffekten der Gefahr (Tiefenschärfe, Korn, Vignette, Aberration) und Linsenreflexen.
+          "$exe" --playground --night --flashlight --fog 0.03 --image $out/spielplatz-feuer.ppm | tee $out/feuer.log
+          grep -q "Partikel: 7 Emitter" $out/feuer.log
+          grep -q "17 Decals; 1 Lichter mit Maske" $out/feuer.log
+          "$exe" --playground --danger 1 --lens-flare 1 --image $out/spielplatz-gefahr.ppm \
+            | tee $out/gefahr.log
+          grep -q "Kamera: Tiefenschärfe Bewegungsunschärfe Linsenreflexe" $out/gefahr.log
           # 10 000 km vom Ursprung rasten die Schattenkarten auf ein anderes Texelgitter ein:
           # Schattenkanten verschieben sich um Bruchteile eines Texels, sonst bleibt das Bild gleich.
           python3 - $out/scene.ppm $out/scene-far.ppm <<'PY'
@@ -438,6 +447,8 @@ jobs:
             build/${{ matrix.preset }}/scene-debug.ppm
             build/${{ matrix.preset }}/spielplatz-nacht.ppm
             build/${{ matrix.preset }}/spielplatz-morgen.ppm
+            build/${{ matrix.preset }}/spielplatz-feuer.ppm
+            build/${{ matrix.preset }}/spielplatz-gefahr.ppm
             build/${{ matrix.preset }}/voxel-demo.ppm
             build/${{ matrix.preset }}/voxel-demo-noray.ppm
           if-no-files-found: error

@@ -6,9 +6,12 @@ module;
 #include <chrono>
 #include <cmath>
 #include <format>
+#include <initializer_list>
 #include <memory>
+#include <numbers>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <vector>
 
 // Spielplatz der Physik ohne Fenster und GPU (--playground --headless, R4.2): dieselbe Welt wie in
@@ -311,7 +314,8 @@ export int run_playground_headless(u64 frames, math::DVec3 origin, u32 extra_bod
 
 // Spielplatz aus Code als Szene (R4.3): mit der Figur aus prefabs/spielfigur.prefab, wenn es den
 // Asset-Ordner gibt. So entsteht assets/szenen/spielplatz.json. Seit R4.5 mit Radio, Wind und
-// kreisendem Summen; die Typen stehen in derselben Reihenfolge wie in der Szene der App.
+// kreisendem Summen, seit R6.8 mit Feuer, Spuren und der Zone der Gefahr; die Typen stehen in
+// derselben Reihenfolge wie in der Szene der App.
 // Felder von Spaziergang.cs für save_playground(), das ohne C# läuft: Mit diesem Stellvertreter
 // stehen die Werte jeder Figur als Abweichung vom Prefab in der Szene. Namen und Typen wie im
 // Skript.
@@ -321,6 +325,137 @@ struct WalkFields {
     f32 richtung = 1.0f;
     f32 glaettung = 10.0f;
 };
+
+namespace {
+
+// Ebenso die Felder von Gefahr.cs (R6.8): Die Zone am Zeichen steht mit allen Feldern in der Szene.
+struct DangerFields {
+    f32 radius = 8.0f;
+    f32 kern = 2.0f;
+    f32 tempo = 1.5f;
+    f32 unschaerfe = 0.012f;
+    f32 schaerfe = 1.5f;
+    f32 korn = 0.6f;
+    f32 vignette = 0.75f;
+    f32 aberration = 0.7f;
+};
+
+// Ein Prefab aus dem Asset-Ordner mit seiner Asset-ID; ohne Datenbank oder Datei leer.
+struct LoadedPrefab {
+    std::optional<world::Prefab> prefab;
+    u64 id = 0;
+};
+
+LoadedPrefab load_prefab(const asset::AssetDatabase* database, std::string_view path) {
+    LoadedPrefab result;
+    const asset::AssetInfo* info = database != nullptr ? database->find_path(path) : nullptr;
+    if (info == nullptr) {
+        return result;
+    }
+    if (auto loaded = world::load_prefab_file(info->file)) {
+        result.prefab = *std::move(loaded);
+        result.id = info->id;
+    } else {
+        log::warn("{}: {}", path, loaded.error());
+    }
+    return result;
+}
+
+void place_prefab(world::World& world, const LoadedPrefab& loaded, const math::DVec3& position) {
+    if (!loaded.prefab) {
+        return;
+    }
+    auto placed = world::instantiate(world, *loaded.prefab, loaded.id);
+    if (!placed) {
+        log::warn("Prefab {}: {}", loaded.id, placed.error());
+        return;
+    }
+    world::Transform transform = *placed->get<world::Transform>();
+    transform.position = position;
+    placed->set(transform);
+}
+
+// Feuer, Spuren und Gefahr (R6.8): ein Lagerfeuer auf der Ebene zwischen Rampe und Stapel, zwei
+// Fackeln an ihrem Rand, Blut an der Seite von Kiste 1 und Tropfen zum Feuer, Fußspuren von der
+// Ebene ins Gelände und ein Zeichen mit der Zone des Skripts Gefahr.
+void add_fire_and_traces(world::World& world, const app::PlaygroundLayout& layout,
+                         const LoadedPrefab& campfire, const LoadedPrefab& torch) {
+    using math::DVec3;
+    place_prefab(world, campfire, layout.platform + DVec3{-2.0, 0.0, 2.0});
+    place_prefab(world, torch, layout.platform + DVec3{-5.5, 0.0, 4.4});
+    place_prefab(world, torch, layout.platform + DVec3{5.5, 0.0, 4.4});
+
+    const auto yaw = [](f32 angle) { return math::angle_axis(angle, {0.0f, 1.0f, 0.0f}); };
+    // Kind der Kiste: Fällt der Stapel, geht das Blut mit. Die Box liegt um 90° gekippt an der
+    // Seite −x und projiziert auf sie.
+    world::Entity first_box;
+    world.each<const world::Name>([&](world::Entity entity, const world::Name& name) {
+        if (name.value == "Kiste 1") {
+            first_box = entity;
+        }
+    });
+    if (first_box) {
+        world.create("Blut an der Kiste")
+            .set(world::Transform{
+                .position = {-0.5, -0.05, 0.0},
+                .rotation = math::angle_axis(0.5f * std::numbers::pi_v<f32>, {0.0f, 0.0f, 1.0f})})
+            .set(render::Decal{.shape = render::DecalShape::Blood,
+                               .size = {0.8f, 0.4f, 0.75f},
+                               .color = {0.55f, 0.02f, 0.02f},
+                               .opacity = 0.95f,
+                               .roughness = 0.25f,
+                               .rotation = 0.35f})
+            .set_parent(first_box);
+    }
+    const DVec3 drops[] = {{1.3, 0.0, -1.1}, {0.6, 0.0, -0.3}, {-0.1, 0.0, 0.5}, {-0.8, 0.0, 1.1}};
+    for (usize i = 0; i < std::size(drops); ++i) {
+        world.create(std::format("Blutstropfen {}", i + 1))
+            .set(world::Transform{.position = layout.platform + drops[i],
+                                  .rotation = yaw(0.7f * static_cast<f32>(i))})
+            .set(render::Decal{.shape = render::DecalShape::BloodDrops,
+                               .size = {0.7f, 0.6f, 0.7f},
+                               .color = {0.5f, 0.02f, 0.02f},
+                               .opacity = 0.9f,
+                               .roughness = 0.3f});
+    }
+    const DVec3 sign = layout.platform + DVec3{-4.5, 0.0, -1.5};
+    world.create("Zeichen")
+        .set(world::Transform{.position = sign, .rotation = yaw(0.3f)})
+        .set(render::Decal{.shape = render::DecalShape::Symbol,
+                           .size = {1.8f, 0.6f, 1.8f},
+                           .color = {0.35f, 0.03f, 0.02f},
+                           .opacity = 0.85f,
+                           .roughness = 0.6f});
+    // Zehn Schritte, abwechselnd links und rechts; die ersten drei auf der Ebene, die übrigen im
+    // Gelände mit einer hohen Box, die Unebenheiten erreicht.
+    const f64 heading = 0.425;
+    const DVec3 forward{std::sin(heading), 0.0, std::cos(heading)};
+    const DVec3 side{forward.z, 0.0, -forward.x};
+    for (i32 i = 0; i < 10; ++i) {
+        const bool on_platform = i < 3;
+        const f64 step = static_cast<f64>(i);
+        DVec3 position = layout.platform + DVec3{-1.4, 0.0, 3.4} + forward * (0.78 * step) +
+                         side * (i % 2 == 0 ? 0.13 : -0.13);
+        if (!on_platform) {
+            position.y -= 0.4;
+        }
+        world.create(std::format("Fußspur {}", i + 1))
+            .set(world::Transform{.position = position,
+                                  .rotation =
+                                      yaw(static_cast<f32>(heading) + std::numbers::pi_v<f32>)})
+            .set(render::Decal{.shape = render::DecalShape::Footprint,
+                               .size = {0.16f, on_platform ? 0.5f : 2.4f, 0.34f},
+                               .color = on_platform ? math::Vec3{0.25f, 0.05f, 0.04f}
+                                                    : math::Vec3{0.22f, 0.18f, 0.14f},
+                               .opacity = 0.8f,
+                               .roughness = 0.9f});
+    }
+    world.create("Gefahr")
+        .set(world::Transform{.position = sign})
+        .set(DangerFields{.radius = 7.0f, .kern = 1.5f});
+}
+
+} // namespace
 
 export int save_playground(const std::string& path, const asset::AssetDatabase* database) {
     reflect::TypeRegistry types;
@@ -337,6 +472,15 @@ export int save_playground(const std::string& path, const asset::AssetDatabase* 
         .field("Tempo", &WalkFields::tempo)
         .field("Richtung", &WalkFields::richtung)
         .field("Glaettung", &WalkFields::glaettung);
+    types.add<DangerFields>("Gefahr")
+        .field("Radius", &DangerFields::radius)
+        .field("Kern", &DangerFields::kern)
+        .field("Tempo", &DangerFields::tempo)
+        .field("Unschaerfe", &DangerFields::unschaerfe)
+        .field("Schaerfe", &DangerFields::schaerfe)
+        .field("Korn", &DangerFields::korn)
+        .field("Vignette", &DangerFields::vignette)
+        .field("Aberration", &DangerFields::aberration);
     world::World world{types};
     jobs::JobSystem jobs;
     const app::PlaygroundLayout layout = app::build_playground(world, {0.0, 0.0, 0.0}, jobs);
@@ -408,9 +552,17 @@ export int save_playground(const std::string& path, const asset::AssetDatabase* 
             log::warn("Spaziergänger: {}", loaded.error());
         }
     }
+    const LoadedPrefab campfire = load_prefab(database, "prefabs/lagerfeuer.prefab");
+    const LoadedPrefab torch = load_prefab(database, "prefabs/fackel.prefab");
+    add_fire_and_traces(world, layout, campfire, torch);
     const world::PrefabLookup lookup = [&](u64 id) -> const world::Prefab* {
         if (prefab && id == prefab_id) {
             return &*prefab;
+        }
+        for (const LoadedPrefab* loaded : {&campfire, &torch}) {
+            if (loaded->prefab && id == loaded->id) {
+                return &*loaded->prefab;
+            }
         }
         if (walker && walker_info != nullptr && id == walker_info->id) {
             return &*walker;

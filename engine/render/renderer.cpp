@@ -220,25 +220,26 @@ void RendererCore::collect_meshes(world::World& world, math::DVec3 origin, math:
                                        1)
                         : mesh_ray(*found, part, mask, to_camera);
                 ray.alpha_test = ray.key != 0 && (blend || masked);
-                const u32 instance_index =
-                    set_instance({.owner = entity.id(), .part = part},
-                                 {.model = {rows[0], rows[1], rows[2]},
-                                  .sphere = math::extend(center, radius),
-                                  .vertices = vertices.current,
-                                  .meshlets = found->meshlet_address,
-                                  .words = found->meshlet_address,
-                                  .first_meshlet = submesh.first_meshlet,
-                                  .meshlet_count = submesh.meshlet_count,
-                                  .material = index,
-                                  .id = id,
-                                  .first_index = submesh.first_index,
-                                  .flags = (properties.double_sided ? instance_double_sided : 0u) |
-                                           (renderer.cast_shadows ? 0u : instance_no_shadow),
-                                  .previous_vertices = vertices.previous},
-                                 {.category = static_cast<u8>(category),
-                                  .block = found->indices.block,
-                                  .index_buffer = found->index_buffer},
-                                 ray);
+                const u32 instance_index = set_instance(
+                    {.owner = entity.id(), .part = part},
+                    {.model = {rows[0], rows[1], rows[2]},
+                     .sphere = math::extend(center, radius),
+                     .vertices = vertices.current,
+                     .meshlets = found->meshlet_address,
+                     .words = found->meshlet_address,
+                     .first_meshlet = submesh.first_meshlet,
+                     .meshlet_count = submesh.meshlet_count,
+                     .material = index,
+                     .id = id,
+                     .first_index = submesh.first_index,
+                     .flags = (properties.double_sided ? instance_double_sided : 0u) |
+                              (renderer.cast_shadows ? 0u : instance_no_shadow) |
+                              (vertices.current != found->vertex_address ? instance_no_decals : 0u),
+                     .previous_vertices = vertices.previous},
+                    {.category = static_cast<u8>(category),
+                     .block = found->indices.block,
+                     .index_buffer = found->index_buffer},
+                    ray);
                 if (blend) {
                     // Je Teilnetz sortiert (TD-43): Mitte des Teilnetzes in der Welt.
                     const math::DVec3 middle =
@@ -355,6 +356,12 @@ rhi::Result<std::unique_ptr<Renderer>> Renderer::create(rhi::Device& device,
             return std::unexpected("Renderer, Puffer der Probes: " + probes.error());
         }
         impl->probe_buffers.push_back(*std::move(probes));
+        // Decals (R6.8): immer gültig, auch ohne Decals in der Welt.
+        auto decals = buffer(u64{max_decals} * sizeof(GpuDecal));
+        if (!decals) {
+            return std::unexpected("Renderer, Puffer der Decals: " + decals.error());
+        }
+        impl->decal_buffers.push_back(*std::move(decals));
         impl->ray_record_buffers.emplace_back();
         impl->ray_record_pending.emplace_back();
         impl->ray_record_all.push_back(1);
@@ -515,6 +522,14 @@ void Renderer::apply_settings(const RenderSettings& settings) {
     min_resolution_scale = settings.min_resolution_scale;
     impostors = settings.impostors;
     impostor_distance = settings.impostor_distance;
+    particles = settings.particles;
+    particle_budget = settings.particle_budget;
+    soft_particles = settings.soft_particles;
+    decals = settings.decals;
+    light_masks = settings.light_masks;
+    camera_effects = settings.camera_effects;
+    dof_samples = settings.dof_samples;
+    motion_blur_samples = settings.motion_blur_samples;
 }
 
 const RenderSettings& Renderer::settings() const noexcept {
@@ -641,6 +656,10 @@ void Renderer::add_passes(RenderGraph& graph, world::World& world, TextureHandle
     // Lichter und Sonne.
     LightList lights = collect_lights(world, origin, time);
     r.stats.lights = static_cast<u32>(lights.lights.size()) + (lights.sun ? 1u : 0u);
+    // Lichtmasken und Lichtprofile (R6.8): Texturen der Lichter, sobald sie geladen sind.
+    if (light_masks) {
+        r.stats.masked_lights = r.resolve_light_masks(lights);
+    }
     const bool shadows_on = camera && shadows.enabled && lights.sun && lights.sun->cast_shadows;
     const u32 resolution = std::clamp(shadows.resolution, 16u, 8192u);
     std::array<Cascade, cascade_count> cascades{};
@@ -708,15 +727,22 @@ void Renderer::add_passes(RenderGraph& graph, world::World& world, TextureHandle
         light_buffer.write(0, std::as_bytes(std::span{lights.lights}));
     }
 
-    // Zellen der Lichter (R6.3): Gitter in Größe des Bilds, Bitmasken auf der GPU.
+    // Decals (R6.8): die nächsten im Blick, in den Zellen hinter den Lichtern.
+    const u32 decal_count =
+        camera && decals ? r.collect_decals(world, origin, frustum_planes(unjittered), slot) : 0u;
+    r.stats.decals = decal_count;
+
+    // Zellen der Lichter (R6.3): Gitter in Größe des Bilds, Bitmasken auf der GPU; seit R6.8
+    // dahinter die Bitmasken der Decals.
     ClusterGrid grid = clusters;
     grid.x = std::clamp(grid.x, 1u, 128u);
     grid.y = std::clamp(grid.y, 1u, 128u);
     grid.z = std::clamp(grid.z, 1u, 128u);
     grid.near = std::max(grid.near, 0.01f);
     grid.far = std::max(grid.far, grid.near * 2.0f);
-    const bool clustered = camera && clustered_lights && !lights.lights.empty();
-    const u64 mask_bytes = u64{grid.count()} * cluster_words * sizeof(u32);
+    const bool clustered =
+        camera && clustered_lights && (!lights.lights.empty() || decal_count > 0);
+    const u64 mask_bytes = u64{grid.count()} * (cluster_words + decal_words) * sizeof(u32);
     if (clustered && r.cluster_buffers[slot]->size() < mask_bytes) {
         // Der alte Puffer wird erst freigegeben, wenn die GPU fertig ist (Löschliste).
         auto created = r.device->create_buffer({.size = mask_bytes,
@@ -739,6 +765,7 @@ void Renderer::add_passes(RenderGraph& graph, world::World& world, TextureHandle
         .forward = math::extend(forward, 0.0f),
         .params = {tan_y * aspect, tan_y, grid.near, log_ratio},
         .grid = {grid.x, grid.y, grid.z, static_cast<u32>(lights.lights.size())},
+        .decals = {decal_count, 0, 0, 0},
     };
     r.stats.clusters = clusters_ready ? grid.count() : 0;
 
@@ -802,6 +829,13 @@ void Renderer::add_passes(RenderGraph& graph, world::World& world, TextureHandle
         frame.shadow_params = {shadows.normal_offset, 1.0f / static_cast<f32>(resolution),
                                static_cast<f32>(resolution), 0.0f};
         frame.lights = light_buffer.device_address();
+        // Decals (R6.8), Sampler der Decals und Lichtmasken.
+        frame.decals = r.decal_buffers[slot]->device_address();
+        frame.decal_flags = clusters_ready && decal_count > 0 ? frame_decal_cells : 0u;
+        frame.effects[0] = decal_count;
+        frame.effects[1] = decal_count > 0 ? r.decal_atlas : rhi::invalid_index;
+        frame.effects[2] = r.linear_clamp;
+        frame.effects[3] = r.linear_wrap_u;
         frame_buffer.write(0, std::as_bytes(std::span{&frame, 1}));
     }
     r.materials.flush();
@@ -911,6 +945,11 @@ void Renderer::add_passes(RenderGraph& graph, world::World& world, TextureHandle
         r.prepare_rays(*this, rays_wanted && driven_ok, camera.has_value(), shadows_on, slot,
                        origin, anchor, frame_buffer);
 
+    // Partikel (R6.8): Emitter mit Bereichen und Werten dieses Bilds.
+    const detail::ParticleFrame particle_frame =
+        r.prepare_particles(world, *this, camera.has_value() && driven_ok, origin, anchor, time,
+                            camera ? camera->camera.near_plane : 0.1f, slot);
+
     const detail::FrameInfo frame{.frame_buffer = &frame_buffer,
                                   .frame_address = frame_buffer.device_address(),
                                   .shadows_on = shadows_on,
@@ -931,7 +970,8 @@ void Renderer::add_passes(RenderGraph& graph, world::World& world, TextureHandle
                                   .cluster_count = clusters_ready ? grid.count() : 0,
                                   .clusters = cluster_push,
                                   .sky = sky_frame,
-                                  .rays = rays};
+                                  .rays = rays,
+                                  .particles = particle_frame};
     if (!driven_ok) {
         // Ohne Puffer nichts zeichnen; Himmel und Linien bleiben. Die Gruppen entstehen im
         // nächsten Frame neu. Ohne Kacheln liest auch niemand den Atlas.
@@ -1002,13 +1042,14 @@ void Renderer::add_passes(RenderGraph& graph, world::World& world, TextureHandle
         // Indirektes Licht (R6.6): Probes nach dem Umgebungslicht des Himmels.
         const RendererCore::ProbeHandles probe_handles =
             r.add_probe_passes(graph, frame, sky_handles.sh);
-        drawn = r.add_forward_passes(graph, frame,
-                                     {.shadow_maps = shadow_maps,
-                                      .atlas = atlas,
-                                      .clusters = cluster_masks,
-                                      .sky = sky_handles,
-                                      .probes = probe_handles},
-                                     handles);
+        const RendererCore::LightInputs inputs{.shadow_maps = shadow_maps,
+                                               .atlas = atlas,
+                                               .clusters = cluster_masks,
+                                               .sky = sky_handles,
+                                               .probes = probe_handles};
+        drawn = r.add_forward_passes(graph, frame, inputs, handles);
+        // Partikel nach allem Undurchsichtigen und Durchsichtigen (R6.8).
+        r.add_particle_passes(graph, frame, inputs, drawn, slot);
     } else {
         const detail::FrameInfo empty_frame = [&] {
             detail::FrameInfo copy = frame;

@@ -158,7 +158,8 @@
           "active": false,
           "cast_shadows": true,
           "shadow_priority": true,
-          "flicker": 0
+          "flicker": 0,
+          "cookie": "Flashlight"
         }
       }
     }
