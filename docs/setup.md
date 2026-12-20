@@ -501,9 +501,9 @@ Zeile „Szene: …“ nennt Partikel (Emitter und Plätze), Decals und Lichter 
    oder eine Fackel schauen, dann am Tag (`--time 7:00 --lens-flare 1`) in Richtung Sonne: Auf der
    Geraden durch die Bildmitte erscheinen farbige Geisterbilder, um die Mitte ein schwacher Ring;
    sie wandern beim Drehen gegenläufig mit. Die Taschenlampe auf dem Boden und der Himmel werfen
-   keine. Im Inspector an der Kamera `lens_flare` ziehen. Bitte sagen, ob Stärke und Schwelle
-   passen, und ein Bildschirmfoto in den Thread.
-6. **Staub beim Graben:** Mit der Spielfigur graben (linke Maustaste): Bei jedem Strich wirbelt
+   keine. Im Editor `lens_flare` an einer Testkamera ziehen (siehe Punkt 9). Bitte sagen, ob Stärke
+   und Schwelle passen, und ein Bildschirmfoto in den Thread.
+6. **Staub beim Graben:** Mit der Spielfigur graben (rechte Maustaste): Bei jedem Strich wirbelt
    eine kleine Staubwolke auf und legt sich nach drei Sekunden.
 7. **Zwei Clients (Abnahme):** `ngine_sandbox --server --scene szenen/spielplatz.json --night` und
    zweimal `ngine_sandbox --client 127.0.0.1`. Beide Clients nebeneinander auf das Lagerfeuer
@@ -519,7 +519,12 @@ Zeile „Szene: …“ nennt Partikel (Emitter und Plätze), Decals und Lichter 
 9. **Editor:** Im Fenster „Rendering“ (Menü „Ansicht“) der Abschnitt „Feuer, Spuren und Kamera“:
    Partikel, Budget, weiches Ausblenden, Decals, Lichtmasken, Kameraeffekte und ihre Proben lassen
    sich ändern; unten stehen die Kosten der Pässe. Im Inspector an „Flammen“ (Lagerfeuer) Rate,
-   Farbe und Größe ziehen, an der Kamera die Felder der Kameraeffekte.
+   Farbe und Größe ziehen. Für die Kameraeffekte braucht es eine Testkamera, der Spielplatz enthält
+   keine (die Sandbox legt ihre beim Start an, die des Editors gehört nicht zur Szene): Rechtsklick
+   auf die freie Fläche im Fenster „Szene“, „Neue Entity“, dann im Inspector über „Komponente
+   hinzufügen“ `Camera` und `PostProcess` (und `Transform`, falls es fehlt). Der Editor übernimmt die
+   Effekte der ersten aktiven Kamera der Szene, nicht ihren Blickwinkel; die Felder von `PostProcess`
+   ziehen. Die Szene danach nicht speichern: Die CI vergleicht `szenen/spielplatz.json` mit dem Code.
 
 ## R6.7 testen: Ruhiges Bild und Auflösung
 
