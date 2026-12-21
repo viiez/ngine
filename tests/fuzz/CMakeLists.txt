@@ -7,7 +7,7 @@ ngine_set_compiler_options(ngine_fuzz_support)
 # Funde früherer Läufe liegen unter regression/<ziel>/ und laufen als Test mit ctest: libFuzzer
 # führt Dateien, die es als Argument bekommt, je einmal aus, ohne zu fuzzen.
 function(ngine_add_fuzzer target name source)
-    add_executable(${target} ${source})
+    add_executable(${target} ${source} sanitizer_options.cpp)
     target_link_libraries(${target} PRIVATE ngine_fuzz_support ${ARGN})
     target_link_options(${target} PRIVATE -fsanitize=fuzzer)
     ngine_set_compiler_options(${target})
