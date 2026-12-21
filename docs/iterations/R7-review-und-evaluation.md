@@ -178,8 +178,41 @@ Wir gehen die Punkte einzeln durch; jeder bekommt hier sein Ergebnis.
      nachts; PRs nur mit Doku ohne Bauen.
 3. **Benchmark im Detail:** Szenen und Flüge, Stressszenen, Punktzahl, Format des Berichts,
    Mikrobenchmarks (Catch2 oder eigene Bibliothek), Regressionen in der CI.
+   **Ergebnis** (viiez, 21.12.2026, Interview Block C, wie vorgeschlagen):
+   - **Eigene App `ngine_benchmark`** mit Vorgaben wie bei Superposition („1080p Hoch“, „1440p
+     Ultra“, „4K Hochskaliert“) und freier Wahl von Stufe und Auflösung. Sie ersetzt die
+     Voxel-Demo der Sandbox (`--voxel-demo`, `--flight`): Was taugt, übernimmt der Benchmark,
+     der Rest fällt weg, ebenso die Schritte der CI dazu.
+   - **Drei deterministische Szenen** mit Kameraflug, je rund 60 Sekunden: Tal am Tag, Nacht im
+     Nebel, Höhle mit Raytracing und indirektem Licht.
+   - **Stresstests** je Grenze (Physikkörper, Figuren, Lichter, Dauergraben, Sichtweite) und ein
+     **Server-Benchmark ohne GPU** mit simulierten Spielern, der in der CI läuft.
+   - **Bericht** als JSON und als Zusammenfassung: Hardware und Treiber, Commit, Einstellungen,
+     Bilder pro Sekunde (Mittel, 1 %- und 0,1 %-Low), Perzentile der Bildzeit, GPU je Pass, CPU je
+     System, VRAM und RAM; `--compare` für zwei Berichte mit Schwelle gegen Rauschen.
+   - **Punktzahl** aus dem geometrischen Mittel der Bilder pro Sekunde über die Szenen, vergleichbar
+     bei gleicher Version des Benchmarks.
+   - **Mikrobenchmarks** mit Catch2 `BENCHMARK`; in der CI als Trend und grober Wächter, verbindlich
+     auf dem PC.
 4. **Messbare Leistungsziele:** Was „mithalten mit großen Engines“ für NGine heißt (Bildzeit je
    Stufe und Auflösung, Sichtweite, Zahl der Objekte, Lichter und Figuren, Ladezeiten).
+   **Ergebnis** (viiez, 21.12.2026, Interview Block D, wie vorgeschlagen; erster Wurf, R7.2 misst
+   den Ist-Stand, R7.3 schärft nach):
+   - **Referenz-PC:** RTX 3060 Ti, Intel Core i7-11700F (8 Kerne, 16 Threads, AVX2 und AVX-512),
+     16 GB DDR4.
+   - **GPU, 1920 × 1080, alle drei Szenen:** Hoch im Mittel unter 8 ms und 1 %-Low über 100 Bilder
+     pro Sekunde; Ultra mindestens 60 Bilder pro Sekunde auch im 1 %-Low; 2560 × 1440 auf Hoch mit
+     Hochskalieren unter 8 ms.
+   - **CPU:** Simulation und Vorbereitung des Renderers zusammen unter 4 ms pro Bild auf dem
+     Hauptthread, kein Bild über 33 ms in den Szenen.
+   - **Skalierung:** 1 Mio. Pflanzen und 100 000 Objekte sichtbar, 1 024 Lichter, 500 animierte
+     Figuren, 5 000 bewegte Physikkörper, Sichtweite 4 km, 64 Spieler auf einem Server, Spielplatz
+     aus dem Cache in unter 3 Sekunden geladen.
+   - **Vergleich mit großen Engines** über veröffentlichte Kosten je Technik statt eines Nachbaus
+     der Szenen in Unreal oder Unity.
+   - **Techniken anderer Engines:** Der Agent für Game Engines prüft, mit welchen Techniken große
+     Engines ihre Leistung erreichen, und ob wir sie sinnvoll übernehmen können. Verfahren nach
+     dem Stand der Technik haben Vorrang.
 5. **SIMD und Befehlssätze:** Mindest-Befehlssatz (z. B. x86-64-v2 oder v3 mit AVX2) oder Auswahl
    zur Laufzeit, eigene Mathematik oder Bibliothek, Zusammenhang mit TD-48 (Jolt).
 6. **Umgang mit Befunden:** was sofort umgebaut wird, was als Schuld mit Frist kommt, was bis
