@@ -62,15 +62,30 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
+        # Linux in zwei Jobs (R7.1): Bauen und Testen im Debug-Build mit Validation Layers dauern
+        # zusammen schon 27 Minuten, die Läufe der Anwendungen danach weitere sechs. Der Job mit
+        # den Tests baut ohne Sandbox und Editor, der mit den Anwendungen ohne Tests und Editor;
+        # den Editor baut und startet der Job „Fenster und Editor“.
+        # part: tests = nur Tests, apps = nur Anwendungen, all = beides (Windows).
         include:
-          - name: Linux (Clang 20)
+          - name: Linux (Clang 20, Tests)
             os: ubuntu-24.04
             preset: linux-clang-debug
             validation: true
+            part: tests
+            cmake-args: -DNGINE_BUILD_SANDBOX=OFF -DNGINE_BUILD_EDITOR=OFF
+          - name: Linux (Clang 20, Anwendungen)
+            os: ubuntu-24.04
+            preset: linux-clang-debug
+            validation: false
+            part: apps
+            cmake-args: -DNGINE_BUILD_TESTS=OFF -DNGINE_BUILD_EDITOR=OFF
           - name: Windows (MSVC)
             os: windows-latest
             preset: windows-msvc-debug
             validation: false
+            part: all
+            cmake-args: ''
 
     steps:
       - uses: actions/checkout@v5
@@ -80,7 +95,8 @@ jobs:
         with:
           preset: ${{ matrix.preset }}
           validation: ${{ matrix.validation }}
-          cache-id: build-${{ runner.os }}
+          cache-id: build-${{ matrix.part }}-${{ runner.os }}
+          cmake-args: ${{ matrix.cmake-args }}
 
       - name: Bauen
         run: cmake --build --preset ${{ matrix.preset }}
@@ -94,10 +110,11 @@ jobs:
             echo "### Bauzeiten ${{ matrix.name }}"
             echo
             "$py" tools/analyse/ninja_zeiten.py "build/${{ matrix.preset }}/.ninja_log"
-          } >> "$GITHUB_STEP_SUMMARY"
+          } | tee -a "$GITHUB_STEP_SUMMARY"
 
       # Parallel über alle Kerne des Runners (R7.1); vorher liefen die Tests nacheinander.
       - name: Testen
+        if: matrix.part != 'apps'
         shell: bash
         run: ctest --preset ${{ matrix.preset }} --parallel 4
         env:
@@ -110,6 +127,7 @@ jobs:
       # (assets/.cache); ein zweiter Lauf findet alles aktuell und kocht nichts. Die folgenden
       # Schritte laden gekocht.
       - name: Assets kochen
+        if: matrix.part != 'tests'
         shell: bash
         run: |
           exe="build/${{ matrix.preset }}/apps/cook/ngine_cook"
@@ -119,6 +137,7 @@ jobs:
           grep -q " 0 gekocht" "$RUNNER_TEMP/kochen.log"
 
       - name: Sandbox ohne Fenster starten
+        if: matrix.part != 'tests'
         shell: bash
         run: |
           exe="build/${{ matrix.preset }}/apps/sandbox/ngine_sandbox"
@@ -141,6 +160,7 @@ jobs:
       # scheitert, wenn seine Figur auf dem Server nicht läuft. Danach rechnet der Server mit
       # --track wie --headless --playground und muss dieselbe Prüfsumme melden.
       - name: Server und Client starten
+        if: matrix.part != 'tests'
         shell: bash
         run: |
           exe="build/${{ matrix.preset }}/apps/sandbox/ngine_sandbox"
@@ -167,6 +187,7 @@ jobs:
       # Client des Hosts verbindet sich im Speicher und läuft die feste Spur; ein zweiter Prozess
       # verbindet sich über UDP und bekommt eine neue Figur. Beide müssen laufen.
       - name: Listen-Server und Client starten
+        if: matrix.part != 'tests'
         shell: bash
         run: |
           exe="build/${{ matrix.preset }}/apps/sandbox/ngine_sandbox"
@@ -187,6 +208,7 @@ jobs:
           grep -q "Figur ist .* gelaufen" "$log"
 
       - name: Server und ohne Fenster rechnen gleich
+        if: matrix.part != 'tests'
         shell: bash
         run: |
           exe="build/${{ matrix.preset }}/apps/sandbox/ngine_sandbox"
