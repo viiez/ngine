@@ -42,7 +42,7 @@ nach einem Vergleich mit aktuellen Engines kamen R6.7 (Ruhiges Bild und Auflösu
 Spuren und Kamera) dazu (19.12.2026). Das Szenario und die Messung aller Stufen hat viiez am
 20.12.2026 abgenommen. Jetzt folgt als eigener Reifegrad [R7](iterations/R7-review-und-evaluation.md)
 das Review und die Evaluation der ganzen Engine, bevor die Übergabe mit dem Spiel-Prototyp beginnt;
-die Reihenfolge seiner Iterationen ist abgestimmt (20.12.2026), die Iterationen planen wir einzeln.
+sein Plan ist abgestimmt (20. und 21.12.2026), als Erstes kommt R7.1.
 
 ## Phasen und Iterationen
 
@@ -101,7 +101,7 @@ Wissen: ein ADR oder eine Anpassung der Architektur.
 | R4 Gameplay-Systeme | Spielschleife mit festem Zeitschritt, Physik (Jolt) mit Kollision des Terrains und Spielfigur, C#-Scripting vollständig, Audio, Animation. Iterationen R4.1 Spielschleife und Eingabe, R4.2 Physik mit Jolt, R4.3 Terrain-Kollision und Spielfigur, R4.4 C#-Scripting, R4.5 Audio, R4.6 Animation ([Plan](iterations/R4-gameplay-systeme.md)) |
 | R5 Multiplayer | Listen- und dedizierter Server, Replikation, Vorhersage, Voxel-Deltas übers Netz. Iterationen R5.1 Server mit Spielwelt, R5.2 Replikation, R5.3 Vorhersage der Spielfigur, R5.4 Terrain übers Netz, R5.5 Listen-Server und Skripte im Netz ([Plan](iterations/R5-multiplayer.md), abgeschlossen) |
 | R6 Rendering-Ausbau | Instanzen dauerhaft auf der GPU (TD-46), Durchsichtiges auf der GPU (TD-43), Qualitätsstufen, Kantenglättung (TAA) und Nachbearbeitung, Clustered Shading und Schatten für Punkt- und Spotlichter (TD-24, TD-25) mit Taschenlampe, Himmel und Atmosphäre, Tag-Nacht und volumetrischer Nebel (NAT-03 bis NAT-05), Vegetation und Wind (NAT-01, NAT-02), Raytracing und globale Beleuchtung (REND-14, REND-12). Iterationen R6.1 Instanzen auf der GPU und Aufräumen, R6.2 Bildaufbau, R6.3 Lichter im Dunkeln, R6.4 Himmel, Tag-Nacht und Nebel, R6.5 Vegetation und Wind, R6.6 Raytracing und globale Beleuchtung, R6.7 Ruhiges Bild und Auflösung (Denoiser, Hochskalieren, Impostors), R6.8 Feuer, Spuren und Kamera (Partikel, Decals, Lichtmasken, Kameraeffekte) ([Plan](iterations/R6-rendering-ausbau.md)) |
-| R7 Review und Evaluation der Engine | Großes Review am Ende der Konstruktion, bevor der Spiel-Prototyp auf der Engine aufbaut (siehe [unten](#r7-review-und-evaluation-der-engine)). Iterationen R7.1 Bestandsaufnahme, Werkzeuge und CI, R7.2 Benchmark, R7.3 Architektur-Review und Zielbild, R7.4 bis R7.11 Design-Review je Themenbereich, R7.12 Fazit ([Plan](iterations/R7-review-und-evaluation.md), in Planung) |
+| R7 Review und Evaluation der Engine | Großes Review am Ende der Konstruktion, bevor der Spiel-Prototyp auf der Engine aufbaut (siehe [unten](#r7-review-und-evaluation-der-engine)). Iterationen R7.1 Bestandsaufnahme, Werkzeuge und CI, R7.2 Benchmark, R7.3 Architektur-Review und Zielbild, R7.4 bis R7.11 Design-Review je Themenbereich, R7.12 Fazit ([Plan](iterations/R7-review-und-evaluation.md), abgestimmt) |
 
 **Raytracing** (REND-14) stand ursprünglich in R2 und kommt mit dem Rendering-Ausbau in R6. So hat
 viiez es im Review von R3 entschieden: Die GPU ist nach den Messungen nicht der Engpass, und für

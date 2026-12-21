@@ -1,7 +1,7 @@
 # R7: Review und Evaluation der Engine
 
 - **Phase:** Konstruktion
-- **Status:** in Planung (Reihenfolge abgestimmt am 20.12.2026, die Iterationen planen wir einzeln)
+- **Status:** Plan abgestimmt (Reihenfolge am 20.12.2026, alle Punkte im Interview am 21.12.2026)
 - **Pull Requests:** –
 
 R7 ist der letzte Reifegrad der Konstruktion und führt zum Meilenstein M3. Die Engine ist in R1 bis
@@ -153,7 +153,8 @@ Fehler.
 
 ### Zur Abstimmung
 
-Wir gehen die Punkte einzeln durch; jeder bekommt hier sein Ergebnis.
+Wir sind die Punkte am 21.12.2026 in einem Interview einzeln durchgegangen; jeder hat hier sein
+Ergebnis.
 
 1. **Reihenfolge der Aufgaben:** Bestandsaufnahme, Werkzeuge und CI; Benchmark;
    Architektur-Review und Zielbild; Design-Reviews von unten nach oben; Fazit. **Ergebnis**
@@ -215,9 +216,32 @@ Wir gehen die Punkte einzeln durch; jeder bekommt hier sein Ergebnis.
      dem Stand der Technik haben Vorrang.
 5. **SIMD und Befehlssätze:** Mindest-Befehlssatz (z. B. x86-64-v2 oder v3 mit AVX2) oder Auswahl
    zur Laufzeit, eigene Mathematik oder Bibliothek, Zusammenhang mit TD-48 (Jolt).
+   **Ergebnis** (viiez, 21.12.2026, Interview Block E, wie vorgeschlagen):
+   - **Mindest-Befehlssatz x86-64-v3** (AVX2, FMA, BMI2) für die ganze Engine, fest beim Bauen.
+     AVX-512 nur gezielt mit Auswahl zur Laufzeit, wenn eine Messung es rechtfertigt. Umsetzung mit
+     Messung vorher und nachher und ADR in R7.4.
+   - **Bitgleichheit:** Generator und Vegetation bleiben bei `-ffp-contract=off`, die Prüfsummen
+     wachen weiter. Jolt bekommt dieselben Schalter (TD-48).
+   - **Eigene dünne SIMD-Schicht** in `ngine.math` (Typen für 4 und 8 Lanes über Intrinsics) statt
+     einer Bibliothek wie Highway, die vieles über Makros steuert.
+   - **Struct of Arrays in heißen Pfaden** (Transforms, Culling, Animation, Abgleich mit der Physik),
+     geprüft je Modul vom Agenten für Low-Level-Leistung.
 6. **Umgang mit Befunden:** was sofort umgebaut wird, was als Schuld mit Frist kommt, was bis
    nach dem Prototyp wartet.
+   **Ergebnis** (viiez, 21.12.2026, Interview Block F, wie vorgeschlagen):
+   - **In der Iteration selbst:** Bugs (zuerst mit Test), kleine Umbauten bis etwa einen Tag, Doku.
+     Größeres kommt in den Plan für Refactoring und Verbesserung am Ende von R7.
+   - **Umsetzung des großen Plans nach R7** in eigenen Reifegraden vor dem Prototyp. Ausnahme: TD-102
+     (Stufe Hoch über Budget) bleibt als erster Fall für den Benchmark in R7.6.
+   - **Jeder Befund** hat Art, Schwere (kritisch, hoch, mittel, niedrig), Aufwand (S, M, L) und bei
+     Leistung den erwarteten Gewinn in ms. Kritische Befunde zur Sicherheit beheben wir sofort.
+     Was offen bleibt, kommt ins Schuldenregister; der Plan am Ende verweist darauf.
 7. **Zusätzliche Prüfungen:** Fuzzing für Serialisierung und Netzpakete, Lade- und Bauzeiten,
    zweite GPU (viiez prüft die Verfügbarkeit).
+   **Ergebnis** (viiez, 21.12.2026, Interview Block G, wie vorgeschlagen):
+   - **Fuzzing mit libFuzzer** für Netzpakete, Serialisierung und das Laden von Assets; die Ziele
+     legt R7.1 an, ausgewertet wird in den jeweiligen Iterationen.
+   - **Lade- und Bauzeiten** als Ausgangswert in R7.1 (Bauzeit je Modul, Start bis erstes Bild).
+   - **Zweite GPU** optional: Steht sie bereit, misst R7.2 dort mit.
 8. **Einstellungen für externe Werkzeuge und eigene Empfehlungen** (PLAT-07, PLAT-08): nur
-   vermerkt; das Fazit ordnet sie ein.
+   vermerkt; das Fazit ordnet sie ein. **Ergebnis:** so vermerkt (viiez, 20.12.2026).
