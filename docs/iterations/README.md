@@ -51,7 +51,8 @@ entsteht vor dem ersten PR, das Review nach dem letzten Merge.
 | [R6.6](R6.6-raytracing-und-globale-beleuchtung.md) | Konstruktion | Raytracing und globale Beleuchtung | abgeschlossen |
 | [R6.7](R6.7-ruhiges-bild-und-aufloesung.md) | Konstruktion | Ruhiges Bild und Auflösung | abgeschlossen |
 | [R6.8](R6.8-feuer-spuren-und-kamera.md) | Konstruktion | Feuer, Spuren und Kamera | abgeschlossen |
-| [R7](R7-review-und-evaluation.md) | Konstruktion | Reifegrad Review und Evaluation der Engine (R7.1 bis R7.12) | Plan abgestimmt |
+| [R7](R7-review-und-evaluation.md) | Konstruktion | Reifegrad Review und Evaluation der Engine (R7.1 bis R7.12) | in Arbeit |
+| [R7.1](R7.1-bestandsaufnahme-werkzeuge-ci.md) | Konstruktion | Bestandsaufnahme, Werkzeuge und CI | in Arbeit |
 
 ## Vorlage
 

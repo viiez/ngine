@@ -1,8 +1,9 @@
 # R7: Review und Evaluation der Engine
 
 - **Phase:** Konstruktion
-- **Status:** Plan abgestimmt (Reihenfolge am 20.12.2026, alle Punkte im Interview am 21.12.2026)
-- **Pull Requests:** –
+- **Status:** in Arbeit (Plan abgestimmt: Reihenfolge am 20.12.2026, alle Punkte im Interview am
+  21.12.2026)
+- **Pull Requests:** #79 (Plan), [R7.1](R7.1-bestandsaufnahme-werkzeuge-ci.md)
 
 R7 ist der letzte Reifegrad der Konstruktion und führt zum Meilenstein M3. Die Engine ist in R1 bis
 R6 schnell gewachsen (rund 83 000 Zeilen C++ in Engine und Apps mit 27 Systemen unter `engine/`,
