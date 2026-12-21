@@ -4,6 +4,14 @@ NGine (Arbeitstitel) ist eine 3D-Engine in C++23 mit Vulkan, glattem Voxel-Terra
 eigenem Editor und Multiplayer. Lernprojekt und Grundlage für ein Survival-RPG mit Horror-Elementen.
 Vision, Prozess, Roadmap, Feature-Katalog und Entscheidungen stehen in [`docs/`](docs/README.md).
 
+## Arbeitsweise
+
+Wir arbeiten nach den Prinzipien der ingenieursmäßigen Softwareentwicklung, auch alle Agenten:
+Anforderungen und Ziele messbar festlegen, bevor gebaut wird; Entscheidungen mit Messung, Quelle
+oder Begründung belegen und schwer umkehrbare als ADR festhalten; Entwurf vor Umsetzung, mit klaren
+Verantwortungen, schmalen Schnittstellen und geringer Kopplung; jede Änderung verifizieren (Tests,
+Messung vorher und nachher) und nachvollziehbar machen (Befund, Maßnahme, Nachweis).
+
 ## Dokumentation (Docs as Code)
 
 - `docs/` ist die verbindliche Quelle. Doku ändert sich im selben PR wie der Code.

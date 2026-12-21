@@ -115,6 +115,11 @@ Ansätze für R7.1 (Auswahl in der Detailplanung):
 
 ### Leitlinien für alle Iterationen
 
+- **Ingenieursmäßige Softwareentwicklung** (Grundsatz von viiez für Claude und alle Agenten,
+  21.12.2026): Ziele und Anforderungen messbar, bevor gebaut wird; Entscheidungen belegt durch
+  Messung, Quelle oder Begründung, schwer umkehrbare als ADR; Entwurf vor Umsetzung; jede Änderung
+  verifiziert und nachvollziehbar von Befund über Maßnahme bis Nachweis (Test oder Messung). Der
+  Grundsatz steht auch in `CLAUDE.md`.
 - **Spezialisierte Agenten im Review** (Wunsch von viiez, 21.12.2026): Jedes Review setzt
   spezialisierte Agenten ein, die den Code aus ihrer Sicht prüfen, z. B. Experte für Game Engines,
   Sicherheit (vor allem Netzwerk), Algorithmen und Datenstrukturen, Software-Architektur und
