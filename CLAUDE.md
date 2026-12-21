@@ -18,7 +18,9 @@ Messung vorher und nachher) und nachvollziehbar machen (Befund, Maßnahme, Nachw
 - Wir arbeiten nach einem vereinfachten Unified Process ([docs/process.md](docs/process.md)):
   Phasen, Iterationen mit Plan und Review unter `docs/iterations/`, Definition of Done.
 - Feature fertig oder neu → Status und ID in [docs/features.md](docs/features.md) pflegen.
-- Neues Modul oder geänderte Schnittstelle → [docs/architecture.md](docs/architecture.md).
+- Neues Modul oder geänderte Schnittstelle → Seite des Moduls unter [docs/modules/](docs/modules/README.md);
+  neues Modul auch in [docs/architecture.md](docs/architecture.md) und `MODULES` in
+  `tools/landkarte/erzeugen.py`, danach die Landkarte neu erzeugen.
 - Neue oder ersetzte Bibliothek → [docs/third-party.md](docs/third-party.md).
 - Schwer umkehrbare Entscheidung → neues ADR unter `docs/adr/` (Vorlage `template.md`) und Eintrag
   in der ADR-Liste.

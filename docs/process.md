@@ -60,7 +60,7 @@ Am Ende jeder Iteration prüfen wir den Code, der dazugekommen ist, gegen diese 
 Ergebnis im Iterationsdokument fest:
 
 - Stimmen die Abhängigkeiten noch mit der [Architektur](architecture.md) überein (nur nach unten,
-  Plattform und RHI getrennt)?
+  Plattform und RHI getrennt)? Die [Landkarte](modules/README.md) zeigt Abhängigkeiten nach oben rot.
 - Stecken alle Fremdbibliotheken hinter Engine-Schnittstellen?
 - Sind Schnittstellen schmal und passen sie zu dem, was die nächsten Iterationen brauchen?
 - Ist eine Datei oder Klasse zu groß geworden, oder mischt sie mehrere Aufgaben?
@@ -86,7 +86,7 @@ Technische Schulden ersticken wir im Keim. Dafür gelten drei Regeln:
 | --- | --- |
 | Geschäftsmodellierung | entfällt |
 | Anforderungen | [vision.md](vision.md), [features.md](features.md) |
-| Analyse und Design | [architecture.md](architecture.md), [ADRs](adr/README.md) |
+| Analyse und Design | [architecture.md](architecture.md), [Module](modules/README.md), [ADRs](adr/README.md) |
 | Implementierung | `engine/`, `apps/` |
 | Test | `tests/`, CI, Tests auf echter Hardware |
 | Verteilung | CI-Builds, später Pakete für Linux und Windows |

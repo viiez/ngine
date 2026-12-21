@@ -8,6 +8,8 @@ tests/<system>/ und sucht die größte Datei. Das Ergebnis ersetzt den Teil zwis
 
 Aufruf aus der Wurzel des Repositorys:  python3 tools/landkarte/erzeugen.py
 Mit --pruefen ändert das Skript nichts und endet mit Fehler, wenn die Landkarte veraltet ist.
+Mit --struktur prüft es nur, ob jedes Modul unter engine/ in MODULES steht und eine Seite unter
+docs/modules/ hat (so in der CI: Zahlen veralten mit jedem Commit, die Struktur soll es nicht).
 """
 
 import glob
@@ -20,7 +22,7 @@ DOC = os.path.join(ROOT, "docs", "modules", "README.md")
 BEGIN = "<!-- landkarte:anfang -->"
 END = "<!-- landkarte:ende -->"
 
-# Aufgabe in einem Satz und Schicht laut docs/architecture.md.
+# Aufgabe in einem Satz und Schicht laut docs/architecture.md; jedes Modul hat eine Seite docs/modules/<name>.md.
 MODULES = {
     "core": ("Zahlentypen, Log, Prüfungen, Version, Ereignisse", "Core"),
     "math": ("Vektoren, Matrizen, Quaternionen, 64-Bit-Lagen", "Core"),
@@ -169,7 +171,7 @@ def generate():
         total_cs += cs
         total_tests += tests
         out.append(
-            f"| `ngine.{n}` | {task} | {layer} | {dep_text} | {used_by[n]} | {number(cpp)} ({len(files)}) "
+            f"| [`ngine.{n}`]({n}.md) | {task} | {layer} | {dep_text} | {used_by[n]} | {number(cpp)} ({len(files)}) "
             f"| {other or '–'} | {tests} | {largest(files, directory)} |"
         )
     out.append("")
@@ -192,7 +194,7 @@ def generate():
         total_cs += cs
         total_tests += tests
         out.append(
-            f"| `apps/{n}` | {task} | {number(cpp)} ({len(files)}) | {number(cs) if cs else '–'} | {tests} "
+            f"| [`apps/{n}`](apps.md) | {task} | {number(cpp)} ({len(files)}) | {number(cs) if cs else '–'} | {tests} "
             f"| {largest(files, directory)} |"
         )
     out.append("")
@@ -259,7 +261,31 @@ def generate():
     return "\n".join(out)
 
 
+def structure_errors():
+    """Module unter engine/ ohne Eintrag in MODULES und Module ohne Seite unter docs/modules/."""
+    errors = []
+    found = sorted(
+        os.path.basename(os.path.dirname(cm))
+        for cm in glob.glob(os.path.join(ROOT, "engine", "*", "CMakeLists.txt"))
+    )
+    errors += [f"engine/{n}/ fehlt in MODULES in tools/landkarte/erzeugen.py" for n in found if n not in MODULES]
+    pages = list(MODULES) + ["apps"]
+    errors += [
+        f"Seite docs/modules/{p}.md fehlt"
+        for p in pages
+        if not os.path.exists(os.path.join(os.path.dirname(DOC), f"{p}.md"))
+    ]
+    return errors
+
+
 def main():
+    errors = structure_errors()
+    for error in errors:
+        print(error)
+    if errors:
+        return 1
+    if "--struktur" in sys.argv[1:]:
+        return 0
     text = read(DOC)
     start = text.index(BEGIN) + len(BEGIN)
     end = text.index(END)

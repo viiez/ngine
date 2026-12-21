@@ -1,0 +1,40 @@
+# ngine.core
+
+**Aufgabe:** Grundbausteine, die jedes andere Modul nutzt: Zahlentypen, Logging, Prüfungen,
+Versionsinfo und Ereignisse. Core hängt von keinem anderen Modul ab und ist die unterste Schicht.
+
+**Schnittstelle**
+
+| Partition | Inhalt |
+| --- | --- |
+| `:types` | `u8` … `u64`, `i8` … `i64`, `f32`, `f64`, `usize`, `isize` |
+| `:log` | `log::Level`, `Sink` mit `ConsoleSink`, `FileSink` (CORE-12) und `RingSink` (Konsole des Editors), `add_sink()`, `set_level()`, `log::info()` usw. mit `std::format` ([ADR 0010](../adr/0010-own-logger.md)) |
+| `:check` | `verify(bedingung, text)`: Fatal ins Log und Abbruch, auch im Release-Build |
+| `:version` | Name und Version der Engine aus CMake (`version.cppm.in`) |
+| `:events` | `events::EventBus` mit `subscribe<E>()`, `publish()` sofort oder `enqueue()` und `dispatch()` gesammelt; `Subscription` meldet beim Zerstören ab (CORE-11) |
+| `:console` (intern) | Konsole auf UTF-8, Datei öffnen; je eine Umsetzung für POSIX und Windows |
+
+**Abhängigkeiten:** keine.
+
+**Threading**
+
+- Log: Alle Funktionen dürfen aus jedem Thread gerufen werden. `write()` hält einen globalen Mutex,
+  solange die Sinks schreiben; die Stufe prüft `enabled()` vorher ohne Sperre.
+- `RingSink` ist für sich threadsicher (Zustand hinter einem Pimpl mit Mutex).
+- Ein `EventBus` gehört einem Thread. `Subscription` darf den Bus überleben.
+
+**Fallstricke**
+
+- Ein Sink darf in `write()` nicht selbst loggen: Der Mutex ist nicht rekursiv.
+- Jede Meldung sperrt den globalen Mutex. In heißen Schleifen nicht loggen, auch nicht auf Stufe
+  Debug, wenn sie eingeschaltet ist.
+- Schwere Header wie `<mutex>` gehören nicht in die Schnittstelle (MSVC bricht beim Import ab,
+  R2.1); deshalb der Pimpl in `RingSink` und `EventBus`.
+
+**Tests:** `tests/core/` (14 Testfälle, `[core]`): Log mit Sinks und Datei, Ereignisse, Typen.
+
+## Verlauf
+
+Was bis R6 dazukam, aus der früheren Modultabelle der Architektur (Status: vorhanden).
+
+- Partitionen `types`, `log` (Sinks für Konsole, Datei `FileSink` und Ringpuffer `RingSink`), `check`, `version`, `events` (`EventBus` mit Abonnements, sofort oder gesammelt zugestellt); interne Partition `console` stellt die Windows-Konsole auf UTF-8 und öffnet Log-Dateien mit UTF-8-Pfad (`console_windows.cpp`/`console_posix.cpp`).

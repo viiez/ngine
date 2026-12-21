@@ -118,7 +118,8 @@ runs:
     # Nur speichern, wenn vcpkg neue Pakete gebaut hat; sonst bleibt der geladene Cache gültig.
     - name: Neue Pakete zählen
       id: after
-      if: always()
+      # Nur wenn vorher gezählt wurde: bricht der Job früher ab, fehlt NGINE_VCPKG_ARCHIVES.
+      if: always() && steps.before.outputs.count != ''
       shell: bash
       run: |
         count=$(find "$NGINE_VCPKG_ARCHIVES" -type f | wc -l)

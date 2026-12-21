@@ -46,6 +46,12 @@ jobs:
           echo "Code geändert: $code"
           echo "code=$code" >> "$GITHUB_OUTPUT"
 
+      # Läuft auch bei reinen Doku-PRs: Links müssen Ziele haben, jedes Modul eine Seite.
+      - name: Doku prüfen
+        run: |
+          python3 tools/doku/links_pruefen.py
+          python3 tools/landkarte/erzeugen.py --struktur
+
   build:
     name: ${{ matrix.name }}
     needs: changes
