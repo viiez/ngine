@@ -344,15 +344,24 @@ jobs:
     steps:
       - uses: actions/checkout@v5
 
-      # Die Version steht in llvm.sh von apt.llvm.org (aktueller stabiler Zweig); installiert wird
-      # aus dessen Paketquelle für Ubuntu 24.04. vcpkg baut weiter mit dem System-Compiler, der
-      # Cache der Pakete bleibt deshalb gültig.
+      # Die Version ist die des neuesten Release von LLVM auf GitHub (ohne Vorabversionen).
+      # llvm.sh von apt.llvm.org nannte im ersten Lauf 22 als stabil, obwohl das Projekt schon mit
+      # 23 gebaut hatte (ADR 0017); es dient nur als Rückfall. Installiert wird aus der Paketquelle
+      # von apt.llvm.org für Ubuntu 24.04. vcpkg baut weiter mit dem System-Compiler, der Cache der
+      # Pakete bleibt gültig.
       - name: Neuestes Clang installieren
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
-          version=$(curl -fsSL https://apt.llvm.org/llvm.sh |
-            sed -n -E 's/^(CURRENT_LLVM_STABLE|LLVM_VERSION)=([0-9]+).*/\2/p' | head -n 1)
+          tag=$(gh api repos/llvm/llvm-project/releases/latest --jq .tag_name || true)
+          version=$(echo "$tag" | sed -n -E 's/^llvmorg-([0-9]+)\..*/\1/p')
           if [ -z "$version" ]; then
-            echo "::error::Version des stabilen Clang in llvm.sh nicht gefunden"
+            echo "::warning::Neuestes Release von LLVM nicht ermittelt ($tag), nehme llvm.sh"
+            version=$(curl -fsSL https://apt.llvm.org/llvm.sh |
+              sed -n -E 's/^(CURRENT_LLVM_STABLE|LLVM_VERSION)=([0-9]+).*/\2/p' | head -n 1)
+          fi
+          if [ -z "$version" ]; then
+            echo "::error::Version des neuesten Clang nicht gefunden"
             exit 1
           fi
           wget -qO- https://apt.llvm.org/llvm-snapshot.gpg.key |

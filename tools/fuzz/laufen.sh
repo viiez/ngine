@@ -29,8 +29,12 @@ for target in "${targets[@]}"; do
     mkdir -p "$seeds" "$corpus"
     # Startwerte passen immer zum aktuellen Format: Das Ziel schreibt sie selbst.
     NGINE_FUZZ_SEEDS="$seeds" NGINE_FUZZ_ASSETS="$root/assets" "$binary"
-    # Neue Eingaben landen im ersten Ordner (corpus), die Startwerte werden nur gelesen.
-    "$binary" "$corpus" "$seeds" \
+    # Neue Eingaben landen im ersten Ordner (corpus), Startwerte und frühere Funde
+    # (tests/fuzz/regression/<ziel>) werden nur gelesen.
+    inputs=("$corpus" "$seeds")
+    regression="$root/tests/fuzz/regression/$target"
+    [ -d "$regression" ] && inputs+=("$regression")
+    "$binary" "${inputs[@]}" \
         -max_total_time="$seconds" -timeout=10 -rss_limit_mb=2048 -max_len=65536 \
         -print_final_stats=1 -artifact_prefix="$work/funde/$target-" \
         > "$work/$target.log" 2>&1 &
@@ -46,6 +50,14 @@ for i in "${!targets[@]}"; do
     else
         echo "Fuzzing $target: Fund, siehe $work/funde/"
         tail -n 80 "$work/$target.log"
+        # Funde auch im Log, falls das Artefakt nicht erreichbar ist: als neue Datei unter
+        # tests/fuzz/regression/<ziel>/ ablegen, dann läuft sie mit ctest als Regressionstest.
+        for fund in "$work/funde/$target-"*; do
+            [ -f "$fund" ] || continue
+            echo "Fund $(basename "$fund") als Base64:"
+            base64 -w 0 "$fund"
+            echo
+        done
         failed=1
     fi
 done

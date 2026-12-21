@@ -315,7 +315,8 @@ ctest --preset linux-clang-asan --parallel 4
 # Fuzzing (Netzpakete, Serialisierung, Assets) auf demselben Build, hier 60 Sekunden je Ziel;
 # Funde landen in build/linux-clang-asan/fuzz/funde/
 tools/fuzz/laufen.sh build/linux-clang-asan 60
-# Einen Fund nachstellen
+# Einen Fund nachstellen; behoben wandert er nach tests/fuzz/regression/<ziel>/ und läuft dann
+# mit ctest als Regressionstest
 build/linux-clang-asan/tests/fuzz/ngine_fuzz_net build/linux-clang-asan/fuzz/funde/net-crash-…
 
 # clang-tidy (Regeln in .clang-tidy) auf einem fertigen Build, alles oder nur eine Liste von Dateien

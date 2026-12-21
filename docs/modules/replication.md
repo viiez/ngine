@@ -27,12 +27,14 @@ Netz ([ADR 0054](../adr/0054-terrain-deltas-over-network.md)) und Ereignisse von
 
 - Alles, was ankommt, ist Eingabe von außen. Die Dekoder prüfen Art, Länge, Prüfsumme der Belegung,
   endliche Werte, Koordinaten und jedes Delta; neue Nachrichten müssen das ebenso tun. Fuzzing ab
-  R7.1, Review der Sicherheit in R7.10.
+  R7.1, Review der Sicherheit in R7.10. Der `Mirror` prüft auch, was erst über mehrere Einträge
+  sichtbar wird: doppelte Entities und Elternketten mit Zyklus lehnt er ab, bevor er die Welt
+  ändert (Fund des Fuzzings, R7.1).
 - Was Clients selbst rechnen können (Uhr, Vegetation, Partikel), geht nicht übers Netz; TD-75 ist
   ein Rest davon.
 - Server und Client brauchen dasselbe Schema; die Begrüßung lehnt einen anderen Hash ab.
 
-**Tests:** `tests/replication/` (30 Testfälle, `[replication]`), dazu Server und Client in
+**Tests:** `tests/replication/` (31 Testfälle, `[replication]`), dazu Server und Client in
 `tests/app/` und in der CI mit zwei Prozessen.
 
 ## Im Detail

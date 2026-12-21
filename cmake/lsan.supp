@@ -5,3 +5,9 @@
 # frei, wenn die Daten keine gültige KTX2-Datei sind. ngine.asset prüft die Kennung vorher selbst;
 # kaputte Dateien mit gültiger Kennung (Fuzzing) laufen trotzdem in diesen Pfad.
 leak:ktxMem_create_ro
+
+# stb_vorbis 1.22 (Ogg Vorbis in miniaudio): start_decoder() gibt den temporären Puffer der Längen
+# eines dünn besetzten Codebuchs (setup_temp_malloc) nicht frei, wenn es an einem kaputten Kopf
+# scheitert. Nur Allokationen in start_decoder(); fehlt bei uns ein ma_decoder_uninit(), meldet
+# LeakSanitizer den Decoder selbst (vorbis_alloc) weiterhin.
+leak:start_decoder

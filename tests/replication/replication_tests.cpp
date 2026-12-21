@@ -6,6 +6,7 @@
 #include <cmath>
 #include <cstddef>
 #include <format>
+#include <initializer_list>
 #include <limits>
 #include <memory>
 #include <span>
@@ -20,6 +21,7 @@ import ngine.math;
 import ngine.net;
 import ngine.reflect;
 import ngine.replication;
+import ngine.serialize;
 import ngine.world;
 
 using namespace ngine;
@@ -299,6 +301,48 @@ TEST_CASE("Mirror rejects broken snapshots", "[replication]") {
     auto extra = snapshot;
     extra.push_back(std::byte{0});
     CHECK_FALSE(link.mirror.apply(extra));
+}
+
+TEST_CASE("Mirror rejects parent cycles and duplicate entities", "[replication]") {
+    // Von Hand gebaut, wie es ein fremder Server schicken könnte (Fund des Fuzzings, R7.1): Tick 1
+    // ohne Basis, keine entfernten Entities, dann Einträge ohne Komponenten mit Kennung, Flags
+    // (neu, mit Elternteil), Elternteil und je einer leeren Liste entfernter und geänderter
+    // Komponenten. Die Zähler sind Varints, unter 128 also ein Byte.
+    const auto snapshot = [](std::initializer_list<std::pair<u64, u64>> entities) {
+        serialize::BinaryWriter writer;
+        writer.write(u32{1});
+        writer.write(u32{0});
+        writer.write(u8{0});
+        writer.write(static_cast<u8>(entities.size()));
+        for (const auto& [id, parent] : entities) {
+            writer.write(id);
+            writer.write(u8{3});
+            writer.write(parent);
+            writer.write(u8{0});
+            writer.write(u8{0});
+        }
+        return writer.take();
+    };
+    const auto applies = [&](std::initializer_list<std::pair<u64, u64>> entities) {
+        Link link;
+        const bool applied = link.mirror.apply(snapshot(entities)).has_value();
+        // Abgelehnt heißt: nichts davon in der Welt des Clients.
+        CHECK((applied || link.mirror.local_id(10) == 0));
+        return applied;
+    };
+
+    CHECK(applies({{10, 11}, {11, 0}}));
+    CHECK(applies({{10, 11}, {11, 12}, {12, 0}, {13, 11}}));
+    CHECK_FALSE(applies({{10, 10}}));
+    CHECK_FALSE(applies({{10, 11}, {11, 10}}));
+    CHECK_FALSE(applies({{9, 10}, {10, 11}, {11, 12}, {12, 10}}));
+    CHECK_FALSE(applies({{10, 0}, {10, 0}}));
+
+    // Gültig: Das Kind hängt im Client unter seinem Elternteil.
+    Link link;
+    REQUIRE(link.mirror.apply(snapshot({{10, 11}, {11, 0}})));
+    const world::Entity child = link.client.entity(link.mirror.local_id(10));
+    CHECK(child.parent().id() == link.mirror.local_id(11));
 }
 
 TEST_CASE("Transform codec keeps millimetres and small angles", "[replication]") {
