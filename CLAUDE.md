@@ -62,7 +62,8 @@ Voraussetzungen: CMake 3.28 oder neuer, Ninja, `VCPKG_ROOT` zeigt auf vcpkg (Ver
 
 - Linux: Baseline Ubuntu 24.04, alles aus dessen Paketquellen (ADR 0017): Clang 20 (`clang-tools-20`
   für `clang-scan-deps`, `libstdc++-14-dev`), CMake 3.28. Clang 18 kann `std::expected` aus
-  libstdc++ nicht übersetzen. Code darf nichts brauchen, was diese Baseline nicht kann.
+  libstdc++ nicht übersetzen. Code darf nichts brauchen, was diese Baseline nicht kann. Die CI baut
+  zusätzlich mit dem neuesten stabilen Clang (Release, mit Tests) als Frühwarnung.
 - Windows: MSVC (aktuelles Visual Studio) aus einer Developer-Konsole. GCC erst ab Version 14.
 
 ```sh

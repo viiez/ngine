@@ -331,6 +331,14 @@ llvm-cov-20 export -summary-only -instr-profile=cov.profdata \
 python3 tools/analyse/abdeckung.py abdeckung.json
 ```
 
+Das Test-Preset und `tools/fuzz/laufen.sh` setzen die Optionen der Sanitizer selbst, samt
+Unterdrückungen für Fehler in Fremdbibliotheken (`cmake/asan.supp`, `cmake/lsan.supp`, TD-104).
+Wer ein Testprogramm oder einen Fund direkt startet, setzt sie von Hand:
+
+```sh
+export ASAN_OPTIONS=suppressions=$PWD/cmake/asan.supp LSAN_OPTIONS=suppressions=$PWD/cmake/lsan.supp
+```
+
 ThreadSanitizer hat sein eigenes Preset `linux-clang-tsan` (siehe [CLAUDE.md](../CLAUDE.md)).
 
 ## PR #3 testen: was prüfen?

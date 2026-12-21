@@ -84,6 +84,10 @@ public:
         if (target.size() > remaining()) {
             return false;
         }
+        if (target.empty()) {
+            // Leere Spans dürfen nullptr sein, memcpy verlangt aber gültige Zeiger (UBSan, R7.1).
+            return true;
+        }
         std::memcpy(target.data(), data_.data() + position_, target.size());
         position_ += target.size();
         return true;

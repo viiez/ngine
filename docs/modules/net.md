@@ -21,6 +21,8 @@ erlaubt (Listen-Server, Tests).
 - Alles, was ankommt, ist ungeprüfte Eingabe von außen; prüfen muss die Replikation (Fuzzing ab
   R7.1, Review der Sicherheit in R7.10).
 - Netztests nutzen nur localhost mit zufälligen Ports.
+- GameNetworkingSockets ist ohne RTTI gebaut: Unter UBSan läuft `transport_gns.cpp` deshalb ohne
+  die vptr-Prüfung, sonst meldet sie jeden Aufruf in die Bibliothek (R7.1).
 
 **Tests:** `tests/net/` (4 Testfälle, `[net]`); das meiste prüfen die Tests der Replikation und von
 `apps/common`.

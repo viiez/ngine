@@ -1,0 +1,7 @@
+# Unterdrückungen für AddressSanitizer (Preset linux-clang-asan und Fuzzing, R7.1). Nur Fehler in
+# Fremdbibliotheken; jeder steht als Befund in docs/iterations/R7.1-bestandsaufnahme-werkzeuge-ci.md.
+#
+# KTX-Software 4.4.2: ktxTexture2_CompressBasisEx legt die globalen Daten der Superkompression
+# (BasisLZ, nur ETC1S) mit new[] an, ktxTexture2_destruct gibt sie mit free frei. Mit glibc harmlos
+# (new[] eines Bytefelds holt den Speicher über malloc), nach dem Standard aber undefiniert.
+alloc_dealloc_mismatch:ktxTexture2_destruct

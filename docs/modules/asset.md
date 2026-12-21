@@ -30,6 +30,8 @@ Hintergrund laden. Läuft ohne GPU; den Upload macht der Renderer.
 - Der Cache gekochter Modelle braucht die Quellen für die Stempel (TD-35): Ein Spiel ohne
   `assets/` kann noch nicht nur aus gekochten Dateien starten.
 - `TypeKey` gibt es hier und in `ngine.reflect` getrennt.
+- KTX-Software 4.4.2 verliert Speicher, wenn ein KTX2-Kopf kaputt ist: `decode_ktx2()` prüft die
+  Kennung deshalb selbst, den Rest unterdrückt `cmake/lsan.supp` (TD-104).
 
 **Tests:** `tests/asset/` (22 Testfälle, `[asset]`).
 

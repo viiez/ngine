@@ -1,0 +1,7 @@
+# Unterdrückungen für LeakSanitizer (Preset linux-clang-asan und Fuzzing, R7.1). Nur Lecks in
+# Fremdbibliotheken; jedes steht als Befund in docs/iterations/R7.1-bestandsaufnahme-werkzeuge-ci.md.
+#
+# KTX-Software 4.4.2: ktxTexture2_CreateFromMemory gibt den Speicherstrom (ktxMem, 40 Bytes) nicht
+# frei, wenn die Daten keine gültige KTX2-Datei sind. ngine.asset prüft die Kennung vorher selbst;
+# kaputte Dateien mit gültiger Kennung (Fuzzing) laufen trotzdem in diesen Pfad.
+leak:ktxMem_create_ro

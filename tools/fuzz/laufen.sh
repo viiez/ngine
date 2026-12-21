@@ -14,6 +14,11 @@ work=${3:-$build/fuzz}
 root=$(cd "$(dirname "$0")/../.." && pwd)
 targets=(net serialize assets)
 
+# Wie ctest (Preset linux-clang-asan): Unterdrückungen nur für Fehler in Fremdbibliotheken (R7.1).
+export ASAN_OPTIONS="suppressions=$root/cmake/asan.supp${ASAN_OPTIONS:+:$ASAN_OPTIONS}"
+export LSAN_OPTIONS="suppressions=$root/cmake/lsan.supp${LSAN_OPTIONS:+:$LSAN_OPTIONS}"
+export UBSAN_OPTIONS="print_stacktrace=1${UBSAN_OPTIONS:+:$UBSAN_OPTIONS}"
+
 mkdir -p "$work/funde"
 pids=()
 for target in "${targets[@]}"; do
