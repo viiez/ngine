@@ -392,6 +392,10 @@ jobs:
     if: needs.changes.outputs.code == 'true' && github.event_name != 'schedule'
     runs-on: ubuntu-24.04
     timeout-minutes: 120
+    # Release statt Debug (R7.1): Der Engine-Code läuft hier nur als Last für lavapipe; die Tests
+    # im Debug-Build stehen im Job „Linux (Clang 20)“.
+    env:
+      PRESET: linux-clang-release
     strategy:
       fail-fast: false
       matrix:
@@ -409,13 +413,13 @@ jobs:
       - name: Bauumgebung einrichten
         uses: ./.github/actions/setup-build
         with:
-          preset: linux-clang-debug
+          preset: ${{ env.PRESET }}
           validation: true
           cache-id: gpu-${{ matrix.group }}
           cmake-args: -DNGINE_BUILD_TESTS=OFF
 
       - name: Bauen
-        run: cmake --build --preset linux-clang-debug
+        run: cmake --build --preset "$PRESET"
 
       # Asset-Pipeline (R2.5): ngine_cook kocht die Modelle des Asset-Ordners in den Cache
       # (assets/.cache); ein zweiter Lauf findet alles aktuell und kocht nichts. Die folgenden
@@ -423,7 +427,7 @@ jobs:
       - name: Assets kochen
         shell: bash
         run: |
-          exe="build/linux-clang-debug/apps/cook/ngine_cook"
+          exe="build/$PRESET/apps/cook/ngine_cook"
           [ "$RUNNER_OS" = "Windows" ] && exe="$exe.exe"
           "$exe"
           "$exe" | tee "$RUNNER_TEMP/kochen.log"
@@ -433,13 +437,13 @@ jobs:
       # lavapipe. Das prüft Fenster, Swapchain und Validation Layers ohne echte GPU.
       - name: Sandbox mit Fenster starten (Linux, Xvfb)
         if: matrix.group == 'window'
-        run: xvfb-run -a build/linux-clang-debug/apps/sandbox/ngine_sandbox --frames 60
+        run: xvfb-run -a build/$PRESET/apps/sandbox/ngine_sandbox --frames 60
 
       # Dasselbe ohne optionale Stufen (Mesh Shader, Raytracing): Die Engine muss auch auf
       # GPUs laufen, die nur die Mindestanforderung erfüllen.
       - name: Sandbox ohne optionale Stufen starten (Linux, Xvfb)
         if: matrix.group == 'window'
-        run: xvfb-run -a build/linux-clang-debug/apps/sandbox/ngine_sandbox --frames 60 --baseline
+        run: xvfb-run -a build/$PRESET/apps/sandbox/ngine_sandbox --frames 60 --baseline
 
       # Editor (R2.1) im virtuellen Fenster: Docking, Viewport-Textur, UI-Pass über die RHI und
       # Konsole, mit und ohne optionale Stufen, ohne Meldung der Validation Layers. Seit R2.2
@@ -449,7 +453,7 @@ jobs:
       - name: Editor mit Fenster starten (Linux, Xvfb)
         if: matrix.group == 'window'
         run: |
-          exe=build/linux-clang-debug/apps/editor/ngine_editor
+          exe=build/$PRESET/apps/editor/ngine_editor
           xvfb-run -a "$exe" --frames 60 --no-ini --save "$RUNNER_TEMP/szene-a.json"
           xvfb-run -a "$exe" --frames 60 --no-ini --baseline --scene "$RUNNER_TEMP/szene-a.json" \
             --save "$RUNNER_TEMP/szene-b.json"
@@ -499,7 +503,7 @@ jobs:
           xvfb-run -a "$exe" --frames 90 --no-ini --play 60 --scene assets/szenen/spielplatz.json \
             --save "$RUNNER_TEMP/spielplatz.json"
           cmp assets/szenen/spielplatz.json "$RUNNER_TEMP/spielplatz.json"
-          build/linux-clang-debug/apps/sandbox/ngine_sandbox \
+          build/$PRESET/apps/sandbox/ngine_sandbox \
             --save-playground "$RUNNER_TEMP/spielplatz-code.json"
           cmp assets/szenen/spielplatz.json "$RUNNER_TEMP/spielplatz-code.json"
 
@@ -508,7 +512,7 @@ jobs:
       - name: Voxel-Demo starten (Linux, Xvfb)
         if: matrix.group == 'voxel'
         run: |
-          exe=build/linux-clang-debug/apps/sandbox/ngine_sandbox
+          exe=build/$PRESET/apps/sandbox/ngine_sandbox
           # Seit R3.3 ist das Terrain endlos; lavapipe zeichnet eine kürzere Sicht. Der Autopilot
           # fliegt 300 m und misst Frame-Zeiten (im Log).
           xvfb-run -a "$exe" --voxel-demo --frames 120 --view 400
@@ -519,7 +523,7 @@ jobs:
           grep -q "Szene in .* (50 %)" "$RUNNER_TEMP/dynamisch.log"
           xvfb-run -a "$exe" --voxel-demo --view 400 --flight 300 | tee "$RUNNER_TEMP/flug.log"
           grep -q "Flug: 0.3 km" "$RUNNER_TEMP/flug.log"
-          "$exe" --voxel-demo --frames 40 --view 400 --image build/linux-clang-debug/voxel-demo.ppm
+          "$exe" --voxel-demo --frames 40 --view 400 --image build/$PRESET/voxel-demo.ppm
           # Dasselbe 10 000 km vom Ursprung (R1.1): Kamerarelativ gezeichnet muss das Bild bis
           # auf Rundung gleich bleiben. Seit R3.2 werfen Felswände und Überhänge viele Schatten;
           # wie bei der Standardszene rasten die Schattenkarten fern vom Ursprung auf ein anderes
@@ -530,8 +534,8 @@ jobs:
           # Bäume in der Demo, deren Schatten viele weitere Kanten ergeben (lokal 5,3 %, mit
           # --no-vegetation 3,6 %; der Wind trägt nichts bei). Seit R6.6 mit Raytracing und Probes
           # auf dem Raster der Welt: lokal 5,6 %. Seit R6.7 mit Denoiser und Impostors: lokal 6,0 %.
-          "$exe" --voxel-demo --frames 40 --view 400 --far --image build/linux-clang-debug/voxel-demo-far.ppm
-          python3 - build/linux-clang-debug/voxel-demo.ppm build/linux-clang-debug/voxel-demo-far.ppm <<'PY'
+          "$exe" --voxel-demo --frames 40 --view 400 --far --image build/$PRESET/voxel-demo-far.ppm
+          python3 - build/$PRESET/voxel-demo.ppm build/$PRESET/voxel-demo-far.ppm <<'PY'
           import sys
           a = open(sys.argv[1], 'rb').read()
           b = open(sys.argv[2], 'rb').read()
@@ -548,9 +552,9 @@ jobs:
           # Seit R6.6 schaltet --baseline auch Raytracing ab (weiche Schatten, Verdeckung per
           # Strahl, Probes); verglichen wird deshalb mit --no-raytracing, das nur Raytracing
           # abschaltet (lokal 1,4 %).
-          "$exe" --voxel-demo --frames 40 --view 400 --no-raytracing --image build/linux-clang-debug/voxel-demo-noray.ppm
-          "$exe" --voxel-demo --frames 40 --view 400 --baseline --image build/linux-clang-debug/voxel-demo-baseline.ppm
-          python3 - build/linux-clang-debug/voxel-demo-noray.ppm build/linux-clang-debug/voxel-demo-baseline.ppm <<'PY'
+          "$exe" --voxel-demo --frames 40 --view 400 --no-raytracing --image build/$PRESET/voxel-demo-noray.ppm
+          "$exe" --voxel-demo --frames 40 --view 400 --baseline --image build/$PRESET/voxel-demo-baseline.ppm
+          python3 - build/$PRESET/voxel-demo-noray.ppm build/$PRESET/voxel-demo-baseline.ppm <<'PY'
           import sys
           a = open(sys.argv[1], 'rb').read()
           b = open(sys.argv[2], 'rb').read()
@@ -567,8 +571,8 @@ jobs:
       - name: Standardszene als Bild (Linux)
         if: matrix.group == 'images'
         run: |
-          exe=build/linux-clang-debug/apps/sandbox/ngine_sandbox
-          out=build/linux-clang-debug
+          exe=build/$PRESET/apps/sandbox/ngine_sandbox
+          out=build/$PRESET
           # Seit R2.5: Ladezeit der Modelle aus den Quellen und gekocht aus dem Cache (im Log).
           "$exe" --no-cache --image $out/scene-source.ppm | tee $out/laden-quellen.log
           "$exe" --image $out/scene.ppm | tee $out/laden-cache.log
@@ -628,12 +632,12 @@ jobs:
         with:
           name: bilder-szenen
           path: |
-            build/linux-clang-debug/scene.ppm
-            build/linux-clang-debug/scene-debug.ppm
-            build/linux-clang-debug/spielplatz-nacht.ppm
-            build/linux-clang-debug/spielplatz-morgen.ppm
-            build/linux-clang-debug/spielplatz-feuer.ppm
-            build/linux-clang-debug/spielplatz-gefahr.ppm
+            build/${{ env.PRESET }}/scene.ppm
+            build/${{ env.PRESET }}/scene-debug.ppm
+            build/${{ env.PRESET }}/spielplatz-nacht.ppm
+            build/${{ env.PRESET }}/spielplatz-morgen.ppm
+            build/${{ env.PRESET }}/spielplatz-feuer.ppm
+            build/${{ env.PRESET }}/spielplatz-gefahr.ppm
           if-no-files-found: error
 
       - name: Bilder der Voxel-Demo hochladen
@@ -642,6 +646,6 @@ jobs:
         with:
           name: bilder-voxel-demo
           path: |
-            build/linux-clang-debug/voxel-demo.ppm
-            build/linux-clang-debug/voxel-demo-noray.ppm
+            build/${{ env.PRESET }}/voxel-demo.ppm
+            build/${{ env.PRESET }}/voxel-demo-noray.ppm
           if-no-files-found: error
