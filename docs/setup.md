@@ -302,6 +302,37 @@ CMake Tools zeigt seine Bedienelemente in der Statusleiste und in der CMake-Ansi
    Die Konfigurationen stehen in `.vscode/launch.json`; Programmargumente wie `--no-vsync` kommen dort
    in `args`.
 
+## Sanitizer, Fuzzing und Analyse (Linux, seit R7.1)
+
+Dieselben Prüfungen wie in der CI, lokal unter Linux mit Clang 20. Für clang-tidy und die Abdeckung
+zusätzlich `sudo apt install clang-tidy-20 llvm-20`.
+
+```sh
+# AddressSanitizer und UndefinedBehaviorSanitizer: alle Tests ohne GPU und ohne Skripte
+cmake --preset linux-clang-asan && cmake --build --preset linux-clang-asan
+ctest --preset linux-clang-asan --parallel 4
+
+# Fuzzing (Netzpakete, Serialisierung, Assets) auf demselben Build, hier 60 Sekunden je Ziel;
+# Funde landen in build/linux-clang-asan/fuzz/funde/
+tools/fuzz/laufen.sh build/linux-clang-asan 60
+# Einen Fund nachstellen
+build/linux-clang-asan/tests/fuzz/ngine_fuzz_net build/linux-clang-asan/fuzz/funde/net-crash-…
+
+# clang-tidy (Regeln in .clang-tidy) auf einem fertigen Build, alles oder nur eine Liste von Dateien
+tools/analyse/clang_tidy.sh build/linux-clang-asan
+
+# Abdeckung je Modul
+cmake --preset linux-clang-coverage && cmake --build --preset linux-clang-coverage
+ctest --preset linux-clang-coverage --parallel 4
+llvm-profdata-20 merge -sparse build/linux-clang-coverage/profile/*.profraw -o cov.profdata
+llvm-cov-20 export -summary-only -instr-profile=cov.profdata \
+    -ignore-filename-regex='(vcpkg_installed|/tests/|/build/)' \
+    build/linux-clang-coverage/tests/ngine_tests > abdeckung.json
+python3 tools/analyse/abdeckung.py abdeckung.json
+```
+
+ThreadSanitizer hat sein eigenes Preset `linux-clang-tsan` (siehe [CLAUDE.md](../CLAUDE.md)).
+
 ## PR #3 testen: was prüfen?
 
 Ziel von A2 ist ein Fenster mit einem farbigen Dreieck auf beiden Rechnern ohne Validierungsfehler.

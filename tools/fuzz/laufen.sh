@@ -1,0 +1,47 @@
+#!/usr/bin/env bash
+# Startet alle Fuzzing-Ziele (R7.1) parallel für eine feste Zeit.
+#
+#   tools/fuzz/laufen.sh <Build-Ordner> <Sekunden> [Arbeitsordner]
+#
+# Der Build-Ordner kommt vom Preset linux-clang-asan (NGINE_BUILD_FUZZERS=ON). Im Arbeitsordner
+# (Standard: <Build-Ordner>/fuzz) liegen je Ziel Startwerte (seeds/), der wachsende Korpus
+# (corpus/) und Funde (funde/). Endet mit Fehler, wenn ein Ziel etwas gefunden hat.
+set -euo pipefail
+
+build=${1:?Build-Ordner fehlt}
+seconds=${2:?Sekunden fehlen}
+work=${3:-$build/fuzz}
+root=$(cd "$(dirname "$0")/../.." && pwd)
+targets=(net serialize assets)
+
+mkdir -p "$work/funde"
+pids=()
+for target in "${targets[@]}"; do
+    binary="$build/tests/fuzz/ngine_fuzz_$target"
+    seeds="$work/seeds/$target"
+    corpus="$work/corpus/$target"
+    rm -rf "$seeds"
+    mkdir -p "$seeds" "$corpus"
+    # Startwerte passen immer zum aktuellen Format: Das Ziel schreibt sie selbst.
+    NGINE_FUZZ_SEEDS="$seeds" NGINE_FUZZ_ASSETS="$root/assets" "$binary"
+    # Neue Eingaben landen im ersten Ordner (corpus), die Startwerte werden nur gelesen.
+    "$binary" "$corpus" "$seeds" \
+        -max_total_time="$seconds" -timeout=10 -rss_limit_mb=2048 -max_len=65536 \
+        -print_final_stats=1 -artifact_prefix="$work/funde/$target-" \
+        > "$work/$target.log" 2>&1 &
+    pids+=("$!")
+done
+
+failed=0
+for i in "${!targets[@]}"; do
+    target=${targets[$i]}
+    if wait "${pids[$i]}"; then
+        echo "Fuzzing $target: nichts gefunden"
+        tail -n 12 "$work/$target.log"
+    else
+        echo "Fuzzing $target: Fund, siehe $work/funde/"
+        tail -n 80 "$work/$target.log"
+        failed=1
+    fi
+done
+exit "$failed"

@@ -4,7 +4,8 @@ on:
   push:
     branches: [main]
   pull_request:
-  # Nachts nur ThreadSanitizer mit fünf Durchläufen (R7.1).
+  # Nachts ThreadSanitizer mit fünf Durchläufen, längeres Fuzzing, clang-tidy über alles und die
+  # Abdeckung (R7.1).
   schedule:
     - cron: '30 2 * * *'
   workflow_dispatch:
@@ -242,6 +243,135 @@ jobs:
             done
             [ "$failed" -eq 0 ]
           done
+
+  # Speicherfehler und undefiniertes Verhalten (R7.1): alle Tests ohne GPU unter
+  # AddressSanitizer und UndefinedBehaviorSanitizer, danach die Fuzzing-Ziele und clang-tidy auf
+  # demselben Build. PRs fuzzen eine Minute je Ziel und prüfen nur geänderte Dateien mit
+  # clang-tidy, nachts zehn Minuten je Ziel und alle Dateien.
+  asan:
+    name: Linux (Clang 20, ASan, UBSan, Fuzzing, clang-tidy)
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+
+      - name: Bauumgebung einrichten
+        uses: ./.github/actions/setup-build
+        with:
+          preset: linux-clang-asan
+          cache-id: asan
+
+      - name: Bauen
+        run: cmake --build --preset linux-clang-asan
+
+      # Optionen der Sanitizer im Test-Preset; GPU-Tests fallen über ihr Label weg, Skripte sind
+      # aus (.NET verträgt AddressSanitizer nicht).
+      - name: Tests mit ASan und UBSan
+        run: ctest --preset linux-clang-asan --parallel 4
+
+      # Der Korpus wächst über die Nächte; PRs laden ihn nur.
+      - name: Korpus laden
+        uses: actions/cache/restore@v5
+        with:
+          path: build/linux-clang-asan/fuzz/corpus
+          key: fuzz-corpus-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: fuzz-corpus-
+
+      - name: Fuzzing
+        run: tools/fuzz/laufen.sh build/linux-clang-asan ${{ github.event_name == 'schedule' && 600 || 60 }}
+
+      - name: Korpus speichern
+        if: always() && github.event_name != 'pull_request'
+        uses: actions/cache/save@v5
+        with:
+          path: build/linux-clang-asan/fuzz/corpus
+          key: fuzz-corpus-${{ github.run_id }}-${{ github.run_attempt }}
+
+      - name: Funde des Fuzzings hochladen
+        if: failure()
+        uses: actions/upload-artifact@v5
+        with:
+          name: fuzzing-funde
+          path: build/linux-clang-asan/fuzz/funde/
+          if-no-files-found: ignore
+
+      # Vorerst nur Bericht, kein Fehler: Die Funde des ersten vollen Laufs werden in R7 gesichtet
+      # (beheben oder begründet abschalten), danach bricht ein neuer Fund den PR.
+      - name: clang-tidy
+        run: |
+          if [ "${{ github.event_name }}" = "pull_request" ]; then
+            git diff --name-only "${{ github.event.pull_request.base.sha }}" "${{ github.sha }}" \
+              > "$RUNNER_TEMP/geaendert.txt"
+            tools/analyse/clang_tidy.sh build/linux-clang-asan "$RUNNER_TEMP/geaendert.txt"
+          else
+            tools/analyse/clang_tidy.sh build/linux-clang-asan
+          fi
+
+      - name: Bericht von clang-tidy hochladen
+        if: always()
+        uses: actions/upload-artifact@v5
+        with:
+          name: clang-tidy
+          path: build/linux-clang-asan/clang-tidy.log
+          if-no-files-found: ignore
+
+  # Abdeckung je Modul (R7.1), nur nachts und von Hand: alle Tests mit lavapipe und .NET, danach
+  # Tabelle in der Zusammenfassung des Laufs und Bericht als HTML.
+  coverage:
+    name: Linux (Clang 20, Abdeckung)
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Bauumgebung einrichten
+        uses: ./.github/actions/setup-build
+        with:
+          preset: linux-clang-coverage
+          validation: true
+          cache-id: coverage
+
+      - name: Bauen
+        run: cmake --build --preset linux-clang-coverage
+
+      - name: Testen
+        run: ctest --preset linux-clang-coverage --parallel 4
+        env:
+          NGINE_REQUIRE_GPU: '1'
+          NGINE_REQUIRE_DOTNET: '1'
+
+      - name: Abdeckung auswerten
+        if: always()
+        run: |
+          sudo apt-get install -y llvm-20
+          build=build/linux-clang-coverage
+          llvm-profdata-20 merge -sparse "$build"/profile/*.profraw -o "$build/ngine.profdata"
+          ignore='(vcpkg_installed|/tests/|/build/)'
+          llvm-cov-20 export -summary-only -instr-profile="$build/ngine.profdata" \
+            -ignore-filename-regex="$ignore" "$build/tests/ngine_tests" > "$build/abdeckung.json"
+          {
+            echo "### Abdeckung je Modul"
+            echo
+            python3 tools/analyse/abdeckung.py "$build/abdeckung.json"
+          } | tee -a "$GITHUB_STEP_SUMMARY"
+          llvm-cov-20 show -format=html -output-dir="$build/abdeckung" \
+            -instr-profile="$build/ngine.profdata" -ignore-filename-regex="$ignore" \
+            "$build/tests/ngine_tests"
+
+      - name: Bericht hochladen
+        if: always()
+        uses: actions/upload-artifact@v5
+        with:
+          name: abdeckung
+          path: build/linux-clang-coverage/abdeckung/
+          if-no-files-found: ignore
 
   # Läufe mit Fenster (Xvfb) und Bilder über lavapipe, in drei Gruppen parallel. Sie brauchen
   # die Tests nicht und bauen ohne sie.

@@ -43,6 +43,32 @@
       }
     },
     {
+      "name": "linux-clang-asan",
+      "displayName": "Linux, Clang, AddressSanitizer und UndefinedBehaviorSanitizer",
+      "inherits": "linux-clang",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Debug",
+        "NGINE_SANITIZER": "address,undefined",
+        "NGINE_BUILD_FUZZERS": "ON",
+        "NGINE_WITH_TRACY": "OFF",
+        "NGINE_WITH_WINDOW": "OFF",
+        "NGINE_WITH_DOTNET": "OFF",
+        "NGINE_BUILD_SANDBOX": "OFF"
+      }
+    },
+    {
+      "name": "linux-clang-coverage",
+      "displayName": "Linux, Clang, Abdeckung (llvm-cov)",
+      "inherits": "linux-clang",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Debug",
+        "NGINE_COVERAGE": "ON",
+        "NGINE_WITH_TRACY": "OFF",
+        "NGINE_WITH_WINDOW": "OFF",
+        "NGINE_BUILD_SANDBOX": "OFF"
+      }
+    },
+    {
       "name": "windows-msvc",
       "hidden": true,
       "inherits": "base",
@@ -67,6 +93,8 @@
     { "name": "linux-clang-debug", "configurePreset": "linux-clang-debug" },
     { "name": "linux-clang-release", "configurePreset": "linux-clang-release" },
     { "name": "linux-clang-tsan", "configurePreset": "linux-clang-tsan" },
+    { "name": "linux-clang-asan", "configurePreset": "linux-clang-asan" },
+    { "name": "linux-clang-coverage", "configurePreset": "linux-clang-coverage" },
     { "name": "windows-msvc-debug", "configurePreset": "windows-msvc-debug" },
     { "name": "windows-msvc-release", "configurePreset": "windows-msvc-release" }
   ],
@@ -75,6 +103,24 @@
       "name": "linux-clang-debug",
       "configurePreset": "linux-clang-debug",
       "output": { "outputOnFailure": true }
+    },
+    {
+      "name": "linux-clang-asan",
+      "configurePreset": "linux-clang-asan",
+      "output": { "outputOnFailure": true },
+      "filter": { "exclude": { "label": "gpu" } },
+      "environment": {
+        "ASAN_OPTIONS": "detect_leaks=1:detect_stack_use_after_return=1:check_initialization_order=1:strict_init_order=1",
+        "UBSAN_OPTIONS": "print_stacktrace=1"
+      }
+    },
+    {
+      "name": "linux-clang-coverage",
+      "configurePreset": "linux-clang-coverage",
+      "output": { "outputOnFailure": true },
+      "environment": {
+        "LLVM_PROFILE_FILE": "${sourceDir}/build/linux-clang-coverage/profile/ngine-%4m.profraw"
+      }
     },
     {
       "name": "windows-msvc-debug",

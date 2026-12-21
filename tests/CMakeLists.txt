@@ -117,4 +117,9 @@ if(NGINE_WITH_DOTNET)
 endif()
 
 include(Catch)
-catch_discover_tests(ngine_tests)
+# Tags als Labels: `ctest -LE gpu` lässt z. B. die GPU-Tests weg (Sanitizer, R7.1).
+catch_discover_tests(ngine_tests ADD_TAGS_AS_LABELS)
+
+if(NGINE_BUILD_FUZZERS)
+    add_subdirectory(fuzz)
+endif()

@@ -222,7 +222,7 @@ Aus der Spielidee abgeleitet: faszinierende Natur mit Horror-Elementen.
 | TOOL-08 | GPU-Tests in CI | Vulkan-Tests und Sandbox mit Fenster über lavapipe und Xvfb, auch ohne optionale Stufen (`--baseline`) | A2 | fertig |
 | TOOL-09 | Benchmark | Eigener, reproduzierbarer Benchmark ähnlich denen von Unigine: feste Szenen mit Kameraflug, Qualitätsstufen und Auflösung wählbar, Bilder pro Sekunde, Zeiten je System und Pass, Punktzahl, Bericht zum Vergleichen | R7.2 | geplant |
 | TOOL-10 | Schnelle CI | Rückmeldung zu einem PR in kurzer Zeit: Doku-PRs ohne Bauen, ThreadSanitizer einmal pro PR und mehrfach nachts, Fensterläufe parallel im Release-Build, Caches für vcpkg und Kompilate | R7.1 | in Arbeit |
-| TOOL-11 | Sanitizer und statische Analyse | AddressSanitizer und UndefinedBehaviorSanitizer neben ThreadSanitizer, clang-tidy, Abdeckung der Tests | R7.1 | geplant |
+| TOOL-11 | Sanitizer und statische Analyse | AddressSanitizer und UndefinedBehaviorSanitizer neben ThreadSanitizer, clang-tidy, Abdeckung der Tests, Fuzzing von Netz, Serialisierung und Assets | R7.1 | in Arbeit |
 
 ## Ideen-Parkplatz
 

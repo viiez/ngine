@@ -45,6 +45,32 @@ if(NGINE_SANITIZER)
     endif()
     add_compile_options(-fsanitize=${NGINE_SANITIZER} -fno-omit-frame-pointer)
     add_link_options(-fsanitize=${NGINE_SANITIZER})
+    # UndefinedBehaviorSanitizer meldet sonst nur und läuft weiter; ein Fund soll den Test brechen.
+    if(NGINE_SANITIZER MATCHES "undefined")
+        add_compile_options(-fno-sanitize-recover=all)
+        add_link_options(-fno-sanitize-recover=all)
+    endif()
+endif()
+
+# Fuzzing-Ziele für libFuzzer (R7.1, tests/fuzz): Der Engine-Code bekommt die Instrumentierung für
+# die Abdeckung, die Ziele zusätzlich den Treiber von libFuzzer.
+option(NGINE_BUILD_FUZZERS "Fuzzing-Ziele für libFuzzer bauen (nur Clang)" OFF)
+if(NGINE_BUILD_FUZZERS)
+    if(NOT CMAKE_CXX_COMPILER_ID STREQUAL "Clang")
+        message(FATAL_ERROR "NGINE_BUILD_FUZZERS braucht Clang (libFuzzer).")
+    endif()
+    add_compile_options(-fsanitize=fuzzer-no-link)
+endif()
+
+# Abdeckung mit llvm-cov (R7.1, nachts in der CI): Profil beim Ausführen, Zuordnung zu Zeilen beim
+# Übersetzen. Auswertung mit tools/analyse/abdeckung.py.
+option(NGINE_COVERAGE "Abdeckung mit llvm-cov messen (nur Clang)" OFF)
+if(NGINE_COVERAGE)
+    if(NOT CMAKE_CXX_COMPILER_ID STREQUAL "Clang")
+        message(FATAL_ERROR "NGINE_COVERAGE braucht Clang (llvm-cov).")
+    endif()
+    add_compile_options(-fprofile-instr-generate -fcoverage-mapping)
+    add_link_options(-fprofile-instr-generate)
 endif()
 
 list(APPEND CMAKE_MODULE_PATH "${CMAKE_CURRENT_SOURCE_DIR}/cmake")

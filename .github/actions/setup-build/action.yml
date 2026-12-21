@@ -27,7 +27,7 @@ runs:
       # Der Runner bringt ein neueres CMake mit; die Baseline-Version kommt deshalb über pipx.
       run: |
         sudo apt-get update
-        sudo apt-get install -y ninja-build clang-20 clang-tools-20 libstdc++-14-dev \
+        sudo apt-get install -y ninja-build clang-20 clang-tools-20 clang-tidy-20 libstdc++-14-dev \
           mesa-vulkan-drivers xvfb dotnet-sdk-10.0 \
           libx11-dev libxext-dev libxrandr-dev libxcursor-dev libxi-dev libxfixes-dev libxss-dev \
           libxft-dev libxkbcommon-dev libwayland-dev libegl1-mesa-dev
@@ -82,13 +82,20 @@ runs:
     # werden können. Geladen wird der jüngste Cache derselben Baseline. Vorher traf der Cache
     # über einen festen Schlüssel, obwohl ein neuer Compiler im Runner-Image alle Pakete
     # ungültig gemacht hatte: vcpkg baute dann bei jedem Lauf alles neu (Windows rund 35 min).
+    # Alle Jobs eines Systems teilen den Cache: vcpkg findet Pakete über ihre ABI-Kennung, und die
+    # Presets brauchen fast dieselben (nur ThreadSanitizer baut Jolt anders). So wächst der Cache
+    # zur Vereinigung aller Jobs, statt dass jedes Preset alles selbst baut.
     - name: vcpkg-Cache laden
       id: restore
       uses: actions/cache/restore@v5
       with:
         path: ${{ env.NGINE_VCPKG_ARCHIVES }}
-        key: vcpkg-${{ runner.os }}-${{ inputs.preset }}-${{ hashFiles('vcpkg.json', 'vcpkg-configuration.json', 'cmake/vcpkg-ports/**', 'cmake/vcpkg-triplets/**') }}-${{ github.run_id }}-${{ github.run_attempt }}-${{ inputs.cache-id }}
-        restore-keys: vcpkg-${{ runner.os }}-${{ inputs.preset }}-${{ hashFiles('vcpkg.json', 'vcpkg-configuration.json', 'cmake/vcpkg-ports/**', 'cmake/vcpkg-triplets/**') }}-
+        key: vcpkg-${{ runner.os }}-${{ hashFiles('vcpkg.json', 'vcpkg-configuration.json', 'cmake/vcpkg-ports/**', 'cmake/vcpkg-triplets/**') }}-${{ github.run_id }}-${{ github.run_attempt }}-${{ inputs.cache-id }}
+        # Ohne Treffer der jüngste Cache des Systems überhaupt: Pakete mit gleicher ABI-Kennung
+        # bleiben auch über eine neue Baseline gültig.
+        restore-keys: |
+          vcpkg-${{ runner.os }}-${{ hashFiles('vcpkg.json', 'vcpkg-configuration.json', 'cmake/vcpkg-ports/**', 'cmake/vcpkg-triplets/**') }}-
+          vcpkg-${{ runner.os }}-
 
     - name: Pakete im Cache zählen
       id: before
