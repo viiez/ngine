@@ -59,6 +59,13 @@ report() {
 }
 report
 [ -n "${GITHUB_STEP_SUMMARY:-}" ] && report >> "$GITHUB_STEP_SUMMARY"
+# Die Funde selbst ins Log (nicht in die Zusammenfassung): Das Artefakt mit dem ganzen Log ist nicht
+# überall erreichbar.
+if [ "$total" -gt 0 ]; then
+    echo
+    echo "Funde (höchstens 400):"
+    sed "s|^$root/||" "$findings" | head -n 400
+fi
 if [ "$errors" -gt 0 ]; then
     echo
     echo "Erste Fehler beim Übersetzen:"
