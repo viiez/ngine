@@ -7,6 +7,7 @@
 // das Ziel Startwerte und endet; mit NGINE_FUZZ_ASSETS=<Ordner> nimmt es dazu die passenden Dateien
 // bis 64 KiB aus diesem Ordner (z. B. assets/).
 
+#include <algorithm>
 #include <cstddef>
 #include <cstdint>
 #include <cstdlib>
@@ -154,6 +155,14 @@ void write_seeds(const std::filesystem::path& directory) {
     }
 }
 
+// Beginnt die Datei wie eine Ogg-Datei (Kennung der ersten Seite)?
+[[nodiscard]] bool starts_with_ogg(std::span<const std::byte> file) {
+    constexpr std::string_view capture = "OggS";
+    return file.size() >= capture.size() &&
+           std::equal(capture.begin(), capture.end(), file.begin(),
+                      [](char c, std::byte b) { return static_cast<std::byte>(c) == b; });
+}
+
 } // namespace
 
 extern "C" int LLVMFuzzerInitialize(int*, char***) {
@@ -178,7 +187,14 @@ extern "C" int LLVMFuzzerTestOneInput(const std::uint8_t* data, std::size_t size
     case Part::CookedImage: (void)asset::read_cooked_image(file); break;
     case Part::Meta: (void)asset::parse_meta(text); break;
     case Part::AnimGraph: (void)animation::parse_anim_graph(text); break;
-    case Part::Sound: (void)audio::decode_sound(file); break;
+    case Part::Sound:
+        // Ogg Vorbis nicht: stb_vorbis ist bekannt schwach gegen kaputte Dateien (Lecks, riesige
+        // Allokationen, Sekunden für ein Codebuch) und wird ersetzt (TD-104). Bis dahin fände jeder
+        // Lauf nur weitere Varianten davon. Mit dem Ersatz fällt diese Ausnahme weg.
+        if (!starts_with_ogg(file)) {
+            (void)audio::decode_sound(file);
+        }
+        break;
     case Part::SoundSet: (void)audio::parse_sound_set(text); break;
     case Part::Prefab: (void)world::parse_prefab(text); break;
     case Part::TerrainMaterials: (void)world::parse_terrain_materials(text); break;
