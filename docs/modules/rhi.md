@@ -35,7 +35,7 @@ wenn die GPU fertig ist.
 - Rückfallpfade testen: `DeviceDesc::disabled_features` schaltet Stufen auch auf starker Hardware
   ab (`--baseline`).
 - Neben `<ngine/profile.hpp>` gibt es mit `vulkan/vk.hpp` eine zweite eigene Header-Datei (nur die
-  gemeinsamen Includes von volk und VMA, im globalen Modulfragment); `CLAUDE.md` nennt sie nicht.
+  gemeinsamen Includes von volk und VMA, im globalen Modulfragment); sie gehört nur ins Backend.
 
 **Tests:** `tests/rhi/` (26 Testfälle; ohne Vulkan-Treiber übersprungen, in der CI über lavapipe),
 dazu `evaluate_device()` ohne GPU.
