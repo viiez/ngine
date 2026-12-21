@@ -162,6 +162,20 @@ Wir gehen die Punkte einzeln durch; jeder bekommt hier sein Ergebnis.
 2. **R7.1 im Detail:** Inhalt der Landkarte, Form der Doku je Modul (z. B. eigene Seiten unter
    `docs/modules/` statt eines großen `architecture.md`), Aufbau von `CLAUDE.md` als Index, Auswahl
    der Werkzeuge, Ziel für die Dauer der CI.
+   **Ergebnis** (viiez, 21.12.2026, Interview Block A und B, alles wie vorgeschlagen):
+   - **Agenten im Review:** sieben Rollen: Game Engine, Sicherheit (Fokus Netz), Algorithmen und
+     Datenstrukturen, Software-Architektur und Engineering, GPU und Grafik, Low-Level-Leistung
+     (Cache, SIMD, Speicherlayout), Nebenläufigkeit. Je Themenbereich die passenden, Architektur
+     und Algorithmen immer. Claude führt die Ergebnisse zusammen, prüft jeden Befund am Code und
+     verwirft Unbelegtes mit Begründung.
+   - **Doku je Modul** als eigene Seite unter `docs/modules/<system>.md` (Aufgabe, Schnittstelle,
+     Abhängigkeiten, Threading, Fallstricke); `architecture.md` wird zum Überblick.
+   - **`CLAUDE.md` als Index** mit höchstens rund 120 Zeilen: Bauen, Konventionen in Kurzform,
+     Karte der Module mit Links; Details stehen in `docs/`.
+   - **Werkzeuge:** ASan und UBSan als gemeinsames Preset, clang-tidy mit den Gruppen bugprone,
+     performance und concurrency, Abdeckung mit llvm-cov nachts.
+   - **CI:** Ein PR ist in unter 30 Minuten grün; ThreadSanitizer einmal pro PR und fünfmal
+     nachts; PRs nur mit Doku ohne Bauen.
 3. **Benchmark im Detail:** Szenen und Flüge, Stressszenen, Punktzahl, Format des Berichts,
    Mikrobenchmarks (Catch2 oder eigene Bibliothek), Regressionen in der CI.
 4. **Messbare Leistungsziele:** Was „mithalten mit großen Engines“ für NGine heißt (Bildzeit je
