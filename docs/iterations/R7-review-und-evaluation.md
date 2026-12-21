@@ -115,6 +115,11 @@ Ansätze für R7.1 (Auswahl in der Detailplanung):
 
 ### Leitlinien für alle Iterationen
 
+- **Spezialisierte Agenten im Review** (Wunsch von viiez, 21.12.2026): Jedes Review setzt
+  spezialisierte Agenten ein, die den Code aus ihrer Sicht prüfen, z. B. Experte für Game Engines,
+  Sicherheit (vor allem Netzwerk), Algorithmen und Datenstrukturen, Software-Architektur und
+  Engineering. Ihre Vorschläge fließen an der passenden Stelle in die Befunde und den Plan zur
+  Verbesserung ein; die Rollen legt die Abstimmung fest.
 - **Messen vor Optimieren:** Jede Optimierung hat einen Messwert vorher und nachher aus dem
   Benchmark oder einem Mikrobenchmark, im Release-Build auf der Referenz (RTX 3060 Ti, 1920 × 1080).
   Ohne Messung kein Umbau aus Gründen der Leistung.
@@ -139,6 +144,9 @@ Ansätze für R7.1 (Auswahl in der Detailplanung):
 - **Nur eine Referenz-GPU:** Ergebnisse können für NVIDIA passen und auf AMD oder Intel nicht.
   Gegenmittel: zweite GPU, wenn verfügbar; lavapipe in der CI prüft nur Korrektheit.
 
+**Ergebnis am Ende von R7** (viiez, 21.12.2026): ein angepasstes Zielbild und ein konkreter Plan
+für Refactoring und Verbesserung der Engine.
+
 **Abnahme:** die Abnahmen der Iterationen, dazu am Ende ein Review des ganzen Reifegrads mit dem
 Benchmark auf allen Stufen (vorher, also Stand R6, und nachher) und dem Szenario aus R6 ohne
 Fehler.
@@ -150,7 +158,7 @@ Wir gehen die Punkte einzeln durch; jeder bekommt hier sein Ergebnis.
 1. **Reihenfolge der Aufgaben:** Bestandsaufnahme, Werkzeuge und CI; Benchmark;
    Architektur-Review und Zielbild; Design-Reviews von unten nach oben; Fazit. **Ergebnis**
    (viiez, 20.12.2026): passt, dazu die Optimierung der CI und die Einstellungen für externe
-   Werkzeuge als Vermerk.
+   Werkzeuge als Vermerk. Den ganzen Ablauf hat viiez am 21.12.2026 bestätigt.
 2. **R7.1 im Detail:** Inhalt der Landkarte, Form der Doku je Modul (z. B. eigene Seiten unter
    `docs/modules/` statt eines großen `architecture.md`), Aufbau von `CLAUDE.md` als Index, Auswahl
    der Werkzeuge, Ziel für die Dauer der CI.
