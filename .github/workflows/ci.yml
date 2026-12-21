@@ -85,6 +85,17 @@ jobs:
       - name: Bauen
         run: cmake --build --preset ${{ matrix.preset }}
 
+      # Ausgangswerte für R7 (Bauzeit je Modul) in der Zusammenfassung des Laufs.
+      - name: Bauzeiten
+        shell: bash
+        run: |
+          py=$(command -v python3 || command -v python)
+          {
+            echo "### Bauzeiten ${{ matrix.name }}"
+            echo
+            "$py" tools/analyse/ninja_zeiten.py "build/${{ matrix.preset }}/.ninja_log"
+          } >> "$GITHUB_STEP_SUMMARY"
+
       # Parallel über alle Kerne des Runners (R7.1); vorher liefen die Tests nacheinander.
       - name: Testen
         shell: bash
