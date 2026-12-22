@@ -770,18 +770,23 @@ jobs:
       # die App mit Fenster und ohne (Frames ohne Surface), alle Szenen, beide Zeitbasen, den
       # Bericht und den Vergleich, mit Validation Layers. Messwerte sind unter lavapipe bedeutungslos.
       - name: Benchmark kurz (Linux, Xvfb)
+        id: benchmark
         if: matrix.group == 'benchmark'
         run: |
+          # Bei einem Absturz bleibt ein Speicherabbild für den nächsten Schritt, und die Zeilen
+          # des Logs bis dahin sind sichtbar (stdout in eine Pipe ist sonst gepuffert).
+          sudo sysctl -w kernel.core_pattern="$RUNNER_TEMP/core.%p"
+          ulimit -c unlimited
           exe=build/$PRESET/apps/benchmark/ngine_benchmark
           out=build/$PRESET
           kurz="--runs 2 --warmup 0 --step 6 --view 400 --width 640 --height 360 --validation"
           "$exe" --list
-          xvfb-run -a "$exe" --preset "720p Niedrig" $kurz --detail \
+          stdbuf -oL xvfb-run -a "$exe" --preset "720p Niedrig" $kurz --detail \
             --out $out/benchmark.json --markdown $out/benchmark.md
           cat $out/benchmark.md >> "$GITHUB_STEP_SUMMARY"
-          "$exe" --headless --scenes hoehle --baseline $kurz --detail \
+          stdbuf -oL "$exe" --headless --scenes hoehle --baseline $kurz --detail \
             --out $out/benchmark-ohne-fenster.json
-          "$exe" --headless --scenes tal --realtime --runs 1 --warmup 0 --view 400 --width 640 \
+          stdbuf -oL "$exe" --headless --scenes tal --realtime --runs 1 --warmup 0 --view 400 --width 640 \
             --height 360 --validation --out $out/benchmark-echtzeit.json
           # Ein Bericht gegen sich selbst: keine Änderung (Rückgabe 0).
           "$exe" --compare $out/benchmark.json $out/benchmark.json
@@ -810,6 +815,19 @@ jobs:
           run = realtime['scenes'][0]['runs'][0]
           assert len(run['frame_ms']) >= 2 and run['camera_hash'] == '0' * 16
           PY
+
+      - name: Stapel nach einem Absturz des Benchmarks
+        if: failure() && steps.benchmark.outcome == 'failure'
+        run: |
+          shopt -s nullglob
+          cores=("$RUNNER_TEMP"/core.*)
+          [ ${#cores[@]} -gt 0 ] || { echo "Kein Speicherabbild."; exit 0; }
+          command -v gdb > /dev/null || sudo apt-get install -y --no-install-recommends gdb
+          for core in "${cores[@]}"; do
+            sudo chmod a+r "$core"
+            gdb -batch -ex "info threads" -ex "bt 40" -ex "x/8i \$pc" -ex "info registers" \
+              -ex "thread apply all bt 15" build/$PRESET/apps/benchmark/ngine_benchmark "$core"
+          done
 
       - name: Bilder hochladen
         if: matrix.group == 'images'
