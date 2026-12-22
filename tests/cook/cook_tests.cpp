@@ -7,6 +7,7 @@
 #include <expected>
 #include <filesystem>
 #include <random>
+#include <span>
 #include <string>
 #include <thread>
 #include <vector>
@@ -173,6 +174,11 @@ TEST_CASE("KTX2 with ETC1S encodes and transcodes", "[cook]") {
     CHECK(rgba->srgb);
     CHECK(rgba->levels == 1);
     CHECK(rgba->data.size() == 16 * 16 * 4);
+    // Abgeschnitten: gültige Kennung, aber unvollständiger Kopf bzw. fehlende Daten (R7.1).
+    for (const usize size : {usize{12}, usize{40}, encoded->size() / 2}) {
+        CHECK_FALSE(
+            asset::decode_ktx2(std::span{encoded->data(), size}, asset::TextureFormat::RGBA8));
+    }
 }
 
 TEST_CASE("Cooking a glTF model stores geometry, KTX2 textures and stamps", "[cook]") {

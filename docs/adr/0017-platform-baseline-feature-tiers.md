@@ -34,7 +34,9 @@ aktuellen GPU funktionieren und sich auf einem frischen Ubuntu ohne Umwege bauen
 - **Entscheidend ist der Grafiktreiber, nicht die Distribution:** Mesa 24 oder neuer liefert Vulkan 1.3
   auf Intel- (ab Gen9, z. B. UHD 620) und AMD-GPUs. Ubuntu 24.04 bringt Mesa über seine Updates mit.
 - Neuere Werkzeuge (Clang 23, aktuelles CMake) sind erlaubt, aber nicht nötig. Die Linux-CI baut mit
-  der Baseline, damit sie nicht unbemerkt bricht.
+  der Baseline, damit sie nicht unbemerkt bricht. Seit R7.1 baut ein zusätzlicher Job mit dem
+  neuesten stabilen Clang von apt.llvm.org und führt die Tests aus: Er zeigt früh, was die nächste
+  Version bricht oder neu warnt. Das Minimum bleibt Clang 20.
 - Bibliotheken kommen weiterhin über vcpkg im Manifest-Modus, nicht aus der Distribution.
 
 ### Vulkan

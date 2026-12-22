@@ -79,6 +79,36 @@ world::Transform blend(const world::Transform& a, const world::Transform& b, f64
     };
 }
 
+// Bilden die Elternteile im Stand view einen Zyklus? Ein Schnappschuss kommt von außen; ein Zyklus
+// ließe World::set_parent() abbrechen (Fund des Fuzzings, R7.1). Jede Entity wird einmal besucht,
+// auch bei langen Ketten.
+bool has_parent_cycle(const View& view) {
+    enum class Mark : u8 { Open, Active, Done };
+    std::vector<Mark> marks(view.size(), Mark::Open);
+    std::vector<usize> chain;
+    for (usize start = 0; start < view.size(); ++start) {
+        usize index = start;
+        while (marks[index] == Mark::Open) {
+            marks[index] = Mark::Active;
+            chain.push_back(index);
+            const u64 parent = view[index]->parent;
+            const RecordPtr* found = parent != 0 ? find_record(view, parent) : nullptr;
+            if (found == nullptr) {
+                break;
+            }
+            index = static_cast<usize>(found - view.data());
+            if (marks[index] == Mark::Active) {
+                return true;
+            }
+        }
+        for (const usize visited : chain) {
+            marks[visited] = Mark::Done;
+        }
+        chain.clear();
+    }
+    return false;
+}
+
 } // namespace
 
 struct Mirror::Impl {
@@ -228,7 +258,10 @@ struct Mirror::Impl {
                 it = orphans.erase(it);
                 continue;
             }
-            const u64 parent = (*record)->parent != 0 ? local((*record)->parent) : 0;
+            u64 parent = (*record)->parent != 0 ? local((*record)->parent) : 0;
+            if (parent != 0 && !w.alive(parent)) {
+                parent = 0; // Elternteil fehlt hier noch: bleibt Waise bis zum nächsten Stand.
+            }
             if (w.parent(child) != parent) {
                 w.set_parent(child, parent);
             }
@@ -318,6 +351,10 @@ Result<bool> Mirror::apply(std::span<const std::byte> payload) {
         return std::unexpected("Schnappschuss hat überzählige Bytes");
     }
     std::ranges::sort(changed, {}, [](const RecordPtr& record) { return record->id; });
+    if (std::ranges::adjacent_find(
+            changed, {}, [](const RecordPtr& record) { return record->id; }) != changed.end()) {
+        return std::unexpected(std::format("Schnappschuss {}: Entity doppelt", tick));
+    }
 
     // Neuer Stand: Basis ohne Entfernte, Geänderte ersetzen oder kommen hinzu.
     View next;
@@ -337,6 +374,10 @@ Result<bool> Mirror::apply(std::span<const std::byte> payload) {
         next.push_back(changed[c++]);
     }
 
+    if (has_parent_cycle(next)) {
+        return std::unexpected(
+            std::format("Schnappschuss {}: Elternteile bilden einen Zyklus", tick));
+    }
     if (auto result = d.sync(next, tick); !result) {
         return std::unexpected(result.error());
     }

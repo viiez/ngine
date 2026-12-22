@@ -1,0 +1,141 @@
+name: Bauumgebung einrichten
+description: >-
+  Werkzeuge, vcpkg in der Version der Baseline, Cache der vcpkg-Pakete und Konfigurieren mit
+  CMake. Gemeinsam für alle Jobs der CI (R7.1).
+
+inputs:
+  preset:
+    description: CMake-Preset, z. B. linux-clang-debug
+    required: true
+  validation:
+    description: Validation Layers aus vcpkg (nur Linux, Feature "validation")
+    default: 'false'
+  cmake-args:
+    description: Weitere Argumente für das Konfigurieren
+    default: ''
+  cache-id:
+    description: Eindeutiger Name des Jobs im Lauf, Teil des Schlüssels beim Speichern
+    required: true
+
+runs:
+  using: composite
+  steps:
+    - name: Werkzeuge installieren (Linux)
+      if: runner.os == 'Linux'
+      shell: bash
+      # Linux baut mit der Baseline (ADR 0017): nur Pakete aus Ubuntu 24.04 und dessen CMake 3.28.
+      # Der Runner bringt ein neueres CMake mit; die Baseline-Version kommt deshalb über pipx.
+      run: |
+        sudo apt-get update
+        sudo apt-get install -y ninja-build clang-20 clang-tools-20 clang-tidy-20 libstdc++-14-dev \
+          mesa-vulkan-drivers xvfb dotnet-sdk-10.0 \
+          libx11-dev libxext-dev libxrandr-dev libxcursor-dev libxi-dev libxfixes-dev libxss-dev \
+          libxft-dev libxkbcommon-dev libwayland-dev libegl1-mesa-dev
+        pipx install cmake==3.28.3
+        echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+
+    # Entspricht einer Developer-Konsole: VsDevCmd.bat ausführen und ihre Umgebung übernehmen.
+    - name: MSVC-Umgebung einrichten (Windows)
+      if: runner.os == 'Windows'
+      shell: pwsh
+      run: |
+        $vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
+        $vs = & $vswhere -latest -products * `
+          -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
+        if (-not $vs) { throw "Kein Visual Studio mit C++-Werkzeugen gefunden" }
+        $devcmd = Join-Path $vs "Common7\Tools\VsDevCmd.bat"
+        cmd /c "`"$devcmd`" -arch=amd64 -host_arch=amd64 -no_logo && set" | ForEach-Object {
+          # Nur geänderte Variablen übernehmen (PATH, INCLUDE, LIB usw.).
+          if ($_ -match '^([^=]+)=(.*)$' -and
+              [Environment]::GetEnvironmentVariable($Matches[1]) -ne $Matches[2]) {
+            "$($Matches[1])=$($Matches[2])" >> $env:GITHUB_ENV
+          }
+        }
+
+    # Unter Linux kommt .NET 10 aus den Paketquellen von Ubuntu 24.04 (siehe oben).
+    - name: .NET 10 installieren (Windows)
+      if: runner.os == 'Windows'
+      uses: actions/setup-dotnet@v5
+      with:
+        dotnet-version: 10.0.x
+
+    # vcpkg in genau der Version der Baseline aus vcpkg.json statt des neuesten Stands: Skripte
+    # und Werkzeug ändern sich dann nur mit der Baseline, und die Pakete im Cache bleiben gültig.
+    - name: vcpkg holen
+      shell: bash
+      run: |
+        baseline=$(sed -n 's/.*"builtin-baseline": *"\([0-9a-f]*\)".*/\1/p' vcpkg.json)
+        [ -n "$baseline" ]
+        git clone https://github.com/microsoft/vcpkg "$RUNNER_TEMP/vcpkg"
+        git -C "$RUNNER_TEMP/vcpkg" checkout --quiet "$baseline"
+        if [ "$RUNNER_OS" = "Windows" ]; then
+          "$RUNNER_TEMP/vcpkg/bootstrap-vcpkg.bat" -disableMetrics
+          archives="$(cygpath -m "$LOCALAPPDATA")/vcpkg/archives"
+        else
+          "$RUNNER_TEMP/vcpkg/bootstrap-vcpkg.sh" -disableMetrics
+          archives="$HOME/.cache/vcpkg/archives"
+        fi
+        echo "VCPKG_ROOT=$RUNNER_TEMP/vcpkg" >> "$GITHUB_ENV"
+        echo "NGINE_VCPKG_ARCHIVES=$archives" >> "$GITHUB_ENV"
+
+    # Der Schlüssel des Caches endet mit dem Lauf, damit neu gebaute Pakete immer gespeichert
+    # werden können. Geladen wird der jüngste Cache derselben Baseline. Vorher traf der Cache
+    # über einen festen Schlüssel, obwohl ein neuer Compiler im Runner-Image alle Pakete
+    # ungültig gemacht hatte: vcpkg baute dann bei jedem Lauf alles neu (Windows rund 35 min).
+    # Alle Jobs eines Systems teilen den Cache: vcpkg findet Pakete über ihre ABI-Kennung, und die
+    # Presets brauchen fast dieselben (nur ThreadSanitizer baut Jolt anders). So wächst der Cache
+    # zur Vereinigung aller Jobs, statt dass jedes Preset alles selbst baut.
+    - name: vcpkg-Cache laden
+      id: restore
+      uses: actions/cache/restore@v5
+      with:
+        path: ${{ env.NGINE_VCPKG_ARCHIVES }}
+        key: vcpkg-${{ runner.os }}-${{ hashFiles('vcpkg.json', 'vcpkg-configuration.json', 'cmake/vcpkg-ports/**', 'cmake/vcpkg-triplets/**') }}-${{ github.run_id }}-${{ github.run_attempt }}-${{ inputs.cache-id }}
+        # Ohne Treffer der jüngste Cache des Systems überhaupt: Pakete mit gleicher ABI-Kennung
+        # bleiben auch über eine neue Baseline gültig.
+        restore-keys: |
+          vcpkg-${{ runner.os }}-${{ hashFiles('vcpkg.json', 'vcpkg-configuration.json', 'cmake/vcpkg-ports/**', 'cmake/vcpkg-triplets/**') }}-
+          vcpkg-${{ runner.os }}-
+
+    - name: Pakete im Cache zählen
+      id: before
+      shell: bash
+      run: |
+        mkdir -p "$NGINE_VCPKG_ARCHIVES"
+        echo "count=$(find "$NGINE_VCPKG_ARCHIVES" -type f | wc -l)" >> "$GITHUB_OUTPUT"
+
+    # Unter Linux kommen die Validation Layers aus vcpkg (Feature "validation"), weil
+    # Ubuntu 24.04 nur 1.3 hat. Der Loader findet das Manifest über VK_ADD_LAYER_PATH; die
+    # Bibliothek darin steht ohne Pfad und wird über LD_LIBRARY_PATH gefunden.
+    - name: Validation Layers aus vcpkg (Linux)
+      if: runner.os == 'Linux' && inputs.validation == 'true'
+      shell: bash
+      run: |
+        installed="$GITHUB_WORKSPACE/build/${{ inputs.preset }}/vcpkg_installed/x64-linux"
+        echo "VK_ADD_LAYER_PATH=$installed/share/vulkan/explicit_layer.d" >> "$GITHUB_ENV"
+        echo "LD_LIBRARY_PATH=$installed/lib" >> "$GITHUB_ENV"
+
+    - name: Konfigurieren
+      shell: bash
+      run: >-
+        cmake --preset ${{ inputs.preset }} -DNGINE_WARNINGS_AS_ERRORS=ON
+        ${{ inputs.validation == 'true' && '-DVCPKG_MANIFEST_FEATURES=validation' || '' }}
+        ${{ inputs.cmake-args }}
+
+    # Nur speichern, wenn vcpkg neue Pakete gebaut hat; sonst bleibt der geladene Cache gültig.
+    - name: Neue Pakete zählen
+      id: after
+      # Nur wenn vorher gezählt wurde: bricht der Job früher ab, fehlt NGINE_VCPKG_ARCHIVES.
+      if: always() && steps.before.outputs.count != ''
+      shell: bash
+      run: |
+        count=$(find "$NGINE_VCPKG_ARCHIVES" -type f | wc -l)
+        echo "Pakete im Cache: vorher ${{ steps.before.outputs.count }}, nachher $count"
+        echo "count=$count" >> "$GITHUB_OUTPUT"
+
+    - name: vcpkg-Cache speichern
+      if: always() && steps.after.outputs.count != steps.before.outputs.count
+      uses: actions/cache/save@v5
+      with:
+        path: ${{ env.NGINE_VCPKG_ARCHIVES }}
+        key: ${{ steps.restore.outputs.cache-primary-key }}

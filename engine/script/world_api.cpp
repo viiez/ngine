@@ -247,7 +247,7 @@ i32 api_children(u64 entity, u64* out, i32 capacity) {
     }
     const std::vector<u64> children = context().world->children(entity);
     const usize count = std::min(children.size(), static_cast<usize>(capacity < 0 ? 0 : capacity));
-    if (out != nullptr) {
+    if (out != nullptr && count > 0) {
         std::memcpy(out, children.data(), count * sizeof(u64));
     }
     return static_cast<i32>(children.size());

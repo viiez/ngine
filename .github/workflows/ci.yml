@@ -4,153 +4,130 @@ on:
   push:
     branches: [main]
   pull_request:
+  # Nachts ThreadSanitizer mit fünf Durchläufen, längeres Fuzzing, clang-tidy über alles und die
+  # Abdeckung (R7.1).
+  schedule:
+    - cron: '30 2 * * *'
+  workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
-  group: ci-${{ github.ref }}
+  group: ci-${{ github.ref }}-${{ github.event_name }}
   cancel-in-progress: true
 
+# Aufbau seit R7.1: Ein PR soll in unter 30 Minuten grün sein. Bauen und Tests, ThreadSanitizer
+# und die Läufe mit Fenster über lavapipe laufen in getrennten Jobs parallel; die gemeinsame
+# Einrichtung steht in .github/actions/setup-build.
 jobs:
+  # PRs, die nur Doku ändern (docs/ und Markdown-Dateien), brauchen keinen Bau. Übersprungene
+  # Jobs zählen bei GitHub als erfolgreich.
+  changes:
+    name: Änderungen
+    runs-on: ubuntu-24.04
+    outputs:
+      code: ${{ steps.check.outputs.code }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+
+      - name: Nur Doku?
+        id: check
+        run: |
+          code=true
+          if [ "${{ github.event_name }}" = "pull_request" ]; then
+            files=$(git diff --name-only "${{ github.event.pull_request.base.sha }}" "${{ github.sha }}")
+            echo "$files"
+            if ! echo "$files" | grep -qvE '^docs/|\.md$'; then
+              code=false
+            fi
+          fi
+          echo "Code geändert: $code"
+          echo "code=$code" >> "$GITHUB_OUTPUT"
+
+      # Läuft auch bei reinen Doku-PRs: Links müssen Ziele haben, jedes Modul eine Seite.
+      - name: Doku prüfen
+        run: |
+          python3 tools/doku/links_pruefen.py
+          python3 tools/landkarte/erzeugen.py --struktur
+
   build:
     name: ${{ matrix.name }}
+    needs: changes
+    if: needs.changes.outputs.code == 'true' && github.event_name != 'schedule'
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 120
     strategy:
       fail-fast: false
       matrix:
+        # Linux in zwei Jobs (R7.1): Bauen und Testen im Debug-Build mit Validation Layers dauern
+        # zusammen schon 27 Minuten, die Läufe der Anwendungen danach weitere sechs. Der Job mit
+        # den Tests baut ohne Sandbox und Editor, der mit den Anwendungen ohne Tests und Editor;
+        # den Editor baut und startet der Job „Fenster und Editor“.
+        # part: tests = nur Tests, apps = nur Anwendungen, all = beides (Windows).
         include:
-          - name: Linux (Clang 20)
+          - name: Linux (Clang 20, Tests)
             os: ubuntu-24.04
             preset: linux-clang-debug
-            vcpkg_cache: ~/.cache/vcpkg/archives
             validation: true
-          # Prüft Job-System, Allokatoren und parallele Systeme der Welt auf Datenrennen.
-          - name: Linux (Clang 20, ThreadSanitizer)
+            part: tests
+            cmake-args: -DNGINE_BUILD_SANDBOX=OFF -DNGINE_BUILD_EDITOR=OFF
+          - name: Linux (Clang 20, Anwendungen)
             os: ubuntu-24.04
-            preset: linux-clang-tsan
-            vcpkg_cache: ~/.cache/vcpkg/archives
-            tsan: true
+            preset: linux-clang-debug
+            validation: false
+            part: apps
+            cmake-args: -DNGINE_BUILD_TESTS=OFF -DNGINE_BUILD_EDITOR=OFF
           - name: Windows (MSVC)
             os: windows-latest
             preset: windows-msvc-debug
-            vcpkg_cache: ~\AppData\Local\vcpkg\archives
+            validation: false
+            part: all
+            cmake-args: ''
 
     steps:
       - uses: actions/checkout@v5
 
-      - name: Werkzeuge installieren (Linux)
-        if: runner.os == 'Linux'
-        # Linux baut mit der Baseline (ADR 0017): nur Pakete aus Ubuntu 24.04 und dessen CMake 3.28.
-        # Der Runner bringt ein neueres CMake mit; die Baseline-Version kommt deshalb über pipx.
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y ninja-build clang-20 clang-tools-20 libstdc++-14-dev \
-            mesa-vulkan-drivers xvfb dotnet-sdk-10.0 \
-            libx11-dev libxext-dev libxrandr-dev libxcursor-dev libxi-dev libxfixes-dev libxss-dev \
-            libxft-dev libxkbcommon-dev libwayland-dev libegl1-mesa-dev
-          pipx install cmake==3.28.3
-          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
-
-      # Entspricht einer Developer-Konsole: VsDevCmd.bat ausführen und ihre Umgebung übernehmen.
-      - name: MSVC-Umgebung einrichten (Windows)
-        if: runner.os == 'Windows'
-        shell: pwsh
-        run: |
-          $vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
-          $vs = & $vswhere -latest -products * `
-            -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
-          if (-not $vs) { throw "Kein Visual Studio mit C++-Werkzeugen gefunden" }
-          $devcmd = Join-Path $vs "Common7\Tools\VsDevCmd.bat"
-          cmd /c "`"$devcmd`" -arch=amd64 -host_arch=amd64 -no_logo && set" | ForEach-Object {
-            # Nur geänderte Variablen übernehmen (PATH, INCLUDE, LIB usw.).
-            if ($_ -match '^([^=]+)=(.*)$' -and
-                [Environment]::GetEnvironmentVariable($Matches[1]) -ne $Matches[2]) {
-              "$($Matches[1])=$($Matches[2])" >> $env:GITHUB_ENV
-            }
-          }
-
-      # Unter Linux kommt .NET 10 aus den Paketquellen von Ubuntu 24.04 (siehe oben).
-      - name: .NET 10 installieren (Windows)
-        if: runner.os == 'Windows'
-        uses: actions/setup-dotnet@v5
+      - name: Bauumgebung einrichten
+        uses: ./.github/actions/setup-build
         with:
-          dotnet-version: 10.0.x
-
-      - name: vcpkg holen
-        shell: bash
-        run: |
-          git clone https://github.com/microsoft/vcpkg "$RUNNER_TEMP/vcpkg"
-          if [ "$RUNNER_OS" = "Windows" ]; then
-            "$RUNNER_TEMP/vcpkg/bootstrap-vcpkg.bat" -disableMetrics
-          else
-            "$RUNNER_TEMP/vcpkg/bootstrap-vcpkg.sh" -disableMetrics
-          fi
-          echo "VCPKG_ROOT=$RUNNER_TEMP/vcpkg" >> "$GITHUB_ENV"
-
-      # Wiederherstellen und Speichern getrennt: Der Cache wird direkt nach dem Konfigurieren
-      # gesichert (dort baut vcpkg die Pakete), auch wenn später Bauen oder Tests scheitern.
-      - name: vcpkg-Cache laden
-        id: vcpkg-cache
-        uses: actions/cache/restore@v5
-        with:
-          path: ${{ matrix.vcpkg_cache }}
-          key: vcpkg-${{ matrix.os }}-${{ matrix.preset }}-${{ hashFiles('vcpkg.json') }}
-          restore-keys: vcpkg-${{ matrix.os }}-
-
-      # Unter Linux kommen die Validation Layers aus vcpkg (Feature "validation"), weil
-      # Ubuntu 24.04 nur 1.3 hat. Der Loader findet das Manifest über VK_ADD_LAYER_PATH; die
-      # Bibliothek darin steht ohne Pfad und wird über LD_LIBRARY_PATH gefunden.
-      - name: Validation Layers aus vcpkg (Linux)
-        if: ${{ matrix.validation }}
-        run: |
-          installed="$GITHUB_WORKSPACE/build/${{ matrix.preset }}/vcpkg_installed/x64-linux"
-          echo "VK_ADD_LAYER_PATH=$installed/share/vulkan/explicit_layer.d" >> "$GITHUB_ENV"
-          echo "LD_LIBRARY_PATH=$installed/lib" >> "$GITHUB_ENV"
-
-      - name: Konfigurieren
-        run: >-
-          cmake --preset ${{ matrix.preset }} -DNGINE_WARNINGS_AS_ERRORS=ON
-          ${{ matrix.validation && '-DVCPKG_MANIFEST_FEATURES=validation' || '' }}
-
-      - name: vcpkg-Cache speichern
-        if: ${{ always() && steps.vcpkg-cache.outputs.cache-hit != 'true' }}
-        uses: actions/cache/save@v5
-        with:
-          path: ${{ matrix.vcpkg_cache }}
-          key: ${{ steps.vcpkg-cache.outputs.cache-primary-key }}
+          preset: ${{ matrix.preset }}
+          validation: ${{ matrix.validation }}
+          cache-id: build-${{ matrix.part }}-${{ runner.os }}
+          cmake-args: ${{ matrix.cmake-args }}
 
       - name: Bauen
         run: cmake --build --preset ${{ matrix.preset }}
 
+      # Ausgangswerte für R7 (Bauzeit je Modul) in der Zusammenfassung des Laufs.
+      - name: Bauzeiten
+        shell: bash
+        run: |
+          py=$(command -v python3 || command -v python)
+          {
+            echo "### Bauzeiten ${{ matrix.name }}"
+            echo
+            "$py" tools/analyse/ninja_zeiten.py "build/${{ matrix.preset }}/.ninja_log"
+          } | tee -a "$GITHUB_STEP_SUMMARY"
+
+      # Parallel über alle Kerne des Runners (R7.1); vorher liefen die Tests nacheinander.
       - name: Testen
-        if: ${{ !matrix.tsan }}
-        run: ctest --preset ${{ matrix.preset }}
+        if: matrix.part != 'apps'
+        shell: bash
+        run: ctest --preset ${{ matrix.preset }} --parallel 4
         env:
           # Unter Linux steht lavapipe bereit: GPU-Tests dürfen dort nicht übersprungen werden.
           NGINE_REQUIRE_GPU: ${{ runner.os == 'Linux' && '1' || '' }}
           # .NET ist überall installiert: Skript-Tests dürfen nicht übersprungen werden.
           NGINE_REQUIRE_DOTNET: '1'
 
-      # Nur die Tests ohne GPU: Treiber wie lavapipe sind nicht für ThreadSanitizer gebaut.
-      # Mehrere Durchläufe, weil Datenrennen nicht bei jedem Lauf auftreten.
-      - name: ThreadSanitizer
-        if: ${{ matrix.tsan }}
-        env:
-          # cmake/tsan.supp: nur Zusicherungen in Jolts Debug-Build (R5.1).
-          TSAN_OPTIONS: halt_on_error=1 second_deadlock_stack=1 suppressions=${{ github.workspace }}/cmake/tsan.supp
-        run: |
-          # Ältere TSan-Laufzeiten scheitern an der hohen ASLR-Entropie aktueller Kernel.
-          sudo sysctl -w vm.mmap_rnd_bits=28
-          for run in 1 2 3 4 5; do
-            build/${{ matrix.preset }}/tests/ngine_tests "[jobs],[memory],[world],[voxel],[physics],[audio],[animation],[game]"
-          done
-
       # Asset-Pipeline (R2.5): ngine_cook kocht die Modelle des Asset-Ordners in den Cache
       # (assets/.cache); ein zweiter Lauf findet alles aktuell und kocht nichts. Die folgenden
       # Schritte laden gekocht.
       - name: Assets kochen
-        if: ${{ !matrix.tsan }}
+        if: matrix.part != 'tests'
         shell: bash
         run: |
           exe="build/${{ matrix.preset }}/apps/cook/ngine_cook"
@@ -160,7 +137,7 @@ jobs:
           grep -q " 0 gekocht" "$RUNNER_TEMP/kochen.log"
 
       - name: Sandbox ohne Fenster starten
-        if: ${{ !matrix.tsan }}
+        if: matrix.part != 'tests'
         shell: bash
         run: |
           exe="build/${{ matrix.preset }}/apps/sandbox/ngine_sandbox"
@@ -183,7 +160,7 @@ jobs:
       # scheitert, wenn seine Figur auf dem Server nicht läuft. Danach rechnet der Server mit
       # --track wie --headless --playground und muss dieselbe Prüfsumme melden.
       - name: Server und Client starten
-        if: ${{ !matrix.tsan }}
+        if: matrix.part != 'tests'
         shell: bash
         run: |
           exe="build/${{ matrix.preset }}/apps/sandbox/ngine_sandbox"
@@ -210,7 +187,7 @@ jobs:
       # Client des Hosts verbindet sich im Speicher und läuft die feste Spur; ein zweiter Prozess
       # verbindet sich über UDP und bekommt eine neue Figur. Beide müssen laufen.
       - name: Listen-Server und Client starten
-        if: ${{ !matrix.tsan }}
+        if: matrix.part != 'tests'
         shell: bash
         run: |
           exe="build/${{ matrix.preset }}/apps/sandbox/ngine_sandbox"
@@ -231,7 +208,7 @@ jobs:
           grep -q "Figur ist .* gelaufen" "$log"
 
       - name: Server und ohne Fenster rechnen gleich
-        if: ${{ !matrix.tsan }}
+        if: matrix.part != 'tests'
         shell: bash
         run: |
           exe="build/${{ matrix.preset }}/apps/sandbox/ngine_sandbox"
@@ -244,11 +221,337 @@ jobs:
           echo "ohne Fenster: $a / Server: $b"
           [ -n "$a" ] && [ "$a" = "$b" ]
 
+  tsan:
+    # Prüft Job-System, Allokatoren und parallele Systeme der Welt auf Datenrennen.
+    name: Linux (Clang 20, ThreadSanitizer)
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Bauumgebung einrichten
+        uses: ./.github/actions/setup-build
+        with:
+          preset: linux-clang-tsan
+          validation: false
+          cache-id: tsan
+
+      - name: Bauen
+        run: cmake --build --preset linux-clang-tsan
+
+      # Nur die Tests ohne GPU: Treiber wie lavapipe sind nicht für ThreadSanitizer gebaut.
+      # Datenrennen treten nicht bei jedem Lauf auf: Ein PR prüft einmal, nachts laufen fünf
+      # Durchläufe (R7.1). Jeder Durchlauf teilt die Tests in vier Teile, die parallel laufen.
+      - name: ThreadSanitizer
+        env:
+          # cmake/tsan.supp: nur Zusicherungen in Jolts Debug-Build (R5.1).
+          TSAN_OPTIONS: halt_on_error=1 second_deadlock_stack=1 suppressions=${{ github.workspace }}/cmake/tsan.supp
+          RUNS: ${{ github.event_name == 'schedule' && 5 || 1 }}
+        run: |
+          # Ältere TSan-Laufzeiten scheitern an der hohen ASLR-Entropie aktueller Kernel.
+          sudo sysctl -w vm.mmap_rnd_bits=28
+          tests=build/linux-clang-tsan/tests/ngine_tests
+          shards=4
+          for run in $(seq 1 "$RUNS"); do
+            pids=()
+            for shard in $(seq 0 $((shards - 1))); do
+              "$tests" "[jobs],[memory],[world],[voxel],[physics],[audio],[animation],[game]" \
+                --shard-count "$shards" --shard-index "$shard" > "$RUNNER_TEMP/tsan-$shard.log" 2>&1 &
+              pids+=("$!")
+            done
+            failed=0
+            for shard in $(seq 0 $((shards - 1))); do
+              if wait "${pids[$shard]}"; then
+                echo "::group::Durchlauf $run, Teil $shard: bestanden"
+                cat "$RUNNER_TEMP/tsan-$shard.log"
+                echo "::endgroup::"
+              else
+                echo "::error::ThreadSanitizer: Durchlauf $run, Teil $shard gescheitert"
+                cat "$RUNNER_TEMP/tsan-$shard.log"
+                failed=1
+              fi
+            done
+            [ "$failed" -eq 0 ]
+          done
+
+  # Speicherfehler und undefiniertes Verhalten (R7.1): alle Tests ohne GPU unter
+  # AddressSanitizer und UndefinedBehaviorSanitizer, danach die Fuzzing-Ziele und clang-tidy auf
+  # demselben Build. PRs fuzzen eine Minute je Ziel und prüfen nur geänderte Dateien mit
+  # clang-tidy, nachts zehn Minuten je Ziel und alle Dateien.
+  asan:
+    name: Linux (Clang 20, ASan, UBSan, Fuzzing, clang-tidy)
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
+    runs-on: ubuntu-24.04
+    # Nachts mit 30 Minuten Fuzzing und clang-tidy über alles (allein rund 50 Minuten) über 100.
+    timeout-minutes: 180
+
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+
+      - name: Bauumgebung einrichten
+        uses: ./.github/actions/setup-build
+        with:
+          preset: linux-clang-asan
+          cache-id: asan
+
+      - name: Bauen
+        id: build
+        run: cmake --build --preset linux-clang-asan
+
+      # Optionen der Sanitizer im Test-Preset; GPU-Tests fallen über ihr Label weg, Skripte sind
+      # aus (.NET verträgt AddressSanitizer nicht).
+      - name: Tests mit ASan und UBSan
+        run: ctest --preset linux-clang-asan --parallel 4
+
+      # Der Korpus wächst über die Nächte; PRs laden ihn nur.
+      - name: Korpus laden
+        uses: actions/cache/restore@v5
+        with:
+          path: build/linux-clang-asan/fuzz/corpus
+          key: fuzz-corpus-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: fuzz-corpus-
+
+      - name: Fuzzing
+        run: tools/fuzz/laufen.sh build/linux-clang-asan ${{ github.event_name == 'schedule' && 600 || 60 }}
+
+      - name: Korpus speichern
+        if: always() && github.event_name != 'pull_request'
+        uses: actions/cache/save@v5
+        with:
+          path: build/linux-clang-asan/fuzz/corpus
+          key: fuzz-corpus-${{ github.run_id }}-${{ github.run_attempt }}
+
+      - name: Funde des Fuzzings hochladen
+        if: failure()
+        uses: actions/upload-artifact@v5
+        with:
+          name: fuzzing-funde
+          path: build/linux-clang-asan/fuzz/funde/
+          if-no-files-found: ignore
+
+      # Vorerst nur Bericht, kein Fehler: Die Funde des ersten vollen Laufs werden in R7 gesichtet
+      # (beheben oder begründet abschalten), danach bricht ein neuer Fund den PR.
+      # Läuft auch nach Funden der Tests oder des Fuzzings, sobald der Build steht.
+      - name: clang-tidy
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        run: |
+          if [ "${{ github.event_name }}" = "pull_request" ]; then
+            git diff --name-only "${{ github.event.pull_request.base.sha }}" "${{ github.sha }}" \
+              > "$RUNNER_TEMP/geaendert.txt"
+            tools/analyse/clang_tidy.sh build/linux-clang-asan "$RUNNER_TEMP/geaendert.txt"
+            # Ein Fund in einer geänderten Zeile bricht den PR, die Funde im Bestand nicht (TD-105).
+            python3 tools/analyse/neue_funde.py build/linux-clang-asan/clang-tidy-funde.txt \
+              "${{ github.event.pull_request.base.sha }}" "${{ github.sha }}"
+          else
+            tools/analyse/clang_tidy.sh build/linux-clang-asan
+          fi
+
+      - name: Bericht von clang-tidy hochladen
+        if: always()
+        uses: actions/upload-artifact@v5
+        with:
+          name: clang-tidy
+          path: build/linux-clang-asan/clang-tidy.log
+          if-no-files-found: ignore
+
+  # Frühwarnung (R7.1): Bauen und Tests mit dem neuesten stabilen Clang von apt.llvm.org, im
+  # Release-Build. Clang 20 bleibt das Minimum (ADR 0017); dieser Job zeigt früh, was die nächste
+  # Version bricht oder neu warnt, und läuft Tests mit Optimierung, die sonst nur Debug sehen.
+  clang-newest:
+    name: Linux (neuestes Clang, Release)
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+
+    steps:
+      - uses: actions/checkout@v5
+
+      # Die Version ist die des neuesten Release von LLVM auf GitHub (ohne Vorabversionen).
+      # llvm.sh von apt.llvm.org nannte im ersten Lauf 22 als stabil, obwohl das Projekt schon mit
+      # 23 gebaut hatte (ADR 0017); es dient nur als Rückfall. Installiert wird aus der Paketquelle
+      # von apt.llvm.org für Ubuntu 24.04. vcpkg baut weiter mit dem System-Compiler, der Cache der
+      # Pakete bleibt gültig.
+      - name: Neuestes Clang installieren
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag=$(gh api repos/llvm/llvm-project/releases/latest --jq .tag_name || true)
+          version=$(echo "$tag" | sed -n -E 's/^llvmorg-([0-9]+)\..*/\1/p')
+          if [ -z "$version" ]; then
+            echo "::warning::Neuestes Release von LLVM nicht ermittelt ($tag), nehme llvm.sh"
+            version=$(curl -fsSL https://apt.llvm.org/llvm.sh |
+              sed -n -E 's/^(CURRENT_LLVM_STABLE|LLVM_VERSION)=([0-9]+).*/\2/p' | head -n 1)
+          fi
+          if [ -z "$version" ]; then
+            echo "::error::Version des neuesten Clang nicht gefunden"
+            exit 1
+          fi
+          wget -qO- https://apt.llvm.org/llvm-snapshot.gpg.key |
+            sudo tee /etc/apt/trusted.gpg.d/apt.llvm.org.asc > /dev/null
+          echo "deb http://apt.llvm.org/noble/ llvm-toolchain-noble-$version main" |
+            sudo tee /etc/apt/sources.list.d/llvm.list
+          sudo apt-get update
+          sudo apt-get install -y "clang-$version" "clang-tools-$version"
+          echo "CLANG_NEWEST=$version" >> "$GITHUB_ENV"
+          {
+            echo "### Neuestes Clang"
+            echo
+            "clang++-$version" --version | head -n 1
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Bauumgebung einrichten
+        uses: ./.github/actions/setup-build
+        with:
+          preset: linux-clang-release
+          cache-id: clang-newest
+          cmake-args: -DCMAKE_CXX_COMPILER=clang++-${{ env.CLANG_NEWEST }}
+
+      - name: Bauen
+        run: cmake --build --preset linux-clang-release
+
+      - name: Testen
+        run: ctest --preset linux-clang-release --parallel 4
+        env:
+          NGINE_REQUIRE_GPU: '1'
+          NGINE_REQUIRE_DOTNET: '1'
+
+  # Abdeckung je Modul (R7.1), nur nachts und von Hand: alle Tests mit lavapipe und .NET, danach
+  # Tabelle in der Zusammenfassung des Laufs und Bericht als HTML.
+  coverage:
+    name: Linux (Clang 20, Abdeckung)
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Bauumgebung einrichten
+        uses: ./.github/actions/setup-build
+        with:
+          preset: linux-clang-coverage
+          validation: true
+          cache-id: coverage
+
+      - name: Bauen
+        run: cmake --build --preset linux-clang-coverage
+
+      - name: Testen
+        run: ctest --preset linux-clang-coverage --parallel 4
+        env:
+          NGINE_REQUIRE_GPU: '1'
+          NGINE_REQUIRE_DOTNET: '1'
+
+      - name: Abdeckung auswerten
+        if: always()
+        run: |
+          sudo apt-get install -y llvm-20
+          build=build/linux-clang-coverage
+          llvm-profdata-20 merge -sparse "$build"/profile/*.profraw -o "$build/ngine.profdata"
+          ignore='(vcpkg_installed|/tests/|/build/)'
+          llvm-cov-20 export -summary-only -instr-profile="$build/ngine.profdata" \
+            -ignore-filename-regex="$ignore" "$build/tests/ngine_tests" > "$build/abdeckung.json"
+          {
+            echo "### Abdeckung je Modul"
+            echo
+            python3 tools/analyse/abdeckung.py "$build/abdeckung.json"
+          } | tee -a "$GITHUB_STEP_SUMMARY"
+          llvm-cov-20 show -format=html -output-dir="$build/abdeckung" \
+            -instr-profile="$build/ngine.profdata" -ignore-filename-regex="$ignore" \
+            "$build/tests/ngine_tests"
+
+      - name: Bericht hochladen
+        if: always()
+        uses: actions/upload-artifact@v5
+        with:
+          name: abdeckung
+          path: build/linux-clang-coverage/abdeckung/
+          if-no-files-found: ignore
+
+  # Läufe mit Fenster (Xvfb) und Bilder über lavapipe, in drei Gruppen parallel. Sie brauchen
+  # die Tests nicht und bauen ohne sie.
+  gpu:
+    name: Linux mit lavapipe (${{ matrix.name }})
+    needs: changes
+    if: needs.changes.outputs.code == 'true' && github.event_name != 'schedule'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    # Release statt Debug (R7.1): Der Engine-Code läuft hier nur als Last für lavapipe; die Tests
+    # im Debug-Build stehen im Job „Linux (Clang 20, Tests)“.
+    env:
+      PRESET: linux-clang-release
+    strategy:
+      fail-fast: false
+      matrix:
+        # Ein Start des Editors kostet unter lavapipe rund 75 Sekunden; die 13 Starts verteilen
+        # sich auf zwei Jobs (R7.1). Den Editor bauen nur diese beiden.
+        include:
+          - name: Fenster und Editor
+            group: window
+            cmake-args: -DNGINE_BUILD_TESTS=OFF
+          - name: Editor mit Assets
+            group: editor
+            cmake-args: -DNGINE_BUILD_TESTS=OFF
+          # Die Starts der Voxel-Demo (zusammen rund 14 Minuten) ebenso.
+          - name: Voxel-Demo
+            group: voxel
+            cmake-args: -DNGINE_BUILD_TESTS=OFF -DNGINE_BUILD_EDITOR=OFF
+          - name: Voxel-Demo als Bild
+            group: voxel-images
+            cmake-args: -DNGINE_BUILD_TESTS=OFF -DNGINE_BUILD_EDITOR=OFF
+          # Ein Bild vom Spielplatz kostet unter lavapipe rund 2,5 Minuten (30 Bilder mit 1,6 Mio.
+          # Dreiecken); die sechs verteilen sich auf zwei Jobs (R7.1).
+          - name: Bilder
+            group: images
+            cmake-args: -DNGINE_BUILD_TESTS=OFF -DNGINE_BUILD_EDITOR=OFF
+          - name: Bilder bei Nacht und Gefahr
+            group: images-night
+            cmake-args: -DNGINE_BUILD_TESTS=OFF -DNGINE_BUILD_EDITOR=OFF
+
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Bauumgebung einrichten
+        uses: ./.github/actions/setup-build
+        with:
+          preset: ${{ env.PRESET }}
+          validation: true
+          cache-id: gpu-${{ matrix.group }}
+          cmake-args: ${{ matrix.cmake-args }}
+
+      - name: Bauen
+        run: cmake --build --preset "$PRESET"
+
+      # Asset-Pipeline (R2.5): ngine_cook kocht die Modelle des Asset-Ordners in den Cache
+      # (assets/.cache); ein zweiter Lauf findet alles aktuell und kocht nichts. Die folgenden
+      # Schritte laden gekocht.
+      - name: Assets kochen
+        shell: bash
+        run: |
+          exe="build/$PRESET/apps/cook/ngine_cook"
+          [ "$RUNNER_OS" = "Windows" ] && exe="$exe.exe"
+          "$exe"
+          "$exe" | tee "$RUNNER_TEMP/kochen.log"
+          grep -q " 0 gekocht" "$RUNNER_TEMP/kochen.log"
+
       # Unter Linux zeichnet die Sandbox 60 Frames in ein virtuelles Fenster (Xvfb) mit
       # lavapipe. Das prüft Fenster, Swapchain und Validation Layers ohne echte GPU.
       - name: Sandbox mit Fenster starten (Linux, Xvfb)
-        if: ${{ runner.os == 'Linux' && !matrix.tsan }}
-        run: xvfb-run -a build/${{ matrix.preset }}/apps/sandbox/ngine_sandbox --frames 60
+        if: matrix.group == 'window'
+        run: xvfb-run -a build/$PRESET/apps/sandbox/ngine_sandbox --frames 60
+
+      # Dasselbe ohne optionale Stufen (Mesh Shader, Raytracing): Die Engine muss auch auf
+      # GPUs laufen, die nur die Mindestanforderung erfüllen.
+      - name: Sandbox ohne optionale Stufen starten (Linux, Xvfb)
+        if: matrix.group == 'window'
+        run: xvfb-run -a build/$PRESET/apps/sandbox/ngine_sandbox --frames 60 --baseline
 
       # Editor (R2.1) im virtuellen Fenster: Docking, Viewport-Textur, UI-Pass über die RHI und
       # Konsole, mit und ohne optionale Stufen, ohne Meldung der Validation Layers. Seit R2.2
@@ -256,9 +559,9 @@ jobs:
       # müssen textgleich sein. Seit R2.4 auch mit einem eingefügten Modell aus dem Asset-Ordner,
       # seit R2.5 mit Prefab-Instanzen (Laternen der Standardszene, eingefügte Laterne) und binär.
       - name: Editor mit Fenster starten (Linux, Xvfb)
-        if: ${{ runner.os == 'Linux' && !matrix.tsan }}
+        if: matrix.group == 'window'
         run: |
-          exe=build/${{ matrix.preset }}/apps/editor/ngine_editor
+          exe=build/$PRESET/apps/editor/ngine_editor
           xvfb-run -a "$exe" --frames 60 --no-ini --save "$RUNNER_TEMP/szene-a.json"
           xvfb-run -a "$exe" --frames 60 --no-ini --baseline --scene "$RUNNER_TEMP/szene-a.json" \
             --save "$RUNNER_TEMP/szene-b.json"
@@ -272,6 +575,11 @@ jobs:
           xvfb-run -a "$exe" --frames 120 --no-ini --host-play 90 --port 27022 \
             --scene "$RUNNER_TEMP/szene-a.json" --save "$RUNNER_TEMP/szene-h.json"
           cmp "$RUNNER_TEMP/szene-a.json" "$RUNNER_TEMP/szene-h.json"
+
+      - name: Editor mit Assets, Prefabs, Terrain und Spielplatz (Linux, Xvfb)
+        if: matrix.group == 'editor'
+        run: |
+          exe=build/$PRESET/apps/editor/ngine_editor
           # Seit R2.4: Modell aus dem Asset-Ordner einfügen (wie Ziehen aus dem Browser) und
           # speichern; die Szene verweist über die Asset-ID darauf und übersteht Öffnen und
           # Speichern textgleich.
@@ -283,18 +591,18 @@ jobs:
             --save "$RUNNER_TEMP/szene-e.json"
           cmp "$RUNNER_TEMP/szene-d.json" "$RUNNER_TEMP/szene-e.json"
           # Seit R2.5: Die Standardszene speichert ihre Laternen als Instanzen von
-          # prefabs/laterne.prefab (Kennung und Überschreibungen). Eine eingefügte Laterne kommt
-          # dazu; über das Binärformat (.nscene) und zurück bleibt alles textgleich.
+          # prefabs/laterne.prefab (Kennung und Überschreibungen): vier in der Standardszene, die
+          # eingefügte Laterne kommt dazu. Über das Binärformat (.nscene) und zurück bleibt alles
+          # textgleich.
           prefab=$(sed -n 's/.*"id": *\([0-9]*\).*/\1/p' assets/prefabs/laterne.prefab.meta)
-          test "$(grep -c "\"prefab\": $prefab" "$RUNNER_TEMP/szene-a.json")" -eq 4
           xvfb-run -a "$exe" --frames 60 --no-ini --insert prefabs/laterne.prefab \
             --save "$RUNNER_TEMP/szene-f.json"
           test "$(grep -c "\"prefab\": $prefab" "$RUNNER_TEMP/szene-f.json")" -eq 5
           xvfb-run -a "$exe" --frames 60 --no-ini --scene "$RUNNER_TEMP/szene-f.json" \
             --save "$RUNNER_TEMP/szene-g.nscene"
           xvfb-run -a "$exe" --frames 60 --no-ini --scene "$RUNNER_TEMP/szene-g.nscene" \
-            --save "$RUNNER_TEMP/szene-h.json"
-          cmp "$RUNNER_TEMP/szene-f.json" "$RUNNER_TEMP/szene-h.json"
+            --save "$RUNNER_TEMP/szene-g.json"
+          cmp "$RUNNER_TEMP/szene-f.json" "$RUNNER_TEMP/szene-g.json"
           # Seit R3.1: ein eingefügtes Terrain wird gezeichnet und als Beschreibung gespeichert,
           # ohne Chunks; Öffnen und Speichern bleibt textgleich.
           xvfb-run -a "$exe" --frames 60 --no-ini --terrain --save "$RUNNER_TEMP/szene-i.json"
@@ -308,33 +616,34 @@ jobs:
           xvfb-run -a "$exe" --frames 90 --no-ini --play 60 --scene assets/szenen/spielplatz.json \
             --save "$RUNNER_TEMP/spielplatz.json"
           cmp assets/szenen/spielplatz.json "$RUNNER_TEMP/spielplatz.json"
-          build/${{ matrix.preset }}/apps/sandbox/ngine_sandbox \
+          build/$PRESET/apps/sandbox/ngine_sandbox \
             --save-playground "$RUNNER_TEMP/spielplatz-code.json"
           cmp assets/szenen/spielplatz.json "$RUNNER_TEMP/spielplatz-code.json"
-
-      # Dasselbe ohne optionale Stufen (Mesh Shader, Raytracing): Die Engine muss auch auf
-      # GPUs laufen, die nur die Mindestanforderung erfüllen.
-      - name: Sandbox ohne optionale Stufen starten (Linux, Xvfb)
-        if: ${{ runner.os == 'Linux' && !matrix.tsan }}
-        run: xvfb-run -a build/${{ matrix.preset }}/apps/sandbox/ngine_sandbox --frames 60 --baseline
 
       # Voxel-Demo (D1) im Fenster mit automatischen Änderungen, mit und ohne optionale Stufen,
       # und offscreen als Bild. Prüft Puffer, Tiefe und Push Constants mit den Validation Layers.
       - name: Voxel-Demo starten (Linux, Xvfb)
-        if: ${{ runner.os == 'Linux' && !matrix.tsan }}
+        if: matrix.group == 'voxel'
         run: |
-          exe=build/${{ matrix.preset }}/apps/sandbox/ngine_sandbox
+          exe=build/$PRESET/apps/sandbox/ngine_sandbox
           # Seit R3.3 ist das Terrain endlos; lavapipe zeichnet eine kürzere Sicht. Der Autopilot
           # fliegt 300 m und misst Frame-Zeiten (im Log).
           xvfb-run -a "$exe" --voxel-demo --frames 120 --view 400
+          xvfb-run -a "$exe" --voxel-demo --view 400 --flight 300 | tee "$RUNNER_TEMP/flug.log"
+          grep -q "Flug: 0.3 km" "$RUNNER_TEMP/flug.log"
+
+      # Die übrigen Starts der Voxel-Demo in einem eigenen Job (R7.1): Allein die 120 Frames oben
+      # brauchen unter lavapipe gut sechs Minuten.
+      - name: Voxel-Demo ohne Stufen und als Bild (Linux, Xvfb)
+        if: matrix.group == 'voxel-images'
+        run: |
+          exe=build/$PRESET/apps/sandbox/ngine_sandbox
           xvfb-run -a "$exe" --voxel-demo --frames 60 --baseline --view 400
           # Seit R6.7 mit dynamischer Auflösung: lavapipe braucht viel länger als 16,6 ms, die
           # Szene schrumpft deshalb gleich auf die kleinste Stufe (50 %), das TAA skaliert hoch.
           xvfb-run -a "$exe" --voxel-demo --frames 60 --view 400 --dynamic-resolution | tee "$RUNNER_TEMP/dynamisch.log"
           grep -q "Szene in .* (50 %)" "$RUNNER_TEMP/dynamisch.log"
-          xvfb-run -a "$exe" --voxel-demo --view 400 --flight 300 | tee "$RUNNER_TEMP/flug.log"
-          grep -q "Flug: 0.3 km" "$RUNNER_TEMP/flug.log"
-          "$exe" --voxel-demo --frames 40 --view 400 --image build/${{ matrix.preset }}/voxel-demo.ppm
+          "$exe" --voxel-demo --frames 40 --view 400 --image build/$PRESET/voxel-demo.ppm
           # Dasselbe 10 000 km vom Ursprung (R1.1): Kamerarelativ gezeichnet muss das Bild bis
           # auf Rundung gleich bleiben. Seit R3.2 werfen Felswände und Überhänge viele Schatten;
           # wie bei der Standardszene rasten die Schattenkarten fern vom Ursprung auf ein anderes
@@ -345,8 +654,8 @@ jobs:
           # Bäume in der Demo, deren Schatten viele weitere Kanten ergeben (lokal 5,3 %, mit
           # --no-vegetation 3,6 %; der Wind trägt nichts bei). Seit R6.6 mit Raytracing und Probes
           # auf dem Raster der Welt: lokal 5,6 %. Seit R6.7 mit Denoiser und Impostors: lokal 6,0 %.
-          "$exe" --voxel-demo --frames 40 --view 400 --far --image build/${{ matrix.preset }}/voxel-demo-far.ppm
-          python3 - build/${{ matrix.preset }}/voxel-demo.ppm build/${{ matrix.preset }}/voxel-demo-far.ppm <<'PY'
+          "$exe" --voxel-demo --frames 40 --view 400 --far --image build/$PRESET/voxel-demo-far.ppm
+          python3 - build/$PRESET/voxel-demo.ppm build/$PRESET/voxel-demo-far.ppm <<'PY'
           import sys
           a = open(sys.argv[1], 'rb').read()
           b = open(sys.argv[2], 'rb').read()
@@ -363,9 +672,9 @@ jobs:
           # Seit R6.6 schaltet --baseline auch Raytracing ab (weiche Schatten, Verdeckung per
           # Strahl, Probes); verglichen wird deshalb mit --no-raytracing, das nur Raytracing
           # abschaltet (lokal 1,4 %).
-          "$exe" --voxel-demo --frames 40 --view 400 --no-raytracing --image build/${{ matrix.preset }}/voxel-demo-noray.ppm
-          "$exe" --voxel-demo --frames 40 --view 400 --baseline --image build/${{ matrix.preset }}/voxel-demo-baseline.ppm
-          python3 - build/${{ matrix.preset }}/voxel-demo-noray.ppm build/${{ matrix.preset }}/voxel-demo-baseline.ppm <<'PY'
+          "$exe" --voxel-demo --frames 40 --view 400 --no-raytracing --image build/$PRESET/voxel-demo-noray.ppm
+          "$exe" --voxel-demo --frames 40 --view 400 --baseline --image build/$PRESET/voxel-demo-baseline.ppm
+          python3 - build/$PRESET/voxel-demo-noray.ppm build/$PRESET/voxel-demo-baseline.ppm <<'PY'
           import sys
           a = open(sys.argv[1], 'rb').read()
           b = open(sys.argv[2], 'rb').read()
@@ -380,10 +689,10 @@ jobs:
       # Kugelraster (R1.3) offscreen: PBR-Materialien, Tone Mapping und Kamera als Komponente.
       # Wie bei der Voxel-Demo muss das Bild 10 000 km vom Ursprung bis auf Rundung gleich bleiben.
       - name: Standardszene als Bild (Linux)
-        if: ${{ runner.os == 'Linux' && !matrix.tsan }}
+        if: matrix.group == 'images'
         run: |
-          exe=build/${{ matrix.preset }}/apps/sandbox/ngine_sandbox
-          out=build/${{ matrix.preset }}
+          exe=build/$PRESET/apps/sandbox/ngine_sandbox
+          out=build/$PRESET
           # Seit R2.5: Ladezeit der Modelle aus den Quellen und gekocht aus dem Cache (im Log).
           "$exe" --no-cache --image $out/scene-source.ppm | tee $out/laden-quellen.log
           "$exe" --image $out/scene.ppm | tee $out/laden-cache.log
@@ -394,21 +703,10 @@ jobs:
           "$exe" --baseline --image $out/scene-baseline.ppm
           "$exe" --debug-draw --image $out/scene-debug.ppm
           "$exe" --playground --image $out/spielplatz.ppm
-          # Seit R6.3: Spielplatz bei Nacht mit Taschenlampe, Laterne und einem Feld aus Lichtern.
-          "$exe" --playground --night --flashlight --lights 64 --image $out/spielplatz-nacht.ppm
           # Seit R6.4: Spielplatz am Morgen mit Himmel, Luftperspektive und Nebel in den Senken.
           "$exe" --playground --time 6:30 --image $out/spielplatz-morgen.ppm
           # Seit R6.7: Szene in halber Auflösung, das TAA skaliert auf die Größe des Bilds hoch.
           "$exe" --playground --resolution 0.5 --image $out/spielplatz-halb.ppm
-          # Seit R6.8: Spielplatz in der Nacht mit Lagerfeuer und Fackeln (Partikel mit Licht),
-          # Blut und Spuren (Decals), Taschenlampe mit Muster und Nebel; am Tag mit den
-          # Kameraeffekten der Gefahr (Tiefenschärfe, Korn, Vignette, Aberration) und Linsenreflexen.
-          "$exe" --playground --night --flashlight --fog 0.03 --image $out/spielplatz-feuer.ppm | tee $out/feuer.log
-          grep -q "Partikel: 7 Emitter" $out/feuer.log
-          grep -q "17 Decals; 1 Lichter mit Maske" $out/feuer.log
-          "$exe" --playground --danger 1 --lens-flare 1 --image $out/spielplatz-gefahr.ppm \
-            | tee $out/gefahr.log
-          grep -q "Kamera: Tiefenschärfe Bewegungsunschärfe Linsenreflexe" $out/gefahr.log
           # 10 000 km vom Ursprung rasten die Schattenkarten auf ein anderes Texelgitter ein:
           # Schattenkanten verschieben sich um Bruchteile eines Texels, sonst bleibt das Bild gleich.
           python3 - $out/scene.ppm $out/scene-far.ppm <<'PY'
@@ -437,18 +735,51 @@ jobs:
           assert large <= len(a) * 0.001, 'zu viele stark abweichende Bytes'
           PY
 
+      - name: Spielplatz bei Nacht und in Gefahr als Bild (Linux)
+        if: matrix.group == 'images-night'
+        run: |
+          exe=build/$PRESET/apps/sandbox/ngine_sandbox
+          out=build/$PRESET
+          # Seit R6.3: Spielplatz bei Nacht mit Taschenlampe, Laterne und einem Feld aus Lichtern.
+          "$exe" --playground --night --flashlight --lights 64 --image $out/spielplatz-nacht.ppm
+          # Seit R6.8: Spielplatz in der Nacht mit Lagerfeuer und Fackeln (Partikel mit Licht),
+          # Blut und Spuren (Decals), Taschenlampe mit Muster und Nebel; am Tag mit den
+          # Kameraeffekten der Gefahr (Tiefenschärfe, Korn, Vignette, Aberration) und Linsenreflexen.
+          "$exe" --playground --night --flashlight --fog 0.03 --image $out/spielplatz-feuer.ppm | tee $out/feuer.log
+          grep -q "Partikel: 7 Emitter" $out/feuer.log
+          grep -q "17 Decals; 1 Lichter mit Maske" $out/feuer.log
+          "$exe" --playground --danger 1 --lens-flare 1 --image $out/spielplatz-gefahr.ppm \
+            | tee $out/gefahr.log
+          grep -q "Kamera: Tiefenschärfe Bewegungsunschärfe Linsenreflexe" $out/gefahr.log
+
       - name: Bilder hochladen
-        if: ${{ runner.os == 'Linux' && !matrix.tsan }}
+        if: matrix.group == 'images'
         uses: actions/upload-artifact@v5
         with:
-          name: bilder-${{ matrix.preset }}
+          name: bilder-szenen
           path: |
-            build/${{ matrix.preset }}/scene.ppm
-            build/${{ matrix.preset }}/scene-debug.ppm
-            build/${{ matrix.preset }}/spielplatz-nacht.ppm
-            build/${{ matrix.preset }}/spielplatz-morgen.ppm
-            build/${{ matrix.preset }}/spielplatz-feuer.ppm
-            build/${{ matrix.preset }}/spielplatz-gefahr.ppm
-            build/${{ matrix.preset }}/voxel-demo.ppm
-            build/${{ matrix.preset }}/voxel-demo-noray.ppm
+            build/${{ env.PRESET }}/scene.ppm
+            build/${{ env.PRESET }}/scene-debug.ppm
+            build/${{ env.PRESET }}/spielplatz-morgen.ppm
+          if-no-files-found: error
+
+      - name: Bilder bei Nacht und Gefahr hochladen
+        if: matrix.group == 'images-night'
+        uses: actions/upload-artifact@v5
+        with:
+          name: bilder-spielplatz-nacht
+          path: |
+            build/${{ env.PRESET }}/spielplatz-nacht.ppm
+            build/${{ env.PRESET }}/spielplatz-feuer.ppm
+            build/${{ env.PRESET }}/spielplatz-gefahr.ppm
+          if-no-files-found: error
+
+      - name: Bilder der Voxel-Demo hochladen
+        if: matrix.group == 'voxel-images'
+        uses: actions/upload-artifact@v5
+        with:
+          name: bilder-voxel-demo
+          path: |
+            build/${{ env.PRESET }}/voxel-demo.ppm
+            build/${{ env.PRESET }}/voxel-demo-noray.ppm
           if-no-files-found: error

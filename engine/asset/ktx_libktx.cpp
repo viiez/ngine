@@ -4,6 +4,7 @@ module;
 // Basis Universal umwandeln. Geschrieben wird KTX2 in ngine.cook.
 #include <ngine/profile.hpp>
 
+#include <array>
 #include <cstddef>
 #include <cstring>
 #include <expected>
@@ -42,10 +43,20 @@ std::string error_text(KTX_error_code code) {
     return ktxErrorString(code);
 }
 
+// Kennung am Anfang jeder KTX2-Datei: «KTX 20»\r\n\x1A\n.
+constexpr std::array<unsigned char, 12> ktx2_identifier{0xAB, 0x4B, 0x54, 0x58, 0x20, 0x32,
+                                                        0x30, 0xBB, 0x0D, 0x0A, 0x1A, 0x0A};
+
 } // namespace
 
 Result<TextureData> decode_ktx2(std::span<const std::byte> data, TextureFormat target) {
     NGINE_PROFILE_ZONE("asset::decode_ktx2");
+    // libktx 4.4.2 verliert bei Daten ohne gültigen Kopf seinen Speicherstrom (R7.1,
+    // cmake/lsan.supp). Fremde Dateien weisen wir deshalb selbst ab, mit klarerer Meldung.
+    if (data.size() < ktx2_identifier.size() ||
+        std::memcmp(data.data(), ktx2_identifier.data(), ktx2_identifier.size()) != 0) {
+        return std::unexpected(std::string{"KTX2 lässt sich nicht lesen: keine KTX2-Datei"});
+    }
     KtxGuard guard;
     KTX_error_code code =
         ktxTexture2_CreateFromMemory(reinterpret_cast<const ktx_uint8_t*>(data.data()), data.size(),

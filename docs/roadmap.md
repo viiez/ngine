@@ -42,7 +42,8 @@ nach einem Vergleich mit aktuellen Engines kamen R6.7 (Ruhiges Bild und Auflösu
 Spuren und Kamera) dazu (19.12.2026). Das Szenario und die Messung aller Stufen hat viiez am
 20.12.2026 abgenommen. Jetzt folgt als eigener Reifegrad [R7](iterations/R7-review-und-evaluation.md)
 das Review und die Evaluation der ganzen Engine, bevor die Übergabe mit dem Spiel-Prototyp beginnt;
-sein Plan ist abgestimmt (20. und 21.12.2026), als Erstes kommt R7.1.
+sein Plan ist abgestimmt (20. und 21.12.2026). R7.1 (Bestandsaufnahme, Werkzeuge und CI) ist
+abgeschlossen, als Nächstes kommt R7.2 (Benchmark).
 
 ## Phasen und Iterationen
 

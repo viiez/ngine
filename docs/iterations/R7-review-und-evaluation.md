@@ -1,8 +1,9 @@
 # R7: Review und Evaluation der Engine
 
 - **Phase:** Konstruktion
-- **Status:** Plan abgestimmt (Reihenfolge am 20.12.2026, alle Punkte im Interview am 21.12.2026)
-- **Pull Requests:** –
+- **Status:** in Arbeit (Plan abgestimmt: Reihenfolge am 20.12.2026, alle Punkte im Interview am
+  21.12.2026)
+- **Pull Requests:** #79 (Plan), [R7.1](R7.1-bestandsaufnahme-werkzeuge-ci.md)
 
 R7 ist der letzte Reifegrad der Konstruktion und führt zum Meilenstein M3. Die Engine ist in R1 bis
 R6 schnell gewachsen (rund 83 000 Zeilen C++ in Engine und Apps mit 27 Systemen unter `engine/`,
@@ -120,6 +121,12 @@ Ansätze für R7.1 (Auswahl in der Detailplanung):
   Messung, Quelle oder Begründung, schwer umkehrbare als ADR; Entwurf vor Umsetzung; jede Änderung
   verifiziert und nachvollziehbar von Befund über Maßnahme bis Nachweis (Test oder Messung). Der
   Grundsatz steht auch in `CLAUDE.md`.
+- **Prinzipien des Entwurfs SOLID, DRY und KISS** (Wunsch von viiez, 22.12.2026): Das
+  Architektur-Review (R7.3) und jedes Design-Review prüfen den Code dagegen, mit Augenmaß wie in
+  den [Grundsätzen](../process.md#grundsätze) beschrieben (in heißen Pfaden geht datenorientierter
+  Entwurf vor). Verstöße sind Befunde der Art Struktur; der Agent für Software-Architektur prüft
+  sie ausdrücklich. Damit der Abbau nachweisbar ist, legt R7.3 für DRY einen Messwert fest (Anteil
+  doppelten Codes mit einem Werkzeug, z. B. PMD CPD) und hält den Ausgangswert fest.
 - **Spezialisierte Agenten im Review** (Wunsch von viiez, 21.12.2026): Jedes Review setzt
   spezialisierte Agenten ein, die den Code aus ihrer Sicht prüfen, z. B. Experte für Game Engines,
   Sicherheit (vor allem Netzwerk), Algorithmen und Datenstrukturen, Software-Architektur und

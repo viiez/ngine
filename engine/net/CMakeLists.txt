@@ -18,3 +18,10 @@ target_link_libraries(ngine_net
     PRIVATE ngine::profile
             $<IF:$<TARGET_EXISTS:GameNetworkingSockets::GameNetworkingSockets>,GameNetworkingSockets::GameNetworkingSockets,GameNetworkingSockets::GameNetworkingSockets_s>)
 ngine_set_compiler_options(ngine_net)
+
+# GameNetworkingSockets ist ohne RTTI gebaut. Die vptr-Prüfung von UBSan findet an seinen Objekten
+# deshalb keine Typinformation und hält jeden Aufruf für einen Aufruf auf ein falsches Objekt
+# (Fehlalarm, R7.1). Nur diese Datei ruft die Bibliothek auf; die übrigen Prüfungen bleiben an.
+if(NGINE_SANITIZER MATCHES "undefined")
+    set_source_files_properties(transport_gns.cpp PROPERTIES COMPILE_OPTIONS -fno-sanitize=vptr)
+endif()

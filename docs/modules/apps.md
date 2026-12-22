@@ -1,0 +1,134 @@
+# Anwendungen (`apps/`)
+
+**Aufgabe:** Die ausführbaren Programme und der Code, den sie teilen. Sie setzen die Module zu einer
+Spielwelt zusammen; Engine-Logik, die mehr als eine Anwendung braucht, liegt heute in `apps/common`.
+
+| Ordner | Ziel | Inhalt |
+| --- | --- | --- |
+| `apps/common` | `ngine_app_common`, Module `app.*` | Spielwelt ohne GPU (`app.game_world`), Standardszene mit Renderer, Audio und Kamera (`app.model_scene`), Server mit Spielwelt (`app.game_server` mit `:listen`, `:players`, `:session`, `:shared`), Client (`app.net_client`), Vorhersage (`app.prediction`), Spielfigur (`app.player`), Physik-Szene, Prefabs, Materialtabelle des Terrains, Pflanzenarten, Eingabebelegung, Kommandozeile, Pfade |
+| `apps/sandbox` | `ngine_sandbox`, Module `sandbox.*` | Testanwendung jeder Iteration: Fenster oder `--headless`, Spielplatz (`--playground`), Server und Client (`--server`, `--client`, `--host`), Demos (`--voxel-demo`, `--scene-demo`, `--script-demo`, `--jobs-demo`, `--net-demo`), Bild als Datei (`--image`), Stufen (`--quality`, `--baseline`, viele `--no-…`) |
+| `apps/editor` | `ngine_editor`, Module `editor.*` | Editor mit Panels (Szene, Inspektor, Assets, Terrain, Rendering, Audio, Animation, Skripte), Play-in-Editor (`--play`, `--host-play`) |
+| `apps/cook` | `ngine_cook_tool` (Programm `ngine_cook`) | Kommandozeile zum Kochen der Assets ([ADR 0036](../adr/0036-cooked-assets-ktx2-cache.md)) |
+
+**Abhängigkeiten:** `apps/common` bindet fast alle Laufzeit-Module (`render`, `physics`, `voxel`,
+`script`, `audio`, `animation`, `net`, `replication` …); Sandbox und Editor darüber, der Editor
+zusätzlich `edit` und `editor_ui`.
+
+**Threading:** Hauptthread mit der Spielschleife (feste Schritte für die Simulation,
+[ADR 0044](../adr/0044-game-loop-phases-fixed-step-commands.md)); Systeme der Welt laufen im
+`JobSystem`. Der Transport von Server und Client gehört dem Hauptthread; beim Listen-Server
+verbindet sich der Host über eine Verbindung im Speicher wie jeder andere Client
+([ADR 0055](../adr/0055-listen-server-script-worlds-net-events.md)).
+
+**Fallstricke**
+
+- `app.game_world` rechnet ohne Fenster und GPU; der dedizierte Server, `--headless --playground`,
+  Sandbox und Editor nutzen sie, damit alle dieselbe Welt auf demselben Weg rechnen. Änderungen an
+  der Simulation gehören dorthin, nicht in `ModelScene`.
+- Rund 5 500 Zeilen in `apps/common` sind Engine-Code ohne eigenes Modul unter `engine/`
+  (Auffälligkeit 3 der [Landkarte](README.md)); R7.3 entscheidet, was davon in die Engine wandert.
+- Die Voxel-Demo der Sandbox wird mit R7.2 durch `ngine_benchmark` ersetzt; was taugt, wird
+  übernommen.
+- Die Sandbox bindet `editor_ui`, obwohl sie kein Editor ist (Auffälligkeit 5 der Landkarte).
+
+**Tests:** `tests/app/` (21 Testfälle: Spielwelt, Vorhersage, Terrain und Tageszeit übers Netz,
+Listen-Server, Kommandozeile). Sandbox und Editor prüft die CI durch Starten (ohne Fenster, über
+Xvfb und lavapipe).
+
+## Im Detail
+
+### Dedizierter Server (R5.1)
+
+Der Server (`ngine_sandbox --server`, seit R5.5 `app::GameServer` in `apps/common/game_server.cppm`) rechnet über
+`app::GameWorld` dieselbe Welt wie Sandbox und Editor, nur ohne Renderer und Audio
+([ADR 0051](../adr/0051-game-world-dedicated-server.md)).
+
+```mermaid
+sequenceDiagram
+    participant C as Client
+    participant S as GameServer
+    participant G as GameWorld
+    C->>S: connect
+    S->>G: Figur der Szene oder spawn_figure() aus dem Prefab
+    S->>G: bind_player(Figur, Aktionen des Clients)
+    S->>C: Welcome, dann Possess (zuverlässig): Kennung der Figur
+    loop jedes Bild des Clients
+        C->>S: Actions (unzuverlässig): Hash der Belegung, Wert und Flanken jeder Aktion
+    end
+    loop jeder feste Schritt (60 Hz)
+        S->>S: Aktionen übernehmen (ActionState::apply), Flanken einmal
+        S->>G: steer_players(), update(1/60)
+        S->>C: Snapshot alle zwei Schritte (30 Hz)
+    end
+```
+
+- **Fester Takt:** Ein Bild des Servers ist genau ein fester Schritt; die Uhr (`TickClock`)
+  bestimmt nur den Beginn des nächsten, hinkt der Server hinterher, holt er ohne Pause auf. So ist
+  der Lauf ohne Clients bitgleich zu `--headless --playground` (`--track` und Prüfsumme der Lagen).
+- **Eingabe pro Figur:** Jede Figur hat ein eigenes `ActionState`. Skripte bekommen die Entity,
+  deren Skript läuft (`Host.Current` in C#), `Input` liest die für sie gebundenen Aktionen
+  (`ScriptSystem::bind_input()`), sonst die allgemeinen. Figuren ohne Skript steuert
+  `GameWorld::steer_players()` in C++.
+- **Figuren:** Der erste Client bekommt die Figur der Szene, weitere eine neue aus
+  `prefabs/spielfigur.prefab` auf einem Kreis um den Startpunkt; geht ein Client, verschwindet
+  seine neue Figur, die der Szene bleibt stehen.
+- Der Server meldet alle 300 Schritte Spieler, Entities, Körper und Rechenzeit pro Schritt und am
+  Ende die Prüfsumme der Lagen.
+
+### Listen-Server und Skripte im Netz (R5.5)
+
+Ein Spieler hostet und spielt mit: Server und Client laufen im selben Prozess
+([ADR 0055](../adr/0055-listen-server-script-worlds-net-events.md)).
+
+```mermaid
+flowchart LR
+    subgraph host["Ein Prozess: Sandbox --host oder Editor"]
+        subgraph ls["app::ListenServer"]
+            sw["GameWorld (Server)<br/>Skript-Domäne: Server"]
+            ss["ServerSession<br/>GameServer, replication::Server"]
+        end
+        subgraph cl["Client des Hosts"]
+            nc["app::NetClient<br/>Spiegel, Terrain, Ereignisse"]
+            cw["ModelScene bzw. Welt des Dokuments<br/>Skript-Domäne: Client"]
+        end
+        rt["eine ScriptRuntime"]
+        jobs["ein JobSystem"]
+        sw --- ss
+        ss <-->|"Paar im Speicher<br/>(CreateSocketPair)"| nc
+        nc --> cw
+        sw -.- rt
+        cw -.- rt
+        sw -.- jobs
+        cw -.- jobs
+    end
+    other["ngine_sandbox --client"] <-->|"UDP"| ss
+```
+
+- **`app::ServerSession`:** Transport, `replication::Server` und `app::GameServer`; `frame()`
+  verarbeitet Nachrichten und Befehle, rechnet einen festen Schritt und schickt mit 30 Hz
+  Schnappschüsse. Dedizierter Server, Listen-Server und Tests nutzen sie.
+- **`app::ListenServer`:** eigene `GameWorld` (aus `load`, z. B. Spielplatz, Szene oder Sicherung
+  des Editors), Session und `transport()` für `NetClient::connect_local()`; `advance(dt)` rechnet
+  pro Bild des Hosts bis zu vier Server-Bilder.
+- **Skript-Domänen:** `ScriptRuntime::create_domain(role)` und `select_domain()`; jedes
+  `ScriptSystem` wählt vor jedem Aufruf in .NET seine Domäne. Rollen: `Local` alle Klassen,
+  `Server` Klassen ohne `[Client]`, `Client` Klassen mit `[Client]` oder `[Everywhere]`. Bauen und
+  Hot Reload einmal pro Prozess für alle Domänen.
+- **Felder im Netz:** Der Server schreibt die Felder vor jedem Schnappschuss in die Komponenten
+  (`store_fields`), der Client sichert sie vor einem Schnappschuss und liest sie danach zurück.
+- **Ereignisse:** `Net.Broadcast()`/`Net.Send()` auf dem Server werden zur Nachricht `Event`
+  (zuverlässig, an Clients, für die die Entity relevant ist, bzw. an den Besitzer),
+  `Audio.Play` zur Nachricht `Sound` (unzuverlässig, Hörweite 50 m). `NetClient::deliver()` stellt
+  beide zu, wenn `Mirror::render_tick()` ihren Tick erreicht: Ereignisse als `OnNetEvent` an die
+  Skripte der Entity, Klänge an das `AudioSystem`.
+- **Editor:** `editor::ListenPlay` legt den `ListenServer` aus `SceneDocument::copy_play_backup()`
+  an, leert die Welt des Dokuments (`clear_while_playing()`) und verbindet sie als Spiegel; ein
+  zweites, gesperrtes `SceneDocument` über der Server-Welt zeigt Szenenbaum und Inspector auf
+  Wunsch dort. Beim Stoppen stellt `end_play()` die Welt bitgenau wieder her.
+
+## Verlauf
+
+Aus der früheren Tabelle der Verzeichnisse in der Architektur:
+
+- `apps/sandbox/`: Testanwendung, an der jede Iteration sichtbar wird; seit R6.1 Schalter in `sandbox.options` (über `app::CommandLine`), Modus mit Fenster in `sandbox.windowed`, `main.cpp` wählt nur den Modus.
+- `apps/common/`: Gemeinsamer Code von Sandbox und Editor: Zusammenbau der Simulation ohne GPU (`app.game_world`, R5.1, auch für `--headless` und Server), Standardszene mit Renderer, Audio und Kamera darüber (`app.model_scene`, seit R6.1 mit den Partitionen `:camera` für `FreeCamera` und `:content` für den Zusammenbau der Standardszene), Physik und Spielplatz (`app.physics`), Spielfigur mit Steuerung, Kamera und Graben (`app.player`, R4.3; seit R6.3 mit der Komponente `Flashlight` und `aim_flashlights()`), Vorhersage der eigenen Figur als Client (`app.prediction`, R5.3), Server als Baustein (`app.game_server`: `GameServer`, `ServerSession`, `ListenServer`, R5.5; seit R6.1 je Klasse eine Partition `:players`, `:session`, `:listen` und `:shared` für Typen und Skripte der Clients), Lesen der Kommandozeile (`app.command_line`, R6.1) und Client mit Spiegel, Terrain, Ereignissen und Client-Skripten (`app.net_client`, R5.5), Materialtabelle des Terrains mit Hot Reload (`app.terrain_materials`, R4.3), Tabelle der Pflanzen mit Hot Reload (`app.vegetation`, R6.5), Staubwolken beim Graben (`app.dust`, R6.8), Start der Laufzeit für Skripte (`app.scripting`, R4.4), Prefabs, Eingabe.

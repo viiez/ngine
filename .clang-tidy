@@ -1,0 +1,13 @@
+# clang-tidy (R7.1): Fehlerklassen, Leistung und Nebenläufigkeit. Aufruf über
+# tools/analyse/clang_tidy.sh. Abgeschaltete Prüfungen mit Grund:
+# - bugprone-easily-swappable-parameters: meldet fast jede Funktion mit zwei Zahlen gleichen Typs.
+# - bugprone-narrowing-conversions: deckt -Wconversion schon ab (Fehler in der CI).
+Checks: >
+  -*,
+  bugprone-*,
+  performance-*,
+  concurrency-*,
+  -bugprone-easily-swappable-parameters,
+  -bugprone-narrowing-conversions
+HeaderFilterRegex: '/(engine|apps)/'
+WarningsAsErrors: ''

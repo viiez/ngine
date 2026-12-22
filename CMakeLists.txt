@@ -43,8 +43,36 @@ if(NGINE_SANITIZER)
     if(MSVC)
         message(FATAL_ERROR "NGINE_SANITIZER wird nur mit Clang und GCC unterstützt.")
     endif()
-    add_compile_options(-fsanitize=${NGINE_SANITIZER} -fno-omit-frame-pointer)
+    # -O1 empfehlen ThreadSanitizer und AddressSanitizer für brauchbare Laufzeit; mit
+    # -fno-omit-frame-pointer bleiben die Stacks lesbar (R7.1: Tests unter TSan sonst 15 min).
+    add_compile_options(-fsanitize=${NGINE_SANITIZER} -fno-omit-frame-pointer -O1)
     add_link_options(-fsanitize=${NGINE_SANITIZER})
+    # UndefinedBehaviorSanitizer meldet sonst nur und läuft weiter; ein Fund soll den Test brechen.
+    if(NGINE_SANITIZER MATCHES "undefined")
+        add_compile_options(-fno-sanitize-recover=all)
+        add_link_options(-fno-sanitize-recover=all)
+    endif()
+endif()
+
+# Fuzzing-Ziele für libFuzzer (R7.1, tests/fuzz): Der Engine-Code bekommt die Instrumentierung für
+# die Abdeckung, die Ziele zusätzlich den Treiber von libFuzzer.
+option(NGINE_BUILD_FUZZERS "Fuzzing-Ziele für libFuzzer bauen (nur Clang)" OFF)
+if(NGINE_BUILD_FUZZERS)
+    if(NOT CMAKE_CXX_COMPILER_ID STREQUAL "Clang")
+        message(FATAL_ERROR "NGINE_BUILD_FUZZERS braucht Clang (libFuzzer).")
+    endif()
+    add_compile_options(-fsanitize=fuzzer-no-link)
+endif()
+
+# Abdeckung mit llvm-cov (R7.1, nachts in der CI): Profil beim Ausführen, Zuordnung zu Zeilen beim
+# Übersetzen. Auswertung mit tools/analyse/abdeckung.py.
+option(NGINE_COVERAGE "Abdeckung mit llvm-cov messen (nur Clang)" OFF)
+if(NGINE_COVERAGE)
+    if(NOT CMAKE_CXX_COMPILER_ID STREQUAL "Clang")
+        message(FATAL_ERROR "NGINE_COVERAGE braucht Clang (llvm-cov).")
+    endif()
+    add_compile_options(-fprofile-instr-generate -fcoverage-mapping)
+    add_link_options(-fprofile-instr-generate)
 endif()
 
 list(APPEND CMAKE_MODULE_PATH "${CMAKE_CURRENT_SOURCE_DIR}/cmake")
@@ -54,7 +82,9 @@ include(NgineDotnet)
 
 add_subdirectory(engine)
 
-if(NGINE_BUILD_SANDBOX OR (NGINE_BUILD_EDITOR AND NGINE_WITH_WINDOW))
+# apps/common auch für die Tests: tests/app prüft die Spielwelt ohne GPU, auch unter den Sanitizern
+# (bis R7.1 fehlten diese Tests dort, weil die Presets ohne Sandbox bauen).
+if(NGINE_BUILD_SANDBOX OR NGINE_BUILD_TESTS OR (NGINE_BUILD_EDITOR AND NGINE_WITH_WINDOW))
     add_subdirectory(apps/common)
     # Werkzeug zum Kochen des Asset-Ordners (R2.5).
     add_subdirectory(apps/cook)
