@@ -495,11 +495,20 @@ jobs:
           - name: Editor mit Assets
             group: editor
             cmake-args: -DNGINE_BUILD_TESTS=OFF
+          # Die Starts der Voxel-Demo (zusammen rund 14 Minuten) ebenso.
           - name: Voxel-Demo
             group: voxel
             cmake-args: -DNGINE_BUILD_TESTS=OFF -DNGINE_BUILD_EDITOR=OFF
+          - name: Voxel-Demo als Bild
+            group: voxel-images
+            cmake-args: -DNGINE_BUILD_TESTS=OFF -DNGINE_BUILD_EDITOR=OFF
+          # Ein Bild vom Spielplatz kostet unter lavapipe rund 2,5 Minuten (30 Bilder mit 1,6 Mio.
+          # Dreiecken); die sechs verteilen sich auf zwei Jobs (R7.1).
           - name: Bilder
             group: images
+            cmake-args: -DNGINE_BUILD_TESTS=OFF -DNGINE_BUILD_EDITOR=OFF
+          - name: Bilder bei Nacht und Gefahr
+            group: images-night
             cmake-args: -DNGINE_BUILD_TESTS=OFF -DNGINE_BUILD_EDITOR=OFF
 
     steps:
@@ -616,13 +625,20 @@ jobs:
           # Seit R3.3 ist das Terrain endlos; lavapipe zeichnet eine kürzere Sicht. Der Autopilot
           # fliegt 300 m und misst Frame-Zeiten (im Log).
           xvfb-run -a "$exe" --voxel-demo --frames 120 --view 400
+          xvfb-run -a "$exe" --voxel-demo --view 400 --flight 300 | tee "$RUNNER_TEMP/flug.log"
+          grep -q "Flug: 0.3 km" "$RUNNER_TEMP/flug.log"
+
+      # Die übrigen Starts der Voxel-Demo in einem eigenen Job (R7.1): Allein die 120 Frames oben
+      # brauchen unter lavapipe gut sechs Minuten.
+      - name: Voxel-Demo ohne Stufen und als Bild (Linux, Xvfb)
+        if: matrix.group == 'voxel-images'
+        run: |
+          exe=build/$PRESET/apps/sandbox/ngine_sandbox
           xvfb-run -a "$exe" --voxel-demo --frames 60 --baseline --view 400
           # Seit R6.7 mit dynamischer Auflösung: lavapipe braucht viel länger als 16,6 ms, die
           # Szene schrumpft deshalb gleich auf die kleinste Stufe (50 %), das TAA skaliert hoch.
           xvfb-run -a "$exe" --voxel-demo --frames 60 --view 400 --dynamic-resolution | tee "$RUNNER_TEMP/dynamisch.log"
           grep -q "Szene in .* (50 %)" "$RUNNER_TEMP/dynamisch.log"
-          xvfb-run -a "$exe" --voxel-demo --view 400 --flight 300 | tee "$RUNNER_TEMP/flug.log"
-          grep -q "Flug: 0.3 km" "$RUNNER_TEMP/flug.log"
           "$exe" --voxel-demo --frames 40 --view 400 --image build/$PRESET/voxel-demo.ppm
           # Dasselbe 10 000 km vom Ursprung (R1.1): Kamerarelativ gezeichnet muss das Bild bis
           # auf Rundung gleich bleiben. Seit R3.2 werfen Felswände und Überhänge viele Schatten;
@@ -683,21 +699,10 @@ jobs:
           "$exe" --baseline --image $out/scene-baseline.ppm
           "$exe" --debug-draw --image $out/scene-debug.ppm
           "$exe" --playground --image $out/spielplatz.ppm
-          # Seit R6.3: Spielplatz bei Nacht mit Taschenlampe, Laterne und einem Feld aus Lichtern.
-          "$exe" --playground --night --flashlight --lights 64 --image $out/spielplatz-nacht.ppm
           # Seit R6.4: Spielplatz am Morgen mit Himmel, Luftperspektive und Nebel in den Senken.
           "$exe" --playground --time 6:30 --image $out/spielplatz-morgen.ppm
           # Seit R6.7: Szene in halber Auflösung, das TAA skaliert auf die Größe des Bilds hoch.
           "$exe" --playground --resolution 0.5 --image $out/spielplatz-halb.ppm
-          # Seit R6.8: Spielplatz in der Nacht mit Lagerfeuer und Fackeln (Partikel mit Licht),
-          # Blut und Spuren (Decals), Taschenlampe mit Muster und Nebel; am Tag mit den
-          # Kameraeffekten der Gefahr (Tiefenschärfe, Korn, Vignette, Aberration) und Linsenreflexen.
-          "$exe" --playground --night --flashlight --fog 0.03 --image $out/spielplatz-feuer.ppm | tee $out/feuer.log
-          grep -q "Partikel: 7 Emitter" $out/feuer.log
-          grep -q "17 Decals; 1 Lichter mit Maske" $out/feuer.log
-          "$exe" --playground --danger 1 --lens-flare 1 --image $out/spielplatz-gefahr.ppm \
-            | tee $out/gefahr.log
-          grep -q "Kamera: Tiefenschärfe Bewegungsunschärfe Linsenreflexe" $out/gefahr.log
           # 10 000 km vom Ursprung rasten die Schattenkarten auf ein anderes Texelgitter ein:
           # Schattenkanten verschieben sich um Bruchteile eines Texels, sonst bleibt das Bild gleich.
           python3 - $out/scene.ppm $out/scene-far.ppm <<'PY'
@@ -726,6 +731,23 @@ jobs:
           assert large <= len(a) * 0.001, 'zu viele stark abweichende Bytes'
           PY
 
+      - name: Spielplatz bei Nacht und in Gefahr als Bild (Linux)
+        if: matrix.group == 'images-night'
+        run: |
+          exe=build/$PRESET/apps/sandbox/ngine_sandbox
+          out=build/$PRESET
+          # Seit R6.3: Spielplatz bei Nacht mit Taschenlampe, Laterne und einem Feld aus Lichtern.
+          "$exe" --playground --night --flashlight --lights 64 --image $out/spielplatz-nacht.ppm
+          # Seit R6.8: Spielplatz in der Nacht mit Lagerfeuer und Fackeln (Partikel mit Licht),
+          # Blut und Spuren (Decals), Taschenlampe mit Muster und Nebel; am Tag mit den
+          # Kameraeffekten der Gefahr (Tiefenschärfe, Korn, Vignette, Aberration) und Linsenreflexen.
+          "$exe" --playground --night --flashlight --fog 0.03 --image $out/spielplatz-feuer.ppm | tee $out/feuer.log
+          grep -q "Partikel: 7 Emitter" $out/feuer.log
+          grep -q "17 Decals; 1 Lichter mit Maske" $out/feuer.log
+          "$exe" --playground --danger 1 --lens-flare 1 --image $out/spielplatz-gefahr.ppm \
+            | tee $out/gefahr.log
+          grep -q "Kamera: Tiefenschärfe Bewegungsunschärfe Linsenreflexe" $out/gefahr.log
+
       - name: Bilder hochladen
         if: matrix.group == 'images'
         uses: actions/upload-artifact@v5
@@ -734,14 +756,22 @@ jobs:
           path: |
             build/${{ env.PRESET }}/scene.ppm
             build/${{ env.PRESET }}/scene-debug.ppm
-            build/${{ env.PRESET }}/spielplatz-nacht.ppm
             build/${{ env.PRESET }}/spielplatz-morgen.ppm
+          if-no-files-found: error
+
+      - name: Bilder bei Nacht und Gefahr hochladen
+        if: matrix.group == 'images-night'
+        uses: actions/upload-artifact@v5
+        with:
+          name: bilder-spielplatz-nacht
+          path: |
+            build/${{ env.PRESET }}/spielplatz-nacht.ppm
             build/${{ env.PRESET }}/spielplatz-feuer.ppm
             build/${{ env.PRESET }}/spielplatz-gefahr.ppm
           if-no-files-found: error
 
       - name: Bilder der Voxel-Demo hochladen
-        if: matrix.group == 'voxel'
+        if: matrix.group == 'voxel-images'
         uses: actions/upload-artifact@v5
         with:
           name: bilder-voxel-demo
