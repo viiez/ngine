@@ -10,13 +10,13 @@ dann einen Fehler, damit Server und Tests ohne Fenster laufen (PLAT-03).
 | --- | --- |
 | `:window` | `Window` mit `WindowDesc` und `Extent`; Ereignisse als `Event` (Variante): Tasten nach Scancode (`Key`), Texteingabe, Fokus, Maus mit relativem Modus, `Cursor`, Gamepad (`GamepadButton`, `GamepadAxis` nach dem Xbox-Schema) |
 | `:process` | `run_process(programm, argumente, ordner)` mit `ProcessResult` (Exit-Code, Ausgabe); nutzt das Skriptsystem zum Bauen mit `dotnet` |
-| `:system` | `system_info()` mit `SystemInfo` (seit R7.2): `CpuInfo` (Modell, Kerne, Threads, SIMD-Befehlssätze aus `simd_feature_names`: sse4.2, avx, avx2, avx512f, neon, sve), Arbeitsspeicher, Name und Version des Betriebssystems. Für den Bericht des Benchmarks und später die empfohlenen Einstellungen (PLAT-08); die GPU beschreibt `rhi::Capabilities` |
+| `:system` | `system_info()` mit `SystemInfo` (seit R7.2): `CpuInfo` (Modell, Kerne, Threads, SIMD-Befehlssätze aus `simd_feature_names`: sse4.2, avx, avx2, avx512f, neon, sve), Arbeitsspeicher, Name und Version des Betriebssystems. Für den Bericht des Benchmarks und später die empfohlenen Einstellungen (PLAT-08); die GPU beschreibt `rhi::Capabilities`. Dazu `process_memory()` mit `ProcessMemory`: belegter Arbeitsspeicher des Prozesses jetzt und an der Spitze (Linux `VmRSS` und `VmHWM` aus `/proc/self/status`, Windows `GetProcessMemoryInfo()`) |
 
 **Abhängigkeiten:** `core`; SDL3 nur in `window_sdl.cpp`, ohne SDL3 `window_null.cpp`. Angaben
 zur Hardware unter Linux aus `/proc/cpuinfo`, `/proc/meminfo`, `/etc/os-release` und `uname()`
 (`system_linux.cpp`, die Auswertung der Texte in `system_text.cpp`), unter Windows aus der
 Registry, `GetLogicalProcessorInformationEx()`, `IsProcessorFeaturePresent()` und
-`GlobalMemoryStatusEx()` (`system_windows.cpp`).
+`GlobalMemoryStatusEx()` und `GetProcessMemoryInfo()` aus `psapi` (`system_windows.cpp`).
 
 **Fallstricke**
 
@@ -29,9 +29,9 @@ Registry, `GetLogicalProcessorInformationEx()`, `IsProcessorFeaturePresent()` un
 - In Containern und VMs nennt `/proc/cpuinfo` die CPU des Wirts; Kerne zählen dann alle des Wirts,
   die der Prozess sieht.
 
-**Tests:** `tests/platform/` (4 Testfälle, `[platform]`): Prozesse; Auswertung von `cpuinfo`
-(x86 und ARM), `meminfo` und `os-release` gegen Beispiele; `system_info()` des laufenden Rechners
-ist plausibel. Das Fenster prüft nur die CI
+**Tests:** `tests/platform/` (5 Testfälle, `[platform]`): Prozesse; Auswertung von `cpuinfo`
+(x86 und ARM), `meminfo`, `os-release` und `/proc/self/status` gegen Beispiele; `system_info()`
+und `process_memory()` des laufenden Rechners sind plausibel. Das Fenster prüft nur die CI
 mit Xvfb.
 
 ## Verlauf

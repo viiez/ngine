@@ -9,7 +9,7 @@ Spielwelt zusammen; Engine-Logik, die mehr als eine Anwendung braucht, liegt heu
 | `apps/sandbox` | `ngine_sandbox`, Module `sandbox.*` | Testanwendung jeder Iteration: Fenster oder `--headless`, Spielplatz (`--playground`), Server und Client (`--server`, `--client`, `--host`), Demos (`--voxel-demo`, `--scene-demo`, `--script-demo`, `--jobs-demo`, `--net-demo`), Bild als Datei (`--image`), Stufen (`--quality`, `--baseline`, viele `--no-…`) |
 | `apps/editor` | `ngine_editor`, Module `editor.*` | Editor mit Panels (Szene, Inspektor, Assets, Terrain, Rendering, Audio, Animation, Skripte), Play-in-Editor (`--play`, `--host-play`) |
 | `apps/cook` | `ngine_cook_tool` (Programm `ngine_cook`) | Kommandozeile zum Kochen der Assets ([ADR 0036](../adr/0036-cooked-assets-ktx2-cache.md)) |
-| `apps/benchmark` | `ngine_benchmark`, Bibliothek `ngine_benchmark_core` mit den Modulen `benchmark.*` | Benchmark als eigenständiges Programm (TOOL-09, R7.2). Die Bibliothek braucht weder GPU noch Fenster: Regeln für Läufe und Auswertung (`benchmark.rules`: Aufwärmen, Läufe, Median, Mittel oder bester Lauf, Schwellen), Bericht mit Hardware und der Bildzeit jedes Frames als JSON und Markdown samt Punktzahl (`benchmark.report`), Vergleich zweier Berichte (`benchmark.compare`). Bis Schritt 2 kann das Programm nur `--compare` |
+| `apps/benchmark` | `ngine_benchmark`, Bibliothek `ngine_benchmark_core` mit den Modulen `benchmark.*` | Benchmark als eigenständiges Programm (TOOL-09, R7.2): fliegt Szenen aus `assets/benchmark/szenen/` mit fester Kamera ab und misst je Frame. Die Bibliothek braucht weder GPU noch Fenster: Regeln für Läufe und Auswertung (`benchmark.rules`), Bericht als JSON und Markdown samt Punktzahl (`benchmark.report`), Vergleich zweier Berichte (`benchmark.compare`), Kameraflug (`benchmark.path`), Szenen und Vorgaben als Daten (`benchmark.scene`, `benchmark.presets`), Ablauf und Zeitgeber (`benchmark.schedule`), Messung je Frame (`benchmark.record`). Das Programm selbst: Welt der Szene (`benchmark.scene_world`), Anzeige im Fenster (`benchmark.display`), ein Lauf je Szene (`benchmark.runner`) |
 
 **Abhängigkeiten:** `apps/common` bindet fast alle Laufzeit-Module (`render`, `physics`, `voxel`,
 `script`, `audio`, `animation`, `net`, `replication` …); Sandbox und Editor darüber, der Editor
@@ -30,12 +30,20 @@ verbindet sich der Host über eine Verbindung im Speicher wie jeder andere Clien
   (Auffälligkeit 3 der [Landkarte](README.md)); R7.3 entscheidet, was davon in die Engine wandert.
 - Die Voxel-Demo der Sandbox wird mit R7.2 durch `ngine_benchmark` ersetzt; was taugt, wird
   übernommen.
+- `ngine_benchmark` rendert immer in die Auflösung der Vorgabe in ein eigenes Bild; das Fenster
+  zeigt es nur verkleinert. Die Fenstergröße misst also nicht mit, die Anzeige kostet einen kleinen
+  UI-Pass.
+- Mit fester Zeitbasis (Vorgabe) wartet der Benchmark jeden Frame auf das Terrain, damit jeder
+  Rechner dieselben Bilder zeichnet; die Wartezeit zieht er von der Bildzeit ab und meldet sie
+  getrennt (`terrain_wait_ms`). In Echtzeit (`--realtime`) wartet er nicht, Läufe sind dann nicht
+  bildgleich.
 - Die Sandbox bindet `editor_ui`, obwohl sie kein Editor ist (Auffälligkeit 5 der Landkarte).
 
 **Tests:** `tests/app/` (21 Testfälle: Spielwelt, Vorhersage, Terrain und Tageszeit übers Netz,
-Listen-Server, Kommandozeile), `tests/benchmark/` (12 Testfälle, `[benchmark]`: Regeln, Kennzahlen
+Listen-Server, Kommandozeile), `tests/benchmark/` (31 Testfälle, `[benchmark]`: Regeln, Kennzahlen
 und Punktzahl gegen Hand-Werte, Bericht hin und zurück über JSON, Vergleich ohne und mit bekannter
-Änderung). Sandbox und Editor prüft die CI durch Starten (ohne Fenster, über
+Änderung, Kameraflug, Szenen und Vorgaben samt den mitgelieferten, Ablauf, Messung je Frame; ein
+Wächter prüft am Generator, dass kein Kameraflug durch Fels geht). Sandbox und Editor prüft die CI durch Starten (ohne Fenster, über
 Xvfb und lavapipe).
 
 ## Im Detail
@@ -128,6 +136,53 @@ flowchart LR
   an, leert die Welt des Dokuments (`clear_while_playing()`) und verbindet sie als Spiegel; ein
   zweites, gesperrtes `SceneDocument` über der Server-Welt zeigt Szenenbaum und Inspector auf
   Wunsch dort. Beim Stoppen stellt `end_play()` die Welt bitgenau wieder her.
+
+### Benchmark (R7.2)
+
+`ngine_benchmark` ist ein eigenständiges Programm wie die Benchmarks von Unigine: eine Vorgabe
+wählen, die Szenen laufen nacheinander, am Ende stehen Bericht und Punktzahl.
+
+```sh
+ngine_benchmark --list                                  # Vorgaben und Szenen
+ngine_benchmark --preset "1440p Ultra"                  # alle Szenen, Bericht benchmark.json
+ngine_benchmark --width 2560 --height 1080 --quality hoch --scenes tal,nacht --markdown bericht.md
+ngine_benchmark --headless --realtime --detail          # ohne Fenster, Echtzeit, CPU und GPU je Teil
+ngine_benchmark --compare vorher.json nachher.json      # Rückgabe 1, wenn schlechter
+```
+
+```mermaid
+flowchart LR
+    V[vorgaben.json] --> M[main]
+    S[szenen/*.json] --> M
+    M -->|je Szene| R[run_scene]
+    R --> W[SceneWorld: Welt, Terrain, Kamera, Renderer]
+    R --> P[RunSchedule: Aufwärmen, Läufe]
+    R --> C[RunRecorder: Bildzeit, Abschnitte, GPU-Passes, Speicher]
+    C --> B[Report: JSON, Markdown, Punktzahl]
+```
+
+- **Vorgaben** (`assets/benchmark/vorgaben.json`): 720p Niedrig, 1080p Hoch (Vorgabe), 1440p
+  Ultra, 4K und 8K Hochskaliert (halbe Auflösung der Szene, hochskaliert). `--width`, `--height`,
+  `--quality` und `--scene-scale` ändern eine Vorgabe; der Bericht nennt sie dann „Eigene“.
+- **Szene** (`ngine.benchmark-scene`, Version 1): Titel, `heights` (`ground`: Höhen der Kamera
+  über dem Boden des Generators, `absolute`: Weltkoordinaten), `world` (eine Szene im Format
+  `ngine.scene` mit Terrain, Himmel und Lichtern, aber ohne Kamera), `edits` (Kugeln oder Stollen
+  aus Kugeln, die Fels entfernen oder hinzufügen, vor dem ersten Frame angewandt) und `path`
+  (Stützpunkte mit Zeit, Auge und Ziel, Zeiten ab 0 aufsteigend). Eine neue Szene ist eine neue
+  Datei; das Programm findet sie selbst.
+- **Kameraflug:** Catmull-Rom mit den Zeiten als Knoten (Barry-Goldman), Lage und Blickziel
+  getrennt, in `f64` ohne FMA, damit alle Plattformen dieselben Kameras rechnen. Die Prüfsumme der
+  Kamera (FNV-1a über die Bits) steht je Lauf im Bericht; gleiche Prüfsumme heißt gleiche Bilder.
+- **Zeitgeber** (`TimeBase`): fest 1/60 s je Frame (Vorgabe, `--step` ändert den Schritt, für
+  kurze Läufe in der CI) oder Echtzeit. Aufwärmen zählt Sekunden auf der Uhr und fliegt die Szene
+  dabei in Schleife.
+- **Messung je Frame** ohne Allokation im Lauf: Bildzeit (Abstand der Frame-Anfänge ohne die
+  Wartezeit aufs Terrain), Grafikspeicher. Mit `--detail` dazu CPU-Zeit je Abschnitt
+  (`ngine.profile:sections`) und GPU-Zeit je Pass (`render::GpuProfiler`); GPU-Zeiten kommen
+  einige Frames später an, deshalb zeichnet der Lauf am Ende weiter, bis alle da sind. Arbeitsspeicher
+  (`platform::process_memory()`) je Lauf.
+- **Rückgabe:** 0 gut, 1 schlechter (nur `--compare`), 2 Fehler (auch Fehler der Validation mit
+  `--validation`).
 
 ## Verlauf
 

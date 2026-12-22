@@ -3,6 +3,7 @@
 
 #include <cmath>
 #include <string>
+#include <utility>
 #include <vector>
 
 import ngine.core;
@@ -28,6 +29,12 @@ benchmark::Report sample_report() {
     report.engine_version = "0.1.0";
     report.preset = "1080p Hoch";
     report.time_base = "fest";
+    report.width = 1920;
+    report.height = 1080;
+    report.quality = "hoch";
+    report.scene_scale = 0.5;
+    report.view_distance = 400.0;
+    report.startup_ms = 812.0;
     report.hardware.system.cpu = {.model = "Test-CPU",
                                   .physical_cores = 8,
                                   .logical_cores = 16,
@@ -42,8 +49,15 @@ benchmark::Report sample_report() {
                            .memory_bytes = u64{8} << 30};
     // Tal: drei Läufe mit 100, 125 und 80 Bildern pro Sekunde.
     benchmark::SceneResult valley{.scene = "tal", .runs = {}};
+    valley.load_ms = 1500.0;
     for (const f64 ms : {10.0, 8.0, 12.5}) {
-        valley.runs.push_back(constant_run(60, ms));
+        benchmark::Run run = constant_run(60, ms);
+        // Das oberste Bit gesetzt: Die Prüfsumme muss als ganze 64 Bit durch JSON kommen.
+        run.camera_hash = 0xFEDC'BA98'7654'3210u;
+        run.terrain_wait_ms = 42.5;
+        run.gpu_memory_bytes = u64{3} << 30;
+        run.ram_bytes = u64{2} << 30;
+        valley.runs.push_back(std::move(run));
     }
     // Höhle: ein Lauf mit 50 Bildern pro Sekunde und Aufschlüsselung je Frame.
     benchmark::Run cave = constant_run(4, 20.0);
@@ -101,6 +115,20 @@ TEST_CASE("Benchmark report round-trips through JSON", "[benchmark]") {
         REQUIRE(loaded->scenes.size() == 2);
         CHECK(loaded->scenes[0].runs.size() == 3);
         CHECK(loaded->scenes[1].runs[0].frame_ms == report.scenes[1].runs[0].frame_ms);
+        CHECK(loaded->width == 1920);
+        CHECK(loaded->height == 1080);
+        CHECK(loaded->quality == "hoch");
+        CHECK(loaded->scene_scale == 0.5);
+        CHECK(loaded->view_distance == 400.0);
+        CHECK(loaded->startup_ms == 812.0);
+        CHECK(loaded->scenes[0].load_ms == 1500.0);
+        const benchmark::Run& valley_run = loaded->scenes[0].runs[2];
+        CHECK(valley_run.camera_hash == 0xFEDC'BA98'7654'3210u);
+        CHECK(valley_run.terrain_wait_ms == 42.5);
+        CHECK(valley_run.gpu_memory_bytes == u64{3} << 30);
+        CHECK(valley_run.ram_bytes == u64{2} << 30);
+        // Ohne Prüfsumme (Echtzeit) bleibt sie 0.
+        CHECK(loaded->scenes[1].runs[0].camera_hash == 0);
         // Die Aufschlüsselung jedes Frames nur mit detail.
         CHECK(loaded->scenes[1].runs[0].cpu.empty() == !detail);
         CHECK(benchmark::score(loaded->scenes, loaded->rules) ==
@@ -141,6 +169,23 @@ TEST_CASE("Benchmark report summary lists hardware and scenes as Markdown", "[be
     CHECK(text.find("# Benchmark: 1080p Hoch") != std::string::npos);
     CHECK(text.find("Test-CPU (8 Kerne, 16 Threads; sse4.2, avx2)") != std::string::npos);
     CHECK(text.find("Test-GPU (8.0 GiB, Treiber NVIDIA 566.36") != std::string::npos);
-    CHECK(text.find("| tal | 180 |") != std::string::npos);
-    CHECK(text.find("| hoehle | 4 |") != std::string::npos);
+    CHECK(text.find("| Einstellungen | 1920 × 1080, hoch, Szene in 50 %, Sicht 400 m |") !=
+          std::string::npos);
+    CHECK(text.find("| Start | 812 ms |") != std::string::npos);
+    CHECK(text.find("| tal | 180 | 1500 | gleich | 3.00 |") != std::string::npos);
+    CHECK(text.find("| hoehle | 4 | 0 | – | 0.00 |") != std::string::npos);
+}
+
+TEST_CASE("Benchmark camera check compares the checksums of all runs", "[benchmark]") {
+    benchmark::SceneResult scene = sample_report().scenes[0];
+    CHECK(benchmark::camera_check(scene) == "gleich");
+    scene.runs[1].camera_hash ^= 1u;
+    CHECK(benchmark::camera_check(scene) == "verschieden");
+    // Ohne Prüfsumme oder ohne Läufe gibt es nichts zu vergleichen.
+    for (benchmark::Run& run : scene.runs) {
+        run.camera_hash = 0;
+    }
+    CHECK(benchmark::camera_check(scene) == "–");
+    scene.runs.clear();
+    CHECK(benchmark::camera_check(scene) == "–");
 }
