@@ -123,6 +123,28 @@ jobs:
           # .NET ist überall installiert: Skript-Tests dürfen nicht übersprungen werden.
           NGINE_REQUIRE_DOTNET: '1'
 
+      # Vorübergehend (PR 83): Der neue Test muss ohne die Korrektur scheitern.
+      - name: Gegenprobe Materialien der Pflanzen (vorübergehend)
+        if: runner.os == 'Linux' && matrix.part == 'tests'
+        continue-on-error: true
+        env:
+          NGINE_REQUIRE_GPU: '1'
+        run: |
+          python3 - <<'PY'
+          path = 'engine/render/renderer.cpp'
+          text = open(path, encoding='utf-8').read()
+          flush = '    r.materials.flush();\n'
+          start = '    // Instanzen setzen und zu Gruppen von Meshlets ordnen (R3.5).'
+          assert text.count(flush) == 1 and text.count(start) == 1
+          text = text.replace(flush, '').replace(start, flush + start)
+          open(path, 'w', encoding='utf-8').write(text)
+          PY
+          git diff
+          cmake --build --preset ${{ matrix.preset }} > /tmp/bauen.log || { tail -40 /tmp/bauen.log; exit 1; }
+          rc=0
+          ctest --preset ${{ matrix.preset }} -R "Plants have their materials" --output-on-failure || rc=$?
+          echo "=== Gegenprobe ohne Korrektur: Rückgabe $rc (erwartet: nicht 0)"
+
       # Asset-Pipeline (R2.5): ngine_cook kocht die Modelle des Asset-Ordners in den Cache
       # (assets/.cache); ein zweiter Lauf findet alles aktuell und kocht nichts. Die folgenden
       # Schritte laden gekocht.
@@ -816,42 +838,6 @@ jobs:
           assert len(run['frame_ms']) >= 2 and run['camera_hash'] == '0' * 16
           PY
 
-      # Vorübergehend: grenzt den Absturz der Szene „nacht“ auf lavapipe ein (PR 83).
-      - name: Absturz eingrenzen (vorübergehend)
-        if: always() && matrix.group == 'benchmark'
-        continue-on-error: true
-        run: |
-          exe=build/$PRESET/apps/benchmark/ngine_benchmark
-          args="--runs 1 --warmup 0 --step 6 --view 400 --width 640 --height 360 --out /tmp/a.json"
-          mkdir -p /tmp/gpuav
-          {
-            echo "khronos_validation.gpuav_enable = true"
-            echo "khronos_validation.gpuav_descriptor_checks = true"
-            echo "khronos_validation.gpuav_shader_instrumentation = true"
-            echo "khronos_validation.validate_sync = false"
-          } > /tmp/gpuav/vk_layer_settings.txt
-          ulimit -c 0
-          versuch() {
-            local name=$1; shift
-            local rc=0
-            timeout 200 "$@" > /tmp/versuch.log 2>&1 || rc=$?
-            echo "=== $name: Rückgabe $rc"
-            grep -v "^|\|^#\|^$" /tmp/versuch.log | cut -c1-900 | head -60 | tail -45
-          }
-          low=(--preset "720p Niedrig")
-          fenster="stdbuf -oL xvfb-run -a $exe"
-          ohne="stdbuf -oL $exe --headless"
-          versuch "nacht Fenster" $fenster "${low[@]}" $args --scenes nacht --validation
-          versuch "nacht ohne Fenster" $ohne "${low[@]}" $args --scenes nacht --validation
-          versuch "nacht ohne Fenster, baseline" $ohne "${low[@]}" $args --scenes nacht --validation --baseline
-          versuch "nacht Fenster, ohne Validation" $fenster "${low[@]}" $args --scenes nacht
-          versuch "nacht Fenster, ein Thread" env LP_NUM_THREADS=1 $fenster "${low[@]}" $args --scenes nacht
-          versuch "tal Fenster" $fenster "${low[@]}" $args --scenes tal --validation
-          versuch "nacht ohne Fenster, GPU-AV" env VK_LAYER_SETTINGS_PATH=/tmp/gpuav \
-            VK_LAYER_GPUAV_ENABLE=1 $ohne "${low[@]}" $args --scenes nacht --validation
-          versuch "nacht Fenster, GPU-AV" env VK_LAYER_SETTINGS_PATH=/tmp/gpuav \
-            VK_LAYER_GPUAV_ENABLE=1 $fenster "${low[@]}" $args --scenes nacht --validation
-
       - name: Stapel nach einem Absturz des Benchmarks
         if: failure() && steps.benchmark.outcome == 'failure'
         run: |
@@ -859,40 +845,10 @@ jobs:
           cores=("$RUNNER_TEMP"/core.*)
           [ ${#cores[@]} -gt 0 ] || { echo "Kein Speicherabbild."; exit 0; }
           command -v gdb > /dev/null || sudo apt-get install -y --no-install-recommends gdb
-          cat > /tmp/speicher.py <<'PY'
-          import struct
-          inferior = gdb.selected_inferior()
-          crashed = gdb.selected_thread()
-          def dump(name, address):
-              try:
-                  data = bytes(inferior.read_memory(address, 192))
-              except gdb.error:
-                  return
-              words = struct.unpack("<48I", data)
-              print(name, hex(address), " ".join(f"{w:x}" for w in words))
-              print("   f32", " ".join(f"{f:.4g}" for f in struct.unpack("<48f", data)))
-          for name in "rbx rdx rsi rdi rbp r8 r9 r10 r11 r12 r13 r14 r15".split():
-              dump(name, int(gdb.parse_and_eval("$" + name)) & (2**64 - 1))
-          stack = int(gdb.parse_and_eval("$rsp")) & (2**64 - 1)
-          for slot in range(0, 3072, 8):
-              value = struct.unpack("<Q", bytes(inferior.read_memory(stack + slot, 8)))[0]
-              if 0x500000000000 < value < 0x7fffffffffff:
-                  dump(f"rsp+{slot:#x}", value)
-          for thread in inferior.threads():
-              if thread.ptid[1] == inferior.pid:
-                  thread.switch()
-                  frame = gdb.newest_frame()
-                  while frame is not None:
-                      if "run_scene" in (frame.name() or ""):
-                          frame.select()
-                          gdb.execute("info locals")
-                      frame = frame.older()
-          crashed.switch()
-          PY
           for core in "${cores[@]}"; do
             sudo chmod a+r "$core"
             gdb -batch -ex "info threads" -ex "bt 40" -ex "x/8i \$pc" -ex "info registers" \
-              -ex "source /tmp/speicher.py" -ex "thread apply all bt 15" \
+              -ex "thread apply all bt 15" \
               build/$PRESET/apps/benchmark/ngine_benchmark "$core"
           done
 

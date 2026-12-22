@@ -17,7 +17,7 @@ python3 tools/landkarte/erzeugen.py
 
 | Modul | Aufgabe | Schicht | Hängt ab von | Genutzt von | C++ (Dateien) | Slang / C# | Tests | Größte Datei |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| [`ngine.render`](render.md) | Render-Graph und alle Pässe des Renderers | Laufzeit | `math`, `rhi`, `reflect`, `world`, `asset`, `meshlet`, `animation`, `shaders`¹, `filesystem`¹ | 1 | 17 412 (63) | – | 166 | `renderer_detail.cppm` (1 590) |
+| [`ngine.render`](render.md) | Render-Graph und alle Pässe des Renderers | Laufzeit | `math`, `rhi`, `reflect`, `world`, `asset`, `meshlet`, `animation`, `shaders`¹, `filesystem`¹ | 1 | 17 414 (63) | – | 167 | `renderer_detail.cppm` (1 590) |
 | [`ngine.world`](world.md) | ECS (flecs), Szene, Hierarchie, Terrain-Streaming, Prefabs | Welt | `math`, `reflect`, `jobs`, `serialize`, `voxel`, `filesystem`¹, `memory`¹ | 8 | 5 704 (22) | – | 63 | `prefab.cpp` (948) |
 | [`ngine.voxel`](voxel.md) | Dichtefeld, Surface Nets, Generator, LOD (ohne GPU) | Welt | `math`, `meshlet`, `jobs` | 1 | 5 575 (23) | – | 48 | `surface_nets.cpp` (940) |
 | [`ngine.rhi`](rhi.md) | Schnittstelle zur GPU, Vulkan-Backend als `ngine::rhi_vulkan` | Plattform und RHI | – | 4 | 5 127 (19) | – | 28 | `vulkan/device.cpp` (764) |
@@ -57,14 +57,14 @@ python3 tools/landkarte/erzeugen.py
 | [`apps/editor`](apps.md) | Editor | 4 459 (16) | – | 0 | `main.cpp` (994) |
 | [`apps/sandbox`](apps.md) | Testanwendung | 4 654 (14) | 48 | 0 | `voxel_demo.cppm` (895) |
 
-**Summe:** 87 197 Zeilen C++, 7 438 Zeilen Slang, 2 526 Zeilen C#, 675 Testfälle.
+**Summe:** 87 199 Zeilen C++, 7 438 Zeilen Slang, 2 526 Zeilen C#, 676 Testfälle.
 
 ### Größte Dateien
 
 | Datei | Zeilen |
 | --- | --- |
 | `engine/render/renderer_detail.cppm` | 1 590 |
-| `engine/render/renderer.cpp` | 1 118 |
+| `engine/render/renderer.cpp` | 1 120 |
 | `apps/editor/main.cpp` | 994 |
 | `apps/common/model_scene.cppm` | 968 |
 | `engine/world/prefab.cpp` | 948 |

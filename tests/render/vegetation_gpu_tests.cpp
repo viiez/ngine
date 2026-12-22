@@ -197,6 +197,45 @@ TEST_CASE("Trees, bushes and grass are drawn and the wind moves them", "[render]
     CHECK(scene->device->validation_errors() == 0);
 }
 
+TEST_CASE("Plants have their materials in the first frame that shows them", "[render][gpu]") {
+    // Die Pflanzen legen ihre Materialien beim Sammeln der Instanzen an. Lud der Renderer die
+    // Tabelle vorher hoch, lasen die Draws des ersten Frames Einträge ohne Inhalt: schwarze
+    // Pflanzen in frischem Speicher, in wiederverwendetem Speicher zufällige Texturindizes
+    // (Absturz von lavapipe in der zweiten Szene des Benchmarks, R7.2).
+    const bool baseline = GENERATE(false, true);
+    auto scene = PlantScene::create(baseline);
+    if (!scene) {
+        SKIP("Kein nutzbares Vulkan-Gerät");
+    }
+    const auto types = make_types();
+    world::World world{types};
+    jobs::JobSystem jobs{{.worker_count = 2}};
+    Meadow meadow = build_meadow(world, jobs);
+    for (world::VegetationKind& kind : meadow.table.kinds) {
+        kind.color = {0.6f, 0.02f, 0.02f};
+        kind.trunk_color = kind.color;
+    }
+    (void)world::update_terrains(world, jobs, {.vegetation = &meadow.table});
+
+    render::Renderer& r = *scene->renderer;
+    r.wind = false;
+    r.grass = false;
+    const auto red_pixels = [](const std::vector<u8>& image) {
+        usize count = 0;
+        for (usize i = 0; i + 3 < image.size(); i += 4) {
+            count += image[i] > image[i + 1] + 40 && image[i] > image[i + 2] + 40 ? 1 : 0;
+        }
+        return count;
+    };
+    const usize first = red_pixels(scene->render(world));
+    REQUIRE(r.stats().plants > 10);
+    const usize second = red_pixels(scene->render(world));
+    INFO("Rote Bildpunkte: " << first << " im ersten, " << second << " im zweiten Frame");
+    CHECK(second > 50);
+    CHECK(first * 10 > second * 9);
+    CHECK(scene->device->validation_errors() == 0);
+}
+
 TEST_CASE("Plants fade out in the distance and follow the quality level", "[render][gpu]") {
     auto scene = PlantScene::create(false);
     if (!scene) {
