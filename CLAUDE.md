@@ -76,8 +76,9 @@ ctest --preset linux-clang-debug --parallel 4
 - ThreadSanitizer: Preset `linux-clang-tsan`, Tests
   `[jobs],[memory],[world],[voxel],[physics],[audio],[animation],[game]`.
 - AddressSanitizer und UBSan: Preset `linux-clang-asan` (Tests ohne GPU), auf demselben Build
-  Fuzzing (`tools/fuzz/laufen.sh`) und clang-tidy (`tools/analyse/clang_tidy.sh`); Abdeckung mit
-  Preset `linux-clang-coverage`. Befehle in [setup.md](docs/setup.md).
+  Fuzzing (`tools/fuzz/laufen.sh`) und clang-tidy (`tools/analyse/clang_tidy.sh`; ein Fund in
+  einer geänderten Zeile bricht den PR, Fehlalarm mit `NOLINTNEXTLINE(prüfung)` und Grund);
+  Abdeckung mit Preset `linux-clang-coverage`. Befehle in [setup.md](docs/setup.md).
 - `[net]` nur über localhost mit zufälligen Ports. `[gpu]` in der CI über lavapipe, ohne
   Vulkan-Treiber übersprungen.
 - Vulkan: Pflicht 1.3 mit Bindless; Mesh Shader und Raytracing sind optionale Stufen

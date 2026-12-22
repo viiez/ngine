@@ -286,7 +286,8 @@ jobs:
     needs: changes
     if: needs.changes.outputs.code == 'true'
     runs-on: ubuntu-24.04
-    timeout-minutes: 120
+    # Nachts mit 30 Minuten Fuzzing und clang-tidy über alles (allein rund 50 Minuten) über 100.
+    timeout-minutes: 180
 
     steps:
       - uses: actions/checkout@v5
@@ -344,6 +345,9 @@ jobs:
             git diff --name-only "${{ github.event.pull_request.base.sha }}" "${{ github.sha }}" \
               > "$RUNNER_TEMP/geaendert.txt"
             tools/analyse/clang_tidy.sh build/linux-clang-asan "$RUNNER_TEMP/geaendert.txt"
+            # Ein Fund in einer geänderten Zeile bricht den PR, die Funde im Bestand nicht (TD-105).
+            python3 tools/analyse/neue_funde.py build/linux-clang-asan/clang-tidy-funde.txt \
+              "${{ github.event.pull_request.base.sha }}" "${{ github.sha }}"
           else
             tools/analyse/clang_tidy.sh build/linux-clang-asan
           fi

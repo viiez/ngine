@@ -321,6 +321,10 @@ build/linux-clang-asan/tests/fuzz/ngine_fuzz_net build/linux-clang-asan/fuzz/fun
 
 # clang-tidy (Regeln in .clang-tidy) auf einem fertigen Build, alles oder nur eine Liste von Dateien
 tools/analyse/clang_tidy.sh build/linux-clang-asan
+# Wie im PR: nur die geänderten Dateien, Funde in geänderten Zeilen brechen
+git diff --name-only origin/main > /tmp/geaendert.txt
+tools/analyse/clang_tidy.sh build/linux-clang-asan /tmp/geaendert.txt
+python3 tools/analyse/neue_funde.py build/linux-clang-asan/clang-tidy-funde.txt origin/main
 
 # Abdeckung je Modul
 cmake --preset linux-clang-coverage && cmake --build --preset linux-clang-coverage
