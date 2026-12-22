@@ -101,12 +101,18 @@ public:
         return running;
     }
 
-    // Zeigt image (im Graph, mit Sampled) verkleinert im Fenster, rechts daneben status.
+    // Zeigt image (im Graph, mit Sampled) verkleinert im Fenster, rechts daneben status. Braucht
+    // create_gpu().
     void add_passes(render::RenderGraph& graph, render::TextureHandle image,
                     const rhi::Texture& image_texture, render::TextureHandle backbuffer,
                     std::string_view status, f32 dt) {
+        if (!ui_) {
+            verify(false, "Display::add_passes() ohne create_gpu()");
+            return;
+        }
+        editor_ui::Context& ui = *ui_;
         const platform::Extent size = window_.framebuffer_size();
-        ui_->begin_frame(static_cast<f32>(size.width), static_cast<f32>(size.height), dt);
+        ui.begin_frame(static_cast<f32>(size.width), static_cast<f32>(size.height), dt);
         editor_ui::dockspace({.center = {"Bild"},
                               .left = {},
                               .right = {"Messung"},
@@ -134,7 +140,7 @@ public:
         }
         editor_ui::end_window();
         const std::array reads{image};
-        ui_renderer_->add_pass(graph, ui_->end_frame(), backbuffer, reads,
+        ui_renderer_->add_pass(graph, ui.end_frame(), backbuffer, reads,
                                rhi::Color{0.0f, 0.0f, 0.0f, 1.0f});
     }
 
