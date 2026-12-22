@@ -136,6 +136,15 @@ jobs:
           "$exe" | tee "$RUNNER_TEMP/kochen.log"
           grep -q " 0 gekocht" "$RUNNER_TEMP/kochen.log"
 
+      # Benchmark (R7.2) ohne GPU: Vorgaben und Szenen lesen; gemessen wird im Job mit lavapipe.
+      - name: Benchmark ohne GPU starten
+        if: matrix.part != 'tests'
+        shell: bash
+        run: |
+          exe="build/${{ matrix.preset }}/apps/benchmark/ngine_benchmark"
+          [ "$RUNNER_OS" = "Windows" ] && exe="$exe.exe"
+          "$exe" --list
+
       - name: Sandbox ohne Fenster starten
         if: matrix.part != 'tests'
         shell: bash
@@ -514,6 +523,10 @@ jobs:
           - name: Bilder bei Nacht und Gefahr
             group: images-night
             cmake-args: -DNGINE_BUILD_TESTS=OFF -DNGINE_BUILD_EDITOR=OFF
+          # Kurzlauf des Benchmarks (R7.2); ersetzt in Schritt 5 die Gruppen der Voxel-Demo.
+          - name: Benchmark
+            group: benchmark
+            cmake-args: -DNGINE_BUILD_TESTS=OFF -DNGINE_BUILD_EDITOR=OFF
 
     steps:
       - uses: actions/checkout@v5
@@ -751,6 +764,45 @@ jobs:
           "$exe" --playground --danger 1 --lens-flare 1 --image $out/spielplatz-gefahr.ppm \
             | tee $out/gefahr.log
           grep -q "Kamera: Tiefenschärfe Bewegungsunschärfe Linsenreflexe" $out/gefahr.log
+
+      # Benchmark (R7.2) als Kurzlauf: unter lavapipe dauert ein Frame Sekunden, deshalb ein Frame
+      # je 6 s Flug (11 je Lauf), zwei Läufe ohne Aufwärmen, 400 m Sicht und kleines Bild. Prüft
+      # die App mit Fenster und ohne (Frames ohne Surface), alle Szenen, beide Zeitbasen, den
+      # Bericht und den Vergleich, mit Validation Layers. Messwerte sind unter lavapipe bedeutungslos.
+      - name: Benchmark kurz (Linux, Xvfb)
+        if: matrix.group == 'benchmark'
+        run: |
+          exe=build/$PRESET/apps/benchmark/ngine_benchmark
+          out=build/$PRESET
+          kurz="--runs 2 --warmup 0 --step 6 --view 400 --width 640 --height 360 --validation"
+          "$exe" --list
+          xvfb-run -a "$exe" --preset "720p Niedrig" $kurz --detail \
+            --out $out/benchmark.json --markdown $out/benchmark.md
+          cat $out/benchmark.md >> "$GITHUB_STEP_SUMMARY"
+          "$exe" --headless --scenes hoehle --baseline $kurz --out $out/benchmark-ohne-fenster.json
+          "$exe" --headless --scenes tal --realtime --runs 1 --warmup 0 --view 400 --width 640 \
+            --height 360 --validation --out $out/benchmark-echtzeit.json
+          # Ein Bericht gegen sich selbst: keine Änderung (Rückgabe 0).
+          "$exe" --compare $out/benchmark.json $out/benchmark.json
+          python3 - $out/benchmark.json $out/benchmark-ohne-fenster.json $out/benchmark-echtzeit.json <<'PY'
+          import json, sys
+          full, offscreen, realtime = (json.load(open(path)) for path in sys.argv[1:])
+          assert [s['scene'] for s in full['scenes']] == ['hoehle', 'nacht', 'tal'], full['scenes']
+          for scene in full['scenes'] + offscreen['scenes']:
+              runs = scene['runs']
+              assert len(runs) == 2 and scene['load_ms'] > 0, scene['scene']
+              # Feste Zeitbasis: jeder Lauf zeichnet dieselben 11 Frames.
+              assert all(len(run['frame_ms']) == 11 for run in runs), scene['scene']
+              assert runs[0]['camera_hash'] == runs[1]['camera_hash'] != '0' * 16, scene['scene']
+          for scene in full['scenes']:
+              cpu = scene['runs'][0]['cpu']
+              assert len(cpu['ms']) == 11 * len(cpu['names']) and cpu['names'], scene['scene']
+              print(scene['scene'], 'CPU-Abschnitte:', len(cpu['names']),
+                    'GPU-Pässe:', len(scene['runs'][0].get('gpu', {}).get('names', [])))
+          # Echtzeit: Die Zahl der Frames hängt von der Maschine ab, die Prüfsumme fehlt.
+          run = realtime['scenes'][0]['runs'][0]
+          assert len(run['frame_ms']) >= 2 and run['camera_hash'] == '0' * 16
+          PY
 
       - name: Bilder hochladen
         if: matrix.group == 'images'

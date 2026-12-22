@@ -514,10 +514,7 @@ VulkanDevice::~VulkanDevice() {
 }
 
 std::optional<Frame> VulkanDevice::begin_frame() {
-    if (!swapchain_) {
-        return std::nullopt;
-    }
-    if (swapchain_->needs_rebuild()) {
+    if (swapchain_ && swapchain_->needs_rebuild()) {
         if (auto result = swapchain_->rebuild(); !result) {
             log::error("{}", result.error());
             return std::nullopt;
@@ -533,11 +530,13 @@ std::optional<Frame> VulkanDevice::begin_frame() {
     context_.wait(frame.submitted);
     collect();
 
-    const std::optional<u32> image_index = swapchain_->acquire(frame.image_available);
-    if (!image_index) {
-        return std::nullopt;
+    if (swapchain_) {
+        const std::optional<u32> image_index = swapchain_->acquire(frame.image_available);
+        if (!image_index) {
+            return std::nullopt;
+        }
+        image_index_ = *image_index;
     }
-    image_index_ = *image_index;
 
     check(vkResetCommandBuffer(frame.cmd, 0), "vkResetCommandBuffer");
     const VkCommandBufferBeginInfo begin_info{
@@ -573,7 +572,7 @@ std::optional<Frame> VulkanDevice::begin_frame() {
     }
 
     return Frame{.commands = frame_commands_,
-                 .backbuffer = swapchain_->backbuffer(image_index_),
+                 .backbuffer = swapchain_ ? &swapchain_->backbuffer(image_index_) : nullptr,
                  .index = frame_index_,
                  .timestamps = frame.timestamps};
 }
@@ -584,6 +583,12 @@ void VulkanDevice::end_frame() {
     frame_commands_.set_timestamps(VK_NULL_HANDLE, 0);
     check(vkEndCommandBuffer(frame.cmd), "vkEndCommandBuffer");
 
+    if (!swapchain_) {
+        // Nur offscreen: abgeben ohne Acquire und Present.
+        frame.submitted = submit(frame.cmd, nullptr, VK_NULL_HANDLE);
+        frame_index_ = (frame_index_ + 1) % vulkan::frames_in_flight;
+        return;
+    }
     // Das Bild ist erst nach dem Acquire frei; vorher darf nichts hineinschreiben. Die erste
     // Barriere auf den Backbuffer wartet auf alle Stufen und hängt damit an dieser Wartestufe.
     const VkSemaphoreSubmitInfo wait{

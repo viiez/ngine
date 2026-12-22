@@ -2,12 +2,14 @@ module;
 
 #include <algorithm>
 #include <array>
+#include <charconv>
 #include <cmath>
 #include <expected>
 #include <format>
 #include <span>
 #include <string>
 #include <string_view>
+#include <system_error>
 #include <utility>
 #include <vector>
 
@@ -119,11 +121,23 @@ export struct Run {
     // Leer, wenn nicht gemessen; sonst ein Eintrag je Frame wie frame_ms.
     Breakdown cpu;
     Breakdown gpu;
+    // Prüfsumme der Kamera über alle Frames (hash_pose()): gleich, wenn zwei Läufe dieselben
+    // Frames gezeichnet haben; 0, wenn nicht gemessen.
+    u64 camera_hash = 0;
+    // Summe der Zeit, die Frames auf das Terrain gewartet haben (nur feste Zeitbasis; nicht in
+    // frame_ms enthalten).
+    f64 terrain_wait_ms = 0.0;
+    // Höchster belegter Grafikspeicher im Lauf und belegter Arbeitsspeicher am Ende (0 =
+    // unbekannt).
+    u64 gpu_memory_bytes = 0;
+    u64 ram_bytes = 0;
 };
 
 export struct SceneResult {
     std::string scene;
     std::vector<Run> runs;
+    // Laden der Szene bis zum ersten fertigen Frame (Welt, Terrain, Eingriffe, Assets).
+    f64 load_ms = 0.0;
 };
 
 export struct Report {
@@ -131,6 +145,15 @@ export struct Report {
     // Vorgabe (z. B. „1080p Hoch“) und Zeitbasis („fest“ oder „echtzeit“).
     std::string preset;
     std::string time_base;
+    // Einstellungen der Vorgabe oder der freien Wahl.
+    u32 width = 0;
+    u32 height = 0;
+    std::string quality;
+    f64 scene_scale = 1.0;
+    // Sichtweite des Terrains in Metern, wenn sie die Szenen überschreibt (--view), sonst 0.
+    f64 view_distance = 0.0;
+    // Start der App bis Gerät und Renderer bereit sind.
+    f64 startup_ms = 0.0;
     Rules rules;
     Hardware hardware;
     std::vector<SceneResult> scenes;
@@ -243,6 +266,13 @@ export [[nodiscard]] json::Value to_json(const Report& report, bool detail) {
     value["engine_version"] = report.engine_version;
     value["preset"] = report.preset;
     value["time_base"] = report.time_base;
+    json::Value& settings = value["settings"];
+    settings["width"] = report.width;
+    settings["height"] = report.height;
+    settings["quality"] = report.quality;
+    settings["scene_scale"] = report.scene_scale;
+    settings["view_distance"] = report.view_distance;
+    value["startup_ms"] = report.startup_ms;
     value["rules"] = to_json(report.rules);
     value["hardware"] = hardware_json(report.hardware);
     value["score"] = score(report.scenes, report.rules);
@@ -251,6 +281,7 @@ export [[nodiscard]] json::Value to_json(const Report& report, bool detail) {
     for (const SceneResult& scene : report.scenes) {
         json::Value scene_value;
         scene_value["scene"] = scene.scene;
+        scene_value["load_ms"] = scene.load_ms;
         json::Value& metrics = scene_value["metrics"];
         for (const Metric metric : all_metrics) {
             const MetricStats stats = scene_metric(scene, metric, report.rules);
@@ -263,6 +294,11 @@ export [[nodiscard]] json::Value to_json(const Report& report, bool detail) {
         for (const Run& run : scene.runs) {
             json::Value run_value;
             run_value["summary"] = summary_json(profile::summarize_frame_times(run.frame_ms));
+            // Als Text: JSON-Zahlen über 2^53 verlieren in vielen Werkzeugen Stellen.
+            run_value["camera_hash"] = std::format("{:016x}", run.camera_hash);
+            run_value["terrain_wait_ms"] = run.terrain_wait_ms;
+            run_value["gpu_memory_bytes"] = run.gpu_memory_bytes;
+            run_value["ram_bytes"] = run.ram_bytes;
             json::Value& slowest = run_value["slowest_frames"];
             slowest = json::Value{json::Array{}};
             for (const u32 frame : profile::slowest_frames(run.frame_ms, slowest_frame_count)) {
@@ -309,6 +345,18 @@ u64 u64_of(const json::Value& object, std::string_view key) {
 
 u32 u32_of(const json::Value& object, std::string_view key) {
     return static_cast<u32>(std::min<u64>(u64_of(object, key), 0xFFFF'FFFFu));
+}
+
+f64 f64_of(const json::Value& object, std::string_view key, f64 fallback = 0.0) {
+    const json::Value* value = object.find(key);
+    return value != nullptr ? value->to_f64().value_or(fallback) : fallback;
+}
+
+u64 hex_of(const json::Value& object, std::string_view key) {
+    const std::string text = text_of(object, key);
+    u64 result = 0;
+    const auto [end, error] = std::from_chars(text.data(), text.data() + text.size(), result, 16);
+    return error == std::errc{} && end == text.data() + text.size() ? result : 0;
 }
 
 std::expected<std::vector<f64>, std::string> numbers_of(const json::Value* value,
@@ -374,6 +422,14 @@ export [[nodiscard]] std::expected<Report, std::string> report_from_json(const j
     report.engine_version = text_of(value, "engine_version");
     report.preset = text_of(value, "preset");
     report.time_base = text_of(value, "time_base");
+    if (const json::Value* settings = value.find("settings")) {
+        report.width = u32_of(*settings, "width");
+        report.height = u32_of(*settings, "height");
+        report.quality = text_of(*settings, "quality");
+        report.scene_scale = f64_of(*settings, "scene_scale", 1.0);
+        report.view_distance = f64_of(*settings, "view_distance");
+    }
+    report.startup_ms = f64_of(value, "startup_ms");
     if (const json::Value* rules = value.find("rules")) {
         auto parsed = rules_from_json(*rules);
         if (!parsed) {
@@ -410,7 +466,9 @@ export [[nodiscard]] std::expected<Report, std::string> report_from_json(const j
         return std::unexpected("Bericht: scenes fehlt oder ist kein Array");
     }
     for (const json::Value& scene_value : *scenes->array()) {
-        SceneResult scene{.scene = text_of(scene_value, "scene"), .runs = {}};
+        SceneResult scene{.scene = text_of(scene_value, "scene"),
+                          .runs = {},
+                          .load_ms = f64_of(scene_value, "load_ms")};
         const json::Value* runs = scene_value.find("runs");
         if (scene.scene.empty() || runs == nullptr || runs->array() == nullptr) {
             return std::unexpected("Bericht: Szene ohne Namen oder ohne runs");
@@ -428,6 +486,10 @@ export [[nodiscard]] std::expected<Report, std::string> report_from_json(const j
             }
             run.cpu = *std::move(cpu);
             run.gpu = *std::move(gpu);
+            run.camera_hash = hex_of(run_value, "camera_hash");
+            run.terrain_wait_ms = f64_of(run_value, "terrain_wait_ms");
+            run.gpu_memory_bytes = u64_of(run_value, "gpu_memory_bytes");
+            run.ram_bytes = u64_of(run_value, "ram_bytes");
             scene.runs.push_back(std::move(run));
         }
         report.scenes.push_back(std::move(scene));
@@ -458,6 +520,20 @@ write_report(std::string_view path, const Report& report, bool detail) {
     return filesystem::write_text(path, json::write(to_json(report, detail)));
 }
 
+// Ob alle Läufe einer Szene dieselben Frames gezeichnet haben: „gleich“, „verschieden“ oder „–“,
+// wenn keine Prüfsumme gemessen ist (Echtzeit oder alter Bericht).
+export [[nodiscard]] std::string_view camera_check(const SceneResult& scene) noexcept {
+    if (scene.runs.empty() || scene.runs.front().camera_hash == 0) {
+        return "–";
+    }
+    for (const Run& run : scene.runs) {
+        if (run.camera_hash != scene.runs.front().camera_hash) {
+            return "verschieden";
+        }
+    }
+    return "gleich";
+}
+
 // Zusammenfassung als Markdown: Hardware, Punktzahl und je Szene die Kennzahlen mit Streuung.
 export [[nodiscard]] std::string to_markdown(const Report& report) {
     const auto gib = [](u64 bytes) { return static_cast<f64>(bytes) / (1024.0 * 1024.0 * 1024.0); };
@@ -471,31 +547,38 @@ export [[nodiscard]] std::string to_markdown(const Report& report) {
         "# Benchmark: {}\n\n"
         "**Punktzahl: {:.0f}** (10 × geometrisches Mittel der Bilder pro Sekunde)\n\n"
         "| | |\n| --- | --- |\n"
-        "| Engine | {} |\n| Zeitbasis | {} |\n"
-        "| Regeln | {} Läufe, {} s Aufwärmen, {} |\n"
+        "| Engine | {} |\n| Einstellungen | {} × {}, {}, Szene in {:.0f} %{} |\n| Zeitbasis | {} "
+        "|\n"
+        "| Regeln | {} Läufe, {} s Aufwärmen, {} |\n| Start | {:.0f} ms |\n"
         "| CPU | {} ({} Kerne, {} Threads; {}) |\n| RAM | {:.1f} GiB |\n"
         "| GPU | {} ({:.1f} GiB, Treiber {}, Vulkan {}) |\n| System | {} |\n\n",
-        report.preset, score(report.scenes, report.rules), report.engine_version, report.time_base,
-        report.rules.runs, report.rules.warmup_seconds, to_string(report.rules.aggregate),
-        cpu.model, cpu.physical_cores, cpu.logical_cores, simd.empty() ? "kein SIMD erkannt" : simd,
+        report.preset, score(report.scenes, report.rules), report.engine_version, report.width,
+        report.height, report.quality, report.scene_scale * 100.0,
+        report.view_distance > 0.0 ? std::format(", Sicht {:.0f} m", report.view_distance) : "",
+        report.time_base, report.rules.runs, report.rules.warmup_seconds,
+        to_string(report.rules.aggregate), report.startup_ms, cpu.model, cpu.physical_cores,
+        cpu.logical_cores, simd.empty() ? "kein SIMD erkannt" : simd,
         gib(report.hardware.system.memory_bytes), report.hardware.gpu.name,
         gib(report.hardware.gpu.memory_bytes), report.hardware.gpu.driver,
         report.hardware.gpu.api_version, report.hardware.system.os);
-    text += "| Szene | Frames |";
+    text += "| Szene | Frames | Laden (ms) | Kamera | VRAM (GiB) |";
     for (const Metric metric : all_metrics) {
         text += std::format(" {} |", metric_name(metric));
     }
-    text += "\n| --- | ---: |";
+    text += "\n| --- | ---: | ---: | --- | ---: |";
     for (usize i = 0; i < all_metrics.size(); ++i) {
         text += " ---: |";
     }
     text += "\n";
     for (const SceneResult& scene : report.scenes) {
         u64 frames = 0;
+        u64 gpu_memory = 0;
         for (const Run& run : scene.runs) {
             frames += run.frame_ms.size();
+            gpu_memory = std::max(gpu_memory, run.gpu_memory_bytes);
         }
-        text += std::format("| {} | {} |", scene.scene, frames);
+        text += std::format("| {} | {} | {:.0f} | {} | {:.2f} |", scene.scene, frames,
+                            scene.load_ms, camera_check(scene), gib(gpu_memory));
         for (const Metric metric : all_metrics) {
             const MetricStats stats = scene_metric(scene, metric, report.rules);
             text += std::format(" {:.2f} ± {:.2f} |", stats.value, stats.spread);

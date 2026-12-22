@@ -1,0 +1,59 @@
+{
+  "format": "ngine.benchmark-scene",
+  "version": 1,
+  "title": "Tal am Tag",
+  "heights": "ground",
+  "world": {
+    "format": "ngine.scene",
+    "version": 1,
+    "entities": [
+      {
+        "id": 1,
+        "components": {
+          "Name": {"value": "Terrain"},
+          "Transform": {"position": {"x": 0, "y": 0, "z": 0}},
+          "Terrain": {"size_y": 4, "seed": 1, "streaming": true, "view_distance": 2000.0},
+          "Vegetation": {}
+        }
+      },
+      {
+        "id": 2,
+        "components": {
+          "Name": {"value": "Himmel"},
+          "TimeOfDay": {"hours": 10.5},
+          "Atmosphere": {"fog_noise_size": 31.25, "fog_height": 15.0},
+          "Wind": {}
+        }
+      },
+      {
+        "id": 3,
+        "components": {
+          "Name": {"value": "Sonne"},
+          "Transform": {},
+          "DirectionalLight": {"cast_shadows": true},
+          "Celestial": {"body": "Sun"}
+        }
+      },
+      {
+        "id": 4,
+        "components": {
+          "Name": {"value": "Mond"},
+          "Transform": {},
+          "DirectionalLight": {"intensity": 0.0, "cast_shadows": true, "active": false},
+          "Celestial": {"body": "Moon"}
+        }
+      }
+    ]
+  },
+  "path": [
+    {"t": 0, "eye": [0, 12, 0], "target": [60, 3, 20]},
+    {"t": 8, "eye": [160, 24, 60], "target": [230, 4, 100]},
+    {"t": 16, "eye": [320, 16, 150], "target": [380, 2, 220]},
+    {"t": 24, "eye": [420, 25, 320], "target": [440, 5, 400]},
+    {"t": 32, "eye": [450, 35, 500], "target": [420, 5, 570]},
+    {"t": 40, "eye": [380, 29, 660], "target": [300, 4, 700]},
+    {"t": 48, "eye": [220, 26, 720], "target": [140, 2, 720]},
+    {"t": 56, "eye": [60, 33, 700], "target": [0, 3, 660]},
+    {"t": 60, "eye": [0, 18, 670], "target": [-60, 3, 640]}
+  ]
+}

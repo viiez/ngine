@@ -630,8 +630,9 @@ public:
 
 struct Frame {
     CommandList& commands;
-    // Zu Beginn im Zustand Undefined; vor end_frame() muss es im Zustand Present sein.
-    Texture& backbuffer;
+    // Zu Beginn im Zustand Undefined; vor end_frame() muss es im Zustand Present sein. nullptr
+    // ohne Surface: Dann zeichnet der Frame nur offscreen (R7.2, Benchmark ohne Fenster).
+    Texture* backbuffer = nullptr;
     // Platz dieses Frames unter den Frames im Flug (0 bis frames_in_flight() - 1). Ressourcen, die
     // der Frame mit demselben Index benutzt hat, sind jetzt wieder frei.
     u32 index = 0;
@@ -700,8 +701,11 @@ public:
     // begin_frame() und execute().
     [[nodiscard]] virtual bool upload_done(UploadTicket ticket) const = 0;
 
-    // Bildschirmausgabe, nur mit Surface. begin_frame() liefert nichts, solange gerade
-    // nicht gezeichnet werden kann (z. B. minimiertes Fenster).
+    // Frames im Flug. Mit Surface gehen sie auf den Bildschirm, und begin_frame() liefert nichts,
+    // solange gerade nicht gezeichnet werden kann (z. B. minimiertes Fenster). Ohne Surface laufen
+    // sie genauso, nur ohne Backbuffer und Present (R7.2): So misst der Benchmark auch ohne
+    // Fenster mit mehreren Frames im Flug und Zeitstempeln je Frame.
+    // swapchain_format() ist ohne Surface Format::Unknown, resize() tut dann nichts.
     [[nodiscard]] virtual Format swapchain_format() const = 0;
     [[nodiscard]] virtual u32 frames_in_flight() const = 0;
     [[nodiscard]] virtual std::optional<Frame> begin_frame() = 0;
