@@ -53,6 +53,7 @@ entsteht vor dem ersten PR, das Review nach dem letzten Merge.
 | [R6.8](R6.8-feuer-spuren-und-kamera.md) | Konstruktion | Feuer, Spuren und Kamera | abgeschlossen |
 | [R7](R7-review-und-evaluation.md) | Konstruktion | Reifegrad Review und Evaluation der Engine (R7.1 bis R7.12) | in Arbeit |
 | [R7.1](R7.1-bestandsaufnahme-werkzeuge-ci.md) | Konstruktion | Bestandsaufnahme, Werkzeuge und CI | abgeschlossen |
+| [R7.2](R7.2-benchmark.md) | Konstruktion | Benchmark | in Planung |
 
 ## Vorlage
 
