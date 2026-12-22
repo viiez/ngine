@@ -6,6 +6,9 @@
 //       NGINE_PROFILE_ZONE("update");
 //       ...
 //   }
+//
+// NGINE_PROFILE_SECTION misst ohne Tracy die CPU-Zeit für den Benchmark (R7.2),
+// NGINE_PROFILE_SYSTEM setzt Zone und Abschnitt zugleich.
 #pragma once
 
 #define NGINE_PROFILE_CONCAT_IMPL(a, b) a##b
@@ -30,3 +33,18 @@
 
 // Zone mit Namen bis zum Ende des Blocks.
 #define NGINE_PROFILE_ZONE(zone_name) NGINE_PROFILE_ZONE_COLOR(zone_name, 0)
+
+// CPU-Zeit eines Abschnitts bis zum Ende des Blocks, auch ohne Tracy (R7.2). Der Benchmark liest
+// die Summen je Frame (profile::take_section_times()); ausgeschaltet kostet es nur einen Schalter.
+#define NGINE_PROFILE_SECTION(section_name)                                                        \
+    static const ::ngine::profile::SectionId NGINE_PROFILE_CONCAT(                                 \
+        ngine_profile_section_id_, __LINE__) = ::ngine::profile::register_section(section_name);   \
+    const ::ngine::profile::SectionScope NGINE_PROFILE_CONCAT(ngine_profile_section_, __LINE__) {  \
+        NGINE_PROFILE_CONCAT(ngine_profile_section_id_, __LINE__)                                  \
+    }
+
+// Zone für Tracy und Abschnitt für den Benchmark zugleich: für Systeme und andere große Schritte
+// eines Frames, deren Zeit der Bericht des Benchmarks aufschlüsselt.
+#define NGINE_PROFILE_SYSTEM(name)                                                                 \
+    NGINE_PROFILE_ZONE(name);                                                                      \
+    NGINE_PROFILE_SECTION(name)

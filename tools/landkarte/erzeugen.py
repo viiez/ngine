@@ -28,11 +28,11 @@ MODULES = {
     "math": ("Vektoren, Matrizen, Quaternionen, 64-Bit-Lagen", "Core"),
     "memory": ("Allokatoren mit Budget (`std::pmr`)", "Core"),
     "jobs": ("Job-System mit Work-Stealing, `TaskGraph`, `parallel_for`", "Core"),
-    "profile": ("Profiling-Zonen und GPU-Zeitleisten, Adapter für Tracy", "Core"),
+    "profile": ("Profiling-Zonen und GPU-Zeitleisten (Tracy), CPU-Zeit je Abschnitt und Bildzeiten für den Benchmark", "Core"),
     "reflect": ("Typinformationen und Registry der Komponenten", "Core"),
     "serialize": ("JSON und Binärformat, auch für reflektierte Typen", "Core"),
     "filesystem": ("Dateien atomar lesen und schreiben, Benutzerordner", "Plattform und RHI"),
-    "platform": ("Fenster und Ereignisse (SDL3), Prozesse", "Plattform und RHI"),
+    "platform": ("Fenster und Ereignisse (SDL3), Prozesse, Angaben zur Hardware", "Plattform und RHI"),
     "input": ("Eingabe als Aktionen", "Plattform und RHI"),
     "rhi": ("Schnittstelle zur GPU, Vulkan-Backend als `ngine::rhi_vulkan`", "Plattform und RHI"),
     "shaders": ("Eingebaute Slang-Shader als SPIR-V", "Plattform und RHI"),
@@ -53,6 +53,7 @@ MODULES = {
     "editor_ui": ("Editor-UI über Dear ImGui", "Werkzeuge"),
 }
 APPS = {
+    "benchmark": ("Benchmark `ngine_benchmark` (Regeln, Bericht, Vergleich)", "benchmark"),
     "common": ("Gemeinsamer Code von Sandbox und Editor (Spielwelt, Server, Client, Figur)", "app"),
     "cook": ("Kommandozeile `ngine_cook`", None),
     "editor": ("Editor", None),

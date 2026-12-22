@@ -50,6 +50,7 @@ public:
     [[nodiscard]] const Capabilities& capabilities() const override {
         return physical_device_.capabilities;
     }
+    [[nodiscard]] MemoryBudget memory_budget() const override;
 
     [[nodiscard]] Result<std::unique_ptr<Texture>>
     create_texture(const TextureDesc& desc) override {
@@ -282,8 +283,9 @@ std::expected<void, std::string> VulkanDevice::init(const DeviceDesc& desc) {
     }
 
     const Capabilities& caps = physical_device_.capabilities;
-    log::info("Vulkan-Gerät: {} ({}), Vulkan {}", caps.device_name, to_string(caps.device_type),
-              caps.api_version);
+    log::info("Vulkan-Gerät: {} ({}), Vulkan {}, Treiber {}, {:.1f} GiB Grafikspeicher",
+              caps.device_name, to_string(caps.device_type), caps.api_version, caps.driver,
+              static_cast<f64>(caps.device_local_bytes) / (1024.0 * 1024.0 * 1024.0));
     log::info("Optionale Stufen: {}", describe(caps.features));
     log::info("Transfer-Queue für Uploads im Hintergrund: {}",
               transfer_queue_ != VK_NULL_HANDLE
@@ -304,8 +306,12 @@ std::expected<void, std::string> VulkanDevice::create_allocator() {
     functions.vkGetInstanceProcAddr = vkGetInstanceProcAddr;
     functions.vkGetDeviceProcAddr = vkGetDeviceProcAddr;
 
+    VmaAllocatorCreateFlags flags = VMA_ALLOCATOR_CREATE_BUFFER_DEVICE_ADDRESS_BIT;
+    if (physical_device_.memory_budget_extension) {
+        flags |= static_cast<VmaAllocatorCreateFlags>(VMA_ALLOCATOR_CREATE_EXT_MEMORY_BUDGET_BIT);
+    }
     const VmaAllocatorCreateInfo allocator_info{
-        .flags = VMA_ALLOCATOR_CREATE_BUFFER_DEVICE_ADDRESS_BIT,
+        .flags = flags,
         .physicalDevice = physical_device_.handle,
         .device = device_,
         .pVulkanFunctions = &functions,
@@ -317,6 +323,21 @@ std::expected<void, std::string> VulkanDevice::create_allocator() {
         return std::unexpected(failed("vmaCreateAllocator", result));
     }
     return {};
+}
+
+MemoryBudget VulkanDevice::memory_budget() const {
+    std::array<VmaBudget, VK_MAX_MEMORY_HEAPS> budgets{};
+    vmaGetHeapBudgets(allocator_, budgets.data());
+    const VkPhysicalDeviceMemoryProperties* memory = nullptr;
+    vmaGetMemoryProperties(allocator_, &memory);
+    MemoryBudget usage;
+    for (u32 heap = 0; heap < memory->memoryHeapCount; ++heap) {
+        if ((memory->memoryHeaps[heap].flags & VK_MEMORY_HEAP_DEVICE_LOCAL_BIT) != 0) {
+            usage.used_bytes += budgets[heap].usage;
+            usage.budget_bytes += budgets[heap].budget;
+        }
+    }
+    return usage;
 }
 
 VkCommandBuffer VulkanDevice::allocate_command_buffer(VkCommandPool pool) {

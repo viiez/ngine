@@ -12,7 +12,7 @@ Voxel-Terrain als Komponente samt Streaming, Bearbeiten, Deltas und Vegetation. 
 | `:ecs` | `World` (besitzt Entities und Komponenten), `Entity` (Welt und 64-Bit-Kennung mit Generation), `Query`, `ComponentId`, `ComponentVisitor`, `HierarchyVisitor`, `Time` |
 | `:components` | `Name`, `register_types()` |
 | `:transform` | `Transform` (relativ zum Elternteil, Position in 64 Bit), `WorldTransform` (`math::Affine`, transient), `update_transforms()`, `world_affine()` |
-| `:schedule` | `Schedule` mit `Phase` und `SystemOptions` ([ADR 0019](../adr/0019-systems-on-job-system.md)) |
+| `:schedule` | `Schedule` mit `Phase` und `SystemOptions` ([ADR 0019](../adr/0019-systems-on-job-system.md)); misst seit R7.2 die CPU-Zeit jedes Systems unter seinem Namen (`profile::SectionScope`, für den Benchmark) |
 | `:commands` | `Commands`: Strukturänderungen aus Systemen, ausgeführt nach `Schedule::run()` (WORLD-09) |
 | `:simulation` | `Simulation`: Spielschleife mit festem Schritt, Phasen und Interpolation (`Interpolated`, [ADR 0044](../adr/0044-game-loop-phases-fixed-step-commands.md)) |
 | `:scene` | `save_scene()`, `load_scene()` als JSON ([ADR 0020](../adr/0020-scene-format-json.md)) und binär (`.nscene`), `save_scene_file()` wählt nach der Endung |

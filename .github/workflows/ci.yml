@@ -258,7 +258,7 @@ jobs:
           for run in $(seq 1 "$RUNS"); do
             pids=()
             for shard in $(seq 0 $((shards - 1))); do
-              "$tests" "[jobs],[memory],[world],[voxel],[physics],[audio],[animation],[game]" \
+              "$tests" "[jobs],[memory],[profile],[world],[voxel],[physics],[audio],[animation],[game]" \
                 --shard-count "$shards" --shard-index "$shard" > "$RUNNER_TEMP/tsan-$shard.log" 2>&1 &
               pids+=("$!")
             done

@@ -537,7 +537,7 @@ const RenderSettings& Renderer::settings() const noexcept {
 }
 
 void Renderer::add_passes(RenderGraph& graph, world::World& world, TextureHandle target) {
-    NGINE_PROFILE_ZONE("Renderer::add_passes");
+    NGINE_PROFILE_SYSTEM("Renderer::add_passes");
     Impl& r = *impl_;
     const rhi::Extent2D output_extent = graph.texture_desc(target).extent;
     verify(graph.texture_desc(target).format == r.target_format,

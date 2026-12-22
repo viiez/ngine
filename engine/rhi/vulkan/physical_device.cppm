@@ -32,6 +32,8 @@ struct PhysicalDevice {
     // Zeitstempel der GPU ohne Warten (VK_KHR_ bzw. VK_EXT_calibrated_timestamps, TD-22): Name
     // der Extension oder nullptr.
     const char* calibrated_timestamps = nullptr;
+    // Budget des Speichers vom Treiber (VK_EXT_memory_budget, R7.2).
+    bool memory_budget_extension = false;
 };
 
 // Wählt die beste GPU, die die Mindestanforderung erfüllt; dedizierte GPUs vor integrierten,

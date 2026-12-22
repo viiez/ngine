@@ -4,8 +4,12 @@ module;
 
 // Profiling der Engine. Die Zonen setzt man mit den Makros aus <ngine/profile.hpp>, weil jede
 // Zone statische Daten zu ihrer Quellstelle braucht. Dahinter steckt Tracy (ADR 0016); ohne
-// NGINE_WITH_TRACY kostet alles nichts.
+// NGINE_WITH_TRACY kostet alles nichts. Seit R7.2 dazu, auch ohne Tracy: CPU-Zeit je Abschnitt
+// (:sections) und Statistik der Bildzeiten (:frames) für den Benchmark.
 export module ngine.profile;
+
+export import :frames;
+export import :sections;
 
 import ngine.core;
 

@@ -197,7 +197,7 @@ void PhysicsWorld::Impl::sync_characters(std::vector<ContactEnded>& ended,
 // Bewegt alle Figuren um dt (vor dem Schritt der Körper, damit Kisten den Schub im selben
 // Schritt spüren).
 void PhysicsWorld::Impl::update_characters(f32 dt) {
-    NGINE_PROFILE_ZONE("PhysicsWorld::characters");
+    NGINE_PROFILE_SYSTEM("PhysicsWorld::characters");
     landed_events.clear();
     step_events.clear();
     for (auto& [entity, record] : characters) {

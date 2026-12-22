@@ -106,7 +106,7 @@ void Server::poll(std::vector<Received>& received) {
 }
 
 void Server::send_snapshot() {
-    NGINE_PROFILE_ZONE("replication::Server::send_snapshot");
+    NGINE_PROFILE_SYSTEM("replication::Server::send_snapshot");
     ++tick_;
     encoder_.capture(tick_);
     last_snapshot_size_ = 0;

@@ -62,13 +62,8 @@ struct Timing {
     void add(f64 value) {
         values.push_back(value);
     }
-    [[nodiscard]] f64 percentile(f64 p) {
-        if (values.empty()) {
-            return 0.0;
-        }
-        std::ranges::sort(values);
-        const auto index = static_cast<usize>(p * static_cast<f64>(values.size() - 1) + 0.5);
-        return values[std::min(index, values.size() - 1)];
+    [[nodiscard]] f64 percentile(f64 p) const {
+        return profile::percentile(values, p);
     }
 };
 

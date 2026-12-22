@@ -18,9 +18,9 @@ python3 tools/landkarte/erzeugen.py
 | Modul | Aufgabe | Schicht | Hängt ab von | Genutzt von | C++ (Dateien) | Slang / C# | Tests | Größte Datei |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | [`ngine.render`](render.md) | Render-Graph und alle Pässe des Renderers | Laufzeit | `math`, `rhi`, `reflect`, `world`, `asset`, `meshlet`, `animation`, `shaders`¹, `filesystem`¹ | 1 | 17 412 (63) | – | 166 | `renderer_detail.cppm` (1 590) |
-| [`ngine.world`](world.md) | ECS (flecs), Szene, Hierarchie, Terrain-Streaming, Prefabs | Welt | `math`, `reflect`, `jobs`, `serialize`, `voxel`, `filesystem`¹, `memory`¹ | 8 | 5 700 (22) | – | 63 | `prefab.cpp` (948) |
+| [`ngine.world`](world.md) | ECS (flecs), Szene, Hierarchie, Terrain-Streaming, Prefabs | Welt | `math`, `reflect`, `jobs`, `serialize`, `voxel`, `filesystem`¹, `memory`¹ | 8 | 5 704 (22) | – | 63 | `prefab.cpp` (948) |
 | [`ngine.voxel`](voxel.md) | Dichtefeld, Surface Nets, Generator, LOD (ohne GPU) | Welt | `math`, `meshlet`, `jobs` | 1 | 5 575 (23) | – | 48 | `surface_nets.cpp` (940) |
-| [`ngine.rhi`](rhi.md) | Schnittstelle zur GPU, Vulkan-Backend als `ngine::rhi_vulkan` | Plattform und RHI | – | 4 | 5 045 (19) | – | 26 | `vulkan/device.cpp` (738) |
+| [`ngine.rhi`](rhi.md) | Schnittstelle zur GPU, Vulkan-Backend als `ngine::rhi_vulkan` | Plattform und RHI | – | 4 | 5 118 (19) | – | 27 | `vulkan/device.cpp` (759) |
 | [`ngine.replication`](replication.md) | Schnappschüsse, Vorhersage, Terrain übers Netz | Laufzeit | `math`, `reflect`, `world`, `net`, `input`, `serialize` | 0 | 3 950 (16) | – | 31 | `terrain.cpp` (567) |
 | [`ngine.script`](script.md) | C# über hostfxr, Bindungen, Skriptsystem | Welt | `reflect`, `world`, `input`, `physics`, `math`, `audio`, `animation`, `serialize`¹, `filesystem`¹, `platform`¹ | 0 | 3 711 (17) | 2 478 C# | 16 | `runtime.cpp` (799) |
 | [`ngine.asset`](asset.md) | Asset-IDs, Laden von glTF und Texturen, Ressourcen-Manager | Ressourcen | `math`, `meshlet`, `jobs`, `filesystem`¹, `serialize`¹ | 4 | 3 622 (17) | – | 22 | `gltf_fastgltf.cpp` (842) |
@@ -30,7 +30,7 @@ python3 tools/landkarte/erzeugen.py
 | [`ngine.editor_ui`](editor_ui.md) | Editor-UI über Dear ImGui | Werkzeuge | `rhi`, `render`, `shaders`¹ | 0 | 1 955 (11) | – | 9 | `widgets.cpp` (574) |
 | [`ngine.animation`](animation.md) | Skelette, Clips, Automat, Skinning | Laufzeit | `math`, `reflect`, `jobs`, `asset`, `world`, `filesystem`¹, `serialize`¹ | 2 | 1 786 (11) | – | 9 | `system.cpp` (378) |
 | [`ngine.serialize`](serialize.md) | JSON und Binärformat, auch für reflektierte Typen | Core | `reflect` | 8 | 1 381 (8) | – | 19 | `json_parse.cpp` (371) |
-| [`ngine.platform`](platform.md) | Fenster und Ereignisse (SDL3), Prozesse | Plattform und RHI | – | 2 | 979 (7) | – | 1 | `window_sdl.cpp` (426) |
+| [`ngine.platform`](platform.md) | Fenster und Ereignisse (SDL3), Prozesse, Angaben zur Hardware | Plattform und RHI | – | 2 | 1 357 (11) | – | 4 | `window_sdl.cpp` (426) |
 | [`ngine.math`](math.md) | Vektoren, Matrizen, Quaternionen, 64-Bit-Lagen | Core | – | 12 | 943 (8) | – | 15 | `vector.cppm` (274) |
 | [`ngine.cook`](cook.md) | Kochen von Modellen und Texturen (Asset-Pipeline) | Werkzeuge | `asset`, `jobs`, `math`¹, `meshlet`¹, `filesystem`¹, `world`¹ | 0 | 872 (5) | – | 10 | `cooker.cpp` (374) |
 | [`ngine.core`](core.md) | Zahlentypen, Log, Prüfungen, Version, Ereignisse | Core | – | 26 | 818 (11) | – | 14 | `log.cpp` (216) |
@@ -40,9 +40,9 @@ python3 tools/landkarte/erzeugen.py
 | [`ngine.shaders`](shaders.md) | Eingebaute Slang-Shader als SPIR-V | Plattform und RHI | `rhi` | 2 | 677 (1) | 7 438 | 0 | `shaders.cppm` (677) |
 | [`ngine.filesystem`](filesystem.md) | Dateien atomar lesen und schreiben, Benutzerordner | Plattform und RHI | – | 9 | 659 (7) | – | 13 | `filesystem.cpp` (319) |
 | [`ngine.memory`](memory.md) | Allokatoren mit Budget (`std::pmr`) | Core | – | 2 | 612 (10) | – | 12 | `pool.cppm` (106) |
+| [`ngine.profile`](profile.md) | Profiling-Zonen und GPU-Zeitleisten (Tracy), CPU-Zeit je Abschnitt und Bildzeiten für den Benchmark | Core | – | 13 | 553 (8) | – | 11 | `sections.cpp` (107) |
 | [`ngine.net`](net.md) | Transport über UDP (GameNetworkingSockets) | Laufzeit | – | 1 | 490 (2) | – | 4 | `transport_gns.cpp` (374) |
 | [`ngine.meshlet`](meshlet.md) | Meshlets ohne GPU | Ressourcen | `math` | 4 | 361 (2) | – | 6 | `meshlet.cpp` (281) |
-| [`ngine.profile`](profile.md) | Profiling-Zonen und GPU-Zeitleisten, Adapter für Tracy | Core | – | 13 | 226 (4) | – | 1 | `profile_tracy.cpp` (98) |
 | [`ngine.shader_compiler`](shader_compiler.md) | Slang zur Laufzeit (Hot Reload) | Plattform und RHI | `rhi`, `filesystem`¹ | 0 | 187 (2) | – | 3 | `compiler.cpp` (144) |
 
 ¹ nur privat gebunden (nicht Teil der Schnittstelle). „Genutzt von“ zählt Module der Engine, nicht die Apps. `core` und `profile` nutzt fast jedes Modul; sie fehlen in der Spalte.
@@ -51,12 +51,13 @@ python3 tools/landkarte/erzeugen.py
 
 | Ordner | Aufgabe | C++ (Dateien) | C# | Tests | Größte Datei |
 | --- | --- | --- | --- | --- | --- |
+| [`apps/benchmark`](apps.md) | Benchmark `ngine_benchmark` (Regeln, Bericht, Vergleich) | 964 (4) | – | 12 | `report.cppm` (508) |
 | [`apps/common`](apps.md) | Gemeinsamer Code von Sandbox und Editor (Spielwelt, Server, Client, Figur) | 5 526 (21) | – | 21 | `model_scene.cppm` (968) |
 | [`apps/cook`](apps.md) | Kommandozeile `ngine_cook` | 83 (1) | – | 0 | `main.cpp` (83) |
 | [`apps/editor`](apps.md) | Editor | 4 459 (16) | – | 0 | `main.cpp` (994) |
-| [`apps/sandbox`](apps.md) | Testanwendung | 4 692 (14) | 48 | 0 | `voxel_demo.cppm` (904) |
+| [`apps/sandbox`](apps.md) | Testanwendung | 4 654 (14) | 48 | 0 | `voxel_demo.cppm` (895) |
 
-**Summe:** 83 375 Zeilen C++, 7 438 Zeilen Slang, 2 526 Zeilen C#, 627 Testfälle.
+**Summe:** 85 083 Zeilen C++, 7 438 Zeilen Slang, 2 526 Zeilen C#, 653 Testfälle.
 
 ### Größte Dateien
 
@@ -68,7 +69,7 @@ python3 tools/landkarte/erzeugen.py
 | `apps/common/model_scene.cppm` | 968 |
 | `engine/world/prefab.cpp` | 948 |
 | `engine/voxel/surface_nets.cpp` | 940 |
-| `apps/sandbox/voxel_demo.cppm` | 904 |
+| `apps/sandbox/voxel_demo.cppm` | 895 |
 | `engine/physics/jolt.cppm` | 885 |
 | `engine/physics/jolt_world.cpp` | 863 |
 | `engine/asset/gltf_fastgltf.cpp` | 842 |

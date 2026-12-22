@@ -224,9 +224,11 @@ bool device_time_domain(VkPhysicalDevice device, const char* extension) {
     return std::ranges::find(domains, VK_TIME_DOMAIN_DEVICE_KHR) != domains.end();
 }
 
-// Optionale Extensions, die keine Stufe sind: Present-Fences und kalibrierte Zeitstempel.
+// Optionale Extensions, die keine Stufe sind: Present-Fences, kalibrierte Zeitstempel und das
+// Budget des Speichers.
 void detect_extras(PhysicalDevice& device, bool surface_maintenance1) {
     const std::vector<std::string> extensions = device_extensions(device.handle);
+    device.memory_budget_extension = contains(extensions, VK_EXT_MEMORY_BUDGET_EXTENSION_NAME);
     if (surface_maintenance1 &&
         contains(extensions, VK_EXT_SWAPCHAIN_MAINTENANCE_1_EXTENSION_NAME)) {
         VkPhysicalDeviceSwapchainMaintenance1FeaturesEXT maintenance{
@@ -243,6 +245,29 @@ void detect_extras(PhysicalDevice& device, bool surface_maintenance1) {
                 device.calibrated_timestamps = name;
                 break;
             }
+        }
+    }
+}
+
+// Treiber und Größe des Grafikspeichers für Berichte (R7.2).
+void describe_hardware(PhysicalDevice& device) {
+    VkPhysicalDeviceDriverProperties driver{
+        .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_DRIVER_PROPERTIES};
+    VkPhysicalDeviceProperties2 properties{.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PROPERTIES_2,
+                                           .pNext = &driver};
+    vkGetPhysicalDeviceProperties2(device.handle, &properties);
+    Capabilities& caps = device.capabilities;
+    caps.driver = driver.driverName;
+    if (const std::string_view info = driver.driverInfo; !info.empty()) {
+        caps.driver += ' ';
+        caps.driver += info;
+    }
+    VkPhysicalDeviceMemoryProperties memory{};
+    vkGetPhysicalDeviceMemoryProperties(device.handle, &memory);
+    for (u32 heap = 0; heap < memory.memoryHeapCount; ++heap) {
+        if ((memory.memoryHeaps[heap].flags & VK_MEMORY_HEAP_DEVICE_LOCAL_BIT) != 0) {
+            caps.device_local_bytes =
+                std::max<u64>(caps.device_local_bytes, memory.memoryHeaps[heap].size);
         }
     }
 }
@@ -321,6 +346,8 @@ pick_physical_device(VkInstance instance, VkSurfaceKHR surface, const Features& 
                     .device_name = properties.deviceName,
                     .api_version = format_version(properties.apiVersion),
                     .device_type = type,
+                    .vendor_id = properties.vendorID,
+                    .device_id = properties.deviceID,
                     .features = evaluation.features,
                     .max_anisotropy = basic.samplerAnisotropy == VK_TRUE
                                           ? properties.limits.maxSamplerAnisotropy
@@ -336,6 +363,7 @@ pick_physical_device(VkInstance instance, VkSurfaceKHR surface, const Features& 
 
     if (best) {
         detect_extras(*best, surface_maintenance1);
+        describe_hardware(*best);
         if (best->capabilities.features.ray_tracing) {
             // Ausrichtung des Arbeitsspeichers beim Bau der Beschleunigungsstrukturen (R6.6).
             VkPhysicalDeviceAccelerationStructurePropertiesKHR acceleration{
@@ -411,6 +439,9 @@ std::expected<VkDevice, std::string> create_logical_device(const PhysicalDevice&
     }
     if (physical_device.calibrated_timestamps != nullptr) {
         extensions.push_back(physical_device.calibrated_timestamps);
+    }
+    if (physical_device.memory_budget_extension) {
+        extensions.push_back(VK_EXT_MEMORY_BUDGET_EXTENSION_NAME);
     }
 
     const VkDeviceCreateInfo device_info{

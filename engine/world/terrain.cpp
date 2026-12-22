@@ -256,7 +256,7 @@ void update_plants(TerrainData& data, const Terrain& terrain, const Vegetation* 
 } // namespace
 
 usize update_terrains(World& world, jobs::JobSystem& jobs, const TerrainUpdate& update) {
-    NGINE_PROFILE_ZONE("world::update_terrains");
+    NGINE_PROFILE_SYSTEM("world::update_terrains");
     // Neue Terrains bekommen ihren Zustand; das ist eine Strukturänderung, also nach der Abfrage.
     std::vector<Entity> missing;
     world.each<const Terrain>([&](Entity entity, const Terrain&) {

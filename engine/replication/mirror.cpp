@@ -295,7 +295,7 @@ Mirror::Mirror(world::World& world, const Schema& schema) : impl_{std::make_uniq
 Mirror::~Mirror() = default;
 
 Result<bool> Mirror::apply(std::span<const std::byte> payload) {
-    NGINE_PROFILE_ZONE("replication::Mirror::apply");
+    NGINE_PROFILE_SYSTEM("replication::Mirror::apply");
     Impl& d = *impl_;
     BinaryReader reader{payload};
     u32 tick = 0;

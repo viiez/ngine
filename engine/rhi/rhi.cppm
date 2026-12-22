@@ -176,6 +176,14 @@ struct Capabilities {
     std::string device_name;
     std::string api_version;
     DeviceType device_type = DeviceType::Other;
+    // PCI-Kennungen von Hersteller (0x10DE NVIDIA, 0x1002 AMD, 0x8086 Intel) und Gerät (R7.2).
+    u32 vendor_id = 0;
+    u32 device_id = 0;
+    // Treiber mit Version, z. B. „NVIDIA 566.36“ oder „llvmpipe Mesa 24.2.8 (LLVM 19.1.1)“.
+    std::string driver;
+    // Größter Heap im Speicher der GPU in Bytes; bei integrierten GPUs ein Teil des
+    // Arbeitsspeichers.
+    u64 device_local_bytes = 0;
     Features features;
     // Höchste anisotrope Filterung der Sampler; 1 heißt: keine.
     f32 max_anisotropy = 1.0f;
@@ -188,6 +196,15 @@ struct Capabilities {
     // Ausrichtung des Arbeitsspeichers beim Bau von Beschleunigungsstrukturen in Bytes (R6.6);
     // 0 ohne Features::ray_tracing.
     u32 acceleration_scratch_alignment = 0;
+};
+
+// Belegung des Speichers der GPU (R7.2), über alle gerätelokalen Heaps.
+struct MemoryBudget {
+    // Was der Prozess belegt hat.
+    u64 used_bytes = 0;
+    // Was der Treiber dem Prozess gerade zugesteht (VK_EXT_memory_budget); ohne die Extension
+    // schätzt VMA 80 % des Heaps.
+    u64 budget_bytes = 0;
 };
 
 // Bytes einer Stufe der Größe width x height; blockkomprimierte Formate zählen angefangene
@@ -634,6 +651,8 @@ public:
     virtual ~Device() = default;
 
     [[nodiscard]] virtual const Capabilities& capabilities() const = 0;
+    // Aktuelle Belegung des Speichers der GPU; günstig genug für jeden Frame.
+    [[nodiscard]] virtual MemoryBudget memory_budget() const = 0;
 
     [[nodiscard]] virtual Result<std::unique_ptr<Texture>>
     create_texture(const TextureDesc& desc) = 0;

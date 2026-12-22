@@ -41,7 +41,7 @@ Tests in `tests/<name>/` (Catch2) und Seite `docs/modules/<name>.md`.
 - **Welt:** `world`, `voxel`, `script`
 - **Werkzeuge:** `edit`, `editor_ui`, `cook`
 - **Anwendungen** ([apps.md](docs/modules/apps.md)): `apps/sandbox`, `apps/editor`, `apps/cook`,
-  `apps/common` (Spielwelt ohne GPU, Server, Client, gemeinsam für alle)
+  `apps/benchmark`, `apps/common` (Spielwelt ohne GPU, Server, Client, gemeinsam für alle)
 
 ## Dokumentation (Docs as Code)
 
@@ -76,7 +76,7 @@ ctest --preset linux-clang-debug --parallel 4
 ```
 
 - ThreadSanitizer: Preset `linux-clang-tsan`, Tests
-  `[jobs],[memory],[world],[voxel],[physics],[audio],[animation],[game]`.
+  `[jobs],[memory],[profile],[world],[voxel],[physics],[audio],[animation],[game]`.
 - AddressSanitizer und UBSan: Preset `linux-clang-asan` (Tests ohne GPU), auf demselben Build
   Fuzzing (`tools/fuzz/laufen.sh`) und clang-tidy (`tools/analyse/clang_tidy.sh`; ein Fund in
   einer geänderten Zeile bricht den PR, Fehlalarm mit `NOLINTNEXTLINE(prüfung)` und Grund);

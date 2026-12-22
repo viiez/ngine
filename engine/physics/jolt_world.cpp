@@ -351,7 +351,7 @@ void PhysicsWorld::Impl::clear() {
 
 void PhysicsWorld::Impl::sync(std::vector<ContactEnded>& ended, std::vector<TriggerLeft>& left,
                               f32 dt) {
-    NGINE_PROFILE_ZONE("PhysicsWorld::sync");
+    NGINE_PROFILE_SYSTEM("PhysicsWorld::sync");
     // Gewünschte Körper mit ihren Werten. Im Modus remote (Client, R5.3) wird Dynamisches
     // kinematisch, und Figuren, die der Client nicht vorhersagt, werden kinematische Kapseln.
     struct Wanted {
@@ -511,7 +511,7 @@ void PhysicsWorld::Impl::update_body(u64 entity, BodyRecord& record, const Rigid
 }
 
 void PhysicsWorld::Impl::write_back() {
-    NGINE_PROFILE_ZONE("PhysicsWorld::write_back");
+    NGINE_PROFILE_SYSTEM("PhysicsWorld::write_back");
     JPH::BodyInterface& bodies_interface = body_interface();
     u32 active = 0;
     for (auto& [entity, record] : bodies) {
@@ -736,7 +736,7 @@ void PhysicsWorld::sync() {
 }
 
 void PhysicsWorld::step(f32 dt) {
-    NGINE_PROFILE_ZONE("PhysicsWorld::step");
+    NGINE_PROFILE_SYSTEM("PhysicsWorld::step");
     using clock = std::chrono::steady_clock;
     const auto ms = [](clock::duration d) {
         return std::chrono::duration<f64, std::milli>(d).count();
