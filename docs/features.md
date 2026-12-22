@@ -28,7 +28,7 @@ eine Komponente.
 | CORE-04 | Prüfungen | `ngine::verify()` bricht mit Meldung, Datei und Zeile ab | A2 | fertig |
 | CORE-05 | Job-System | Tasks mit Abhängigkeiten auf allen Kernen: Work-Stealing, `Counter`, `TaskGraph`, `parallel_for` ([ADR 0015](adr/0015-own-job-system.md)) | A3 | fertig |
 | CORE-06 | Speicher-Allokatoren | Frame-, Pool- und Linear-Allokatoren mit Budget-Tracking (`ngine.memory`, `std::pmr`) | A3 | fertig |
-| CORE-07 | Profiling | Tracy-Zonen für CPU (A3) und GPU (pro Pass des Render-Graphs über Zeitstempel, `render::GpuProfiler`, R1.3), Thread-Namen, Plots | A3 / R1.3 | fertig |
+| CORE-07 | Profiling | Tracy-Zonen für CPU (A3) und GPU (pro Pass des Render-Graphs über Zeitstempel, `render::GpuProfiler`, R1.3), Thread-Namen, Plots; seit R7.2 ohne Tracy CPU-Zeit je Abschnitt (jedes ECS-System, Physik, Terrain, Renderer) und Statistik der Bildzeiten | A3 / R1.3 / R7.2 | fertig |
 | CORE-08 | Reflection | Typinformationen für Editor, Speichern, Netzwerk und C#: `ngine.reflect` mit Builder-API ([ADR 0018](adr/0018-own-reflection.md)); Enums, Arrays und Entity-Verweise folgen bei Bedarf | A4 | fertig |
 | CORE-09 | Serialisierung | JSON mit eigenem Parser und Binärformat, beides über Reflection ([ADR 0020](adr/0020-scene-format-json.md)) | A4 | fertig |
 | CORE-10 | Mathematik | Eigene Vektoren, Matrizen, Quaternionen und Projektionen in `ngine.math`, gegen GLM getestet; `Affine` mit 64-Bit-Verschiebung ([ADR 0025](adr/0025-own-math-mixed-precision.md)) | R1.1 | fertig |
@@ -46,7 +46,7 @@ eine Komponente.
 | PLAT-05 | Virtuelles Dateisystem | Archive, Mounts, einheitliche Pfade | R2 | Idee |
 | PLAT-06 | Hot Reload von Dateien | Änderungen an Shadern und Assets zur Laufzeit erkennen: `FileWatcher` über Polling, Shader über Slang zur Laufzeit (`ngine.shader_compiler`), Modelle und Texturen über den Ressourcen-Manager ([ADR 0034](adr/0034-hot-reload-polling-slang-runtime.md)) | R2.4 | fertig |
 | PLAT-07 | Einstellungsdatei | Grafik-, Audio- und Steuerungseinstellungen in einer dokumentierten Datei im Benutzerordner, beim Start gelesen, jeder Wert der Qualitätsstufen einzeln setzbar; so können externe Werkzeuge wie die NVIDIA App (Optimale Einstellungen) oder Spieler sie anpassen. Vermerkt von viiez am 20.12.2026, das Fazit von R7 ordnet sie ein | R7.12 | Idee |
-| PLAT-08 | Empfohlene Einstellungen aus der Hardware | Zur Laufzeit Informationen zur Hardware bereitstellen (GPU, Treiber, VRAM, Stufen wie Mesh Shader und Raytracing über Vulkan, dazu CPU-Kerne und Arbeitsspeicher) und daraus selbst empfohlene Einstellungen vorschlagen, z. B. beim ersten Start; ergänzt PLAT-07. Vermerkt von viiez am 20.12.2026, das Fazit von R7 ordnet sie ein | R7.12 | Idee |
+| PLAT-08 | Empfohlene Einstellungen aus der Hardware | Zur Laufzeit Informationen zur Hardware bereitstellen (GPU, Treiber, VRAM, Stufen wie Mesh Shader und Raytracing über Vulkan, dazu CPU-Kerne und Arbeitsspeicher) und daraus selbst empfohlene Einstellungen vorschlagen, z. B. beim ersten Start; ergänzt PLAT-07. Vermerkt von viiez am 20.12.2026, das Fazit von R7 ordnet sie ein. Die Angaben zur Hardware gibt es seit R7.2 (`platform::system_info()`, `rhi::Capabilities`, `Device::memory_budget()`), die Empfehlungen noch nicht | R7.12 | Idee |
 
 ## Rendering
 

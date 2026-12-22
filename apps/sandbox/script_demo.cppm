@@ -137,12 +137,7 @@ export int run_script_benchmark(u32 count, u64 frames, const std::string& dotnet
         profile::frame_mark();
     }
     std::ranges::sort(times);
-    const auto at = [&](f64 p) {
-        return times.empty() ? 0.0
-                             : times[std::min(times.size() - 1,
-                                              static_cast<usize>(
-                                                  p * static_cast<f64>(times.size() - 1) + 0.5))];
-    };
+    const auto at = [&](f64 p) { return profile::percentile_of_sorted(times, p); };
     log::info("Skripte: {} Kreisel, erstes Bild (mit Start) {:.2f} ms; Update pro Bild Median "
               "{:.3f} ms, 99. Perzentil {:.3f} ms, pro Skript {:.0f} ns",
               count, first_ms, at(0.5), at(0.99),

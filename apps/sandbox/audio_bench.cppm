@@ -21,6 +21,7 @@ import ngine.core;
 import ngine.asset;
 import ngine.audio;
 import ngine.math;
+import ngine.profile;
 import ngine.reflect;
 import ngine.world;
 
@@ -46,19 +47,6 @@ export audio::Sound generated_hum(u32 rate, f64 seconds = 2.0) {
     sound.data = std::move(data);
     return sound;
 }
-
-namespace {
-
-f64 percentile(std::vector<f64> values, f64 p) {
-    if (values.empty()) {
-        return 0.0;
-    }
-    std::ranges::sort(values);
-    const auto index = static_cast<usize>(p * static_cast<f64>(values.size() - 1) + 0.5);
-    return values[std::min(index, values.size() - 1)];
-}
-
-} // namespace
 
 export int run_audio_bench(u32 voices, u64 frames, bool use_device) {
     audio::AudioEngine engine{
@@ -132,7 +120,8 @@ export int run_audio_bench(u32 voices, u64 frames, bool use_device) {
     const audio::AudioStats stats = engine.stats();
     const audio::AudioSystemStats system_stats = system.stats();
     log::info("AudioSystem pro Bild: Median {:.3f} ms, 99 % {:.3f} ms, höchstens {:.3f} ms",
-              percentile(update_ms, 0.5), percentile(update_ms, 0.99), percentile(update_ms, 1.0));
+              profile::percentile(update_ms, 0.5), profile::percentile(update_ms, 0.99),
+              profile::percentile(update_ms, 1.0));
     log::info("Mixer: {} Stimmen ({} hörbar, {} virtuell), Block zuletzt {:.3f} ms, höchstens "
               "{:.3f} ms, Last {:.0f} %, {} Leerläufe, {} verworfene Befehle",
               stats.mixer.active, stats.mixer.audible, stats.mixer.virtual_voices,

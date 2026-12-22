@@ -288,7 +288,7 @@ bool PhysicsWorld::Impl::finish_build(u64 terrain_entity, const TerrainRecord& t
 
 // Hält die Formen aller Terrains aktuell.
 void PhysicsWorld::Impl::sync_terrains() {
-    NGINE_PROFILE_ZONE("PhysicsWorld::sync_terrains");
+    NGINE_PROFILE_SYSTEM("PhysicsWorld::sync_terrains");
     struct Live {
         u64 entity;
         std::shared_ptr<world::TerrainData> data;

@@ -88,6 +88,8 @@ if(NGINE_BUILD_SANDBOX OR NGINE_BUILD_TESTS OR (NGINE_BUILD_EDITOR AND NGINE_WIT
     add_subdirectory(apps/common)
     # Werkzeug zum Kochen des Asset-Ordners (R2.5).
     add_subdirectory(apps/cook)
+    # Benchmark (R7.2); seine Bibliothek prüfen die Tests.
+    add_subdirectory(apps/benchmark)
 endif()
 
 if(NGINE_BUILD_SANDBOX)

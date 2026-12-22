@@ -295,7 +295,7 @@ void RenderGraph::record_barriers(rhi::CommandList& commands,
 }
 
 void RenderGraph::execute(rhi::CommandList& commands, TexturePool& pool, GpuProfiler* profiler) {
-    NGINE_PROFILE_ZONE("RenderGraph::execute");
+    NGINE_PROFILE_SYSTEM("RenderGraph::execute");
     if (!compiled_) {
         const auto result = compile();
         verify(result.has_value(), result ? std::string{} : result.error());

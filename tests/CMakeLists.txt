@@ -16,6 +16,8 @@ add_executable(ngine_tests
     memory/allocator_tests.cpp
     memory/budget_tests.cpp
     profile/profile_tests.cpp
+    profile/frames_tests.cpp
+    profile/sections_tests.cpp
     reflect/reflect_tests.cpp
     serialize/json_tests.cpp
     serialize/reflected_tests.cpp
@@ -66,6 +68,7 @@ add_executable(ngine_tests
     audio/audio_tests.cpp
     animation/animation_tests.cpp
     platform/process_tests.cpp
+    platform/system_tests.cpp
     edit/edit_tests.cpp
     edit/gizmo_play_tests.cpp
     edit/prefab_edit_tests.cpp
@@ -92,6 +95,12 @@ if(TARGET ngine_app_common)
         app/terrain_net_tests.cpp app/listen_server_tests.cpp app/command_line_tests.cpp
         app/time_of_day_net_tests.cpp)
     target_link_libraries(ngine_tests PRIVATE ngine_app_common)
+endif()
+# Regeln, Bericht und Vergleich des Benchmarks (R7.2).
+if(TARGET ngine_benchmark_core)
+    target_sources(ngine_tests PRIVATE benchmark/rules_tests.cpp benchmark/report_tests.cpp
+        benchmark/compare_tests.cpp)
+    target_link_libraries(ngine_tests PRIVATE ngine_benchmark_core)
 endif()
 # Quellen der Renderer-Shader für den Test des Hot Reload (R2.4).
 set_source_files_properties(shader_compiler/shader_compiler_tests.cpp PROPERTIES

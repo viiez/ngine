@@ -76,16 +76,6 @@ f64 mib(usize bytes) {
     return static_cast<f64>(bytes) / (1024.0 * 1024.0);
 }
 
-// Wert beim Anteil q (0 bis 1) einer Messreihe.
-f64 percentile(std::vector<f64> values, f64 q) {
-    if (values.empty()) {
-        return 0.0;
-    }
-    std::sort(values.begin(), values.end());
-    const auto index = static_cast<usize>(q * static_cast<f64>(values.size() - 1) + 0.5);
-    return values[std::min(index, values.size() - 1)];
-}
-
 std::string level_counts(const voxel::StreamStats& s) {
     std::string text;
     for (usize level = 0; level < s.per_level.size(); ++level) {
@@ -525,18 +515,19 @@ private:
             "{:.0f} "
             "bis {:.0f} Chunks, Verteilung 99. Perzentil {:.2f} ms, höchstens {:.2f} ms",
             f.speed > 0.0f ? "Flug" : "Schweben", f.travelled / 1000.0, f.seconds,
-            f.travelled / std::max(f.seconds, 1e-3), f.frame_ms.size(), percentile(f.frame_ms, 0.5),
-            percentile(f.frame_ms, 0.99), percentile(f.frame_ms, 1.0), st.commits - f.commits,
-            st.max_commit_ms, st.generated_total - f.generated, f.chunks.min, f.chunks.max,
-            f.samples.min, f.samples.max, f.meshes.min, f.meshes.max, renderer_ ? f.gpu.min : 0.0,
-            renderer_ ? f.gpu.max : 0.0, percentile(f.update_ms, 0.99),
-            percentile(f.update_ms, 1.0), percentile(f.passes_ms, 0.99),
-            percentile(f.passes_ms, 1.0), f.uploads,
+            f.travelled / std::max(f.seconds, 1e-3), f.frame_ms.size(),
+            profile::percentile(f.frame_ms, 0.5), profile::percentile(f.frame_ms, 0.99),
+            profile::percentile(f.frame_ms, 1.0), st.commits - f.commits, st.max_commit_ms,
+            st.generated_total - f.generated, f.chunks.min, f.chunks.max, f.samples.min,
+            f.samples.max, f.meshes.min, f.meshes.max, renderer_ ? f.gpu.min : 0.0,
+            renderer_ ? f.gpu.max : 0.0, profile::percentile(f.update_ms, 0.99),
+            profile::percentile(f.update_ms, 1.0), profile::percentile(f.passes_ms, 0.99),
+            profile::percentile(f.passes_ms, 1.0), f.uploads,
             static_cast<f64>(f.instance_writes) /
                 static_cast<f64>(std::max<usize>(f.passes_ms.size(), 1)),
             f.group_rebuilds, renderer_ ? f.plants.min : 0.0, renderer_ ? f.plants.max : 0.0,
             renderer_ ? f.grass.min : 0.0, renderer_ ? f.grass.max : 0.0,
-            percentile(f.place_ms, 0.99), percentile(f.place_ms, 1.0));
+            profile::percentile(f.place_ms, 0.99), profile::percentile(f.place_ms, 1.0));
         if (f.ray_frames > 0) {
             flight_report_ += std::format(
                 "; Raytracing: {:.0f} bis {:.0f} Instanzen in der TLAS, {} BLAS gebaut (höchstens "
@@ -788,10 +779,10 @@ void benchmark_streaming(u32 seed, u64 frames, f32 view) {
                   "{:.2f} ms, 99. Perzentil {:.2f} ms, höchstens {:.2f} ms; {} Übernahmen "
                   "(höchstens {:.1f} ms), {} Chunks erzeugt ({:.2f} ms pro Chunk in Jobs); Chunks "
                   "{:.0f} bis {:.0f}, Samples {:.1f} bis {:.1f} MiB",
-                  frames, speed * static_cast<f64>(frames) / 60.0, percentile(update_ms, 0.5),
-                  percentile(update_ms, 0.99), percentile(update_ms, 1.0),
-                  data.stats.stream.commits - commits, data.stats.stream.max_commit_ms,
-                  data.stats.stream.generated_total - generated,
+                  frames, speed * static_cast<f64>(frames) / 60.0,
+                  profile::percentile(update_ms, 0.5), profile::percentile(update_ms, 0.99),
+                  profile::percentile(update_ms, 1.0), data.stats.stream.commits - commits,
+                  data.stats.stream.max_commit_ms, data.stats.stream.generated_total - generated,
                   data.stats.stream.generate_ms_total /
                       static_cast<f64>(std::max<u64>(data.stats.stream.generated_total, 1)),
                   chunks.min, chunks.max, samples.min, samples.max);

@@ -1,0 +1,146 @@
+#include <catch2/catch_approx.hpp>
+#include <catch2/catch_test_macros.hpp>
+
+#include <cmath>
+#include <string>
+#include <vector>
+
+import ngine.core;
+import ngine.serialize;
+import benchmark.report;
+import benchmark.rules;
+
+using Catch::Approx;
+using ngine::f64;
+using ngine::u32;
+using ngine::u64;
+namespace json = ngine::json;
+
+namespace {
+
+// Ein Lauf mit frames Frames zu je ms Millisekunden.
+benchmark::Run constant_run(u32 frames, f64 ms) {
+    return {.frame_ms = std::vector<f64>(frames, ms), .cpu = {}, .gpu = {}};
+}
+
+benchmark::Report sample_report() {
+    benchmark::Report report;
+    report.engine_version = "0.1.0";
+    report.preset = "1080p Hoch";
+    report.time_base = "fest";
+    report.hardware.system.cpu = {.model = "Test-CPU",
+                                  .physical_cores = 8,
+                                  .logical_cores = 16,
+                                  .simd_features = {"sse4.2", "avx2"}};
+    report.hardware.system.memory_bytes = u64{16} << 30;
+    report.hardware.system.os = "Testsystem";
+    report.hardware.gpu = {.name = "Test-GPU",
+                           .vendor_id = 0x10DE,
+                           .device_id = 0x2489,
+                           .driver = "NVIDIA 566.36",
+                           .api_version = "1.3.289",
+                           .memory_bytes = u64{8} << 30};
+    // Tal: drei Läufe mit 100, 125 und 80 Bildern pro Sekunde.
+    benchmark::SceneResult valley{.scene = "tal", .runs = {}};
+    for (const f64 ms : {10.0, 8.0, 12.5}) {
+        valley.runs.push_back(constant_run(60, ms));
+    }
+    // Höhle: ein Lauf mit 50 Bildern pro Sekunde und Aufschlüsselung je Frame.
+    benchmark::Run cave = constant_run(4, 20.0);
+    cave.frame_ms[2] = 35.0;
+    cave.cpu = {.names = {"Physik", "Terrain"}, .ms = {1.0, 2.0, 1.0, 2.0, 9.0, 3.0, 1.0, 2.0}};
+    report.scenes = {valley, {.scene = "hoehle", .runs = {cave}}};
+    return report;
+}
+
+} // namespace
+
+TEST_CASE("Benchmark scene metrics aggregate the runs", "[benchmark]") {
+    const benchmark::Report report = sample_report();
+    const auto fps =
+        benchmark::scene_metric(report.scenes[0], benchmark::Metric::AverageFps, report.rules);
+    // Median von 100, 125 und 80.
+    CHECK(fps.value == Approx(100.0));
+    CHECK(fps.spread > 0.0);
+    const auto p99 =
+        benchmark::scene_metric(report.scenes[0], benchmark::Metric::P99Ms, report.rules);
+    CHECK(p99.value == Approx(10.0));
+    CHECK(benchmark::higher_is_better(benchmark::Metric::Low1Fps));
+    CHECK_FALSE(benchmark::higher_is_better(benchmark::Metric::MaxMs));
+}
+
+TEST_CASE("Benchmark score is ten times the geometric mean of the scene FPS", "[benchmark]") {
+    benchmark::Report report = sample_report();
+    // Höhle: 4 Frames in 95 ms.
+    const f64 cave_fps = 4000.0 / 95.0;
+    CHECK(benchmark::score(report.scenes, report.rules) ==
+          Approx(10.0 * std::sqrt(100.0 * cave_fps)));
+    // 100 Bilder pro Sekunde überall ergeben 1000 Punkte.
+    report.scenes = {{.scene = "a", .runs = {constant_run(10, 10.0)}},
+                     {.scene = "b", .runs = {constant_run(10, 10.0)}}};
+    CHECK(benchmark::score(report.scenes, report.rules) == Approx(1000.0));
+    report.scenes.push_back({.scene = "leer", .runs = {}});
+    CHECK(benchmark::score(report.scenes, report.rules) == 0.0);
+    CHECK(benchmark::score({}, report.rules) == 0.0);
+}
+
+TEST_CASE("Benchmark report round-trips through JSON", "[benchmark]") {
+    const benchmark::Report report = sample_report();
+    for (const bool detail : {false, true}) {
+        const json::Value value = benchmark::to_json(report, detail);
+        const auto text = json::write(value);
+        const auto reparsed = json::parse(text);
+        REQUIRE(reparsed.has_value());
+        const auto loaded = benchmark::report_from_json(*reparsed);
+        REQUIRE(loaded.has_value());
+        CHECK(loaded->preset == "1080p Hoch");
+        CHECK(loaded->hardware.gpu.vendor_id == 0x10DE);
+        CHECK(loaded->hardware.gpu.driver == "NVIDIA 566.36");
+        CHECK(loaded->hardware.system.cpu.simd_features ==
+              report.hardware.system.cpu.simd_features);
+        REQUIRE(loaded->scenes.size() == 2);
+        CHECK(loaded->scenes[0].runs.size() == 3);
+        CHECK(loaded->scenes[1].runs[0].frame_ms == report.scenes[1].runs[0].frame_ms);
+        // Die Aufschlüsselung jedes Frames nur mit detail.
+        CHECK(loaded->scenes[1].runs[0].cpu.empty() == !detail);
+        CHECK(benchmark::score(loaded->scenes, loaded->rules) ==
+              Approx(benchmark::score(report.scenes, report.rules)));
+    }
+}
+
+TEST_CASE("Benchmark report names the slowest frames with their breakdown", "[benchmark]") {
+    const json::Value value = benchmark::to_json(sample_report(), false);
+    const json::Value* scenes = value.find("scenes");
+    REQUIRE(scenes != nullptr);
+    const json::Value& cave = (*scenes->array())[1];
+    const json::Value& run = (*cave.find("runs")->array())[0];
+    const json::Value& slowest = (*run.find("slowest_frames")->array())[0];
+    CHECK(slowest.find("frame")->to_u64() == 2u);
+    CHECK(slowest.find("ms")->to_f64() == 35.0);
+    CHECK(slowest.find("cpu_ms")->find("Physik")->to_f64() == 9.0);
+    // Ohne detail fehlt die Aufschlüsselung aller Frames.
+    CHECK(run.find("cpu") == nullptr);
+}
+
+TEST_CASE("Benchmark report rejects unknown formats and broken data", "[benchmark]") {
+    json::Value value = benchmark::to_json(sample_report(), true);
+    value["format"] = 99;
+    CHECK_FALSE(benchmark::report_from_json(value).has_value());
+
+    value = benchmark::to_json(sample_report(), true);
+    // Aufschlüsselung mit falscher Länge.
+    json::Value& cave_run = (*(*value["scenes"].array())[1]["runs"].array())[0];
+    cave_run["cpu"]["ms"].array()->pop_back();
+    CHECK_FALSE(benchmark::report_from_json(value).has_value());
+
+    CHECK_FALSE(benchmark::report_from_json(json::Value{json::Array{}}).has_value());
+}
+
+TEST_CASE("Benchmark report summary lists hardware and scenes as Markdown", "[benchmark]") {
+    const std::string text = benchmark::to_markdown(sample_report());
+    CHECK(text.find("# Benchmark: 1080p Hoch") != std::string::npos);
+    CHECK(text.find("Test-CPU (8 Kerne, 16 Threads; sse4.2, avx2)") != std::string::npos);
+    CHECK(text.find("Test-GPU (8.0 GiB, Treiber NVIDIA 566.36") != std::string::npos);
+    CHECK(text.find("| tal | 180 |") != std::string::npos);
+    CHECK(text.find("| hoehle | 4 |") != std::string::npos);
+}

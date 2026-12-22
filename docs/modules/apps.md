@@ -9,6 +9,7 @@ Spielwelt zusammen; Engine-Logik, die mehr als eine Anwendung braucht, liegt heu
 | `apps/sandbox` | `ngine_sandbox`, Module `sandbox.*` | Testanwendung jeder Iteration: Fenster oder `--headless`, Spielplatz (`--playground`), Server und Client (`--server`, `--client`, `--host`), Demos (`--voxel-demo`, `--scene-demo`, `--script-demo`, `--jobs-demo`, `--net-demo`), Bild als Datei (`--image`), Stufen (`--quality`, `--baseline`, viele `--no-…`) |
 | `apps/editor` | `ngine_editor`, Module `editor.*` | Editor mit Panels (Szene, Inspektor, Assets, Terrain, Rendering, Audio, Animation, Skripte), Play-in-Editor (`--play`, `--host-play`) |
 | `apps/cook` | `ngine_cook_tool` (Programm `ngine_cook`) | Kommandozeile zum Kochen der Assets ([ADR 0036](../adr/0036-cooked-assets-ktx2-cache.md)) |
+| `apps/benchmark` | `ngine_benchmark`, Bibliothek `ngine_benchmark_core` mit den Modulen `benchmark.*` | Benchmark als eigenständiges Programm (TOOL-09, R7.2). Die Bibliothek braucht weder GPU noch Fenster: Regeln für Läufe und Auswertung (`benchmark.rules`: Aufwärmen, Läufe, Median, Mittel oder bester Lauf, Schwellen), Bericht mit Hardware und der Bildzeit jedes Frames als JSON und Markdown samt Punktzahl (`benchmark.report`), Vergleich zweier Berichte (`benchmark.compare`). Bis Schritt 2 kann das Programm nur `--compare` |
 
 **Abhängigkeiten:** `apps/common` bindet fast alle Laufzeit-Module (`render`, `physics`, `voxel`,
 `script`, `audio`, `animation`, `net`, `replication` …); Sandbox und Editor darüber, der Editor
@@ -32,7 +33,9 @@ verbindet sich der Host über eine Verbindung im Speicher wie jeder andere Clien
 - Die Sandbox bindet `editor_ui`, obwohl sie kein Editor ist (Auffälligkeit 5 der Landkarte).
 
 **Tests:** `tests/app/` (21 Testfälle: Spielwelt, Vorhersage, Terrain und Tageszeit übers Netz,
-Listen-Server, Kommandozeile). Sandbox und Editor prüft die CI durch Starten (ohne Fenster, über
+Listen-Server, Kommandozeile), `tests/benchmark/` (12 Testfälle, `[benchmark]`: Regeln, Kennzahlen
+und Punktzahl gegen Hand-Werte, Bericht hin und zurück über JSON, Vergleich ohne und mit bekannter
+Änderung). Sandbox und Editor prüft die CI durch Starten (ohne Fenster, über
 Xvfb und lavapipe).
 
 ## Im Detail

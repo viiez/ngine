@@ -40,6 +40,8 @@ struct Schedule::Impl {
         std::string name;
         SystemOptions options;
         std::unique_ptr<detail::System> system;
+        // CPU-Zeit des Systems für den Benchmark (R7.2), unter seinem Namen.
+        profile::SectionId section = 0;
         // Wird vor jedem Lauf im aufrufenden Thread gefüllt; die Jobs lesen nur.
         std::vector<detail::Chunk> chunks;
         // Erstes Stück jedes Chunks; ein Chunk mit count Zeilen hat pieces(count) Stücke.
@@ -78,6 +80,7 @@ struct Schedule::Impl {
     void run_system(usize index) {
         NGINE_PROFILE_ZONE("System");
         Entry& entry = entries[index];
+        const profile::SectionScope section{entry.section};
         for (usize c = 0; c < entry.chunks.size(); ++c) {
             const usize count = pieces(entry, entry.chunks[c].count);
             if (count == 1) {
@@ -123,6 +126,7 @@ void Schedule::add_system(std::string_view name, SystemOptions options,
         .name = std::string{name},
         .options = options,
         .system = std::move(system),
+        .section = profile::register_section(name),
         .chunks = {},
         .first_piece = {},
         .commands = {},

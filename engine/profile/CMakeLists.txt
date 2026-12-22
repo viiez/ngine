@@ -6,6 +6,11 @@ target_sources(ngine_profile
         FILE_SET CXX_MODULES
         FILES
             profile.cppm
+            frames.cppm
+            sections.cppm
+    PRIVATE
+        frames.cpp
+        sections.cpp
     PUBLIC
         FILE_SET HEADERS
         BASE_DIRS include

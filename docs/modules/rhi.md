@@ -10,7 +10,7 @@ Code Vulkan; der Renderer sieht nur diese Schnittstelle.
 
 | Bereich | Inhalt |
 | --- | --- |
-| Gerät | `Device` mit `DeviceDesc` (Validation, VSync, Surface, `disabled_features`, Present-Fences, Transfer-Queue), `Capabilities` mit `Features` (`mesh_shader`, `ray_tracing`), `Frame` mit `begin_frame()` und `end_frame()`, `resize()`, `execute()` (sofort, für Werkzeuge und Tests), `read_texture()`, `wait_idle()` |
+| Gerät | `Device` mit `DeviceDesc` (Validation, VSync, Surface, `disabled_features`, Present-Fences, Transfer-Queue), `Capabilities` mit `Features` (`mesh_shader`, `ray_tracing`), seit R7.2 mit `vendor_id`, `device_id`, `driver` und `device_local_bytes` (größter Heap im Grafikspeicher), `memory_budget()` mit `MemoryBudget` (belegt und zugestanden, über VMA und `VK_EXT_memory_budget`), `Frame` mit `begin_frame()` und `end_frame()`, `resize()`, `execute()` (sofort, für Werkzeuge und Tests), `read_texture()`, `wait_idle()` |
 | Ressourcen | `Texture` (2D und 3D, `TextureDesc`, `TextureUsage`, bindlose Indizes `sampled_index()`, `storage_index()`), `Buffer` (`BufferDesc`, `BufferUsage`, `MemoryUsage`, `device_address()`), `Sampler`, `AccelerationStructure` (BLAS und TLAS, R6.6) |
 | Hochladen | `upload()` vor der nächsten Abgabe ohne Warten, `upload_async()` mit `UploadTicket` und `upload_done()` über eine eigene Transfer-Queue, wo vorhanden ([ADR 0035](../adr/0035-transfer-queue-concurrent-sharing.md)) |
 | Aufzeichnen | `CommandList` mit Barrieren (`TextureBarrier`, `BufferBarrier` aus `ResourceState` vorher und nachher), `RenderingDesc`, Draws auch indirekt mit Zähler (`DrawIndexedCommand`), Compute, Mesh Shader, Bau von Beschleunigungsstrukturen |
@@ -37,7 +37,7 @@ wenn die GPU fertig ist.
 - Neben `<ngine/profile.hpp>` gibt es mit `vulkan/vk.hpp` eine zweite eigene Header-Datei (nur die
   gemeinsamen Includes von volk und VMA, im globalen Modulfragment); sie gehört nur ins Backend.
 
-**Tests:** `tests/rhi/` (26 Testfälle; ohne Vulkan-Treiber übersprungen, in der CI über lavapipe),
+**Tests:** `tests/rhi/` (27 Testfälle; ohne Vulkan-Treiber übersprungen, in der CI über lavapipe),
 dazu `evaluate_device()` ohne GPU.
 
 ## Im Detail

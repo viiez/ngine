@@ -21,6 +21,7 @@ import ngine.animation;
 import ngine.asset;
 import ngine.jobs;
 import ngine.math;
+import ngine.profile;
 import ngine.reflect;
 import ngine.world;
 import app.paths;
@@ -30,15 +31,6 @@ namespace sandbox {
 using namespace ngine;
 
 namespace {
-
-f64 percentile(std::vector<f64> values, f64 p) {
-    if (values.empty()) {
-        return 0.0;
-    }
-    std::ranges::sort(values);
-    const auto index = static_cast<usize>(p * static_cast<f64>(values.size() - 1) + 0.5);
-    return values[std::min(index, values.size() - 1)];
-}
 
 struct Run {
     f64 median = 0.0;
@@ -84,8 +76,8 @@ Run measure(asset::ResourceManager& resources, jobs::JobSystem* jobs, u64 graph,
             std::chrono::duration<f64, std::milli>(std::chrono::steady_clock::now() - start)
                 .count());
     }
-    Run run{.median = percentile(times, 0.5),
-            .p99 = percentile(times, 0.99),
+    Run run{.median = profile::percentile(times, 0.5),
+            .p99 = profile::percentile(times, 0.99),
             .posed = system.stats().posed};
     for (const u64 figure : figures) {
         run.palette_bytes += system.palette(world, figure, model, 0).size_bytes();

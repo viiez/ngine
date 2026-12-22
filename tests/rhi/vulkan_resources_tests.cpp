@@ -608,3 +608,20 @@ TEST_CASE("Vulkan uploads in the background with precomputed mip levels", "[rhi]
     }
     CHECK(device->validation_errors() == 0);
 }
+
+// Angaben für den Bericht des Benchmarks (R7.2): Treiber, Grafikspeicher und seine Belegung.
+TEST_CASE("Vulkan reports driver, memory size and budget", "[rhi][vulkan][gpu]") {
+    const auto device = make_device();
+    const ngine::rhi::Capabilities& caps = device->capabilities();
+    CHECK_FALSE(caps.driver.empty());
+    CHECK(caps.vendor_id != 0);
+    CHECK(caps.device_local_bytes > 0);
+
+    const ngine::rhi::MemoryBudget before = device->memory_budget();
+    CHECK(before.budget_bytes > 0);
+    // Über der halben Blockgröße von VMA (256 MiB): eigene Allokation, die Belegung steigt sicher.
+    constexpr ngine::u64 size = ngine::u64{192} << 20;
+    auto buffer = device->create_buffer({.size = size, .memory = ngine::rhi::MemoryUsage::Gpu});
+    REQUIRE(buffer);
+    CHECK(device->memory_budget().used_bytes >= before.used_bytes + size);
+}
