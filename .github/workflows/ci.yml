@@ -123,28 +123,6 @@ jobs:
           # .NET ist überall installiert: Skript-Tests dürfen nicht übersprungen werden.
           NGINE_REQUIRE_DOTNET: '1'
 
-      # Vorübergehend (PR 83): Der neue Test muss ohne die Korrektur scheitern.
-      - name: Gegenprobe Materialien der Pflanzen (vorübergehend)
-        if: runner.os == 'Linux' && matrix.part == 'tests'
-        continue-on-error: true
-        env:
-          NGINE_REQUIRE_GPU: '1'
-        run: |
-          python3 - <<'PY'
-          path = 'engine/render/renderer.cpp'
-          text = open(path, encoding='utf-8').read()
-          flush = '    r.materials.flush();\n'
-          start = '    // Instanzen setzen und zu Gruppen von Meshlets ordnen (R3.5).'
-          assert text.count(flush) == 1 and text.count(start) == 1
-          text = text.replace(flush, '').replace(start, flush + start)
-          open(path, 'w', encoding='utf-8').write(text)
-          PY
-          git diff
-          cmake --build --preset ${{ matrix.preset }} > /tmp/bauen.log || { tail -40 /tmp/bauen.log; exit 1; }
-          rc=0
-          ctest --preset ${{ matrix.preset }} -R "Plants have their materials" --output-on-failure || rc=$?
-          echo "=== Gegenprobe ohne Korrektur: Rückgabe $rc (erwartet: nicht 0)"
-
       # Asset-Pipeline (R2.5): ngine_cook kocht die Modelle des Asset-Ordners in den Cache
       # (assets/.cache); ein zweiter Lauf findet alles aktuell und kocht nichts. Die folgenden
       # Schritte laden gekocht.
