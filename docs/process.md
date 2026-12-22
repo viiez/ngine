@@ -15,6 +15,29 @@ umfangreichen Artefakte und Rollen lassen wir weg. Entscheidung: [ADR 0011](adr/
    Wo Abläufe wichtig sind (Editor, Multiplayer-Sitzung), beschreiben wir sie dort als kurze Szenarien.
 5. **Moving Target:** Vision, Feature-Katalog und Roadmap ändern sich. Jedes Review prüft sie und passt
    sie an; Änderungen landen per Pull Request im Repository.
+6. **Prinzipien des Entwurfs mit Augenmaß** (Wunsch von viiez, 22.12.2026): SOLID, DRY und KISS
+   gelten für Engine, Werkzeuge und Anwendungen. Sie sind Mittel für Code, der sich leicht ändern,
+   prüfen und verstehen lässt, kein Selbstzweck. Wo sie sich widersprechen oder mit der Leistung
+   kollidieren, entscheidet eine Begründung oder Messung, festgehalten im Review.
+   - **Single Responsibility:** eine Aufgabe je Modul, Klasse und Funktion; was mehrere mischt, wird
+     geteilt.
+   - **Open/Closed:** Neues kommt über die vorhandenen Nahtstellen dazu (Pässe im Render-Graph,
+     Komponenten in der Reflection, Importer für Assets), ohne Bestehendes umzubauen.
+   - **Liskov:** Jede Implementierung einer Schnittstelle erfüllt deren ganzen Vertrag (Backends der
+     RHI, Plattform-Adapter, Null-Geräte); Sonderfälle beim Aufrufer sind ein Befund.
+   - **Interface Segregation:** schmale Schnittstellen, die nur anbieten, was ihre Nutzer brauchen.
+   - **Dependency Inversion:** Höhere Schichten hängen an Schnittstellen der Engine, nicht an
+     Fremdbibliotheken oder Plattformcode; die stecken in Adaptern.
+   - **DRY:** Jedes Wissen hat genau eine Quelle, auch über Sprachgrenzen (Formate, Konstanten,
+     Layouts zwischen C++, Slang und C#). Zusammengeführt wird, was auseinanderlaufen kann, sonst
+     spätestens beim dritten Vorkommen. Zufällig gleicher Code darf getrennt bleiben, wenn eine
+     gemeinsame Abstraktion mehr koppelt, als sie spart.
+   - **KISS:** die einfachste Lösung, die die Anforderung erfüllt. Keine Abstraktion ohne zweite
+     Verwendung, keine Option ohne Nutzer, keine tiefe Vererbung; Komplexität braucht eine
+     Anforderung oder Messung als Grund.
+   - **Datenorientiert, wo es zählt:** In heißen Pfaden (ECS, Renderer, Voxel, Physik) gehen
+     Datenlayout und Cache vor Klassenhierarchien und virtuellen Aufrufen. SOLID gilt dort für die
+     Grenzen der Module, nicht für jedes Struct.
 
 ## Phasen
 
@@ -63,7 +86,12 @@ Ergebnis im Iterationsdokument fest:
   Plattform und RHI getrennt)? Die [Landkarte](modules/README.md) zeigt Abhängigkeiten nach oben rot.
 - Stecken alle Fremdbibliotheken hinter Engine-Schnittstellen?
 - Sind Schnittstellen schmal und passen sie zu dem, was die nächsten Iterationen brauchen?
+  Erfüllen alle Implementierungen einer Schnittstelle deren Vertrag, ohne Sonderfälle beim Aufrufer?
 - Ist eine Datei oder Klasse zu groß geworden, oder mischt sie mehrere Aufgaben?
+- Steht dasselbe Wissen an mehreren Stellen (kopierter Code, Konstanten, Layouts), die
+  auseinanderlaufen können (DRY)?
+- Ist etwas komplizierter, als die Anforderung verlangt: Abstraktion ohne zweite Verwendung, Option
+  ohne Nutzer, tiefe Vererbung (KISS)?
 - Gibt es Abkürzungen, die als technische Schulden ins Register gehören?
 - Passen Leistung und Speicherverbrauch zu dem, was wir erwarten? Gibt es offensichtliche Engpässe?
 

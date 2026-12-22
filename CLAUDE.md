@@ -11,7 +11,9 @@ Wir arbeiten nach den Prinzipien der ingenieursmäßigen Softwareentwicklung, au
 Anforderungen und Ziele messbar festlegen, bevor gebaut wird; Entscheidungen mit Messung, Quelle
 oder Begründung belegen und schwer umkehrbare als ADR festhalten; Entwurf vor Umsetzung, mit klaren
 Verantwortungen, schmalen Schnittstellen und geringer Kopplung; jede Änderung verifizieren (Tests,
-Messung vorher und nachher) und nachvollziehbar machen (Befund, Maßnahme, Nachweis).
+Messung vorher und nachher) und nachvollziehbar machen (Befund, Maßnahme, Nachweis). SOLID, DRY und
+KISS mit Augenmaß: als Mittel für änderbaren, prüfbaren Code, in heißen Pfaden gehen Datenlayout und
+Messung vor ([process.md](docs/process.md#grundsätze)).
 
 ## Wo was steht
 
