@@ -73,6 +73,27 @@ TEST_CASE("Fixed time base draws the same frames in every run", "[benchmark]") {
     CHECK(count(slow, benchmark::Phase::Measure, 1) == frames);
 }
 
+TEST_CASE("Every run settles at the start of the flight before it counts", "[benchmark]") {
+    const benchmark::FixedStep fixed{0.5};
+    const std::vector<Visit> visits =
+        walk(fixed, {.duration = 1.0, .warmup_seconds = 1.0, .runs = 2, .settle_frames = 4}, 0.25);
+    // 4 Frames Aufwärmen, dann je Lauf 4 Frames Einschwingen und 3 gemessene.
+    REQUIRE(visits.size() == 4 + 2 * (4 + 3));
+    for (u32 run = 0; run < 2; ++run) {
+        const ngine::usize begin = 4 + run * ngine::usize{7};
+        for (u32 frame = 0; frame < 4; ++frame) {
+            CHECK(visits[begin + frame].phase == benchmark::Phase::Settle);
+            CHECK(visits[begin + frame].run == run);
+            CHECK(visits[begin + frame].time == 0.0);
+        }
+        CHECK(visits[begin + 4].phase == benchmark::Phase::Measure);
+        CHECK(visits[begin + 4].run == run);
+        CHECK(visits[begin + 4].frame == 0);
+        CHECK(visits[begin + 4].time == 0.0);
+        CHECK(visits[begin + 6].time == 1.0);
+    }
+}
+
 TEST_CASE("Warmup loops the flight and can be switched off", "[benchmark]") {
     const benchmark::FixedStep fixed{0.5};
     const std::vector<Visit> visits =
@@ -82,7 +103,7 @@ TEST_CASE("Warmup loops the flight and can be switched off", "[benchmark]") {
     CHECK(visits[1].time == 0.5);
     CHECK(visits[2].time == 0.0);
     const std::vector<Visit> none =
-        walk(fixed, {.duration = 1.0, .warmup_seconds = 0.0, .runs = 1}, 0.25);
+        walk(fixed, {.duration = 1.0, .warmup_seconds = 0.0, .runs = 1, .settle_frames = 0}, 0.25);
     CHECK(none.front().phase == benchmark::Phase::Measure);
     CHECK(none.size() == 3);
 }

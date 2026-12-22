@@ -14,11 +14,14 @@ module;
 // Läufe einer Szene (R7.2): laden, aufwärmen, messen. Jeder Frame:
 //
 //   1. Pose aus dem Flug zur Zeit des Frames (Ablauf und Zeitgeber, benchmark.schedule)
-//   2. Terrain nachladen; mit fester Zeitbasis warten, bis es zur Kamera passt (die Wartezeit
-//      zählt nicht zur Bildzeit, Run::terrain_wait_ms)
+//   2. Terrain nachladen; mit fester Zeitbasis warten, bis es zur Kamera passt. Aus der Bildzeit
+//      fällt nur das Warten, bei dem auch die GPU stillsteht (Run::terrain_wait_ms): Sie zeichnet
+//      sonst während der abgezogenen Zeit an den Frames im Flug weiter, und die Bildzeit wäre
+//      kürzer als die Arbeit der GPU.
 //   3. Frame im Flug: Render-Graph in ein Ziel in der Auflösung der Vorgabe, mit Fenster danach
 //      verkleinert in den Backbuffer
-//   4. Bildzeit = Abstand zum Beginn des nächsten Frames, CPU je Abschnitt, Speicher der GPU
+//   4. Bildzeit = Abstand zum Beginn des nächsten Frames ohne dieses Warten, CPU je Abschnitt,
+//      Speicher der GPU
 //
 // GPU-Zeiten je Pass kommen frames_in_flight() Frames später (GpuProfiler); nach dem letzten Lauf
 // zeichnet der Runner so viele Frames nach, bis alle da sind.
@@ -65,6 +68,7 @@ f64 ms_since(Clock::time_point start, Clock::time_point end = Clock::now()) {
 std::string phase_text(const FrameTicket& ticket, u32 runs) {
     switch (ticket.phase) {
     case Phase::Warmup: return "Aufwärmen";
+    case Phase::Settle: return std::format("Einschwingen vor Lauf {} von {}", ticket.run + 1, runs);
     case Phase::Measure: return std::format("Lauf {} von {}", ticket.run + 1, runs);
     case Phase::Done: return "fertig";
     }
@@ -183,8 +187,10 @@ run_scene(rhi::Device& device, Display* display, std::string_view name, const Sc
     f64 last_frame_ms = 0.0;
     u32 last_run = 0;
 
+    // Ein Frame beginnt, wo der letzte endet: So steckt auch das Aufzeichnen in der Bildzeit, und
+    // die GPU kann keine Zeit aufholen, die niemand zählt.
+    auto start = Clock::now();
     while (!schedule.done() || waiting_for_gpu > 0) {
-        const auto start = Clock::now();
         if (display != nullptr && !display->poll(device)) {
             profile::set_sections_enabled(false);
             device.wait_idle();
@@ -195,9 +201,18 @@ run_scene(rhi::Device& device, Display* display, std::string_view name, const Sc
         const f64 time = schedule.done() ? path.duration() : ticket.time;
         const CameraPose pose = path.at(time);
         scene.set_camera(pose);
-        const auto wait_start = Clock::now();
-        static_cast<void>(scene.update_terrain(reproducible));
-        const f64 wait_ms = reproducible ? ms_since(wait_start) : 0.0;
+        static_cast<void>(scene.update_terrain(false));
+        f64 wait_ms = 0.0;
+        if (reproducible && !scene.terrain_ready()) {
+            // Erst die Frames im Flug zu Ende zeichnen; das zählt, die Jobs laufen daneben weiter.
+            device.wait_idle();
+            // Das Warten steht auch nicht in der CPU-Zeit der Abschnitte.
+            profile::set_sections_enabled(false);
+            const auto wait_start = Clock::now();
+            static_cast<void>(scene.update_terrain(true));
+            wait_ms = ms_since(wait_start);
+            profile::set_sections_enabled(config.detail);
+        }
 
         status = std::format("{}\n{}\nZeit {:.1f} von {:.1f} s\nBild {:.2f} ms ({:.0f} fps)\n"
                              "{} × {}, Zeitbasis {}",
@@ -207,6 +222,8 @@ run_scene(rhi::Device& device, Display* display, std::string_view name, const Sc
                              config.extent.width, config.extent.height, time_base.name());
         auto frame = begin_frame();
         if (!frame) {
+            // Der Lauf steht, bis das Fenster wieder da ist.
+            start = Clock::now();
             continue;
         }
         if (std::optional<FrameTicket>& previous = in_flight[frame->index]) {
@@ -230,6 +247,7 @@ run_scene(rhi::Device& device, Display* display, std::string_view name, const Sc
         const u32 section_count = profile::take_section_times(sections);
         const auto end = Clock::now();
         const f64 total_ms = ms_since(start, end);
+        start = end;
         last_frame_ms = total_ms - wait_ms;
         if (schedule.done()) {
             continue;
@@ -248,6 +266,7 @@ run_scene(rhi::Device& device, Display* display, std::string_view name, const Sc
             recorders[last_run].note_ram(platform::process_memory().resident_bytes);
             log::info("Benchmark: {} Lauf {} fertig, {} Frames", name, last_run + 1,
                       recorders[last_run].frames());
+            start = Clock::now();
         }
     }
     profile::set_sections_enabled(false);

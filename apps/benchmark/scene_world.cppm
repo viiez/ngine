@@ -116,6 +116,13 @@ public:
         return world::update_terrains(world_, jobs_, {.wait = wait});
     }
 
+    // Ob das Terrain seit dem letzten update_terrain() zur Kamera passt und nichts mehr lädt.
+    [[nodiscard]] bool terrain_ready() const {
+        const auto* state = terrain_ ? terrain_.get<world::TerrainState>() : nullptr;
+        return state == nullptr || !state->data || !state->data->streamer ||
+               state->data->streamer->idle();
+    }
+
     // Eingriffe ins Terrain (Mitte und Radius in Metern). Erst nach dem ersten update_terrain().
     void apply_edits(std::span<const SphereEdit> edits) {
         if (!terrain_) {

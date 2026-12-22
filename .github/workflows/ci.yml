@@ -779,7 +779,8 @@ jobs:
           xvfb-run -a "$exe" --preset "720p Niedrig" $kurz --detail \
             --out $out/benchmark.json --markdown $out/benchmark.md
           cat $out/benchmark.md >> "$GITHUB_STEP_SUMMARY"
-          "$exe" --headless --scenes hoehle --baseline $kurz --out $out/benchmark-ohne-fenster.json
+          "$exe" --headless --scenes hoehle --baseline $kurz --detail \
+            --out $out/benchmark-ohne-fenster.json
           "$exe" --headless --scenes tal --realtime --runs 1 --warmup 0 --view 400 --width 640 \
             --height 360 --validation --out $out/benchmark-echtzeit.json
           # Ein Bericht gegen sich selbst: keine Änderung (Rückgabe 0).
@@ -794,11 +795,17 @@ jobs:
               # Feste Zeitbasis: jeder Lauf zeichnet dieselben 11 Frames.
               assert all(len(run['frame_ms']) == 11 for run in runs), scene['scene']
               assert runs[0]['camera_hash'] == runs[1]['camera_hash'] != '0' * 16, scene['scene']
-          for scene in full['scenes']:
-              cpu = scene['runs'][0]['cpu']
-              assert len(cpu['ms']) == 11 * len(cpu['names']) and cpu['names'], scene['scene']
-              print(scene['scene'], 'CPU-Abschnitte:', len(cpu['names']),
-                    'GPU-Pässe:', len(scene['runs'][0].get('gpu', {}).get('names', [])))
+              for run in runs:
+                  cpu, gpu = run['cpu'], run['gpu']
+                  assert len(cpu['ms']) == 11 * len(cpu['names']) and cpu['names'], scene['scene']
+                  assert len(gpu['ms']) == 11 * len(gpu['names']) and gpu['names'], scene['scene']
+                  frames_ms, gpu_ms = sum(run['frame_ms']), sum(gpu['ms'])
+                  print(f"{scene['scene']}: Bildzeit {frames_ms:.0f} ms, GPU {gpu_ms:.0f} ms,",
+                        f"Warten {run['terrain_wait_ms']:.0f} ms in {run['terrain_wait_frames']} Frames,",
+                        f"{len(cpu['names'])} CPU-Abschnitte, {len(gpu['names'])} GPU-Pässe")
+                  # Die Bildzeit enthält die Arbeit der GPU, bis auf bis zu zwei Frames, die am
+                  # Ende des Laufs noch im Flug sind.
+                  assert frames_ms >= 0.7 * gpu_ms, scene['scene']
           # Echtzeit: Die Zahl der Frames hängt von der Maschine ab, die Prüfsumme fehlt.
           run = realtime['scenes'][0]['runs'][0]
           assert len(run['frame_ms']) >= 2 and run['camera_hash'] == '0' * 16

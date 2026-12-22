@@ -14,6 +14,10 @@ module;
 // Aufwärmen zählt immer Sekunden der Uhr, nicht der Szene: Es soll Takt, Caches und Treiber in
 // einen ruhigen Zustand bringen, und das dauert auf jeder Maschine ähnlich lange. Die Szene läuft
 // dabei den Flug im Kreis.
+//
+// Vor jedem Lauf springt die Kamera vom Ende an den Anfang des Flugs. Damit das Hochladen des
+// neuen Terrains und der Neubeginn der zeitlichen Filter nicht als längster Frame im Ergebnis
+// stehen, steht sie dort erst einige Frames still (Einschwingen, nicht gemessen).
 export module benchmark.schedule;
 
 import ngine.core;
@@ -76,12 +80,12 @@ public:
     }
 };
 
-export enum class Phase : u8 { Warmup, Measure, Done };
+export enum class Phase : u8 { Warmup, Settle, Measure, Done };
 
 // Was der nächste Frame zeichnet.
 export struct FrameTicket {
     Phase phase = Phase::Warmup;
-    // Lauf und Frame darin, ab 0; beim Aufwärmen zählt frame die Frames des Aufwärmens.
+    // Lauf und Frame darin, ab 0; beim Aufwärmen und Einschwingen zählt frame deren Frames.
     u32 run = 0;
     u32 frame = 0;
     // Zeit auf dem Flug in Sekunden.
@@ -93,6 +97,8 @@ export struct ScheduleDesc {
     f64 duration = 60.0;
     f64 warmup_seconds = 10.0;
     u32 runs = 3;
+    // Frames am Anfang des Flugs vor jedem Lauf, die nicht zählen.
+    u32 settle_frames = 30;
 };
 
 // Gang durch alle Frames eines Benchmarks:
@@ -114,7 +120,7 @@ public:
                "RunSchedule: Dauer muss größer als 0 sein");
         verify(desc.warmup_seconds >= 0.0, "RunSchedule: Aufwärmen darf nicht negativ sein");
         verify(desc.runs > 0, "RunSchedule: mindestens ein Lauf");
-        current_.phase = desc.warmup_seconds > 0.0 ? Phase::Warmup : Phase::Measure;
+        current_ = desc.warmup_seconds > 0.0 ? FrameTicket{} : begin_run(0);
     }
 
     [[nodiscard]] const FrameTicket& current() const noexcept {
@@ -133,12 +139,18 @@ public:
         case Phase::Warmup:
             warmup_elapsed_ += frame_seconds;
             if (warmup_elapsed_ >= desc_.warmup_seconds) {
-                current_ = {.phase = Phase::Measure, .run = 0, .frame = 0, .time = 0.0};
+                current_ = begin_run(0);
                 return;
             }
             ++current_.frame;
             current_.time =
                 std::fmod(current_.time + time_base_->advance(frame_seconds), desc_.duration);
+            return;
+        case Phase::Settle:
+            ++current_.frame;
+            if (current_.frame >= desc_.settle_frames) {
+                current_ = {.phase = Phase::Measure, .run = current_.run};
+            }
             return;
         case Phase::Measure:
             current_.time += time_base_->advance(frame_seconds);
@@ -146,7 +158,7 @@ public:
             if (current_.time > desc_.duration + end_tolerance) {
                 const u32 next_run = current_.run + 1;
                 current_ = next_run < desc_.runs
-                               ? FrameTicket{.phase = Phase::Measure, .run = next_run}
+                               ? begin_run(next_run)
                                : FrameTicket{.phase = Phase::Done, .run = next_run};
             }
             return;
@@ -155,6 +167,10 @@ public:
     }
 
 private:
+    [[nodiscard]] FrameTicket begin_run(u32 run) const noexcept {
+        return {.phase = desc_.settle_frames > 0 ? Phase::Settle : Phase::Measure, .run = run};
+    }
+
     const TimeBase* time_base_;
     ScheduleDesc desc_;
     FrameTicket current_;

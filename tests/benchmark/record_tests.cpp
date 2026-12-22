@@ -25,6 +25,7 @@ TEST_CASE("Run recorder keeps frame times and the camera checksum", "[benchmark]
         b.add_frame(20.0, pose, {});
     }
     a.add_wait(3.0);
+    a.add_wait(0.0);
     a.note_gpu_memory(100);
     a.note_gpu_memory(50);
     a.note_ram(7);
@@ -33,6 +34,7 @@ TEST_CASE("Run recorder keeps frame times and the camera checksum", "[benchmark]
     CHECK(run.cpu.empty());
     CHECK(run.gpu.empty());
     CHECK(run.terrain_wait_ms == 3.0);
+    CHECK(run.terrain_wait_frames == 1);
     CHECK(run.gpu_memory_bytes == 100);
     CHECK(run.ram_bytes == 7);
     // Dieselben Posen ergeben dieselbe Prüfsumme, egal wie lange die Frames dauerten.

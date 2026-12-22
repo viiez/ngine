@@ -72,10 +72,12 @@ public:
         }
     }
 
-    // Wartezeit auf das Terrain (nicht in der Bildzeit) und belegter Speicher (höchster Wert).
+    // Wartezeit eines Frames auf das Terrain (nicht in der Bildzeit); 0, wenn es bereit war.
     void add_wait(f64 ms) noexcept {
         terrain_wait_ms_ += ms;
+        terrain_wait_frames_ += ms > 0.0 ? 1u : 0u;
     }
+    // Belegter Grafikspeicher (höchster Wert).
     void note_gpu_memory(u64 bytes) noexcept {
         gpu_memory_bytes_ = std::max(gpu_memory_bytes_, bytes);
     }
@@ -97,6 +99,7 @@ public:
         run.frame_ms = frame_ms_;
         run.camera_hash = camera_hash_;
         run.terrain_wait_ms = terrain_wait_ms_;
+        run.terrain_wait_frames = terrain_wait_frames_;
         run.gpu_memory_bytes = gpu_memory_bytes_;
         run.ram_bytes = ram_bytes_;
         if (detail_) {
@@ -198,6 +201,7 @@ private:
     std::vector<f64> frame_ms_;
     u64 camera_hash_ = pose_hash_seed;
     f64 terrain_wait_ms_ = 0.0;
+    u32 terrain_wait_frames_ = 0;
     u64 gpu_memory_bytes_ = 0;
     u64 ram_bytes_ = 0;
     // CPU: Zeilen verschieden breit, Anfang jeder Zeile in cpu_ms_.

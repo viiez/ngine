@@ -55,6 +55,7 @@ benchmark::Report sample_report() {
         // Das oberste Bit gesetzt: Die Prüfsumme muss als ganze 64 Bit durch JSON kommen.
         run.camera_hash = 0xFEDC'BA98'7654'3210u;
         run.terrain_wait_ms = 42.5;
+        run.terrain_wait_frames = 7;
         run.gpu_memory_bytes = u64{3} << 30;
         run.ram_bytes = u64{2} << 30;
         valley.runs.push_back(std::move(run));
@@ -125,6 +126,7 @@ TEST_CASE("Benchmark report round-trips through JSON", "[benchmark]") {
         const benchmark::Run& valley_run = loaded->scenes[0].runs[2];
         CHECK(valley_run.camera_hash == 0xFEDC'BA98'7654'3210u);
         CHECK(valley_run.terrain_wait_ms == 42.5);
+        CHECK(valley_run.terrain_wait_frames == 7);
         CHECK(valley_run.gpu_memory_bytes == u64{3} << 30);
         CHECK(valley_run.ram_bytes == u64{2} << 30);
         // Ohne Prüfsumme (Echtzeit) bleibt sie 0.

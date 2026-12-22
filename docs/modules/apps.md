@@ -34,13 +34,15 @@ verbindet sich der Host über eine Verbindung im Speicher wie jeder andere Clien
   zeigt es nur verkleinert. Die Fenstergröße misst also nicht mit, die Anzeige kostet einen kleinen
   UI-Pass.
 - Mit fester Zeitbasis (Vorgabe) wartet der Benchmark jeden Frame auf das Terrain, damit jeder
-  Rechner dieselben Bilder zeichnet; die Wartezeit zieht er von der Bildzeit ab und meldet sie
-  getrennt (`terrain_wait_ms`). In Echtzeit (`--realtime`) wartet er nicht, Läufe sind dann nicht
-  bildgleich.
+  Rechner dieselben Frames zeichnet. Von der Bildzeit zieht er nur das Warten ab, bei dem auch die
+  GPU stillsteht (erst `wait_idle()`, das zählt), und meldet es getrennt (`terrain_wait_ms`,
+  `terrain_wait_frames`). Frames mit Warten zählen dadurch höchstens um die CPU-Zeit eines Frames zu
+  lang, weil die GPU danach leer beginnt; in dieser Zeit übernommene Netze zählen nicht. In Echtzeit
+  (`--realtime`) wartet er nicht, die Läufe zeichnen dann verschiedene Frames.
 - Die Sandbox bindet `editor_ui`, obwohl sie kein Editor ist (Auffälligkeit 5 der Landkarte).
 
 **Tests:** `tests/app/` (21 Testfälle: Spielwelt, Vorhersage, Terrain und Tageszeit übers Netz,
-Listen-Server, Kommandozeile), `tests/benchmark/` (31 Testfälle, `[benchmark]`: Regeln, Kennzahlen
+Listen-Server, Kommandozeile), `tests/benchmark/` (32 Testfälle, `[benchmark]`: Regeln, Kennzahlen
 und Punktzahl gegen Hand-Werte, Bericht hin und zurück über JSON, Vergleich ohne und mit bekannter
 Änderung, Kameraflug, Szenen und Vorgaben samt den mitgelieferten, Ablauf, Messung je Frame; ein
 Wächter prüft am Generator, dass kein Kameraflug durch Fels geht). Sandbox und Editor prüft die CI durch Starten (ohne Fenster, über
@@ -172,11 +174,13 @@ flowchart LR
   Datei; das Programm findet sie selbst.
 - **Kameraflug:** Catmull-Rom mit den Zeiten als Knoten (Barry-Goldman), Lage und Blickziel
   getrennt, in `f64` ohne FMA, damit alle Plattformen dieselben Kameras rechnen. Die Prüfsumme der
-  Kamera (FNV-1a über die Bits) steht je Lauf im Bericht; gleiche Prüfsumme heißt gleiche Bilder.
+  Kamera (FNV-1a über die Bits) steht je Lauf im Bericht; gleiche Prüfsumme heißt: dieselben
+  Kameras in derselben Reihenfolge.
 - **Zeitgeber** (`TimeBase`): fest 1/60 s je Frame (Vorgabe, `--step` ändert den Schritt, für
   kurze Läufe in der CI) oder Echtzeit. Aufwärmen zählt Sekunden auf der Uhr und fliegt die Szene
-  dabei in Schleife.
-- **Messung je Frame** ohne Allokation im Lauf: Bildzeit (Abstand der Frame-Anfänge ohne die
+  dabei in Schleife. Vor jedem Lauf steht die Kamera 30 Frames ungemessen am Anfang
+  (Einschwingen), sonst wäre der Sprung vom Ende zum Anfang der längste Frame jedes Laufs.
+- **Messung je Frame** in vorab reservierte Puffer: Bildzeit (Abstand der Frame-Anfänge ohne die
   Wartezeit aufs Terrain), Grafikspeicher. Mit `--detail` dazu CPU-Zeit je Abschnitt
   (`ngine.profile:sections`) und GPU-Zeit je Pass (`render::GpuProfiler`); GPU-Zeiten kommen
   einige Frames später an, deshalb zeichnet der Lauf am Ende weiter, bis alle da sind. Arbeitsspeicher

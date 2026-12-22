@@ -124,9 +124,10 @@ export struct Run {
     // Prüfsumme der Kamera über alle Frames (hash_pose()): gleich, wenn zwei Läufe dieselben
     // Frames gezeichnet haben; 0, wenn nicht gemessen.
     u64 camera_hash = 0;
-    // Summe der Zeit, die Frames auf das Terrain gewartet haben (nur feste Zeitbasis; nicht in
-    // frame_ms enthalten).
+    // Summe der Zeit, die Frames auf das Terrain gewartet haben, während auch die GPU stillstand
+    // (nur feste Zeitbasis; nicht in frame_ms enthalten), und wie viele Frames gewartet haben.
     f64 terrain_wait_ms = 0.0;
+    u32 terrain_wait_frames = 0;
     // Höchster belegter Grafikspeicher im Lauf und belegter Arbeitsspeicher am Ende (0 =
     // unbekannt).
     u64 gpu_memory_bytes = 0;
@@ -297,6 +298,7 @@ export [[nodiscard]] json::Value to_json(const Report& report, bool detail) {
             // Als Text: JSON-Zahlen über 2^53 verlieren in vielen Werkzeugen Stellen.
             run_value["camera_hash"] = std::format("{:016x}", run.camera_hash);
             run_value["terrain_wait_ms"] = run.terrain_wait_ms;
+            run_value["terrain_wait_frames"] = run.terrain_wait_frames;
             run_value["gpu_memory_bytes"] = run.gpu_memory_bytes;
             run_value["ram_bytes"] = run.ram_bytes;
             json::Value& slowest = run_value["slowest_frames"];
@@ -488,6 +490,7 @@ export [[nodiscard]] std::expected<Report, std::string> report_from_json(const j
             run.gpu = *std::move(gpu);
             run.camera_hash = hex_of(run_value, "camera_hash");
             run.terrain_wait_ms = f64_of(run_value, "terrain_wait_ms");
+            run.terrain_wait_frames = u32_of(run_value, "terrain_wait_frames");
             run.gpu_memory_bytes = u64_of(run_value, "gpu_memory_bytes");
             run.ram_bytes = u64_of(run_value, "ram_bytes");
             scene.runs.push_back(std::move(run));
