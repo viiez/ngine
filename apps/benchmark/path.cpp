@@ -7,7 +7,15 @@ module;
 // Auswertung des Kameraflugs, übersetzt ohne FMA (siehe CMakeLists.txt).
 module benchmark.path;
 
+import ngine.core;
+import ngine.math;
+
 namespace benchmark {
+
+// MSVC sieht die using-Deklarationen der Schnittstelle hier nicht; wie in den Modulen der Engine
+// stehen sie in der Implementierung noch einmal.
+using namespace ngine;
+using math::DVec3;
 
 namespace {
 
