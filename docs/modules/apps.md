@@ -217,8 +217,8 @@ flowchart LR
   Stufen steigert. Der Bericht zeigt je Stufe Bildzeit (Median, p99, längster Frame), Hauptthread,
   GPU-Zeit, den teuersten Pass und Abschnitt, was von der Last ankam, und bis zu welcher Last das
   Budget reicht (zwischen den Stufen geradlinig): im Median, bei Graben und Flug im längsten Frame,
-  denn dort geht es um Ruckler. `--compare` vergleicht sie Stufe für Stufe; zur Punktzahl zählen sie
-  nicht.
+  denn dort geht es um Ruckler (die Tabelle nennt deshalb auch den teuersten Abschnitt im längsten
+  Frame). `--compare` vergleicht sie Stufe für Stufe; zur Punktzahl zählen sie nicht.
 
   | Test (`kind`) | Last | Aufbau |
   | --- | --- | --- |
@@ -246,17 +246,18 @@ flowchart LR
   Berichten vergleichbar, nicht zwischen den Stufen.
 - **Server** (`assets/benchmark/server/`, `ngine.benchmark-server`, Version 1): Titel, `scene` (eine
   Szene aus `assets/`) und `stress` mit der Last `players`. Der Server rechnet wie
-  `ngine_sandbox --server`, die Spieler sind Bots (`app.bots`) über UDP im selben Prozess, nur
-  auf localhost offen (`net::ListenOn::Localhost`); sie laufen dieselbe Spur, versetzt. Eine Stufe lässt neue Spieler dazukommen. Der Bericht
-  nennt je Stufe die Zeit je Tick (Median, p99, längster), den teuersten Abschnitt, wie viele
-  Figuren sich bewegt haben, und die Bandbreite je Spieler laut Transport (mit Köpfen und
-  Verschlüsselung; Mittel und höchste Sekunde). Das Budget sind 16,67 ms je Tick. Braucht weder GPU
-  noch Fenster und läuft vor den Szenen.
+  `ngine_sandbox --server`, die Spieler sind Bots (`app.bots`) über UDP im selben Prozess, nur auf
+  localhost offen (`net::ListenOn::Localhost`); sie laufen dieselbe Spur, versetzt. Eine Stufe lässt
+  neue Spieler dazukommen. Der Bericht nennt je Stufe die Zeit je Tick (Median, p99, längster), den
+  teuersten Abschnitt im Median und im längsten Tick, wie viele Figuren sich bewegt haben, und die
+  Bandbreite je Spieler laut Transport (mit Köpfen und Verschlüsselung; Mittel und höchste Sekunde).
+  Das Budget sind 16,67 ms im längsten Tick. Braucht weder GPU noch Fenster und läuft vor den Szenen.
 - **Grenzen des Server-Benchmarks:** ohne Skripte (das Paket soll ohne .NET laufen), die Bots graben
   und werfen nicht, und alle Spieler sind beieinander: Jeder bekommt jeden, das ist für die
   Replikation der teuerste Fall. Was verteilte Spieler an Terrain kosten, misst er nicht.
 - **Mikrobenchmarks** (`ngine_bench`, `apps/benchmark/micro/`): einzelne Funktionen der CPU mit
-  Catch2, Größen nach den Zielen von R7 (100 000 Entities und Instanzen, 1 024 Lichter, 64 Spieler).
+  Catch2, Größen nach den Zielen von R7 (100 000 Entities und Instanzen, 64 Spieler; bei den Lichtern
+  die 256, die der Renderer höchstens nimmt).
 
   | Datei | Misst |
   | --- | --- |

@@ -51,13 +51,13 @@ python3 tools/landkarte/erzeugen.py
 
 | Ordner | Aufgabe | C++ (Dateien) | C# | Tests | Größte Datei |
 | --- | --- | --- | --- | --- | --- |
-| [`apps/benchmark`](apps.md) | Benchmark `ngine_benchmark`: Szenen, Vorgaben, Läufe, Bericht, Vergleich | 5 739 (25) | – | 50 | `report.cppm` (1 038) |
+| [`apps/benchmark`](apps.md) | Benchmark `ngine_benchmark`: Szenen, Vorgaben, Läufe, Bericht, Vergleich | 5 773 (25) | – | 50 | `report.cppm` (1 065) |
 | [`apps/common`](apps.md) | Gemeinsamer Code von Sandbox und Editor (Spielwelt, Server, Client, Figur) | 5 706 (22) | – | 22 | `model_scene.cppm` (968) |
 | [`apps/cook`](apps.md) | Kommandozeile `ngine_cook` | 83 (1) | – | 0 | `main.cpp` (83) |
 | [`apps/editor`](apps.md) | Editor | 4 459 (16) | – | 0 | `main.cpp` (994) |
 | [`apps/sandbox`](apps.md) | Testanwendung | 4 562 (14) | 48 | 0 | `voxel_demo.cppm` (895) |
 
-**Summe:** 90 154 Zeilen C++, 7 440 Zeilen Slang, 2 526 Zeilen C#, 699 Testfälle.
+**Summe:** 90 188 Zeilen C++, 7 440 Zeilen Slang, 2 526 Zeilen C#, 699 Testfälle.
 
 ### Größte Dateien
 
@@ -65,7 +65,7 @@ python3 tools/landkarte/erzeugen.py
 | --- | --- |
 | `engine/render/renderer_detail.cppm` | 1 590 |
 | `engine/render/renderer.cpp` | 1 120 |
-| `apps/benchmark/report.cppm` | 1 038 |
+| `apps/benchmark/report.cppm` | 1 065 |
 | `apps/editor/main.cpp` | 994 |
 | `apps/common/model_scene.cppm` | 968 |
 | `engine/world/prefab.cpp` | 948 |

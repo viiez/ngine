@@ -788,6 +788,9 @@ export struct StageCost {
     f64 top_pass_ms = 0.0;
     std::string top_section;
     f64 top_section_ms = 0.0;
+    // Teuerster Abschnitt im längsten Frame aller Läufe: woher ein Ruckler kommt.
+    std::string longest_section;
+    f64 longest_section_ms = 0.0;
     f64 reached = 0.0;
     f64 terrain_lag_m = 0.0;
     u64 gpu_memory_bytes = 0;
@@ -821,6 +824,24 @@ std::pair<std::string, f64> top_column(std::span<const Run> runs, Breakdown Run:
     return top;
 }
 
+// Teuerster Abschnitt im längsten Frame aller Läufe; leer ohne Zeiten je Frame.
+std::pair<std::string, f64> longest_frame_section(std::span<const Run> runs) {
+    std::pair<std::string, f64> top;
+    f64 longest = 0.0;
+    for (const Run& run : runs) {
+        const auto frame = std::ranges::max_element(run.frame_ms);
+        if (frame == run.frame_ms.end() || *frame <= longest ||
+            run.cpu.ms.size() != run.frame_ms.size() * run.cpu.names.size() || run.cpu.empty()) {
+            continue;
+        }
+        longest = *frame;
+        const auto times = run.cpu.frame(static_cast<usize>(frame - run.frame_ms.begin()));
+        const auto section = std::ranges::max_element(times);
+        top = {run.cpu.names[static_cast<usize>(section - times.begin())], *section};
+    }
+    return top;
+}
+
 } // namespace
 
 export [[nodiscard]] StageCost stage_cost(const StressStage& stage, const Rules& rules) {
@@ -849,6 +870,7 @@ export [[nodiscard]] StageCost stage_cost(const StressStage& stage, const Rules&
     });
     std::tie(cost.top_pass, cost.top_pass_ms) = top_column(runs, &Run::gpu, rules);
     std::tie(cost.top_section, cost.top_section_ms) = top_column(runs, &Run::cpu, rules);
+    std::tie(cost.longest_section, cost.longest_section_ms) = longest_frame_section(runs);
     cost.reached = over_runs([](const Run& run) { return run.reached; });
     cost.terrain_lag_m = over_runs([](const Run& run) { return run.terrain_lag_m; });
     for (const Run& run : runs) {
@@ -872,19 +894,23 @@ std::string scene_table(const StressDesc& desc, std::span<const f64> loads,
                         std::span<const StageCost> costs) {
     // Nur dort bewegt sich die Kamera so weit, dass Terrain nachlädt.
     const bool loads_terrain = desc.kind == StressKind::Flight;
+    const bool clocked = follows_clock(desc.kind);
     std::string text = std::format(
         "| {} | {} | p50 (ms) | p99 (ms) | max (ms) | Hauptthread (ms) | GPU (ms) | "
-        "teuerster Pass | teuerster Abschnitt |{} VRAM (GiB) |\n"
-        "| ---: | ---: | ---: | ---: | ---: | ---: | ---: | --- | --- |{} ---: |\n",
-        load_unit(desc.kind), reached_unit(desc.kind),
-        loads_terrain ? " Terrain hinkt nach (m) |" : "", loads_terrain ? " ---: |" : "");
+        "teuerster Pass | teuerster Abschnitt |{}{} VRAM (GiB) |\n"
+        "| ---: | ---: | ---: | ---: | ---: | ---: | ---: | --- | --- |{}{} ---: |\n",
+        load_unit(desc.kind), reached_unit(desc.kind), clocked ? " im längsten Frame |" : "",
+        loads_terrain ? " Terrain hinkt nach (m) |" : "", clocked ? " --- |" : "",
+        loads_terrain ? " ---: |" : "");
     for (usize i = 0; i < costs.size(); ++i) {
         const StageCost& cost = costs[i];
         text += std::format(
-            "| {} | {:.0f} | {:.2f} | {:.2f} | {:.2f} | {:.2f} | {:.2f} | {} | {} |{} {:.2f} |\n",
+            "| {} | {:.0f} | {:.2f} | {:.2f} | {:.2f} | {:.2f} | {:.2f} | {} | {} |{}{} {:.2f} |\n",
             load_text(loads[i]), cost.reached, cost.p50_ms, cost.p99_ms, cost.max_ms,
             cost.main_thread_ms, cost.gpu_ms, named_time(cost.top_pass, cost.top_pass_ms),
             named_time(cost.top_section, cost.top_section_ms),
+            clocked ? " " + named_time(cost.longest_section, cost.longest_section_ms) + " |"
+                    : std::string{},
             loads_terrain ? std::format(" {:.1f} |", cost.terrain_lag_m) : std::string{},
             static_cast<f64>(cost.gpu_memory_bytes) / (1024.0 * 1024.0 * 1024.0));
     }
@@ -895,19 +921,20 @@ std::string scene_table(const StressDesc& desc, std::span<const f64> loads,
 std::string server_table(const StressDesc& desc, std::span<const f64> loads,
                          std::span<const StageCost> costs) {
     std::string text = std::format(
-        "| {} | {} | p50 (ms) | p99 (ms) | max (ms) | teuerster Abschnitt | Entities | "
-        "zum Spieler (KiB/s) | höchstens (KiB/s) | vom Spieler (KiB/s) | Ticks zu spät |\n"
-        "| ---: | ---: | ---: | ---: | ---: | --- | ---: | ---: | ---: | ---: | ---: |\n",
+        "| {} | {} | p50 (ms) | p99 (ms) | max (ms) | teuerster Abschnitt | im längsten Tick | "
+        "Entities | zum Spieler (KiB/s) | höchstens (KiB/s) | vom Spieler (KiB/s) | Ticks zu spät "
+        "|\n| ---: | ---: | ---: | ---: | ---: | --- | --- | ---: | ---: | ---: | ---: | ---: |\n",
         load_unit(desc.kind), reached_unit(desc.kind));
     for (usize i = 0; i < costs.size(); ++i) {
         const StageCost& cost = costs[i];
-        text +=
-            std::format("| {} | {:.0f} | {:.2f} | {:.2f} | {:.2f} | {} | {:.0f} | {:.1f} | "
-                        "{:.1f} | {:.1f} | {:.0f} % |\n",
-                        load_text(loads[i]), cost.reached, cost.p50_ms, cost.p99_ms, cost.max_ms,
-                        named_time(cost.top_section, cost.top_section_ms), cost.net.entities,
-                        cost.net.to_player / 1024.0, cost.net.to_player_peak / 1024.0,
-                        cost.net.from_player / 1024.0, cost.net.late * 100.0);
+        text += std::format(
+            "| {} | {:.0f} | {:.2f} | {:.2f} | {:.2f} | {} | {} | {:.0f} | {:.1f} | "
+            "{:.1f} | {:.1f} | {:.0f} % |\n",
+            load_text(loads[i]), cost.reached, cost.p50_ms, cost.p99_ms, cost.max_ms,
+            named_time(cost.top_section, cost.top_section_ms),
+            named_time(cost.longest_section, cost.longest_section_ms), cost.net.entities,
+            cost.net.to_player / 1024.0, cost.net.to_player_peak / 1024.0,
+            cost.net.from_player / 1024.0, cost.net.late * 100.0);
     }
     return text;
 }

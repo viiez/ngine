@@ -62,19 +62,21 @@ TEST_CASE("Lights", "[render]") {
     world::register_types(types);
     render::register_types(types);
     world::World world{types};
-    // 1.024 Lichter, das Ziel von R7, in einem Raster um die Kamera.
-    constexpr usize side = 32;
+    // So viele Lichter, wie der Renderer höchstens nimmt (das Ziel von R7 sind 1.024), in einem
+    // Raster um die Kamera.
+    constexpr usize side = 16;
+    static_assert(side * side == render::max_lights);
     for (usize z = 0; z < side; ++z) {
         for (usize x = 0; x < side; ++x) {
             world.create()
-                .set(world::Transform{.position = {static_cast<f64>(x) * 4.0 - 64.0, 2.0,
-                                                   static_cast<f64>(z) * 4.0 - 64.0}})
+                .set(world::Transform{.position = {static_cast<f64>(x) * 4.0 - 32.0, 2.0,
+                                                   static_cast<f64>(z) * 4.0 - 32.0}})
                 .set(render::PointLight{.range = 6.0f, .cast_shadows = true, .flicker = 0.2f});
         }
     }
     world::update_transforms(world);
     REQUIRE(render::collect_lights(world, {}).lights.size() == side * side);
-    BENCHMARK("1.024 Lichter sammeln") {
+    BENCHMARK("256 Lichter sammeln") {
         return render::collect_lights(world, {}, 1.0);
     };
 
@@ -84,7 +86,7 @@ TEST_CASE("Lights", "[render]") {
     const render::LocalShadowSettings settings;
     REQUIRE(render::select_shadow_lights(lights.shadows, planes, settings).size() ==
             settings.max_point);
-    BENCHMARK("Schattenlichter aus 1.024 im Sichtstumpf wählen") {
+    BENCHMARK("Schattenlichter aus 256 im Sichtstumpf wählen") {
         return render::select_shadow_lights(lights.shadows, planes, settings);
     };
 }

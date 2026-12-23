@@ -43,7 +43,11 @@ benchmark::Run run_of(f64 ms, f64 longest, f64 players) {
     benchmark::Run run;
     run.frame_ms.assign(20, ms);
     run.frame_ms.back() = longest;
-    run.cpu = {.names = {"Physik"}, .ms = std::vector<f64>(20, ms / 2.0)};
+    // Je Tick zwei Abschnitte; der Ausreißer kommt vom Terrain, sonst ist die Physik am teuersten.
+    run.cpu = {.names = {"Physik", "Terrain"}, .ms = {}};
+    for (const f64 tick : run.frame_ms) {
+        run.cpu.ms.insert(run.cpu.ms.end(), {ms / 2.0, tick - ms});
+    }
     run.reached = players;
     run.net = benchmark::NetLoad{.to_player = 20.0 * 1024.0,
                                  .to_player_peak = 30.0 * 1024.0,
@@ -128,8 +132,8 @@ TEST_CASE("Benchmark report lists ticks and bandwidth of a server without GPU", 
     const std::string text = benchmark::to_markdown(report);
     CHECK(text.find("15 ms im längsten Tick reichen bis rund 24 Spieler. Ziel: 64 Spieler.") !=
           std::string::npos);
-    CHECK(text.find("| 32 | 31 | 8.00 | 17.72 | 20.00 | Physik 4.00 | 120 | 20.0 | 30.0 | 5.0 | "
-                    "25 % |") != std::string::npos);
+    CHECK(text.find("| 32 | 31 | 8.00 | 17.72 | 20.00 | Physik 4.00 | Terrain 12.00 | "
+                    "120 | 20.0 | 30.0 | 5.0 | 25 % |") != std::string::npos);
     CHECK(text.find("GPU") == std::string::npos);
     CHECK(text.find("Einstellungen") == std::string::npos);
 }
