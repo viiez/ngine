@@ -1,6 +1,7 @@
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/generators/catch_generators.hpp>
 
+#include <algorithm>
 #include <array>
 #include <chrono>
 #include <cmath>
@@ -189,6 +190,35 @@ TEST_CASE("Vulkan draws from buffers in GPU memory filled by upload", "[rhi][vul
     // Mitte: Fels (Blauanteil 0.28), Ecke: Löschfarbe.
     CHECK(at(size / 2, size / 2) > 60);
     CHECK(at(1, 1) == 0);
+    CHECK(device->validation_errors() == 0);
+}
+
+// Mit Validation ist neuer Speicher auf einer CPU-GPU (lavapipe in der CI) nie zufällig 0 (R7.2):
+// So fallen Shader auf, die vor dem ersten Schreiben lesen.
+TEST_CASE("Vulkan fills new memory with a pattern under validation", "[rhi][vulkan][gpu]") {
+    const auto device = make_device();
+    if (device->capabilities().device_type != ngine::rhi::DeviceType::Cpu) {
+        SKIP("Nur auf einer GPU, die die CPU rechnet");
+    }
+    constexpr ngine::u64 bytes = 4096;
+    const auto fresh = device->create_buffer({.size = bytes,
+                                              .usage = ngine::rhi::BufferUsage::Storage,
+                                              .memory = ngine::rhi::MemoryUsage::Gpu});
+    const auto readback = device->create_buffer({.size = bytes,
+                                                 .usage = ngine::rhi::BufferUsage::Storage,
+                                                 .memory = ngine::rhi::MemoryUsage::CpuRead});
+    REQUIRE(fresh);
+    REQUIRE(readback);
+    device->execute([&](ngine::rhi::CommandList& commands) {
+        commands.copy_buffer(**fresh, 0, **readback, 0, bytes);
+        const ngine::rhi::BufferBarrier to_host{.buffer = readback->get(),
+                                                .before = ResourceState::TransferDst,
+                                                .after = ResourceState::HostRead};
+        commands.barrier({}, std::span{&to_host, 1});
+    });
+    std::vector<std::byte> content(bytes);
+    (*readback)->read(0, content);
+    CHECK(std::ranges::all_of(content, [](std::byte value) { return value == std::byte{0xDE}; }));
     CHECK(device->validation_errors() == 0);
 }
 

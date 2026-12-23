@@ -34,15 +34,18 @@ verbindet sich der Host über eine Verbindung im Speicher wie jeder andere Clien
   zeigt es nur verkleinert. Die Fenstergröße misst also nicht mit, die Anzeige kostet einen kleinen
   UI-Pass.
 - Mit fester Zeitbasis (Vorgabe) wartet der Benchmark jeden Frame auf das Terrain, damit jeder
-  Rechner dieselben Frames zeichnet. Von der Bildzeit zieht er nur das Warten ab, bei dem auch die
-  GPU stillsteht (erst `wait_idle()`, das zählt), und meldet es getrennt (`terrain_wait_ms`,
-  `terrain_wait_frames`). Frames mit Warten zählen dadurch höchstens um die CPU-Zeit eines Frames zu
-  lang, weil die GPU danach leer beginnt; in dieser Zeit übernommene Netze zählen nicht. In Echtzeit
-  (`--realtime`) wartet er nicht, die Läufe zeichnen dann verschiedene Frames.
+  Rechner dieselben Frames zeichnet; das Warten steht getrennt im Bericht (`terrain_wait_ms`,
+  `terrain_wait_frames`). Aus der Bildzeit fällt nur, was die GPU deshalb stillstand
+  (`frame_time()`). Kopien vor dem ersten Pass eines Frames mit Warten zählen dabei als Stillstand.
+  In Echtzeit (`--realtime`) wartet er nicht, die Läufe zeichnen dann verschiedene Frames.
+- Die Bildzeit steht auf der Uhr der GPU, nicht der CPU. Eine Messung auf der CPU mit abgezogenem
+  Warten ist falsch: Entweder zeichnet die GPU in der abgezogenen Zeit weiter, oder das Warten auf
+  sie verdoppelt einen Frame und verkürzt den nächsten
+  ([R7.2](../iterations/R7.2-benchmark.md)). Ohne Zeitstempel der GPU misst der Benchmark nicht.
 - Die Sandbox bindet `editor_ui`, obwohl sie kein Editor ist (Auffälligkeit 5 der Landkarte).
 
 **Tests:** `tests/app/` (21 Testfälle: Spielwelt, Vorhersage, Terrain und Tageszeit übers Netz,
-Listen-Server, Kommandozeile), `tests/benchmark/` (32 Testfälle, `[benchmark]`: Regeln, Kennzahlen
+Listen-Server, Kommandozeile), `tests/benchmark/` (34 Testfälle, `[benchmark]`: Regeln, Kennzahlen
 und Punktzahl gegen Hand-Werte, Bericht hin und zurück über JSON, Vergleich ohne und mit bekannter
 Änderung, Kameraflug, Szenen und Vorgaben samt den mitgelieferten, Ablauf, Messung je Frame; ein
 Wächter prüft am Generator, dass kein Kameraflug durch Fels geht). Sandbox und Editor prüft die CI durch Starten (ohne Fenster, über
@@ -180,11 +183,12 @@ flowchart LR
   kurze Läufe in der CI) oder Echtzeit. Aufwärmen zählt Sekunden auf der Uhr und fliegt die Szene
   dabei in Schleife. Vor jedem Lauf steht die Kamera 30 Frames ungemessen am Anfang
   (Einschwingen), sonst wäre der Sprung vom Ende zum Anfang der längste Frame jedes Laufs.
-- **Messung je Frame** in vorab reservierte Puffer: Bildzeit (Abstand der Frame-Anfänge ohne die
-  Wartezeit aufs Terrain), Grafikspeicher. Mit `--detail` dazu CPU-Zeit je Abschnitt
-  (`ngine.profile:sections`) und GPU-Zeit je Pass (`render::GpuProfiler`); GPU-Zeiten kommen
-  einige Frames später an, deshalb zeichnet der Lauf am Ende weiter, bis alle da sind. Arbeitsspeicher
-  (`platform::process_memory()`) je Lauf.
+- **Messung je Frame** in vorab reservierte Puffer: Bildzeit (`frame_time()`: vom Ende des vorigen
+  Frames auf der GPU bis zum Ende dieses, ohne Stillstand durch Warten aufs Terrain; Zeitstempel
+  über `render::GpuProfiler::frame_span()`), Grafikspeicher. Mit `--detail` dazu CPU-Zeit je
+  Abschnitt (`ngine.profile:sections`) und GPU-Zeit je Pass (`pass_times()`). Zeiten der GPU kommen
+  einige Frames später an, deshalb zeichnet der Lauf am Ende weiter, bis alle da sind.
+  Arbeitsspeicher (`platform::process_memory()`) je Lauf.
 - **Rückgabe:** 0 gut, 1 schlechter (nur `--compare`), 2 Fehler (auch Fehler der Validation mit
   `--validation`).
 

@@ -17,10 +17,10 @@ python3 tools/landkarte/erzeugen.py
 
 | Modul | Aufgabe | Schicht | Hängt ab von | Genutzt von | C++ (Dateien) | Slang / C# | Tests | Größte Datei |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| [`ngine.render`](render.md) | Render-Graph und alle Pässe des Renderers | Laufzeit | `math`, `rhi`, `reflect`, `world`, `asset`, `meshlet`, `animation`, `shaders`¹, `filesystem`¹ | 1 | 17 414 (63) | – | 167 | `renderer_detail.cppm` (1 590) |
+| [`ngine.render`](render.md) | Render-Graph und alle Pässe des Renderers | Laufzeit | `math`, `rhi`, `reflect`, `world`, `asset`, `meshlet`, `animation`, `shaders`¹, `filesystem`¹ | 1 | 17 452 (63) | – | 168 | `renderer_detail.cppm` (1 590) |
 | [`ngine.world`](world.md) | ECS (flecs), Szene, Hierarchie, Terrain-Streaming, Prefabs | Welt | `math`, `reflect`, `jobs`, `serialize`, `voxel`, `filesystem`¹, `memory`¹ | 8 | 5 704 (22) | – | 63 | `prefab.cpp` (948) |
 | [`ngine.voxel`](voxel.md) | Dichtefeld, Surface Nets, Generator, LOD (ohne GPU) | Welt | `math`, `meshlet`, `jobs` | 1 | 5 575 (23) | – | 48 | `surface_nets.cpp` (940) |
-| [`ngine.rhi`](rhi.md) | Schnittstelle zur GPU, Vulkan-Backend als `ngine::rhi_vulkan` | Plattform und RHI | – | 4 | 5 127 (19) | – | 28 | `vulkan/device.cpp` (764) |
+| [`ngine.rhi`](rhi.md) | Schnittstelle zur GPU, Vulkan-Backend als `ngine::rhi_vulkan` | Plattform und RHI | – | 4 | 5 172 (19) | – | 29 | `vulkan/device.cpp` (769) |
 | [`ngine.replication`](replication.md) | Schnappschüsse, Vorhersage, Terrain übers Netz | Laufzeit | `math`, `reflect`, `world`, `net`, `input`, `serialize` | 0 | 3 950 (16) | – | 31 | `terrain.cpp` (567) |
 | [`ngine.script`](script.md) | C# über hostfxr, Bindungen, Skriptsystem | Welt | `reflect`, `world`, `input`, `physics`, `math`, `audio`, `animation`, `serialize`¹, `filesystem`¹, `platform`¹ | 0 | 3 711 (17) | 2 478 C# | 16 | `runtime.cpp` (799) |
 | [`ngine.asset`](asset.md) | Asset-IDs, Laden von glTF und Texturen, Ressourcen-Manager | Ressourcen | `math`, `meshlet`, `jobs`, `filesystem`¹, `serialize`¹ | 4 | 3 622 (17) | – | 22 | `gltf_fastgltf.cpp` (842) |
@@ -51,13 +51,13 @@ python3 tools/landkarte/erzeugen.py
 
 | Ordner | Aufgabe | C++ (Dateien) | C# | Tests | Größte Datei |
 | --- | --- | --- | --- | --- | --- |
-| [`apps/benchmark`](apps.md) | Benchmark `ngine_benchmark`: Szenen, Vorgaben, Läufe, Bericht, Vergleich | 3 029 (13) | – | 32 | `report.cppm` (594) |
+| [`apps/benchmark`](apps.md) | Benchmark `ngine_benchmark`: Szenen, Vorgaben, Läufe, Bericht, Vergleich | 3 114 (13) | – | 34 | `report.cppm` (595) |
 | [`apps/common`](apps.md) | Gemeinsamer Code von Sandbox und Editor (Spielwelt, Server, Client, Figur) | 5 526 (21) | – | 21 | `model_scene.cppm` (968) |
 | [`apps/cook`](apps.md) | Kommandozeile `ngine_cook` | 83 (1) | – | 0 | `main.cpp` (83) |
 | [`apps/editor`](apps.md) | Editor | 4 459 (16) | – | 0 | `main.cpp` (994) |
 | [`apps/sandbox`](apps.md) | Testanwendung | 4 654 (14) | 48 | 0 | `voxel_demo.cppm` (895) |
 
-**Summe:** 87 199 Zeilen C++, 7 438 Zeilen Slang, 2 526 Zeilen C#, 676 Testfälle.
+**Summe:** 87 367 Zeilen C++, 7 438 Zeilen Slang, 2 526 Zeilen C#, 680 Testfälle.
 
 ### Größte Dateien
 

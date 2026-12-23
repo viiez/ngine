@@ -262,6 +262,12 @@ struct DeviceContext {
     // Beschleunigungsstrukturen und Ray Queries sind eingeschaltet (R6.6): Puffer bekommen die
     // Verwendung als Eingabe beim Bau.
     bool ray_tracing = false;
+    // Mit Validation (R7.2): neuen Speicher, den die CPU erreicht, mit poison_byte füllen. Frisch
+    // vom Treiber ist er meist 0, wiederverwendet voller Reste; ein Shader, der vor dem ersten
+    // Schreiben liest, fällt so gleich auf statt erst in der zweiten Szene. Rechnet die CPU die
+    // Grafik selbst (lavapipe), gilt das für jeden Speicher, sonst nur für CpuWrite und CpuRead.
+    bool poison_memory = false;
+    bool poison_gpu_memory = false;
     // Mit eigener Transfer-Queue (TD-17): beide Familien. Puffer im GPU-Speicher und Texturen mit
     // TransferDst gehören dann beiden Familien gleichzeitig (VK_SHARING_MODE_CONCURRENT), damit
     // keine Übergaben zwischen den Queues nötig sind.

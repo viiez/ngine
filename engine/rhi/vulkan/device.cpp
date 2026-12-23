@@ -137,7 +137,9 @@ public:
     [[nodiscard]] std::vector<u8> read_texture(Texture& texture, ResourceState state) override;
 
     void wait_idle() override {
-        vkDeviceWaitIdle(device_);
+        // Ein Fehler der GPU (VK_ERROR_DEVICE_LOST) soll hier auffallen, nicht erst bei der
+        // nächsten Abgabe.
+        check(vkDeviceWaitIdle(device_), "vkDeviceWaitIdle");
         collect();
     }
 
@@ -252,6 +254,9 @@ std::expected<void, std::string> VulkanDevice::init(const DeviceDesc& desc) {
     context_.max_anisotropy = physical_device_.capabilities.max_anisotropy;
     context_.mesh_shader = physical_device_.capabilities.features.mesh_shader;
     context_.ray_tracing = physical_device_.capabilities.features.ray_tracing;
+    context_.poison_memory = desc.enable_validation;
+    context_.poison_gpu_memory =
+        desc.enable_validation && physical_device_.capabilities.device_type == DeviceType::Cpu;
     context_.device = device_;
     context_.allocator = allocator_;
     context_.bindless.init(physical_device_.handle, device_);

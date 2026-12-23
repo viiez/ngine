@@ -1,6 +1,7 @@
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
 
+#include <algorithm>
 #include <array>
 #include <string>
 #include <vector>
@@ -16,13 +17,53 @@ using ngine::f64;
 using ngine::u32;
 using ngine::usize;
 
+TEST_CASE("Frame time leaves out only the idle time of the GPU while waiting", "[benchmark]") {
+    using benchmark::GpuSpan;
+    constexpr GpuSpan previous{.begin_ms = 90.0, .end_ms = 100.0};
+    // Die GPU hatte durchgehend zu tun: Warten auf der CPU ändert nichts.
+    constexpr GpuSpan busy{.begin_ms = 100.0, .end_ms = 110.0};
+    CHECK(benchmark::frame_time(previous, busy, 0.0) == 10.0);
+    CHECK(benchmark::frame_time(previous, busy, 25.0) == 10.0);
+    // Sie stand 20 ms: Mit 25 ms Warten fällt der ganze Leerlauf weg, mit 15 ms nur dieser Teil,
+    // ohne Warten zählt er als Ruckler.
+    constexpr GpuSpan late{.begin_ms = 120.0, .end_ms = 130.0};
+    CHECK(benchmark::frame_time(previous, late, 25.0) == 10.0);
+    CHECK(benchmark::frame_time(previous, late, 15.0) == 15.0);
+    CHECK(benchmark::frame_time(previous, late, 0.0) == 30.0);
+    // Überlappen sich zwei Frames auf der GPU, zählt nur der Abstand der Enden.
+    constexpr GpuSpan overlapping{.begin_ms = 97.0, .end_ms = 105.0};
+    CHECK(benchmark::frame_time(previous, overlapping, 25.0) == 5.0);
+}
+
+TEST_CASE("Frames after a terrain wait are neither doubled nor nearly free", "[benchmark]") {
+    // Wie auf der RTX 3060 Ti (Schritt 2): 11 ms GPU je Frame, zwei Frames im Flug, vor jedem
+    // sechsten 30 ms Warten aufs Terrain. Die Bildzeit bleibt bei jedem Frame 11 ms.
+    constexpr f64 work = 11.0;
+    f64 cpu = 0.0;
+    std::vector<benchmark::GpuSpan> spans{{.begin_ms = 0.0, .end_ms = work}};
+    for (usize frame = 1; frame < 60; ++frame) {
+        // Der Platz des vorletzten Frames muss frei sein, dann zeichnet die CPU 1 ms auf.
+        const f64 slot_free = frame >= 2 ? spans[frame - 2].end_ms : 0.0;
+        const f64 waited = frame % 6 == 0 ? 30.0 : 0.0;
+        cpu = std::max(cpu + waited, slot_free) + 1.0;
+        const f64 begin = std::max(cpu, spans.back().end_ms);
+        spans.push_back({.begin_ms = begin, .end_ms = begin + work});
+        CHECK(benchmark::frame_time(spans[frame - 1], spans[frame], waited) == Approx(work));
+    }
+}
+
 TEST_CASE("Run recorder keeps frame times and the camera checksum", "[benchmark]") {
     benchmark::RunRecorder a{4, false};
     benchmark::RunRecorder b{4, false};
     for (u32 frame = 0; frame < 4; ++frame) {
         const benchmark::CameraPose pose{.eye = {static_cast<f64>(frame), 0.0, 0.0}, .target = {}};
-        a.add_frame(10.0 + frame, pose, {});
-        b.add_frame(20.0, pose, {});
+        a.add_frame(pose, {});
+        b.add_frame(pose, {});
+    }
+    // Die Bildzeiten kommen später, wenn die GPU mit den Frames fertig ist.
+    for (u32 frame = 0; frame < 4; ++frame) {
+        a.set_frame_time(frame, 10.0 + frame);
+        b.set_frame_time(frame, 20.0);
     }
     a.add_wait(3.0);
     a.add_wait(0.0);
@@ -53,11 +94,11 @@ TEST_CASE("Run recorder breaks frames down by section and pass", "[benchmark]") 
     // Frame 0 kennt nur die Abschnitte bis first, spätere Frames auch second.
     std::vector<ngine::profile::SectionTime> times(first + 1u);
     times[first] = {.ns = 2'000'000, .calls = 1};
-    recorder.add_frame(16.0, {}, times);
+    recorder.add_frame({}, times);
     times.resize(second + 1u);
     times[second] = {.ns = 1'000'000, .calls = 2};
-    recorder.add_frame(17.0, {}, times);
-    recorder.add_frame(18.0, {}, times);
+    recorder.add_frame({}, times);
+    recorder.add_frame({}, times);
     // GPU-Zeiten kommen verspätet und nicht für jeden Frame; gleichnamige Pässe zählen zusammen.
     const std::array<benchmark::GpuPass, 3> frame0{
         {{"schatten", 1.0}, {"szene", 4.0}, {"schatten", 0.5}}};

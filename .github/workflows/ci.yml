@@ -123,6 +123,36 @@ jobs:
           # .NET ist überall installiert: Skript-Tests dürfen nicht übersprungen werden.
           NGINE_REQUIRE_DOTNET: '1'
 
+      # Vorübergehend (PR 83): Ohne die Korrektur muss der neue Test scheitern, und ohne das Muster
+      # im Speicher fiele das nicht auf.
+      - name: Gegenprobe TLAS ohne Instanzen (vorübergehend)
+        if: runner.os == 'Linux' && matrix.part == 'tests'
+        continue-on-error: true
+        env:
+          NGINE_REQUIRE_GPU: '1'
+        run: |
+          probe() {
+            cmake --build --preset ${{ matrix.preset }} > /tmp/bauen.log || { tail -40 /tmp/bauen.log; exit 1; }
+            rc=0
+            ctest --preset ${{ matrix.preset }} -R "Rays trace a scene without any instance" \
+              --timeout 300 --output-on-failure || rc=$?
+            echo "=== Gegenprobe $1: Rückgabe $rc (erwartet: $2)"
+          }
+          python3 - <<'PY'
+          path = 'engine/render/raytracing_pass.cpp'
+          text = open(path, encoding='utf-8').read()
+          build = '            commands.build_tlas(*tlas, *tlas_instances, 0, push.count, *ray_scratch, 0);\n'
+          count = 'active ? std::max(count, 1u) : 0'
+          assert text.count(build) == 1 and text.count(count) == 1
+          text = text.replace(build, '            if (push.count > 0) {\n' + build + '            }\n')
+          open(path, 'w', encoding='utf-8').write(text.replace(count, 'active ? count : 0'))
+          PY
+          probe "ohne Korrektur" "nicht 0"
+          sed -i 's/context_.poison_memory = desc.enable_validation;/context_.poison_memory = false;/' \
+            engine/rhi/vulkan/device.cpp
+          git diff
+          probe "ohne Korrektur und ohne Muster" "0, der Fehler bleibt unbemerkt"
+
       # Asset-Pipeline (R2.5): ngine_cook kocht die Modelle des Asset-Ordners in den Cache
       # (assets/.cache); ein zweiter Lauf findet alles aktuell und kocht nichts. Die folgenden
       # Schritte laden gekocht.
@@ -786,13 +816,27 @@ jobs:
           cat $out/benchmark.md >> "$GITHUB_STEP_SUMMARY"
           stdbuf -oL "$exe" --headless --scenes hoehle --baseline $kurz --detail \
             --out $out/benchmark-ohne-fenster.json
+          # Mit Raytracing von einer Szene in die nächste: Die zweite bekommt den Speicher der
+          # ersten zurück. Mit Validation steht darin zusätzlich ein Muster (docs/modules/rhi.md).
+          stdbuf -oL "$exe" --headless --scenes hoehle,nacht --quality hoch --detail --runs 1 \
+            --warmup 0 --step 20 --view 400 --width 640 --height 360 --validation \
+            --out $out/benchmark-raytracing.json
           stdbuf -oL "$exe" --headless --scenes tal --realtime --runs 1 --warmup 0 --view 400 --width 640 \
             --height 360 --validation --out $out/benchmark-echtzeit.json
           # Ein Bericht gegen sich selbst: keine Änderung (Rückgabe 0).
           "$exe" --compare $out/benchmark.json $out/benchmark.json
-          python3 - $out/benchmark.json $out/benchmark-ohne-fenster.json $out/benchmark-echtzeit.json <<'PY'
+          python3 - $out/benchmark.json $out/benchmark-ohne-fenster.json $out/benchmark-raytracing.json \
+            $out/benchmark-echtzeit.json <<'PY'
           import json, sys
-          full, offscreen, realtime = (json.load(open(path)) for path in sys.argv[1:])
+          full, offscreen, rays, realtime = (json.load(open(path)) for path in sys.argv[1:])
+
+          # Bildzeit und Pässe stehen auf derselben Uhr der GPU: In jedem Frame ist die Bildzeit
+          # mindestens die Arbeit der GPU, auch in Frames mit Warten aufs Terrain und danach.
+          def check_frames(scene, run):
+              gpu, width = run['gpu']['ms'], len(run['gpu']['names'])
+              for i, frame_ms in enumerate(run['frame_ms']):
+                  gpu_ms = sum(gpu[i * width:(i + 1) * width])
+                  assert gpu_ms > 0 and frame_ms >= gpu_ms - 0.1, (scene, i, frame_ms, gpu_ms)
           assert [s['scene'] for s in full['scenes']] == ['hoehle', 'nacht', 'tal'], full['scenes']
           for scene in full['scenes'] + offscreen['scenes']:
               runs = scene['runs']
@@ -808,9 +852,13 @@ jobs:
                   print(f"{scene['scene']}: Bildzeit {frames_ms:.0f} ms, GPU {gpu_ms:.0f} ms,",
                         f"Warten {run['terrain_wait_ms']:.0f} ms in {run['terrain_wait_frames']} Frames,",
                         f"{len(cpu['names'])} CPU-Abschnitte, {len(gpu['names'])} GPU-Pässe")
-                  # Die Bildzeit enthält die Arbeit der GPU, bis auf bis zu zwei Frames, die am
-                  # Ende des Laufs noch im Flug sind.
-                  assert frames_ms >= 0.7 * gpu_ms, scene['scene']
+                  check_frames(scene['scene'], run)
+          assert [s['scene'] for s in rays['scenes']] == ['hoehle', 'nacht'], rays['scenes']
+          for scene in rays['scenes']:
+              run = scene['runs'][0]
+              assert len(run['frame_ms']) == 4, scene['scene']
+              assert 'Strukturen (Raytracing)' in run['gpu']['names'], scene['scene']
+              check_frames(scene['scene'], run)
           # Echtzeit: Die Zahl der Frames hängt von der Maschine ab, die Prüfsumme fehlt.
           run = realtime['scenes'][0]['runs'][0]
           assert len(run['frame_ms']) >= 2 and run['camera_hash'] == '0' * 16

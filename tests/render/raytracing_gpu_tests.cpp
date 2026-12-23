@@ -230,6 +230,47 @@ TEST_CASE("Ray tracing builds structures and falls back without the tier", "[ren
     CHECK(scene->device->validation_errors() == 0);
 }
 
+// Die ersten Bilder einer Szene haben noch keine Instanzen, weil das Terrain noch lädt (R7.2).
+// Probes und Schatten verfolgen die TLAS trotzdem; ungebaut ist sie Speicher mit dem Muster der
+// Validation (rhi.md), und der Test stürzt ab.
+TEST_CASE("Rays trace a scene without any instance", "[render][gpu][rays]") {
+    auto scene = RayScene::create();
+    if (!scene) {
+        SKIP("Kein nutzbares Vulkan-Gerät");
+    }
+    if (!scene->rays()) {
+        SKIP("Das Gerät hat die Stufe Raytracing nicht");
+    }
+    const auto types = make_types();
+    world::World world{types};
+    const DVec3 origin{0.0, 20.0, 0.0};
+    sun_from_above(world);
+    look_at(world, origin + DVec3{0.0, 3.0, 6.0}, origin);
+    render::Renderer& r = *scene->renderer;
+    for (int frame = 0; frame < 3; ++frame) {
+        (void)scene->render(world);
+        INFO("Bild " << frame);
+        CHECK(r.stats().ray_tracing);
+        CHECK(r.stats().ray_instances == 0);
+        CHECK(r.stats().probes_updated > 0);
+    }
+
+    // Kommt etwas dazu, treffen es die Strahlen im selben Bild.
+    const render::Material grey{.base_color = {0.8f, 0.8f, 0.8f, 1.0f}, .roughness = 0.9f};
+    world.create("Boden")
+        .set(world::Transform{.position = origin + DVec3{0.0, -0.1, 0.0}})
+        .set(
+            render::MeshRenderer{.mesh = scene->mesh(asset::make_box({10.0f, 0.1f, 10.0f}), grey)});
+    world.create("Würfel")
+        .set(world::Transform{.position = origin + DVec3{0.0, 1.5, 0.0}})
+        .set(render::MeshRenderer{.mesh = scene->mesh(asset::make_box({0.5f, 0.5f, 0.5f}), grey)});
+    const auto pixels = scene->render(world);
+    CHECK(r.stats().ray_instances == 2);
+    CHECK(red_at(pixels, world, origin + DVec3{2.0, 0.0, 0.5}) > 150);
+    CHECK(red_at(pixels, world, origin + DVec3{0.0, 0.0, 0.2}) < 60);
+    CHECK(scene->device->validation_errors() == 0);
+}
+
 TEST_CASE("Ambient occlusion darkens the corner next to a box", "[render][gpu][rays]") {
     // Per Strahl mit Raytracing, im Bildraum ohne.
     const bool without_rays = GENERATE(false, true);

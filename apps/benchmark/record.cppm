@@ -10,8 +10,9 @@ module;
 // (ngine.profile) und GPU-Zeit je Pass. Der Speicher wird vorab reserviert, damit im Lauf nichts
 // allokiert, was die Messung stört; ausgewertet wird erst in finish().
 //
-// GPU-Zeiten kommen einige Frames später an (Frames im Flug); add_gpu() nimmt sie für einen
-// früheren Frame entgegen. Pässe gleichen Namens im selben Frame zählen zusammen.
+// Bildzeit und GPU-Zeiten kommen einige Frames später an (Frames im Flug); set_frame_time() und
+// add_gpu() nehmen sie für einen früheren Frame entgegen. Pässe gleichen Namens im selben Frame
+// zählen zusammen.
 export module benchmark.record;
 
 import ngine.core;
@@ -30,6 +31,28 @@ export struct GpuPass {
     f64 ms = 0.0;
 };
 
+// Von wann bis wann die GPU an einem Frame gearbeitet hat, auf ihrer eigenen Uhr in Millisekunden
+// (aus render::FrameSpan).
+export struct GpuSpan {
+    f64 begin_ms = 0.0;
+    f64 end_ms = 0.0;
+};
+
+// Bildzeit: Abstand vom Ende des vorigen Frames auf der GPU bis zum Ende dieses, ohne die Zeit, in
+// der die GPU nur stand, weil der Zeichner excluded_ms lang auf etwas gewartet hat, das nicht zur
+// Messung gehört (Terrain bei fester Zeitbasis, Fenster minimiert). Ohne dieses Warten wäre der
+// Frame excluded_ms früher bei der GPU gewesen, aber nie vor dem Ende seines Vorgängers; es fällt
+// also höchstens der Leerlauf weg, und nie Arbeit der GPU.
+//
+// Auf der Uhr der CPU geht das nicht: Zieht man das Warten dort ab, zeichnet die GPU während der
+// abgezogenen Zeit weiter; wartet man vorher auf die GPU, zählt der Frame doppelt und der nächste
+// fast nicht (docs/iterations/R7.2-benchmark.md).
+export [[nodiscard]] constexpr f64 frame_time(const GpuSpan& previous, const GpuSpan& current,
+                                              f64 excluded_ms) noexcept {
+    const f64 idle = std::max(current.begin_ms - previous.end_ms, 0.0);
+    return current.end_ms - previous.end_ms - std::min(idle, excluded_ms);
+}
+
 export class RunRecorder {
 public:
     // expected_frames: so viele Frames werden vorab reserviert (bei fester Zeitbasis genau, in
@@ -44,11 +67,10 @@ public:
         }
     }
 
-    // Ein Frame: Bildzeit, Pose und die CPU-Zeiten aller Abschnitte (Index = SectionId, wie
-    // profile::take_section_times() sie liefert).
-    void add_frame(f64 frame_ms, const CameraPose& pose,
-                   std::span<const profile::SectionTime> sections) {
-        frame_ms_.push_back(frame_ms);
+    // Ein Frame: Pose und die CPU-Zeiten aller Abschnitte (Index = SectionId, wie
+    // profile::take_section_times() sie liefert). Seine Bildzeit folgt mit set_frame_time().
+    void add_frame(const CameraPose& pose, std::span<const profile::SectionTime> sections) {
+        frame_ms_.push_back(0.0);
         camera_hash_ = hash_pose(camera_hash_, pose);
         if (!detail_) {
             return;
@@ -57,6 +79,12 @@ public:
         for (const profile::SectionTime& section : sections) {
             cpu_ms_.push_back(static_cast<f64>(section.ns) * 1e-6);
         }
+    }
+
+    // Bildzeit des Frames frame (Index in diesem Lauf).
+    void set_frame_time(u32 frame, f64 ms) {
+        verify(frame < frame_ms_.size(), "RunRecorder: Bildzeit für einen unbekannten Frame");
+        frame_ms_[frame] = ms;
     }
 
     // GPU-Zeiten des Frames frame (Index in diesem Lauf). Frames ohne Aufruf bekommen 0.
@@ -72,7 +100,8 @@ public:
         }
     }
 
-    // Wartezeit eines Frames auf das Terrain (nicht in der Bildzeit); 0, wenn es bereit war.
+    // Wartezeit des Zeichners auf das Terrain vor einem Frame; 0, wenn es bereit war. Wie viel
+    // davon aus der Bildzeit fällt, entscheidet frame_time().
     void add_wait(f64 ms) noexcept {
         terrain_wait_ms_ += ms;
         terrain_wait_frames_ += ms > 0.0 ? 1u : 0u;

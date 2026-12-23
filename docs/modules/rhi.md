@@ -37,10 +37,15 @@ wenn die GPU fertig ist.
 - `Frame::backbuffer` ist ein Zeiger und ohne Surface null. Wer ins Fenster zeichnet, prüft ihn;
   wer offscreen zeichnet (Benchmark, `--headless`), nutzt die Frames im Flug trotzdem und zeichnet
   in eigene Texturen.
+- Neuer Speicher ist nicht genullt. Frisch vom Treiber stehen dort meist Nullen, wiederverwendet
+  Reste alter Ressourcen: Ein Shader, der vor dem ersten Schreiben liest, fällt sonst erst spät auf,
+  auf echter Hardware als `VK_ERROR_DEVICE_LOST`. Mit Validation füllt das Backend deshalb jeden
+  Speicher, den die CPU erreicht, beim Anlegen mit `0xDE` (R7.2); auf lavapipe, also in allen
+  GPU-Tests der CI, sind das auch Texturen, Puffer im GPU-Speicher und Beschleunigungsstrukturen.
 - Neben `<ngine/profile.hpp>` gibt es mit `vulkan/vk.hpp` eine zweite eigene Header-Datei (nur die
   gemeinsamen Includes von volk und VMA, im globalen Modulfragment); sie gehört nur ins Backend.
 
-**Tests:** `tests/rhi/` (28 Testfälle; ohne Vulkan-Treiber übersprungen, in der CI über lavapipe),
+**Tests:** `tests/rhi/` (29 Testfälle; ohne Vulkan-Treiber übersprungen, in der CI über lavapipe),
 dazu `evaluate_device()` ohne GPU.
 
 ## Im Detail

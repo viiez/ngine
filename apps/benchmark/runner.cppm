@@ -9,21 +9,21 @@ module;
 #include <string>
 #include <string_view>
 #include <thread>
+#include <utility>
 #include <vector>
 
 // Läufe einer Szene (R7.2): laden, aufwärmen, messen. Jeder Frame:
 //
 //   1. Pose aus dem Flug zur Zeit des Frames (Ablauf und Zeitgeber, benchmark.schedule)
-//   2. Terrain nachladen; mit fester Zeitbasis warten, bis es zur Kamera passt. Aus der Bildzeit
-//      fällt nur das Warten, bei dem auch die GPU stillsteht (Run::terrain_wait_ms): Sie zeichnet
-//      sonst während der abgezogenen Zeit an den Frames im Flug weiter, und die Bildzeit wäre
-//      kürzer als die Arbeit der GPU.
+//   2. Terrain nachladen; mit fester Zeitbasis warten, bis es zur Kamera passt
+//      (Run::terrain_wait_ms). Die GPU zeichnet derweil an den Frames im Flug weiter.
 //   3. Frame im Flug: Render-Graph in ein Ziel in der Auflösung der Vorgabe, mit Fenster danach
 //      verkleinert in den Backbuffer
-//   4. Bildzeit = Abstand zum Beginn des nächsten Frames ohne dieses Warten, CPU je Abschnitt,
-//      Speicher der GPU
+//   4. CPU je Abschnitt, Speicher der GPU
+//   5. Bildzeit aus den Zeitstempeln der GPU: vom Ende des vorigen Frames bis zum Ende dieses,
+//      ohne den Leerlauf durch das Warten aus 2 (frame_time() in benchmark.record)
 //
-// GPU-Zeiten je Pass kommen frames_in_flight() Frames später (GpuProfiler); nach dem letzten Lauf
+// Die Zeiten der GPU kommen frames_in_flight() Frames später (GpuProfiler); nach dem letzten Lauf
 // zeichnet der Runner so viele Frames nach, bis alle da sind.
 export module benchmark.runner;
 
@@ -75,6 +75,75 @@ std::string phase_text(const FrameTicket& ticket, u32 runs) {
     return {};
 }
 
+// Ordnet die Zeiten der GPU, die erst mit dem nächsten Frame auf demselben Platz ankommen, dem
+// Frame zu, der sie verursacht hat.
+class GpuResults {
+public:
+    GpuResults(u32 frames_in_flight, std::vector<RunRecorder>& recorders)
+        : in_flight_(frames_in_flight), recorders_{&recorders} {}
+
+    // Nach GpuProfiler::begin_frame(): Der Frame, der zuletzt auf slot lief, ist fertig.
+    void collect(u32 slot, const render::GpuProfiler& profiler) {
+        const std::optional<InFlight> finished = std::exchange(in_flight_[slot], std::nullopt);
+        if (!finished) {
+            return;
+        }
+        const std::optional<render::FrameSpan>& span = profiler.frame_span();
+        if (span) {
+            const GpuSpan current{.begin_ms = span->begin_ms, .end_ms = span->end_ms};
+            frame_ms_ = last_ ? frame_time(*last_, current, finished->excluded_ms) : 0.0;
+            last_ = current;
+        }
+        const FrameTicket& ticket = finished->ticket;
+        if (ticket.phase != Phase::Measure) {
+            return;
+        }
+        --pending_;
+        complete_ = complete_ && span.has_value();
+        passes_.clear();
+        for (const render::PassTime& pass : profiler.pass_times()) {
+            if (pass.depth == 0) {
+                passes_.push_back({.name = pass.name, .ms = pass.milliseconds});
+            }
+        }
+        RunRecorder& recorder = (*recorders_)[ticket.run];
+        recorder.set_frame_time(ticket.frame, frame_ms_);
+        recorder.add_gpu(ticket.frame, passes_);
+    }
+    // Ein Frame geht auf slot an die GPU, vor dem der Zeichner excluded_ms lang gewartet hat.
+    void submit(u32 slot, const FrameTicket& ticket, f64 excluded_ms) {
+        in_flight_[slot] = InFlight{.ticket = ticket, .excluded_ms = excluded_ms};
+        pending_ += ticket.phase == Phase::Measure ? 1u : 0u;
+    }
+
+    // Gemessene Frames, deren Zeiten noch fehlen.
+    [[nodiscard]] usize pending() const noexcept {
+        return pending_;
+    }
+    // Ob jeder gemessene Frame bisher Zeitstempel hatte.
+    [[nodiscard]] bool complete() const noexcept {
+        return complete_;
+    }
+    // Letzte bekannte Bildzeit, einige Frames alt (für die Anzeige).
+    [[nodiscard]] f64 frame_ms() const noexcept {
+        return frame_ms_;
+    }
+
+private:
+    struct InFlight {
+        FrameTicket ticket;
+        f64 excluded_ms = 0.0;
+    };
+
+    std::vector<std::optional<InFlight>> in_flight_;
+    std::vector<RunRecorder>* recorders_;
+    std::vector<GpuPass> passes_;
+    std::optional<GpuSpan> last_;
+    usize pending_ = 0;
+    f64 frame_ms_ = 0.0;
+    bool complete_ = true;
+};
+
 } // namespace
 
 // Misst eine Szene nach config. display darf fehlen (ohne Fenster). Fehler beim Laden oder
@@ -85,6 +154,9 @@ run_scene(rhi::Device& device, Display* display, std::string_view name, const Sc
     verify(config.time_base != nullptr, "run_scene: Zeitgeber fehlt");
     const TimeBase& time_base = *config.time_base;
     const bool reproducible = time_base.reproducible();
+    if (device.capabilities().timestamp_period <= 0.0f) {
+        return std::unexpected("Die GPU hat keine Zeitstempel; ohne sie gibt es keine Bildzeiten");
+    }
 
     // --- Laden: Welt, Renderer, Terrain mit Eingriffen, Texturen bis zum ersten Bild ----------
     const auto load_start = Clock::now();
@@ -178,19 +250,14 @@ run_scene(rhi::Device& device, Display* display, std::string_view name, const Sc
     }
     profile::set_sections_enabled(config.detail);
     std::vector<profile::SectionTime> sections(profile::max_sections);
-    std::vector<GpuPass> passes;
-    // Was der Frame auf jedem Platz im Flug gemessen hat; seine GPU-Zeiten kommen, wenn der Platz
-    // wieder an der Reihe ist.
-    std::vector<std::optional<FrameTicket>> in_flight(device.frames_in_flight());
-    usize waiting_for_gpu = 0;
-    const bool gpu_times = config.detail && profiler.active();
-    f64 last_frame_ms = 0.0;
+    GpuResults gpu_results{device.frames_in_flight(), recorders};
+    f64 last_total_ms = 0.0;
+    // Zeit, in der kein Frame begann, weil das Fenster fehlte.
+    f64 pause_ms = 0.0;
     u32 last_run = 0;
 
-    // Ein Frame beginnt, wo der letzte endet: So steckt auch das Aufzeichnen in der Bildzeit, und
-    // die GPU kann keine Zeit aufholen, die niemand zählt.
     auto start = Clock::now();
-    while (!schedule.done() || waiting_for_gpu > 0) {
+    while (!schedule.done() || gpu_results.pending() > 0) {
         if (display != nullptr && !display->poll(device)) {
             profile::set_sections_enabled(false);
             device.wait_idle();
@@ -204,9 +271,7 @@ run_scene(rhi::Device& device, Display* display, std::string_view name, const Sc
         static_cast<void>(scene.update_terrain(false));
         f64 wait_ms = 0.0;
         if (reproducible && !scene.terrain_ready()) {
-            // Erst die Frames im Flug zu Ende zeichnen; das zählt, die Jobs laufen daneben weiter.
-            device.wait_idle();
-            // Das Warten steht auch nicht in der CPU-Zeit der Abschnitte.
+            // Das Warten steht nicht in der CPU-Zeit der Abschnitte.
             profile::set_sections_enabled(false);
             const auto wait_start = Clock::now();
             static_cast<void>(scene.update_terrain(true));
@@ -214,52 +279,39 @@ run_scene(rhi::Device& device, Display* display, std::string_view name, const Sc
             profile::set_sections_enabled(config.detail);
         }
 
+        const f64 shown_ms = gpu_results.frame_ms();
         status = std::format("{}\n{}\nZeit {:.1f} von {:.1f} s\nBild {:.2f} ms ({:.0f} fps)\n"
                              "{} × {}, Zeitbasis {}",
                              desc.title.empty() ? name : desc.title,
-                             phase_text(ticket, config.rules.runs), time, path.duration(),
-                             last_frame_ms, last_frame_ms > 0.0 ? 1000.0 / last_frame_ms : 0.0,
-                             config.extent.width, config.extent.height, time_base.name());
+                             phase_text(ticket, config.rules.runs), time, path.duration(), shown_ms,
+                             shown_ms > 0.0 ? 1000.0 / shown_ms : 0.0, config.extent.width,
+                             config.extent.height, time_base.name());
         auto frame = begin_frame();
         if (!frame) {
             // Der Lauf steht, bis das Fenster wieder da ist.
-            start = Clock::now();
+            const auto now = Clock::now();
+            pause_ms += ms_since(start, now);
+            start = now;
             continue;
         }
-        if (std::optional<FrameTicket>& previous = in_flight[frame->index]) {
-            if (previous->phase == Phase::Measure) {
-                passes.clear();
-                for (const render::PassTime& pass : profiler.pass_times()) {
-                    if (pass.depth == 0) {
-                        passes.push_back({.name = pass.name, .ms = pass.milliseconds});
-                    }
-                }
-                recorders[previous->run].add_gpu(previous->frame, passes);
-                --waiting_for_gpu;
-            }
-            previous.reset();
-        }
-        if (ticket.phase == Phase::Measure && !schedule.done() && gpu_times) {
-            in_flight[frame->index] = ticket;
-            ++waiting_for_gpu;
-        }
-        render_frame(*frame, time, static_cast<f32>(last_frame_ms / 1000.0));
+        gpu_results.collect(frame->index, profiler);
+        gpu_results.submit(frame->index, ticket, wait_ms + std::exchange(pause_ms, 0.0));
+        render_frame(*frame, time, static_cast<f32>(last_total_ms / 1000.0));
         const u32 section_count = profile::take_section_times(sections);
         const auto end = Clock::now();
-        const f64 total_ms = ms_since(start, end);
+        last_total_ms = ms_since(start, end);
         start = end;
-        last_frame_ms = total_ms - wait_ms;
         if (schedule.done()) {
             continue;
         }
         if (ticket.phase == Phase::Measure) {
             RunRecorder& recorder = recorders[ticket.run];
-            recorder.add_frame(last_frame_ms, pose, std::span{sections}.first(section_count));
+            recorder.add_frame(pose, std::span{sections}.first(section_count));
             recorder.add_wait(wait_ms);
             recorder.note_gpu_memory(device.memory_budget().used_bytes);
             last_run = ticket.run;
         }
-        schedule.advance(total_ms / 1000.0);
+        schedule.advance(last_total_ms / 1000.0);
         // Ende eines Laufs: Arbeitsspeicher einmal je Lauf (kostet einen Aufruf des Systems).
         if (ticket.phase == Phase::Measure &&
             (schedule.done() || schedule.current().run != last_run)) {
@@ -271,6 +323,9 @@ run_scene(rhi::Device& device, Display* display, std::string_view name, const Sc
     }
     profile::set_sections_enabled(false);
     device.wait_idle();
+    if (!gpu_results.complete()) {
+        return std::unexpected("Zeitstempel der GPU fehlen; die Bildzeiten sind unvollständig");
+    }
     result.runs.reserve(recorders.size());
     for (const RunRecorder& recorder : recorders) {
         Run run = recorder.finish();

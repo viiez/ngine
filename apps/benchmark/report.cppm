@@ -116,7 +116,8 @@ export struct Breakdown {
 };
 
 export struct Run {
-    // Bildzeit jedes gemessenen Frames in ms, ohne Aufwärmen.
+    // Bildzeit jedes gemessenen Frames in ms auf der Uhr der GPU (frame_time() in
+    // benchmark.record), ohne Aufwärmen.
     std::vector<f64> frame_ms;
     // Leer, wenn nicht gemessen; sonst ein Eintrag je Frame wie frame_ms.
     Breakdown cpu;
@@ -124,8 +125,8 @@ export struct Run {
     // Prüfsumme der Kamera über alle Frames (hash_pose()): gleich, wenn zwei Läufe dieselben
     // Frames gezeichnet haben; 0, wenn nicht gemessen.
     u64 camera_hash = 0;
-    // Summe der Zeit, die Frames auf das Terrain gewartet haben, während auch die GPU stillstand
-    // (nur feste Zeitbasis; nicht in frame_ms enthalten), und wie viele Frames gewartet haben.
+    // Summe der Zeit, die der Zeichner auf das Terrain gewartet hat (nur feste Zeitbasis), und
+    // wie viele Frames gewartet haben. In frame_ms steckt davon nichts, was die GPU stillstand.
     f64 terrain_wait_ms = 0.0;
     u32 terrain_wait_frames = 0;
     // Höchster belegter Grafikspeicher im Lauf und belegter Arbeitsspeicher am Ende (0 =
