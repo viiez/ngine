@@ -126,7 +126,7 @@ jobs:
       # Vorübergehend (PR 83): Ohne die Korrektur muss der neue Test scheitern, und ohne das Muster
       # im Speicher fiele das nicht auf.
       - name: Gegenprobe TLAS ohne Instanzen (vorübergehend)
-        if: runner.os == 'Linux' && matrix.part == 'tests'
+        if: ${{ !cancelled() && runner.os == 'Linux' && matrix.part == 'tests' }}
         continue-on-error: true
         env:
           NGINE_REQUIRE_GPU: '1'

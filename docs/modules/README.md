@@ -37,7 +37,7 @@ python3 tools/landkarte/erzeugen.py
 | [`ngine.input`](input.md) | Eingabe als Aktionen | Plattform und RHI | `platform`, `reflect`, `filesystem`¹, `serialize`¹ | 2 | 789 (3) | – | 9 | `actions.cpp` (554) |
 | [`ngine.jobs`](jobs.md) | Job-System mit Work-Stealing, `TaskGraph`, `parallel_for` | Core | `memory`¹ | 6 | 785 (7) | – | 15 | `system.cpp` (265) |
 | [`ngine.reflect`](reflect.md) | Typinformationen und Registry der Komponenten | Core | – | 10 | 740 (4) | – | 8 | `registry.cpp` (267) |
-| [`ngine.shaders`](shaders.md) | Eingebaute Slang-Shader als SPIR-V | Plattform und RHI | `rhi` | 2 | 677 (1) | 7 438 | 0 | `shaders.cppm` (677) |
+| [`ngine.shaders`](shaders.md) | Eingebaute Slang-Shader als SPIR-V | Plattform und RHI | `rhi` | 2 | 677 (1) | 7 440 | 0 | `shaders.cppm` (677) |
 | [`ngine.filesystem`](filesystem.md) | Dateien atomar lesen und schreiben, Benutzerordner | Plattform und RHI | – | 9 | 659 (7) | – | 13 | `filesystem.cpp` (319) |
 | [`ngine.memory`](memory.md) | Allokatoren mit Budget (`std::pmr`) | Core | – | 2 | 612 (10) | – | 12 | `pool.cppm` (106) |
 | [`ngine.profile`](profile.md) | Profiling-Zonen und GPU-Zeitleisten (Tracy), CPU-Zeit je Abschnitt und Bildzeiten für den Benchmark | Core | – | 13 | 553 (8) | – | 11 | `sections.cpp` (107) |
@@ -57,7 +57,7 @@ python3 tools/landkarte/erzeugen.py
 | [`apps/editor`](apps.md) | Editor | 4 459 (16) | – | 0 | `main.cpp` (994) |
 | [`apps/sandbox`](apps.md) | Testanwendung | 4 654 (14) | 48 | 0 | `voxel_demo.cppm` (895) |
 
-**Summe:** 87 367 Zeilen C++, 7 438 Zeilen Slang, 2 526 Zeilen C#, 680 Testfälle.
+**Summe:** 87 367 Zeilen C++, 7 440 Zeilen Slang, 2 526 Zeilen C#, 680 Testfälle.
 
 ### Größte Dateien
 

@@ -198,12 +198,14 @@ void update_main(uint3 group : SV_GroupID, uint thread : SV_GroupIndex)
         probe_ray_values[i] = push.rays[u * grid.update.x + i];
         probe_ray_directions[i] = probe_ray_direction(grid, i, grid.update.x, probe.key);
     }
-    GroupMemoryBarrierWithGroupSync();
+    // Hielt der Platz bisher eine andere Zelle, zählt nur das Neue. Alle Threads lesen das vor der
+    // Barriere: Danach trägt Thread 0 die neue Zelle ein, und wer sie erst dann läse, mischte den
+    // alten Inhalt der Texturen ein (R7.2).
+    let stored = grid.cells[probe.linear];
+    let fresh = stored.w == 0 || any(stored.xyz != probe.cell);
+    AllMemoryBarrierWithGroupSync();
 
     let counts = int3(grid.counts.xyz);
-    let stored = grid.cells[probe.linear];
-    // Hielt der Platz bisher eine andere Zelle, zählt nur das Neue.
-    let fresh = stored.w == 0 || any(stored.xyz != probe.cell);
     let hysteresis = fresh ? 0.0 : grid.params.x;
     var backfaces = 0u;
     for (uint i = 0; i < rays; ++i)
