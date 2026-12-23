@@ -29,13 +29,15 @@ module;
 // Welt; so bleibt ein Flug über dem Boden, auch wenn sich der Generator ändert. Eingriffe sind
 // Kugeln
 // ("at") oder Reihen von Kugeln auf einer Strecke ("from", "to", "spacing" in Metern, Vorgabe die
-// Hälfte des Radius), etwa für einen Stollen; Radius in Metern.
+// Hälfte des Radius), etwa für einen Stollen; Radius in Metern. Mit "stress" steigert die Szene
+// eine Last in Stufen (benchmark.stress).
 export module benchmark.scene;
 
 import ngine.core;
 import ngine.math;
 import ngine.serialize;
 import benchmark.path;
+import benchmark.stress;
 
 namespace benchmark {
 
@@ -79,6 +81,8 @@ export struct SceneDesc {
     std::vector<SceneEdit> edits;
     // Stützpunkte wie in der Datei (Höhen noch nicht aufgelöst).
     std::vector<PathKey> path;
+    // Nur Stresstests.
+    std::optional<StressDesc> stress;
 };
 
 namespace {
@@ -214,6 +218,13 @@ export [[nodiscard]] std::expected<SceneDesc, std::string> parse_scene(const jso
             return std::unexpected(where + ": t beginnt bei 0 und muss steigen");
         }
         scene.path.push_back({.time = *time, .eye = *eye, .target = *target});
+    }
+    if (const json::Value* stress = value.find("stress")) {
+        auto parsed = parse_stress(*stress);
+        if (!parsed) {
+            return std::unexpected("Szene: " + parsed.error());
+        }
+        scene.stress = *std::move(parsed);
     }
     return scene;
 }

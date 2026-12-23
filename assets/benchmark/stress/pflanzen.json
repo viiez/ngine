@@ -1,0 +1,53 @@
+{
+  "format": "ngine.benchmark-scene",
+  "version": 1,
+  "title": "Bäume und Büsche",
+  "heights": "ground",
+  "stress": {"kind": "plants", "stages": [0, 0.5, 1, 2, 4], "goal": 1000000, "seconds": 5},
+  "world": {
+    "format": "ngine.scene",
+    "version": 1,
+    "entities": [
+      {
+        "id": 1,
+        "components": {
+          "Name": {"value": "Terrain"},
+          "Transform": {"position": {"x": 0, "y": 0, "z": 0}},
+          "Terrain": {"size_y": 4, "seed": 1, "streaming": true, "view_distance": 2000.0},
+          "Vegetation": {}
+        }
+      },
+      {
+        "id": 2,
+        "components": {
+          "Name": {"value": "Himmel"},
+          "TimeOfDay": {"hours": 10.5},
+          "Atmosphere": {"fog_noise_size": 31.25, "fog_height": 15.0},
+          "Wind": {}
+        }
+      },
+      {
+        "id": 3,
+        "components": {
+          "Name": {"value": "Sonne"},
+          "Transform": {},
+          "DirectionalLight": {"cast_shadows": true},
+          "Celestial": {"body": "Sun"}
+        }
+      },
+      {
+        "id": 4,
+        "components": {
+          "Name": {"value": "Mond"},
+          "Transform": {},
+          "DirectionalLight": {"intensity": 0.0, "cast_shadows": true, "active": false},
+          "Celestial": {"body": "Moon"}
+        }
+      }
+    ]
+  },
+  "path": [
+    {"t": 0, "eye": [0, 40, 0], "target": [100, 10, 40]},
+    {"t": 5, "eye": [4, 40, 0], "target": [100, 10, 40]}
+  ]
+}

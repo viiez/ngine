@@ -65,23 +65,30 @@ export [[nodiscard]] Change classify(Metric metric, f64 base, f64 current, f64 s
 }
 
 // Vergleicht current mit base nach rules (z. B. den Regeln von current oder denen der
-// Kommandozeile). Szenen werden über ihren Namen zugeordnet; Punktzahlen nur über die Szenen
-// beider Berichte, damit eine neue Szene die Punktzahl nicht verschiebt.
+// Kommandozeile). Szenen und Stufen der Stresstests werden über ihren Namen zugeordnet; Punktzahlen
+// nur über die Szenen beider Berichte, damit eine neue Szene die Punktzahl nicht verschiebt.
 export [[nodiscard]] Comparison compare(const Report& base, const Report& current,
                                         const Rules& rules) {
     Comparison result{.rules = rules};
     std::vector<SceneResult> base_common;
     std::vector<SceneResult> current_common;
-    for (const SceneResult& scene : current.scenes) {
-        const auto match = std::ranges::find(base.scenes, scene.scene, &SceneResult::scene);
-        if (match == base.scenes.end()) {
+    const std::vector<const SceneResult*> base_results = comparable_results(base);
+    const std::vector<const SceneResult*> current_results = comparable_results(current);
+    for (usize i = 0; i < current_results.size(); ++i) {
+        const SceneResult& scene = *current_results[i];
+        const auto match = std::ranges::find(base_results, scene.scene, &SceneResult::scene);
+        if (match == base_results.end()) {
             result.unmatched_scenes.push_back(scene.scene);
             continue;
         }
-        base_common.push_back(*match);
-        current_common.push_back(scene);
+        const SceneResult& before_scene = **match;
+        // Die Szenen stehen vorn; Stufen der Stresstests zählen nicht zur Punktzahl.
+        if (i < current.scenes.size()) {
+            base_common.push_back(before_scene);
+            current_common.push_back(scene);
+        }
         for (const Metric metric : all_metrics) {
-            const MetricStats before = scene_metric(*match, metric, rules);
+            const MetricStats before = scene_metric(before_scene, metric, rules);
             const MetricStats after = scene_metric(scene, metric, rules);
             const f64 spread = std::max(before.spread, after.spread);
             result.metrics.push_back({
@@ -95,10 +102,10 @@ export [[nodiscard]] Comparison compare(const Report& base, const Report& curren
             });
         }
     }
-    for (const SceneResult& scene : base.scenes) {
-        if (std::ranges::find(current.scenes, scene.scene, &SceneResult::scene) ==
-            current.scenes.end()) {
-            result.unmatched_scenes.push_back(scene.scene);
+    for (const SceneResult* scene : base_results) {
+        if (std::ranges::find(current_results, scene->scene, &SceneResult::scene) ==
+            current_results.end()) {
+            result.unmatched_scenes.push_back(scene->scene);
         }
     }
     result.base_score = score(base_common, rules);

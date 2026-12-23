@@ -6,10 +6,12 @@ module;
 #include <cmath>
 #include <expected>
 #include <format>
+#include <numeric>
 #include <span>
 #include <string>
 #include <string_view>
 #include <system_error>
+#include <tuple>
 #include <utility>
 #include <vector>
 
@@ -25,6 +27,7 @@ import ngine.platform;
 import ngine.profile;
 import ngine.serialize;
 import benchmark.rules;
+import benchmark.stress;
 
 namespace benchmark {
 
@@ -119,6 +122,9 @@ export struct Run {
     // Bildzeit jedes gemessenen Frames in ms auf der Uhr der GPU (frame_time() in
     // benchmark.record), ohne Aufwärmen.
     std::vector<f64> frame_ms;
+    // Rechenzeit des Hauptthreads je Frame in ms, ohne Warten auf GPU und Terrain (leer in alten
+    // Berichten).
+    std::vector<f64> main_thread_ms;
     // Leer, wenn nicht gemessen; sonst ein Eintrag je Frame wie frame_ms.
     Breakdown cpu;
     Breakdown gpu;
@@ -129,6 +135,10 @@ export struct Run {
     // wie viele Frames gewartet haben. In frame_ms steckt davon nichts, was die GPU stillstand.
     f64 terrain_wait_ms = 0.0;
     u32 terrain_wait_frames = 0;
+    // Stresstests: was von der Last ankam (reached_unit()) und Frames, in denen das Terrain
+    // hinterherhing.
+    f64 reached = 0.0;
+    u32 terrain_behind_frames = 0;
     // Höchster belegter Grafikspeicher im Lauf und belegter Arbeitsspeicher am Ende (0 =
     // unbekannt).
     u64 gpu_memory_bytes = 0;
@@ -141,6 +151,42 @@ export struct SceneResult {
     // Laden der Szene bis zum ersten fertigen Frame (Welt, Terrain, Eingriffe, Assets).
     f64 load_ms = 0.0;
 };
+
+// Eine Stufe eines Stresstests; result heißt „<Test>/<Last>“ und hat die Läufe dieser Stufe.
+export struct StressStage {
+    f64 load = 0.0;
+    SceneResult result;
+};
+
+export struct StressResult {
+    std::string name;
+    std::string title;
+    StressDesc desc;
+    f64 load_ms = 0.0;
+    std::vector<StressStage> stages;
+};
+
+// Teilt die Läufe eines Stresstests auf seine Stufen auf: runs_per_stage hintereinander je Stufe.
+export [[nodiscard]] StressResult split_stages(SceneResult measured, std::string title,
+                                               const StressDesc& desc, u32 runs_per_stage) {
+    verify(measured.runs.size() == desc.stages.size() * runs_per_stage,
+           "split_stages: Läufe passen nicht zu den Stufen");
+    StressResult result{.name = std::move(measured.scene),
+                        .title = std::move(title),
+                        .desc = desc,
+                        .load_ms = measured.load_ms,
+                        .stages = {}};
+    result.stages.reserve(desc.stages.size());
+    auto run = measured.runs.begin();
+    for (const f64 load : desc.stages) {
+        SceneResult stage{.scene = std::format("{}/{}", result.name, load_text(load)), .runs = {}};
+        for (u32 i = 0; i < runs_per_stage; ++i) {
+            stage.runs.push_back(std::move(*run++));
+        }
+        result.stages.push_back({.load = load, .result = std::move(stage)});
+    }
+    return result;
+}
 
 export struct Report {
     std::string engine_version;
@@ -159,7 +205,22 @@ export struct Report {
     Rules rules;
     Hardware hardware;
     std::vector<SceneResult> scenes;
+    std::vector<StressResult> stress;
 };
+
+// Szenen und Stufen der Stresstests hintereinander, wie sie ein Vergleich gegenüberstellt.
+export [[nodiscard]] std::vector<const SceneResult*> comparable_results(const Report& report) {
+    std::vector<const SceneResult*> results;
+    for (const SceneResult& scene : report.scenes) {
+        results.push_back(&scene);
+    }
+    for (const StressResult& stress : report.stress) {
+        for (const StressStage& stage : stress.stages) {
+            results.push_back(&stage.result);
+        }
+    }
+    return results;
+}
 
 // Eine Kennzahl einer Szene über alle Läufe: zusammengefasst nach den Regeln, mit Streuung.
 export struct MetricStats {
@@ -259,6 +320,104 @@ json::Value hardware_json(const Hardware& hardware) {
 // Anzahl der langsamsten Frames je Lauf, die der Bericht mit Aufschlüsselung nennt (TD-96).
 export inline constexpr u32 slowest_frame_count = 10;
 
+// Median der Spalte column über alle Frames; 0 ohne Frames.
+export [[nodiscard]] f64 breakdown_median(const Breakdown& breakdown, usize column) {
+    std::vector<f64> values;
+    for (usize i = column; i < breakdown.ms.size(); i += breakdown.names.size()) {
+        values.push_back(breakdown.ms[i]);
+    }
+    return aggregate(values, Aggregate::Median, false);
+}
+
+namespace {
+
+// Median je Name über alle Frames als Objekt Name → ms.
+json::Value median_breakdown(const Breakdown& breakdown) {
+    json::Value object{json::Object{}};
+    for (usize i = 0; i < breakdown.names.size(); ++i) {
+        object[breakdown.names[i]] = breakdown_median(breakdown, i);
+    }
+    return object;
+}
+
+json::Value scene_json(const SceneResult& scene, const Rules& rules, bool detail) {
+    json::Value scene_value;
+    scene_value["scene"] = scene.scene;
+    scene_value["load_ms"] = scene.load_ms;
+    json::Value& metrics = scene_value["metrics"];
+    for (const Metric metric : all_metrics) {
+        const MetricStats stats = scene_metric(scene, metric, rules);
+        json::Value& entry = metrics[metric_name(metric)];
+        entry["value"] = stats.value;
+        entry["spread"] = stats.spread;
+    }
+    json::Value& runs = scene_value["runs"];
+    runs = json::Value{json::Array{}};
+    for (const Run& run : scene.runs) {
+        json::Value run_value;
+        run_value["summary"] = summary_json(profile::summarize_frame_times(run.frame_ms));
+        // Als Text: JSON-Zahlen über 2^53 verlieren in vielen Werkzeugen Stellen.
+        run_value["camera_hash"] = std::format("{:016x}", run.camera_hash);
+        run_value["terrain_wait_ms"] = run.terrain_wait_ms;
+        run_value["terrain_wait_frames"] = run.terrain_wait_frames;
+        run_value["terrain_behind_frames"] = run.terrain_behind_frames;
+        run_value["reached"] = run.reached;
+        run_value["gpu_memory_bytes"] = run.gpu_memory_bytes;
+        run_value["ram_bytes"] = run.ram_bytes;
+        json::Value& slowest = run_value["slowest_frames"];
+        slowest = json::Value{json::Array{}};
+        for (const u32 frame : profile::slowest_frames(run.frame_ms, slowest_frame_count)) {
+            json::Value entry;
+            entry["frame"] = frame;
+            entry["ms"] = run.frame_ms[frame];
+            if (!run.cpu.empty()) {
+                entry["cpu_ms"] = frame_breakdown(run.cpu, frame);
+            }
+            if (!run.gpu.empty()) {
+                entry["gpu_ms"] = frame_breakdown(run.gpu, frame);
+            }
+            slowest.push_back(std::move(entry));
+        }
+        run_value["frame_ms"] = numbers(run.frame_ms);
+        if (!run.main_thread_ms.empty()) {
+            run_value["main_thread_ms"] = numbers(run.main_thread_ms);
+        }
+        const std::array<std::pair<std::string_view, const Breakdown*>, 2> parts{
+            {{"cpu", &run.cpu}, {"gpu", &run.gpu}}};
+        for (const auto& [key, breakdown] : parts) {
+            if (breakdown->empty()) {
+                continue;
+            }
+            run_value[std::format("{}_median_ms", key)] = median_breakdown(*breakdown);
+            if (detail) {
+                json::Value& part = run_value[key];
+                part["names"] = strings(breakdown->names);
+                part["ms"] = numbers(breakdown->ms);
+            }
+        }
+        runs.push_back(std::move(run_value));
+    }
+    return scene_value;
+}
+
+json::Value stress_json(const StressResult& stress, const Rules& rules, bool detail) {
+    json::Value value;
+    value["name"] = stress.name;
+    value["title"] = stress.title;
+    value["load_ms"] = stress.load_ms;
+    value["stress"] = to_json(stress.desc);
+    json::Value& stages = value["stages"];
+    stages = json::Value{json::Array{}};
+    for (const StressStage& stage : stress.stages) {
+        json::Value stage_value = scene_json(stage.result, rules, detail);
+        stage_value["load"] = stage.load;
+        stages.push_back(std::move(stage_value));
+    }
+    return value;
+}
+
+} // namespace
+
 // Als JSON. Mit detail stehen die Zeiten je Abschnitt und Pass für jeden Frame darin, sonst nur
 // für die langsamsten Frames. Die Kennzahlen je Lauf stehen zum Lesen dabei; report_from_json
 // rechnet sie neu.
@@ -281,54 +440,14 @@ export [[nodiscard]] json::Value to_json(const Report& report, bool detail) {
     json::Value& scenes = value["scenes"];
     scenes = json::Value{json::Array{}};
     for (const SceneResult& scene : report.scenes) {
-        json::Value scene_value;
-        scene_value["scene"] = scene.scene;
-        scene_value["load_ms"] = scene.load_ms;
-        json::Value& metrics = scene_value["metrics"];
-        for (const Metric metric : all_metrics) {
-            const MetricStats stats = scene_metric(scene, metric, report.rules);
-            json::Value& entry = metrics[metric_name(metric)];
-            entry["value"] = stats.value;
-            entry["spread"] = stats.spread;
+        scenes.push_back(scene_json(scene, report.rules, detail));
+    }
+    if (!report.stress.empty()) {
+        json::Value& stress = value["stress"];
+        stress = json::Value{json::Array{}};
+        for (const StressResult& result : report.stress) {
+            stress.push_back(stress_json(result, report.rules, detail));
         }
-        json::Value& runs = scene_value["runs"];
-        runs = json::Value{json::Array{}};
-        for (const Run& run : scene.runs) {
-            json::Value run_value;
-            run_value["summary"] = summary_json(profile::summarize_frame_times(run.frame_ms));
-            // Als Text: JSON-Zahlen über 2^53 verlieren in vielen Werkzeugen Stellen.
-            run_value["camera_hash"] = std::format("{:016x}", run.camera_hash);
-            run_value["terrain_wait_ms"] = run.terrain_wait_ms;
-            run_value["terrain_wait_frames"] = run.terrain_wait_frames;
-            run_value["gpu_memory_bytes"] = run.gpu_memory_bytes;
-            run_value["ram_bytes"] = run.ram_bytes;
-            json::Value& slowest = run_value["slowest_frames"];
-            slowest = json::Value{json::Array{}};
-            for (const u32 frame : profile::slowest_frames(run.frame_ms, slowest_frame_count)) {
-                json::Value entry;
-                entry["frame"] = frame;
-                entry["ms"] = run.frame_ms[frame];
-                if (!run.cpu.empty()) {
-                    entry["cpu_ms"] = frame_breakdown(run.cpu, frame);
-                }
-                if (!run.gpu.empty()) {
-                    entry["gpu_ms"] = frame_breakdown(run.gpu, frame);
-                }
-                slowest.push_back(std::move(entry));
-            }
-            run_value["frame_ms"] = numbers(run.frame_ms);
-            const std::array<std::pair<std::string_view, const Breakdown*>, 2> parts{
-                {{"cpu", &run.cpu}, {"gpu", &run.gpu}}};
-            for (const auto& [key, breakdown] : parts) {
-                if (detail && !breakdown->empty()) {
-                    json::Value& part = run_value[key];
-                    part["names"] = strings(breakdown->names);
-                    part["ms"] = numbers(breakdown->ms);
-                }
-            }
-            runs.push_back(std::move(run_value));
-        }
-        scenes.push_back(std::move(scene_value));
     }
     return value;
 }
@@ -409,6 +528,73 @@ std::expected<Breakdown, std::string> breakdown_of(const json::Value* value, usi
     return breakdown;
 }
 
+std::expected<SceneResult, std::string> scene_from_json(const json::Value& scene_value) {
+    SceneResult scene{.scene = text_of(scene_value, "scene"),
+                      .runs = {},
+                      .load_ms = f64_of(scene_value, "load_ms")};
+    const json::Value* runs = scene_value.find("runs");
+    if (scene.scene.empty() || runs == nullptr || runs->array() == nullptr) {
+        return std::unexpected("Bericht: Szene ohne Namen oder ohne runs");
+    }
+    for (const json::Value& run_value : *runs->array()) {
+        auto frames = numbers_of(run_value.find("frame_ms"), "frame_ms");
+        if (!frames) {
+            return std::unexpected(frames.error());
+        }
+        Run run{.frame_ms = *std::move(frames), .main_thread_ms = {}, .cpu = {}, .gpu = {}};
+        if (const json::Value* main_thread = run_value.find("main_thread_ms")) {
+            auto times = numbers_of(main_thread, "main_thread_ms");
+            if (!times) {
+                return std::unexpected(times.error());
+            }
+            run.main_thread_ms = *std::move(times);
+        }
+        auto cpu = breakdown_of(run_value.find("cpu"), run.frame_ms.size());
+        auto gpu = breakdown_of(run_value.find("gpu"), run.frame_ms.size());
+        if (!cpu || !gpu) {
+            return std::unexpected(!cpu ? cpu.error() : gpu.error());
+        }
+        run.cpu = *std::move(cpu);
+        run.gpu = *std::move(gpu);
+        run.camera_hash = hex_of(run_value, "camera_hash");
+        run.terrain_wait_ms = f64_of(run_value, "terrain_wait_ms");
+        run.terrain_wait_frames = u32_of(run_value, "terrain_wait_frames");
+        run.terrain_behind_frames = u32_of(run_value, "terrain_behind_frames");
+        run.reached = f64_of(run_value, "reached");
+        run.gpu_memory_bytes = u64_of(run_value, "gpu_memory_bytes");
+        run.ram_bytes = u64_of(run_value, "ram_bytes");
+        scene.runs.push_back(std::move(run));
+    }
+    return scene;
+}
+
+std::expected<StressResult, std::string> stress_from_json(const json::Value& value) {
+    const json::Value* desc_value = value.find("stress");
+    auto desc = desc_value != nullptr
+                    ? parse_stress(*desc_value)
+                    : std::expected<StressDesc, std::string>{std::unexpected("stress fehlt")};
+    if (!desc) {
+        return std::unexpected("Bericht: " + desc.error());
+    }
+    StressResult result{.name = text_of(value, "name"),
+                        .title = text_of(value, "title"),
+                        .desc = *std::move(desc),
+                        .load_ms = f64_of(value, "load_ms"),
+                        .stages = {}};
+    const json::Value* stages = value.find("stages");
+    if (stages == nullptr || stages->array() == nullptr) {
+        return std::unexpected("Bericht: Stresstest ohne stages");
+    }
+    for (const json::Value& stage_value : *stages->array()) {
+        auto stage = scene_from_json(stage_value);
+        if (!stage) {
+            return std::unexpected(stage.error());
+        }
+        result.stages.push_back({.load = f64_of(stage_value, "load"), .result = *std::move(stage)});
+    }
+    return result;
+}
+
 } // namespace
 
 // Liest einen Bericht, den to_json() geschrieben hat. Kennzahlen und Punktzahl im JSON werden
@@ -469,34 +655,23 @@ export [[nodiscard]] std::expected<Report, std::string> report_from_json(const j
         return std::unexpected("Bericht: scenes fehlt oder ist kein Array");
     }
     for (const json::Value& scene_value : *scenes->array()) {
-        SceneResult scene{.scene = text_of(scene_value, "scene"),
-                          .runs = {},
-                          .load_ms = f64_of(scene_value, "load_ms")};
-        const json::Value* runs = scene_value.find("runs");
-        if (scene.scene.empty() || runs == nullptr || runs->array() == nullptr) {
-            return std::unexpected("Bericht: Szene ohne Namen oder ohne runs");
+        auto scene = scene_from_json(scene_value);
+        if (!scene) {
+            return std::unexpected(scene.error());
         }
-        for (const json::Value& run_value : *runs->array()) {
-            auto frames = numbers_of(run_value.find("frame_ms"), "frame_ms");
-            if (!frames) {
-                return std::unexpected(frames.error());
-            }
-            Run run{.frame_ms = *std::move(frames), .cpu = {}, .gpu = {}};
-            auto cpu = breakdown_of(run_value.find("cpu"), run.frame_ms.size());
-            auto gpu = breakdown_of(run_value.find("gpu"), run.frame_ms.size());
-            if (!cpu || !gpu) {
-                return std::unexpected(!cpu ? cpu.error() : gpu.error());
-            }
-            run.cpu = *std::move(cpu);
-            run.gpu = *std::move(gpu);
-            run.camera_hash = hex_of(run_value, "camera_hash");
-            run.terrain_wait_ms = f64_of(run_value, "terrain_wait_ms");
-            run.terrain_wait_frames = u32_of(run_value, "terrain_wait_frames");
-            run.gpu_memory_bytes = u64_of(run_value, "gpu_memory_bytes");
-            run.ram_bytes = u64_of(run_value, "ram_bytes");
-            scene.runs.push_back(std::move(run));
+        report.scenes.push_back(*std::move(scene));
+    }
+    if (const json::Value* stress = value.find("stress")) {
+        if (stress->array() == nullptr) {
+            return std::unexpected("Bericht: stress ist kein Array");
         }
-        report.scenes.push_back(std::move(scene));
+        for (const json::Value& stress_value : *stress->array()) {
+            auto result = stress_from_json(stress_value);
+            if (!result) {
+                return std::unexpected(result.error());
+            }
+            report.stress.push_back(*std::move(result));
+        }
     }
     return report;
 }
@@ -538,6 +713,138 @@ export [[nodiscard]] std::string_view camera_check(const SceneResult& scene) noe
     return "gleich";
 }
 
+// Kosten einer Stufe über alle Läufe, zusammengefasst nach den Regeln.
+export struct StageCost {
+    // Bildzeit: Median und 99. Perzentil, in ms.
+    f64 p50_ms = 0.0;
+    f64 p99_ms = 0.0;
+    // Mediane: Rechenzeit des Hauptthreads, Summe aller Pässe, teuerster Pass und Abschnitt.
+    f64 main_thread_ms = 0.0;
+    f64 gpu_ms = 0.0;
+    std::string top_pass;
+    f64 top_pass_ms = 0.0;
+    std::string top_section;
+    f64 top_section_ms = 0.0;
+    f64 reached = 0.0;
+    // Anteil der Frames, in denen das Terrain hinterherhing.
+    f64 terrain_behind = 0.0;
+    u64 gpu_memory_bytes = 0;
+};
+
+namespace {
+
+// Größte Spalte nach ihrem Median über alle Läufe.
+std::pair<std::string, f64> top_column(std::span<const Run> runs, Breakdown Run::* breakdown,
+                                       const Rules& rules) {
+    std::pair<std::string, f64> top;
+    if (runs.empty()) {
+        return top;
+    }
+    for (const std::string& name : (runs.front().*breakdown).names) {
+        std::vector<f64> medians;
+        for (const Run& run : runs) {
+            const Breakdown& times = run.*breakdown;
+            const auto found = std::ranges::find(times.names, name);
+            medians.push_back(
+                found != times.names.end()
+                    ? breakdown_median(times, static_cast<usize>(found - times.names.begin()))
+                    : 0.0);
+        }
+        if (const f64 ms = aggregate(medians, rules.aggregate, false); ms > top.second) {
+            top = {name, ms};
+        }
+    }
+    return top;
+}
+
+} // namespace
+
+export [[nodiscard]] StageCost stage_cost(const StressStage& stage, const Rules& rules) {
+    const std::vector<Run>& runs = stage.result.runs;
+    const auto over_runs = [&](auto&& value_of) {
+        std::vector<f64> values;
+        values.reserve(runs.size());
+        for (const Run& run : runs) {
+            values.push_back(value_of(run));
+        }
+        return aggregate(values, rules.aggregate, false);
+    };
+    StageCost cost{.p50_ms = scene_metric(stage.result, Metric::P50Ms, rules).value,
+                   .p99_ms = scene_metric(stage.result, Metric::P99Ms, rules).value};
+    cost.main_thread_ms = over_runs(
+        [](const Run& run) { return aggregate(run.main_thread_ms, Aggregate::Median, false); });
+    cost.gpu_ms = over_runs([](const Run& run) {
+        std::vector<f64> sums;
+        sums.reserve(run.frame_ms.size());
+        for (usize frame = 0; !run.gpu.empty() && frame < run.frame_ms.size(); ++frame) {
+            const auto passes = run.gpu.frame(frame);
+            sums.push_back(std::accumulate(passes.begin(), passes.end(), 0.0));
+        }
+        return aggregate(sums, Aggregate::Median, false);
+    });
+    std::tie(cost.top_pass, cost.top_pass_ms) = top_column(runs, &Run::gpu, rules);
+    std::tie(cost.top_section, cost.top_section_ms) = top_column(runs, &Run::cpu, rules);
+    cost.reached = over_runs([](const Run& run) { return run.reached; });
+    cost.terrain_behind = over_runs([](const Run& run) {
+        return run.frame_ms.empty() ? 0.0
+                                    : static_cast<f64>(run.terrain_behind_frames) /
+                                          static_cast<f64>(run.frame_ms.size());
+    });
+    for (const Run& run : runs) {
+        cost.gpu_memory_bytes = std::max(cost.gpu_memory_bytes, run.gpu_memory_bytes);
+    }
+    return cost;
+}
+
+// Ein Stresstest als Markdown: wie viel Last das Budget trägt, dann die Kurve als Tabelle.
+export [[nodiscard]] std::string to_markdown(const StressResult& stress, const Rules& rules) {
+    const StressDesc& desc = stress.desc;
+    const std::string_view unit = load_unit(desc.kind);
+    std::vector<StageCost> costs;
+    std::vector<f64> loads;
+    std::vector<f64> frame_ms;
+    for (const StressStage& stage : stress.stages) {
+        costs.push_back(stage_cost(stage, rules));
+        loads.push_back(stage.load);
+        frame_ms.push_back(costs.back().p50_ms);
+    }
+    const BudgetLoad held = load_within_budget(loads, frame_ms, desc.budget_ms);
+    std::string text = std::format("## Stresstest: {} ({})\n\n",
+                                   stress.title.empty() ? stress.name : stress.title, stress.name);
+    if (held.held) {
+        text += std::format("Alle Stufen bleiben im Median unter {} ms.", desc.budget_ms);
+    } else if (held.load > 0.0) {
+        text += std::format("{} ms im Median reichen bis rund {} {}.", desc.budget_ms,
+                            load_text(held.load >= 10.0 ? std::round(held.load) : held.load), unit);
+    } else {
+        text += std::format("Schon die erste Stufe braucht im Median über {} ms.", desc.budget_ms);
+    }
+    if (desc.goal > 0.0) {
+        text += std::format(" Ziel: {} {}.", load_text(desc.goal), goal_unit(desc.kind));
+    }
+    text += std::format("\n\n| {} | {} | p50 (ms) | p99 (ms) | Hauptthread (ms) | GPU (ms) | "
+                        "teuerster Pass | teuerster Abschnitt |{} VRAM (GiB) |\n"
+                        "| ---: | ---: | ---: | ---: | ---: | ---: | --- | --- |{} ---: |\n",
+                        unit, reached_unit(desc.kind),
+                        follows_clock(desc.kind) ? " Terrain hinkt nach |" : "",
+                        follows_clock(desc.kind) ? " ---: |" : "");
+    const auto named = [](const std::string& name, f64 ms) {
+        return name.empty() ? std::string{"–"} : std::format("{} {:.2f}", name, ms);
+    };
+    for (usize i = 0; i < costs.size(); ++i) {
+        const StageCost& cost = costs[i];
+        text += std::format(
+            "| {} | {:.0f} | {:.2f} | {:.2f} | {:.2f} | {:.2f} | {} | {} |{} {:.2f} |\n",
+            load_text(loads[i]), cost.reached, cost.p50_ms, cost.p99_ms, cost.main_thread_ms,
+            cost.gpu_ms, named(cost.top_pass, cost.top_pass_ms),
+            named(cost.top_section, cost.top_section_ms),
+            follows_clock(desc.kind) ? std::format(" {:.0f} % |", cost.terrain_behind * 100.0)
+                                     : std::string{},
+            static_cast<f64>(cost.gpu_memory_bytes) / (1024.0 * 1024.0 * 1024.0));
+    }
+    return text;
+}
+
 // Zusammenfassung als Markdown: Hardware, Punktzahl und je Szene die Kennzahlen mit Streuung.
 export [[nodiscard]] std::string to_markdown(const Report& report) {
     const auto gib = [](u64 bytes) { return static_cast<f64>(bytes) / (1024.0 * 1024.0 * 1024.0); };
@@ -547,17 +854,21 @@ export [[nodiscard]] std::string to_markdown(const Report& report) {
         simd += simd.empty() ? "" : ", ";
         simd += feature;
     }
-    std::string text = std::format(
-        "# Benchmark: {}\n\n"
-        "**Punktzahl: {:.0f}** (10 × geometrisches Mittel der Bilder pro Sekunde)\n\n"
+    std::string text = std::format("# Benchmark: {}\n\n", report.preset);
+    if (!report.scenes.empty()) {
+        text += std::format("**Punktzahl: {:.0f}** (10 × geometrisches Mittel der Bilder pro "
+                            "Sekunde)\n\n",
+                            score(report.scenes, report.rules));
+    }
+    text += std::format(
         "| | |\n| --- | --- |\n"
         "| Engine | {} |\n| Einstellungen | {} × {}, {}, Szene in {:.0f} %{} |\n| Zeitbasis | {} "
         "|\n"
         "| Regeln | {} Läufe, {} s Aufwärmen, {} |\n| Start | {:.0f} ms |\n"
         "| CPU | {} ({} Kerne, {} Threads; {}) |\n| RAM | {:.1f} GiB |\n"
         "| GPU | {} ({:.1f} GiB, Treiber {}, Vulkan {}) |\n| System | {} |\n\n",
-        report.preset, score(report.scenes, report.rules), report.engine_version, report.width,
-        report.height, report.quality, report.scene_scale * 100.0,
+        report.engine_version, report.width, report.height, report.quality,
+        report.scene_scale * 100.0,
         report.view_distance > 0.0 ? std::format(", Sicht {:.0f} m", report.view_distance) : "",
         report.time_base, report.rules.runs, report.rules.warmup_seconds,
         to_string(report.rules.aggregate), report.startup_ms, cpu.model, cpu.physical_cores,
@@ -565,6 +876,12 @@ export [[nodiscard]] std::string to_markdown(const Report& report) {
         gib(report.hardware.system.memory_bytes), report.hardware.gpu.name,
         gib(report.hardware.gpu.memory_bytes), report.hardware.gpu.driver,
         report.hardware.gpu.api_version, report.hardware.system.os);
+    for (const StressResult& stress : report.stress) {
+        text += to_markdown(stress, report.rules) + "\n";
+    }
+    if (report.scenes.empty()) {
+        return text;
+    }
     text += "| Szene | Frames | Laden (ms) | Kamera | VRAM (GiB) |";
     for (const Metric metric : all_metrics) {
         text += std::format(" {} |", metric_name(metric));

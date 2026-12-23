@@ -101,11 +101,11 @@ if(TARGET ngine_benchmark_core)
     target_sources(ngine_tests PRIVATE benchmark/rules_tests.cpp benchmark/report_tests.cpp
         benchmark/compare_tests.cpp benchmark/path_tests.cpp benchmark/scene_tests.cpp
         benchmark/presets_tests.cpp benchmark/schedule_tests.cpp benchmark/record_tests.cpp
-        benchmark/scene_data_tests.cpp)
+        benchmark/scene_data_tests.cpp benchmark/stress_tests.cpp)
     target_link_libraries(ngine_tests PRIVATE ngine_benchmark_core)
     # Vorgaben und Szenen, wie sie mit der Engine kommen.
     set_source_files_properties(benchmark/presets_tests.cpp benchmark/scene_tests.cpp
-        benchmark/scene_data_tests.cpp PROPERTIES
+        benchmark/scene_data_tests.cpp benchmark/stress_tests.cpp PROPERTIES
         COMPILE_DEFINITIONS "NGINE_BENCHMARK_ASSETS=\"${PROJECT_SOURCE_DIR}/assets/benchmark\"")
 endif()
 # Quellen der Renderer-Shader für den Test des Hot Reload (R2.4).

@@ -5,7 +5,7 @@ add_library(ngine_benchmark_core)
 target_sources(ngine_benchmark_core
     PUBLIC FILE_SET CXX_MODULES FILES
         rules.cppm report.cppm compare.cppm path.cppm scene.cppm presets.cppm schedule.cppm
-        record.cppm
+        record.cppm stress.cppm
     PRIVATE path.cpp)
 target_link_libraries(ngine_benchmark_core PUBLIC
     ngine::core ngine::filesystem ngine::math ngine::platform ngine::profile ngine::serialize)

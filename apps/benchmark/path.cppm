@@ -2,6 +2,7 @@ module;
 
 #include <array>
 #include <bit>
+#include <cmath>
 #include <initializer_list>
 #include <span>
 #include <utility>
@@ -63,6 +64,19 @@ private:
 
     std::vector<PathKey> keys_;
 };
+
+// Länge des Flugs in Metern, als Summe über Stücke von 1/60 s.
+export [[nodiscard]] f64 path_length(const CameraPath& path) {
+    const auto steps = static_cast<u32>(std::ceil(path.duration() * 60.0));
+    f64 length = 0.0;
+    DVec3 previous = path.at(0.0).eye;
+    for (u32 step = 1; step <= steps; ++step) {
+        const DVec3 eye = path.at(static_cast<f64>(step) / 60.0).eye;
+        length += math::length(eye - previous);
+        previous = eye;
+    }
+    return length;
+}
 
 // Prüfsumme über Posen (FNV-1a über die Bits der Koordinaten): Zwei Läufe mit gleicher Summe haben
 // dieselben Frames gezeichnet.
