@@ -164,7 +164,8 @@ run_scene(rhi::Device& device, Display* display, std::string_view name, const Sc
     verify(config.time_base != nullptr, "run_scene: Zeitgeber fehlt");
     const TimeBase& time_base = *config.time_base;
     const bool reproducible = time_base.reproducible();
-    const bool detail = config.detail || desc.stress.has_value();
+    const StressDesc* const stress = desc.stress ? &*desc.stress : nullptr;
+    const bool detail = config.detail || stress != nullptr;
     if (device.capabilities().timestamp_period <= 0.0f) {
         return std::unexpected("Die GPU hat keine Zeitstempel; ohne sie gibt es keine Bildzeiten");
     }
@@ -199,13 +200,13 @@ run_scene(rhi::Device& device, Display* display, std::string_view name, const Sc
     static_cast<void>(scene.update_terrain(true));
     scene.apply_edits(resolve_edits(desc, ground));
     std::unique_ptr<Workload> workload;
-    if (desc.stress) {
-        auto made = make_workload(scene, *desc.stress, path, config.database);
+    if (stress != nullptr) {
+        auto made = make_workload(scene, *stress, path, config.database);
         if (!made) {
             return std::unexpected(made.error());
         }
         workload = *std::move(made);
-        const std::vector<f64>& stages = desc.stress->stages;
+        const std::vector<f64>& stages = stress->stages;
         workload->begin_run(config.rules.warmup_seconds > 0.0 ? stages.back() : stages.front());
     }
     static_cast<void>(scene.update_terrain(true));
@@ -257,9 +258,9 @@ run_scene(rhi::Device& device, Display* display, std::string_view name, const Sc
     log::info("Benchmark: {} geladen in {:.0f} ms", name, result.load_ms);
 
     // --- Aufwärmen und Läufe -------------------------------------------------------------------
-    const u32 stage_count = desc.stress ? static_cast<u32>(desc.stress->stages.size()) : 1u;
+    const u32 stage_count = stress != nullptr ? static_cast<u32>(stress->stages.size()) : 1u;
     const u32 run_count = stage_count * config.rules.runs;
-    const f64 duration = desc.stress ? desc.stress->seconds : path.duration();
+    const f64 duration = stress != nullptr ? stress->seconds : path.duration();
     RunSchedule schedule{time_base,
                          {.duration = duration,
                           .warmup_seconds = config.rules.warmup_seconds,
@@ -296,10 +297,9 @@ run_scene(rhi::Device& device, Display* display, std::string_view name, const Sc
         const f64 time = schedule.done() ? duration : ticket.time;
         const CameraPose pose = path.at(workload ? workload->path_time(time) : time);
         scene.set_camera(pose);
-        if (workload && ticket.phase == Phase::Settle && begun_run != ticket.run) {
-            const f64 load = desc.stress->stages[ticket.run / config.rules.runs];
-            log::info("Benchmark: {} mit {} {}", name, load_text(load),
-                      load_unit(desc.stress->kind));
+        if (stress != nullptr && ticket.phase == Phase::Settle && begun_run != ticket.run) {
+            const f64 load = stress->stages[ticket.run / config.rules.runs];
+            log::info("Benchmark: {} mit {} {}", name, load_text(load), load_unit(stress->kind));
             workload->begin_run(load);
             static_cast<void>(scene.update_terrain(true));
             begun_run = ticket.run;

@@ -225,9 +225,11 @@ export [[nodiscard]] json::Value to_json(const StressDesc& desc) {
 // Platz index von count auf einem Quadrat um den Ursprung, Zeile für Zeile (x, z in Metern).
 export [[nodiscard]] DVec3 grid_offset(u32 index, u32 count, f64 spacing) {
     const auto side = std::max(1u, static_cast<u32>(std::ceil(std::sqrt(static_cast<f64>(count)))));
+    const u32 row = index / side;
+    const u32 column = index % side;
     const f64 middle = static_cast<f64>(side - 1) * 0.5;
-    return {(static_cast<f64>(index % side) - middle) * spacing, 0.0,
-            (static_cast<f64>(index / side) - middle) * spacing};
+    return {(static_cast<f64>(column) - middle) * spacing, 0.0,
+            (static_cast<f64>(row) - middle) * spacing};
 }
 
 // Stelle des Eingriffs index auf einer Kreisfläche um den Ursprung (x, z in Metern): Spirale im

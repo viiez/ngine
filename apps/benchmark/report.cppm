@@ -211,6 +211,7 @@ export struct Report {
 // Szenen und Stufen der Stresstests hintereinander, wie sie ein Vergleich gegenüberstellt.
 export [[nodiscard]] std::vector<const SceneResult*> comparable_results(const Report& report) {
     std::vector<const SceneResult*> results;
+    results.reserve(report.scenes.size());
     for (const SceneResult& scene : report.scenes) {
         results.push_back(&scene);
     }

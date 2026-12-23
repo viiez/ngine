@@ -83,9 +83,10 @@ public:
         entities_.clear();
         entities_.reserve(count);
         for (u32 i = 0; i < count; ++i) {
+            const u32 layer = i / per_layer;
             DVec3 position = center_ + grid_offset(i % per_layer, per_layer, spacing_);
             position.y =
-                scene_->ground(position.x, position.z) + static_cast<f64>(i / per_layer) * spacing_;
+                scene_->ground(position.x, position.z) + static_cast<f64>(layer) * spacing_;
             entities_.push_back(make(scene_->world(), i, position));
         }
     }
@@ -313,11 +314,13 @@ public:
         elapsed_ += dt;
         const auto due = static_cast<u32>(elapsed_ * per_second_);
         std::vector<SphereEdit> spheres;
+        spheres.reserve(due - std::min(edits_, due));
         for (; edits_ < due; ++edits_) {
-            DVec3 position = center_ + dig_offset(edits_, area, cycle);
             // Jede Runde setzt einen halben Radius tiefer an und trifft wieder festen Boden.
-            position.y = scene_->ground(position.x, position.z) -
-                         static_cast<f64>(edits_ / cycle) * radius * 0.5;
+            const u32 round = edits_ / cycle;
+            DVec3 position = center_ + dig_offset(edits_, area, cycle);
+            position.y =
+                scene_->ground(position.x, position.z) - static_cast<f64>(round) * radius * 0.5;
             spheres.push_back({.mode = EditMode::Remove, .center = position, .radius = radius});
         }
         scene_->apply_edits(spheres);
