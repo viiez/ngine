@@ -4,6 +4,7 @@
 #include <chrono>
 #include <cmath>
 #include <cstddef>
+#include <cstring>
 #include <expected>
 #include <filesystem>
 #include <random>
@@ -178,6 +179,28 @@ TEST_CASE("KTX2 with ETC1S encodes and transcodes", "[cook]") {
     for (const usize size : {usize{12}, usize{40}, encoded->size() / 2}) {
         CHECK_FALSE(
             asset::decode_ktx2(std::span{encoded->data(), size}, asset::TextureFormat::RGBA8));
+    }
+}
+
+TEST_CASE("KTX2 with false dimensions in the header is rejected", "[cook]") {
+    // Breite und Höhe stehen nach Kennung (12 Bytes), Format und Größe des Typs (je 4).
+    constexpr usize width_offset = 20;
+    const auto with_size = [](std::vector<std::byte> file, u32 width, u32 height) {
+        std::memcpy(file.data() + width_offset, &width, sizeof(width));
+        std::memcpy(file.data() + width_offset + sizeof(width), &height, sizeof(height));
+        return file;
+    };
+    const asset::Image image = gradient(16, 16);
+    const auto raw = cook::encode_ktx2(image, true, false, {.basis = false});
+    const auto basis = cook::encode_ktx2(image, true, false, {.uastc_level = 0, .threads = 1});
+    REQUIRE(raw);
+    REQUIRE(basis);
+    REQUIRE(asset::decode_ktx2(with_size(*raw, 16, 16), asset::TextureFormat::RGBA8));
+    for (const auto* file : {&*raw, &*basis}) {
+        // Innerhalb der Grenzen, aber mehr als die Datei enthält; dann jenseits der Grenzen.
+        CHECK_FALSE(asset::decode_ktx2(with_size(*file, 8192, 8192), asset::TextureFormat::RGBA8));
+        CHECK_FALSE(
+            asset::decode_ktx2(with_size(*file, 60000, 60000), asset::TextureFormat::RGBA8));
     }
 }
 

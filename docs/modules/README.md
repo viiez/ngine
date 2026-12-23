@@ -23,7 +23,7 @@ python3 tools/landkarte/erzeugen.py
 | [`ngine.rhi`](rhi.md) | Schnittstelle zur GPU, Vulkan-Backend als `ngine::rhi_vulkan` | Plattform und RHI | – | 4 | 5 172 (19) | – | 29 | `vulkan/device.cpp` (769) |
 | [`ngine.replication`](replication.md) | Schnappschüsse, Vorhersage, Terrain übers Netz | Laufzeit | `math`, `reflect`, `world`, `net`, `input`, `serialize` | 0 | 3 950 (16) | – | 31 | `terrain.cpp` (567) |
 | [`ngine.script`](script.md) | C# über hostfxr, Bindungen, Skriptsystem | Welt | `reflect`, `world`, `input`, `physics`, `math`, `audio`, `animation`, `serialize`¹, `filesystem`¹, `platform`¹ | 0 | 3 711 (17) | 2 478 C# | 16 | `runtime.cpp` (799) |
-| [`ngine.asset`](asset.md) | Asset-IDs, Laden von glTF und Texturen, Ressourcen-Manager | Ressourcen | `math`, `meshlet`, `jobs`, `filesystem`¹, `serialize`¹ | 4 | 3 622 (17) | – | 22 | `gltf_fastgltf.cpp` (842) |
+| [`ngine.asset`](asset.md) | Asset-IDs, Laden von glTF und Texturen, Ressourcen-Manager | Ressourcen | `math`, `meshlet`, `jobs`, `filesystem`¹, `serialize`¹ | 4 | 3 667 (17) | – | 23 | `gltf_fastgltf.cpp` (842) |
 | [`ngine.physics`](physics.md) | Physik mit Jolt | Laufzeit | `math`, `reflect`, `jobs`, `world` | 1 | 3 522 (9) | – | 27 | `jolt.cppm` (885) |
 | [`ngine.edit`](edit.md) | Editor-Logik ohne UI: Dokument, Verlauf, Befehle | Werkzeuge | `math`, `reflect`, `world`, `serialize`¹ | 0 | 2 947 (16) | – | 37 | `commands.cpp` (648) |
 | [`ngine.audio`](audio.md) | Eigener Mixer, Klänge im Raum (miniaudio) | Laufzeit | `math`, `reflect`, `asset`, `world`, `filesystem`¹, `serialize`¹ | 1 | 2 871 (23) | – | 22 | `mixer.cpp` (454) |
@@ -32,7 +32,7 @@ python3 tools/landkarte/erzeugen.py
 | [`ngine.platform`](platform.md) | Fenster und Ereignisse (SDL3), Prozesse, Angaben zur Hardware | Plattform und RHI | – | 2 | 1 397 (11) | – | 5 | `window_sdl.cpp` (426) |
 | [`ngine.serialize`](serialize.md) | JSON und Binärformat, auch für reflektierte Typen | Core | `reflect` | 8 | 1 381 (8) | – | 19 | `json_parse.cpp` (371) |
 | [`ngine.math`](math.md) | Vektoren, Matrizen, Quaternionen, 64-Bit-Lagen | Core | – | 12 | 943 (8) | – | 15 | `vector.cppm` (274) |
-| [`ngine.cook`](cook.md) | Kochen von Modellen und Texturen (Asset-Pipeline) | Werkzeuge | `asset`, `jobs`, `math`¹, `meshlet`¹, `filesystem`¹, `world`¹ | 0 | 872 (5) | – | 10 | `cooker.cpp` (374) |
+| [`ngine.cook`](cook.md) | Kochen von Modellen und Texturen (Asset-Pipeline) | Werkzeuge | `asset`, `jobs`, `math`¹, `meshlet`¹, `filesystem`¹, `world`¹ | 0 | 872 (5) | – | 11 | `cooker.cpp` (374) |
 | [`ngine.core`](core.md) | Zahlentypen, Log, Prüfungen, Version, Ereignisse | Core | – | 26 | 818 (11) | – | 14 | `log.cpp` (216) |
 | [`ngine.input`](input.md) | Eingabe als Aktionen | Plattform und RHI | `platform`, `reflect`, `filesystem`¹, `serialize`¹ | 2 | 789 (3) | – | 9 | `actions.cpp` (554) |
 | [`ngine.jobs`](jobs.md) | Job-System mit Work-Stealing, `TaskGraph`, `parallel_for` | Core | `memory`¹ | 6 | 785 (7) | – | 15 | `system.cpp` (265) |
@@ -57,7 +57,7 @@ python3 tools/landkarte/erzeugen.py
 | [`apps/editor`](apps.md) | Editor | 4 459 (16) | – | 0 | `main.cpp` (994) |
 | [`apps/sandbox`](apps.md) | Testanwendung | 4 654 (14) | 48 | 0 | `voxel_demo.cppm` (895) |
 
-**Summe:** 87 377 Zeilen C++, 7 440 Zeilen Slang, 2 526 Zeilen C#, 680 Testfälle.
+**Summe:** 87 422 Zeilen C++, 7 440 Zeilen Slang, 2 526 Zeilen C#, 682 Testfälle.
 
 ### Größte Dateien
 

@@ -69,6 +69,10 @@ Result<TextureData> decode_ktx2(std::span<const std::byte> data, TextureFormat t
         texture->isArray) {
         return std::unexpected(std::string{"KTX2: nur einfache 2D-Texturen werden unterstützt"});
     }
+    // Vor dem Umwandeln, das Speicher nach den Maßen im Kopf anlegt.
+    if (auto valid = check_image_size(texture->baseWidth, texture->baseHeight); !valid) {
+        return std::unexpected(std::format("KTX2: {}", valid.error()));
+    }
     const bool srgb = ktxTexture2_GetOETF(texture) == KHR_DF_TRANSFER_SRGB;
 
     TextureFormat format = TextureFormat::RGBA8;
@@ -95,9 +99,13 @@ Result<TextureData> decode_ktx2(std::span<const std::byte> data, TextureFormat t
                        .levels = texture->numLevels,
                        .data = {}};
     const u64 expected = texture_size(format, result.width, result.height, result.levels);
-    result.data.resize(expected);
     const ktx_uint8_t* source = ktxTexture_GetData(ktxTexture(texture));
     const ktx_size_t source_size = ktxTexture_GetDataSize(ktxTexture(texture));
+    // Vor dem Anlegen: Der Kopf kann mehr versprechen, als die Datei enthält.
+    if (expected > source_size) {
+        return std::unexpected(std::string{"KTX2: Größe der Stufen passt nicht zum Format"});
+    }
+    result.data.resize(expected);
     u64 offset = 0;
     for (u32 level = 0; level < result.levels; ++level) {
         ktx_size_t level_offset = 0;

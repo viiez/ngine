@@ -12,7 +12,7 @@ Hintergrund laden. Läuft ohne GPU; den Upload macht der Renderer.
 | --- | --- |
 | `:database` | `AssetId` (0 heißt keins), `AssetRef`, `AssetType` nach Endung, `.meta`-Dateien (`write_meta()`, `parse_meta()`), `AssetDatabase` über einer Asset-Wurzel mit `refresh()` und `DatabaseChanges` |
 | `:model` | `Model` mit `Mesh`, `Primitive`, `Material` (Metallic-Roughness), `Texture`, `Node`, `Skin`, `Animation`; `Vertex` (48 Bytes für Vertex Pulling), `SkinVertex`; `load_gltf()`, `ensure_meshlets()` |
-| `:image` | `Image` (RGBA8), `decode_image()`, `load_image()` (stb_image), `mip_chain()` |
+| `:image` | `Image` (RGBA8), `decode_image()`, `load_image()` (stb_image: PNG, JPEG, TGA, BMP), Grenze der Maße (`check_image_size()`), `mip_chain()` |
 | `:cooked` | `TextureData`, `decode_ktx2()` (Basis Universal, zstd), Stempel der Quellen (`SourceStamp`, `content_hash()` FNV-1a), `CookedModel`, `CookedImage`, `AssetCache` (`.nmodel`, `.ntex` je Kennung), `ImageCooker` und `ModelCooker` als Funktionen von `ngine.cook` |
 | `:resources` | `ResourceManager` mit `Handle`, `ResourceState`, `LoadContext`, `ResourceStats`: `read()` im Hintergrund auf dem Job-System, `finish()` im Hauptthread, Hot Reload tauscht den Wert hinter den Handles |
 | `:geometry` | `generate_normals()`, `generate_tangents()`, `make_sphere()`, `make_box()` |
@@ -30,10 +30,14 @@ Hintergrund laden. Läuft ohne GPU; den Upload macht der Renderer.
 - Der Cache gekochter Modelle braucht die Quellen für die Stempel (TD-35): Ein Spiel ohne
   `assets/` kann noch nicht nur aus gekochten Dateien starten.
 - `TypeKey` gibt es hier und in `ngine.reflect` getrennt.
+- Bilder und KTX2 nennen ihre Maße selbst, und die Bibliotheken legen danach Speicher an:
+  `decode_image()` und `decode_ktx2()` prüfen sie vorher mit `check_image_size()` (höchstens 16384
+  Pixel je Kante und 64 Mio. insgesamt). Größere Texturen lehnt die Engine also ab. Wer ein weiteres
+  Format anbindet, prüft genauso.
 - KTX-Software 4.4.2 verliert Speicher, wenn ein KTX2-Kopf kaputt ist: `decode_ktx2()` prüft die
   Kennung deshalb selbst, den Rest unterdrückt `cmake/lsan.supp` (TD-104).
 
-**Tests:** `tests/asset/` (22 Testfälle, `[asset]`).
+**Tests:** `tests/asset/` (23 Testfälle, `[asset]`).
 
 ## Verlauf
 
