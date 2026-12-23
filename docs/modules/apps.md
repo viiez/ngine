@@ -42,6 +42,9 @@ verbindet sich der Host über eine Verbindung im Speicher wie jeder andere Clien
   Warten ist falsch: Entweder zeichnet die GPU in der abgezogenen Zeit weiter, oder das Warten auf
   sie verdoppelt einen Frame und verkürzt den nächsten
   ([R7.2](../iterations/R7.2-benchmark.md)). Ohne Zeitstempel der GPU misst der Benchmark nicht.
+- Der Takt der GPU sinkt mit der Temperatur: Auf der RTX 3060 Ti sind kalte Läufe bis 5 % schneller als
+  warme, und die ersten zwei Minuten Last gehören noch dazu. Verglichen wird deshalb nur mit gleicher
+  Reihenfolge der Szenen und warmer Karte (`--warmup 120`).
 - Die Sandbox bindet `editor_ui`, obwohl sie kein Editor ist (Auffälligkeit 5 der Landkarte).
 
 **Tests:** `tests/app/` (21 Testfälle: Spielwelt, Vorhersage, Terrain und Tageszeit übers Netz,
