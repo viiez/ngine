@@ -231,8 +231,8 @@ TEST_CASE("Ray tracing builds structures and falls back without the tier", "[ren
 }
 
 // Die ersten Bilder einer Szene haben noch keine Instanzen, weil das Terrain noch lädt (R7.2).
-// Probes und Schatten verfolgen die TLAS trotzdem; ungebaut ist sie Speicher mit dem Muster der
-// Validation (rhi.md), und der Test stürzt ab.
+// Probes und Schatten verfolgen die TLAS trotzdem, also muss sie auch dann gebaut sein. lavapipe
+// verzeiht eine ungebaute, deshalb zählt der Test die Plätze.
 TEST_CASE("Rays trace a scene without any instance", "[render][gpu][rays]") {
     auto scene = RayScene::create();
     if (!scene) {
@@ -251,6 +251,7 @@ TEST_CASE("Rays trace a scene without any instance", "[render][gpu][rays]") {
         (void)scene->render(world);
         INFO("Bild " << frame);
         CHECK(r.stats().ray_tracing);
+        CHECK(r.stats().tlas_slots == 1);
         CHECK(r.stats().ray_instances == 0);
         CHECK(r.stats().probes_updated > 0);
     }

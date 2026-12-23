@@ -123,36 +123,6 @@ jobs:
           # .NET ist überall installiert: Skript-Tests dürfen nicht übersprungen werden.
           NGINE_REQUIRE_DOTNET: '1'
 
-      # Vorübergehend (PR 83): Ohne die Korrektur muss der neue Test scheitern, und ohne das Muster
-      # im Speicher fiele das nicht auf.
-      - name: Gegenprobe TLAS ohne Instanzen (vorübergehend)
-        if: ${{ !cancelled() && runner.os == 'Linux' && matrix.part == 'tests' }}
-        continue-on-error: true
-        env:
-          NGINE_REQUIRE_GPU: '1'
-        run: |
-          probe() {
-            cmake --build --preset ${{ matrix.preset }} > /tmp/bauen.log || { tail -40 /tmp/bauen.log; exit 1; }
-            rc=0
-            ctest --preset ${{ matrix.preset }} -R "Rays trace a scene without any instance" \
-              --timeout 300 --output-on-failure || rc=$?
-            echo "=== Gegenprobe $1: Rückgabe $rc (erwartet: $2)"
-          }
-          python3 - <<'PY'
-          path = 'engine/render/raytracing_pass.cpp'
-          text = open(path, encoding='utf-8').read()
-          build = '            commands.build_tlas(*tlas, *tlas_instances, 0, push.count, *ray_scratch, 0);\n'
-          count = 'active ? std::max(count, 1u) : 0'
-          assert text.count(build) == 1 and text.count(count) == 1
-          text = text.replace(build, '            if (push.count > 0) {\n' + build + '            }\n')
-          open(path, 'w', encoding='utf-8').write(text.replace(count, 'active ? count : 0'))
-          PY
-          probe "ohne Korrektur" "nicht 0"
-          sed -i 's/context_.poison_memory = desc.enable_validation;/context_.poison_memory = false;/' \
-            engine/rhi/vulkan/device.cpp
-          git diff
-          probe "ohne Korrektur und ohne Muster" "0, der Fehler bleibt unbemerkt"
-
       # Asset-Pipeline (R2.5): ngine_cook kocht die Modelle des Asset-Ordners in den Cache
       # (assets/.cache); ein zweiter Lauf findet alles aktuell und kocht nichts. Die folgenden
       # Schritte laden gekocht.
@@ -821,8 +791,8 @@ jobs:
           stdbuf -oL "$exe" --headless --scenes hoehle,nacht --quality hoch --detail --runs 1 \
             --warmup 0 --step 20 --view 400 --width 640 --height 360 --validation \
             --out $out/benchmark-raytracing.json
-          stdbuf -oL "$exe" --headless --scenes tal --realtime --runs 1 --warmup 0 --view 400 --width 640 \
-            --height 360 --validation --out $out/benchmark-echtzeit.json
+          stdbuf -oL "$exe" --headless --scenes tal --realtime --no-mesh-shaders --runs 1 --warmup 0 \
+            --view 400 --width 640 --height 360 --validation --out $out/benchmark-echtzeit.json
           # Ein Bericht gegen sich selbst: keine Änderung (Rückgabe 0).
           "$exe" --compare $out/benchmark.json $out/benchmark.json
           python3 - $out/benchmark.json $out/benchmark-ohne-fenster.json $out/benchmark-raytracing.json \

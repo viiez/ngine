@@ -354,7 +354,7 @@ detail::RayFrame RendererCore::prepare_rays(const Renderer& renderer, bool activ
     result.active = active;
     // Auch ohne Instanzen mindestens ein leerer Platz: Probes, Schatten und Verdeckung verfolgen
     // die TLAS in jedem Bild. Eine nie gebaute ist undefinierter Speicher, in der zweiten Szene
-    // mit den Resten der ersten; das kostete auf der RTX 3060 Ti das Gerät (R7.2).
+    // mit den Resten der ersten (R7.2).
     result.instances = active ? std::max(count, 1u) : 0;
     result.distance = std::max(renderer.ray_distance, 1.0f);
     result.camera = math::extend(math::to_f32(origin - anchor_point), 0.0f);
@@ -474,6 +474,7 @@ detail::RayFrame RendererCore::prepare_rays(const Renderer& renderer, bool activ
 
     const BlasStats& blas = ray_table.stats();
     stats.ray_tracing = result.active;
+    stats.tlas_slots = result.instances;
     stats.ray_instances = result.active ? blas.records : 0;
     stats.ray_stale = result.active ? blas.stale : 0;
     stats.blas_count = blas.structures;

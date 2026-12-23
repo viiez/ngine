@@ -189,6 +189,9 @@ flowchart LR
   Abschnitt (`ngine.profile:sections`) und GPU-Zeit je Pass (`pass_times()`). Zeiten der GPU kommen
   einige Frames später an, deshalb zeichnet der Lauf am Ende weiter, bis alle da sind.
   Arbeitsspeicher (`platform::process_memory()`) je Lauf.
+- **Stufen der GPU:** `--baseline` ohne Mesh Shader und Raytracing, `--no-mesh-shaders` und
+  `--no-raytracing` nur ohne eines davon: zum Vergleichen, was eine Stufe kostet, und zum Eingrenzen
+  von Fehlern.
 - **Rückgabe:** 0 gut, 1 schlechter (nur `--compare`), 2 Fehler (auch Fehler der Validation mit
   `--validation`).
 

@@ -20,7 +20,8 @@
 //   --spread-factor <faktor>   Vielfaches der Streuung der Läufe, über dem eine Änderung zählt
 // --realtime: Szene folgt der Uhr statt 1/60 s je Frame. --headless: ohne Fenster.
 // --detail: Zeiten je Abschnitt der CPU und Pass der GPU für jeden Frame in den Bericht.
-// --baseline: ohne Mesh Shader und Raytracing (Rückfallpfade).
+// --baseline: ohne Mesh Shader und Raytracing (Rückfallpfade); --no-mesh-shaders und
+// --no-raytracing schalten nur eines davon ab.
 // Zum Prüfen, nicht zum Vergleichen (verändern, was gemessen wird; der Bericht nennt sie):
 //   --step <sekunden>   Schritt der festen Zeitbasis statt 1/60 s (größer: weniger Frames)
 //   --view <meter>      Sichtweite des Terrains in allen Szenen
@@ -83,6 +84,8 @@ struct Options {
     bool headless = false;
     bool detail = false;
     bool baseline = false;
+    bool no_mesh_shaders = false;
+    bool no_raytracing = false;
     bool list = false;
     std::optional<f64> step;
     std::optional<f64> view;
@@ -102,6 +105,7 @@ void print_usage() {
     std::fputs("Aufruf: ngine_benchmark [--preset <name>] [--width <px>] [--height <px>]\n"
                "        [--quality niedrig|mittel|hoch|ultra] [--scene-scale <0.25..1>]\n"
                "        [--scenes <a,b,...>] [--realtime] [--headless] [--detail] [--baseline]\n"
+               "        [--no-mesh-shaders] [--no-raytracing]\n"
                "        [--step <s>] [--view <m>] [--validation]\n"
                "        [Regeln] [--out <bericht.json>] [--markdown <bericht.md>]\n"
                "    oder ngine_benchmark --list\n"
@@ -375,7 +379,8 @@ int run_measure(const Options& options) {
         .enable_validation = options.validation,
         .vsync = false,
         .surface = display ? std::optional{display->surface()} : std::nullopt,
-        .disabled_features = {.mesh_shader = options.baseline, .ray_tracing = options.baseline},
+        .disabled_features = {.mesh_shader = options.baseline || options.no_mesh_shaders,
+                              .ray_tracing = options.baseline || options.no_raytracing},
     };
 #ifndef NDEBUG
     device_desc.enable_validation = true;
@@ -486,6 +491,8 @@ int run(std::span<char*> args) {
     command_line.flag("--headless", options.headless);
     command_line.flag("--detail", options.detail);
     command_line.flag("--baseline", options.baseline);
+    command_line.flag("--no-mesh-shaders", options.no_mesh_shaders);
+    command_line.flag("--no-raytracing", options.no_raytracing);
     command_line.flag("--list", options.list);
     command_line.value("--step", options.step);
     command_line.value("--view", options.view);
