@@ -35,4 +35,8 @@ SystemInfo system_info() {
     return info;
 }
 
+ProcessMemory process_memory() {
+    return detail::parse_process_status(read_text("/proc/self/status"));
+}
+
 } // namespace ngine::platform

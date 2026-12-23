@@ -167,7 +167,7 @@ TEST_CASE("Render graph writes GPU zones around passes", "[render][gpu]") {
         profiler.begin_frame(*frame);
         render::RenderGraph graph;
         const auto backbuffer = graph.import_texture(
-            "Backbuffer", frame->backbuffer, ResourceState::Undefined, ResourceState::Present);
+            "Backbuffer", *frame->backbuffer, ResourceState::Undefined, ResourceState::Present);
         const auto scratch = graph.create_texture(
             "Zwischen", {.extent = {32, 32}, .format = rhi::Format::RGBA8Unorm});
         for (const auto target : {scratch, backbuffer}) {

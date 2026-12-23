@@ -801,7 +801,7 @@ int run(const Options& options, const std::shared_ptr<log::RingSink>& log_ring) 
                     viewport.fresh ? rhi::ResourceState::Undefined : rhi::ResourceState::ShaderRead,
                     rhi::ResourceState::ShaderRead);
                 (*scene)->add_passes(graph, target);
-                const auto backbuffer = graph.import_texture("Backbuffer", frame->backbuffer,
+                const auto backbuffer = graph.import_texture("Backbuffer", *frame->backbuffer,
                                                              rhi::ResourceState::Undefined,
                                                              rhi::ResourceState::Present);
                 const render::TextureHandle reads[] = {target};

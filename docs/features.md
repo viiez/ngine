@@ -220,7 +220,7 @@ Aus der Spielidee abgeleitet: faszinierende Natur mit Horror-Elementen.
 | TOOL-06 | Formatierung in CI | clang-format prüfen | A2 | geplant |
 | TOOL-07 | Pakete | Installierbare Builds für Linux und Windows | Übergabe | geplant |
 | TOOL-08 | GPU-Tests in CI | Vulkan-Tests und Sandbox mit Fenster über lavapipe und Xvfb, auch ohne optionale Stufen (`--baseline`) | A2 | fertig |
-| TOOL-09 | Benchmark | Eigener, reproduzierbarer Benchmark ähnlich denen von Unigine: feste Szenen mit Kameraflug, Qualitätsstufen und Auflösung wählbar, Bilder pro Sekunde, Zeiten je System und Pass, Punktzahl, Bericht zum Vergleichen; als eigenständiges Paket zum Herunterladen | R7.2 | in Arbeit |
+| TOOL-09 | Benchmark | Eigener, reproduzierbarer Benchmark ähnlich denen von Unigine: feste Szenen mit Kameraflug, Qualitätsstufen und Auflösung wählbar, Bilder pro Sekunde, Zeiten je System und Pass, Punktzahl, Bericht zum Vergleichen; als eigenständiges Paket zum Herunterladen. Seit R7.2 Schritt 2: `ngine_benchmark` mit drei Szenen (Tal am Tag, Nacht im Nebel, Höhle mit Raytracing), Vorgaben von 720p bis 8K, fester Zeitbasis oder Echtzeit, Bericht und `--compare`; Stresstests, Server, Mikrobenchmarks und Paket folgen | R7.2 | in Arbeit |
 | TOOL-10 | Schnelle CI | Rückmeldung zu einem PR in kurzer Zeit: Doku-PRs ohne Bauen, ThreadSanitizer einmal pro PR und mehrfach nachts, Fensterläufe parallel im Release-Build, Caches für vcpkg und Kompilate | R7.1 | in Arbeit |
 | TOOL-11 | Sanitizer und statische Analyse | AddressSanitizer und UndefinedBehaviorSanitizer neben ThreadSanitizer, clang-tidy, Abdeckung der Tests, Fuzzing von Netz, Serialisierung und Assets | R7.1 | fertig |
 

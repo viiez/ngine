@@ -352,7 +352,10 @@ detail::RayFrame RendererCore::prepare_rays(const Renderer& renderer, bool activ
     }
     ray_table.end_frame(frame_number);
     result.active = active;
-    result.instances = active ? count : 0;
+    // Auch ohne Instanzen mindestens ein leerer Platz: Probes, Schatten und Verdeckung verfolgen
+    // die TLAS in jedem Bild. Eine nie gebaute ist undefinierter Speicher, in der zweiten Szene
+    // mit den Resten der ersten (R7.2).
+    result.instances = active ? std::max(count, 1u) : 0;
     result.distance = std::max(renderer.ray_distance, 1.0f);
     result.camera = math::extend(math::to_f32(origin - anchor_point), 0.0f);
 
@@ -471,6 +474,7 @@ detail::RayFrame RendererCore::prepare_rays(const Renderer& renderer, bool activ
 
     const BlasStats& blas = ray_table.stats();
     stats.ray_tracing = result.active;
+    stats.tlas_slots = result.instances;
     stats.ray_instances = result.active ? blas.records : 0;
     stats.ray_stale = result.active ? blas.stale : 0;
     stats.blas_count = blas.structures;
@@ -515,9 +519,7 @@ void RendererCore::add_ray_pass(RenderGraph& graph, const FrameInfo& frame, usiz
             commands.dispatch(groups_for(push.count, 64));
             // Instanzen geschrieben, BLAS fertig, Arbeitsspeicher frei.
             commands.acceleration_barrier();
-            if (push.count > 0) {
-                commands.build_tlas(*tlas, *tlas_instances, 0, push.count, *ray_scratch, 0);
-            }
+            commands.build_tlas(*tlas, *tlas_instances, 0, push.count, *ray_scratch, 0);
             commands.acceleration_barrier();
         });
 }

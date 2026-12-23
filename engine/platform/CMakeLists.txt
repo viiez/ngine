@@ -15,8 +15,8 @@ target_sources(ngine_platform
 # Plattformcode nur in den Adaptern: je eine Datei pro Betriebssystem.
 if(WIN32)
     target_sources(ngine_platform PRIVATE process_windows.cpp system_windows.cpp)
-    # RegGetValueW für die Namen von CPU und Windows.
-    target_link_libraries(ngine_platform PRIVATE advapi32)
+    # RegGetValueW für die Namen von CPU und Windows, GetProcessMemoryInfo für den Speicher.
+    target_link_libraries(ngine_platform PRIVATE advapi32 psapi)
 else()
     target_sources(ngine_platform PRIVATE process_posix.cpp system_linux.cpp)
 endif()

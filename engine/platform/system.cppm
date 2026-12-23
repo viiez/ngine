@@ -41,6 +41,15 @@ inline constexpr std::string_view simd_feature_names[] = {"sse4.2",  "avx",  "av
 // Fragt das Betriebssystem; dauert Millisekunden, einmal beim Start aufrufen.
 [[nodiscard]] SystemInfo system_info();
 
+// Arbeitsspeicher, den der Prozess belegt (Resident Set bzw. Working Set), und der höchste Wert
+// seit dem Start; 0, wenn unbekannt. Kostet einen Aufruf des Betriebssystems (unter Linux eine
+// Datei lesen), also nicht in jedem Frame.
+struct ProcessMemory {
+    u64 resident_bytes = 0;
+    u64 peak_resident_bytes = 0;
+};
+[[nodiscard]] ProcessMemory process_memory();
+
 // Auswertung der Textdateien unter Linux (/proc/cpuinfo, /proc/meminfo, /etc/os-release). Ohne
 // Plattformcode, damit die Tests sie auf jedem System prüfen.
 namespace detail {
@@ -49,6 +58,8 @@ namespace detail {
 [[nodiscard]] u64 parse_meminfo_total(std::string_view text);
 // PRETTY_NAME, sonst NAME und VERSION; leer, wenn nichts davon steht.
 [[nodiscard]] std::string parse_os_release_name(std::string_view text);
+// VmRSS und VmHWM aus /proc/self/status.
+[[nodiscard]] ProcessMemory parse_process_status(std::string_view text);
 
 } // namespace detail
 

@@ -22,6 +22,32 @@ import :resources;
 
 namespace ngine::rhi::vulkan {
 
+namespace {
+
+// Muster für neuen Speicher (DeviceContext::poison_memory): als Adresse ungültig, als Index weit
+// jenseits jedes Puffers, als f32 rund −8e18.
+constexpr int poison_byte = 0xDE;
+
+// Bittet um Speicher, den die CPU füllen kann, wenn auch der GPU-Speicher ein Muster bekommt.
+void request_poison(const DeviceContext& context, VmaAllocationCreateInfo& info) {
+    if (context.poison_gpu_memory) {
+        info.flags |= static_cast<VmaAllocationCreateFlags>(
+            VMA_ALLOCATION_CREATE_HOST_ACCESS_RANDOM_BIT | VMA_ALLOCATION_CREATE_MAPPED_BIT);
+    }
+}
+
+void poison(const DeviceContext& context, VmaAllocation allocation,
+            const VmaAllocationInfo& allocated) {
+    if (!context.poison_memory || allocated.pMappedData == nullptr) {
+        return;
+    }
+    std::memset(allocated.pMappedData, poison_byte, static_cast<usize>(allocated.size));
+    check(vmaFlushAllocation(context.allocator, allocation, 0, VK_WHOLE_SIZE),
+          "vmaFlushAllocation");
+}
+
+} // namespace
+
 Result<VkImageView> create_view(VkDevice device, VkImage image, VkFormat format,
                                 VkImageAspectFlags aspect, u32 mip_levels, bool volume) {
     const VkImageViewCreateInfo view_info{
@@ -127,13 +153,16 @@ Result<std::unique_ptr<Texture>> create_texture(DeviceContext& context, const Te
         .pQueueFamilyIndices = image_families,
         .initialLayout = VK_IMAGE_LAYOUT_UNDEFINED,
     };
-    const VmaAllocationCreateInfo allocation_info{.usage = VMA_MEMORY_USAGE_AUTO};
+    VmaAllocationCreateInfo allocation_info{.usage = VMA_MEMORY_USAGE_AUTO};
+    request_poison(context, allocation_info);
     VulkanTexture::Parts parts;
+    VmaAllocationInfo allocated{};
     if (const VkResult result = vmaCreateImage(context.allocator, &image_info, &allocation_info,
-                                               &parts.image, &parts.allocation, nullptr);
+                                               &parts.image, &parts.allocation, &allocated);
         result != VK_SUCCESS) {
         return std::unexpected(failed("vmaCreateImage", result));
     }
+    poison(context, parts.allocation, allocated);
 
     auto view = create_view(context.device, parts.image, format,
                             depth ? VK_IMAGE_ASPECT_DEPTH_BIT : VK_IMAGE_ASPECT_COLOR_BIT,
@@ -244,6 +273,7 @@ Result<std::unique_ptr<Buffer>> create_buffer(DeviceContext& context, const Buff
         allocation_info.usage = VMA_MEMORY_USAGE_AUTO_PREFER_HOST;
     } else {
         allocation_info.usage = VMA_MEMORY_USAGE_AUTO_PREFER_DEVICE;
+        request_poison(context, allocation_info);
     }
     VkBuffer buffer = VK_NULL_HANDLE;
     VmaAllocation allocation = nullptr;
@@ -253,6 +283,7 @@ Result<std::unique_ptr<Buffer>> create_buffer(DeviceContext& context, const Buff
         result != VK_SUCCESS) {
         return std::unexpected(failed("vmaCreateBuffer", result));
     }
+    poison(context, allocation, allocated);
     const VkBufferDeviceAddressInfo address_info{
         .sType = VK_STRUCTURE_TYPE_BUFFER_DEVICE_ADDRESS_INFO,
         .buffer = buffer,
@@ -605,14 +636,17 @@ create_acceleration_structure(DeviceContext& context, AccelerationType type, u64
                  VK_BUFFER_USAGE_SHADER_DEVICE_ADDRESS_BIT,
         .sharingMode = VK_SHARING_MODE_EXCLUSIVE,
     };
-    const VmaAllocationCreateInfo allocation_info{.usage = VMA_MEMORY_USAGE_AUTO_PREFER_DEVICE};
+    VmaAllocationCreateInfo allocation_info{.usage = VMA_MEMORY_USAGE_AUTO_PREFER_DEVICE};
+    request_poison(context, allocation_info);
     VkBuffer buffer = VK_NULL_HANDLE;
     VmaAllocation allocation = nullptr;
+    VmaAllocationInfo allocated{};
     if (const VkResult result = vmaCreateBuffer(context.allocator, &buffer_info, &allocation_info,
-                                                &buffer, &allocation, nullptr);
+                                                &buffer, &allocation, &allocated);
         result != VK_SUCCESS) {
         return std::unexpected(failed("vmaCreateBuffer (Beschleunigungsstruktur)", result));
     }
+    poison(context, allocation, allocated);
     const VkAccelerationStructureCreateInfoKHR create_info{
         .sType = VK_STRUCTURE_TYPE_ACCELERATION_STRUCTURE_CREATE_INFO_KHR,
         .buffer = buffer,

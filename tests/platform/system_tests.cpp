@@ -92,3 +92,15 @@ TEST_CASE("System info of the running machine is plausible", "[platform]") {
               std::ranges::end(platform::simd_feature_names));
     }
 }
+
+TEST_CASE("Process memory is parsed and plausible", "[platform]") {
+    const platform::ProcessMemory parsed = platform::detail::parse_process_status(
+        "Name:\tngine\nVmPeak:\t  900000 kB\nVmHWM:\t    8192 kB\nVmRSS:\t    4096 kB\n");
+    CHECK(parsed.resident_bytes == u64{4096} * 1024);
+    CHECK(parsed.peak_resident_bytes == u64{8192} * 1024);
+    // Der laufende Prozess belegt Speicher, höchstens so viel wie der Rechner hat.
+    const platform::ProcessMemory memory = platform::process_memory();
+    CHECK(memory.resident_bytes > 0);
+    CHECK(memory.peak_resident_bytes >= memory.resident_bytes);
+    CHECK(memory.resident_bytes < platform::system_info().memory_bytes);
+}

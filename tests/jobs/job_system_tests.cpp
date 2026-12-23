@@ -65,13 +65,25 @@ TEST_CASE("Jobs are spread over several threads", "[jobs]") {
     jobs::JobSystem system{{.worker_count = 3}};
     std::mutex mutex;
     std::set<std::thread::id> threads;
+    std::atomic<bool> several{false};
+    // Jeder Job hält seinen Thread fest, bis ein zweiter dazukommt. Eine feste Dauer je Job reicht
+    // nicht: Auf einem voll belegten Rechner kommt ein Worker womöglich erst zum Zug, wenn der
+    // wartende Thread schon alle Jobs erledigt hat.
+    const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds{10};
     jobs::Counter counter;
     for (int i = 0; i < 64; ++i) {
         system.run(
             [&] {
-                std::this_thread::sleep_for(std::chrono::milliseconds{1});
-                const std::scoped_lock lock{mutex};
-                threads.insert(std::this_thread::get_id());
+                {
+                    const std::scoped_lock lock{mutex};
+                    threads.insert(std::this_thread::get_id());
+                    if (threads.size() > 1) {
+                        several = true;
+                    }
+                }
+                while (!several && std::chrono::steady_clock::now() < deadline) {
+                    std::this_thread::sleep_for(std::chrono::milliseconds{1});
+                }
             },
             &counter);
     }

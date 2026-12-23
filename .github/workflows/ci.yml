@@ -136,6 +136,15 @@ jobs:
           "$exe" | tee "$RUNNER_TEMP/kochen.log"
           grep -q " 0 gekocht" "$RUNNER_TEMP/kochen.log"
 
+      # Benchmark (R7.2) ohne GPU: Vorgaben und Szenen lesen; gemessen wird im Job mit lavapipe.
+      - name: Benchmark ohne GPU starten
+        if: matrix.part != 'tests'
+        shell: bash
+        run: |
+          exe="build/${{ matrix.preset }}/apps/benchmark/ngine_benchmark"
+          [ "$RUNNER_OS" = "Windows" ] && exe="$exe.exe"
+          "$exe" --list
+
       - name: Sandbox ohne Fenster starten
         if: matrix.part != 'tests'
         shell: bash
@@ -514,6 +523,10 @@ jobs:
           - name: Bilder bei Nacht und Gefahr
             group: images-night
             cmake-args: -DNGINE_BUILD_TESTS=OFF -DNGINE_BUILD_EDITOR=OFF
+          # Kurzlauf des Benchmarks (R7.2); ersetzt in Schritt 5 die Gruppen der Voxel-Demo.
+          - name: Benchmark
+            group: benchmark
+            cmake-args: -DNGINE_BUILD_TESTS=OFF -DNGINE_BUILD_EDITOR=OFF
 
     steps:
       - uses: actions/checkout@v5
@@ -751,6 +764,89 @@ jobs:
           "$exe" --playground --danger 1 --lens-flare 1 --image $out/spielplatz-gefahr.ppm \
             | tee $out/gefahr.log
           grep -q "Kamera: Tiefenschärfe Bewegungsunschärfe Linsenreflexe" $out/gefahr.log
+
+      # Benchmark (R7.2) als Kurzlauf: unter lavapipe dauert ein Frame Sekunden, deshalb ein Frame
+      # je 6 s Flug (11 je Lauf), zwei Läufe ohne Aufwärmen, 400 m Sicht und kleines Bild. Prüft
+      # die App mit Fenster und ohne (Frames ohne Surface), alle Szenen, beide Zeitbasen, den
+      # Bericht und den Vergleich, mit Validation Layers. Messwerte sind unter lavapipe bedeutungslos.
+      - name: Benchmark kurz (Linux, Xvfb)
+        id: benchmark
+        if: matrix.group == 'benchmark'
+        run: |
+          # Bei einem Absturz bleibt ein Speicherabbild für den nächsten Schritt, und die Zeilen
+          # des Logs bis dahin sind sichtbar (stdout in eine Pipe ist sonst gepuffert).
+          sudo sysctl -w kernel.core_pattern="$RUNNER_TEMP/core.%p"
+          ulimit -c unlimited
+          exe=build/$PRESET/apps/benchmark/ngine_benchmark
+          out=build/$PRESET
+          kurz="--runs 2 --warmup 0 --step 6 --view 400 --width 640 --height 360 --validation"
+          "$exe" --list
+          stdbuf -oL xvfb-run -a "$exe" --preset "720p Niedrig" $kurz --detail \
+            --out $out/benchmark.json --markdown $out/benchmark.md
+          cat $out/benchmark.md >> "$GITHUB_STEP_SUMMARY"
+          stdbuf -oL "$exe" --headless --scenes hoehle --baseline $kurz --detail \
+            --out $out/benchmark-ohne-fenster.json
+          # Mit Raytracing von einer Szene in die nächste: Die zweite bekommt den Speicher der
+          # ersten zurück. Mit Validation steht darin zusätzlich ein Muster (docs/modules/rhi.md).
+          stdbuf -oL "$exe" --headless --scenes hoehle,nacht --quality hoch --detail --runs 1 \
+            --warmup 0 --step 20 --view 400 --width 640 --height 360 --validation \
+            --out $out/benchmark-raytracing.json
+          stdbuf -oL "$exe" --headless --scenes tal --realtime --no-mesh-shaders --runs 1 --warmup 0 \
+            --view 400 --width 640 --height 360 --validation --out $out/benchmark-echtzeit.json
+          # Ein Bericht gegen sich selbst: keine Änderung (Rückgabe 0).
+          "$exe" --compare $out/benchmark.json $out/benchmark.json
+          python3 - $out/benchmark.json $out/benchmark-ohne-fenster.json $out/benchmark-raytracing.json \
+            $out/benchmark-echtzeit.json <<'PY'
+          import json, sys
+          full, offscreen, rays, realtime = (json.load(open(path)) for path in sys.argv[1:])
+
+          # Bildzeit und Pässe stehen auf derselben Uhr der GPU: In jedem Frame ist die Bildzeit
+          # mindestens die Arbeit der GPU, auch in Frames mit Warten aufs Terrain und danach.
+          def check_frames(scene, run):
+              gpu, width = run['gpu']['ms'], len(run['gpu']['names'])
+              for i, frame_ms in enumerate(run['frame_ms']):
+                  gpu_ms = sum(gpu[i * width:(i + 1) * width])
+                  assert gpu_ms > 0 and frame_ms >= gpu_ms - 0.1, (scene, i, frame_ms, gpu_ms)
+          assert [s['scene'] for s in full['scenes']] == ['hoehle', 'nacht', 'tal'], full['scenes']
+          for scene in full['scenes'] + offscreen['scenes']:
+              runs = scene['runs']
+              assert len(runs) == 2 and scene['load_ms'] > 0, scene['scene']
+              # Feste Zeitbasis: jeder Lauf zeichnet dieselben 11 Frames.
+              assert all(len(run['frame_ms']) == 11 for run in runs), scene['scene']
+              assert runs[0]['camera_hash'] == runs[1]['camera_hash'] != '0' * 16, scene['scene']
+              for run in runs:
+                  cpu, gpu = run['cpu'], run['gpu']
+                  assert len(cpu['ms']) == 11 * len(cpu['names']) and cpu['names'], scene['scene']
+                  assert len(gpu['ms']) == 11 * len(gpu['names']) and gpu['names'], scene['scene']
+                  frames_ms, gpu_ms = sum(run['frame_ms']), sum(gpu['ms'])
+                  print(f"{scene['scene']}: Bildzeit {frames_ms:.0f} ms, GPU {gpu_ms:.0f} ms,",
+                        f"Warten {run['terrain_wait_ms']:.0f} ms in {run['terrain_wait_frames']} Frames,",
+                        f"{len(cpu['names'])} CPU-Abschnitte, {len(gpu['names'])} GPU-Pässe")
+                  check_frames(scene['scene'], run)
+          assert [s['scene'] for s in rays['scenes']] == ['hoehle', 'nacht'], rays['scenes']
+          for scene in rays['scenes']:
+              run = scene['runs'][0]
+              assert len(run['frame_ms']) == 4, scene['scene']
+              assert 'Strukturen (Raytracing)' in run['gpu']['names'], scene['scene']
+              check_frames(scene['scene'], run)
+          # Echtzeit: Die Zahl der Frames hängt von der Maschine ab, die Prüfsumme fehlt.
+          run = realtime['scenes'][0]['runs'][0]
+          assert len(run['frame_ms']) >= 2 and run['camera_hash'] == '0' * 16
+          PY
+
+      - name: Stapel nach einem Absturz des Benchmarks
+        if: failure() && steps.benchmark.outcome == 'failure'
+        run: |
+          shopt -s nullglob
+          cores=("$RUNNER_TEMP"/core.*)
+          [ ${#cores[@]} -gt 0 ] || { echo "Kein Speicherabbild."; exit 0; }
+          command -v gdb > /dev/null || sudo apt-get install -y --no-install-recommends gdb
+          for core in "${cores[@]}"; do
+            sudo chmod a+r "$core"
+            gdb -batch -ex "info threads" -ex "bt 40" -ex "x/8i \$pc" -ex "info registers" \
+              -ex "thread apply all bt 15" \
+              build/$PRESET/apps/benchmark/ngine_benchmark "$core"
+          done
 
       - name: Bilder hochladen
         if: matrix.group == 'images'

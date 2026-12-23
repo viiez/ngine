@@ -20,6 +20,14 @@ struct PassTime {
     u32 depth = 0;
 };
 
+// Beginn der ersten und Ende der letzten Zone eines Frames auf der Uhr der GPU (R7.2), in
+// Millisekunden ab dem ersten Frame, dessen Zeiten der Profiler abgeholt hat. Der Abstand der
+// Enden zweier Frames ist die Bildzeit, wie sie auf der GPU ankommt.
+struct FrameSpan {
+    f64 begin_ms = 0.0;
+    f64 end_ms = 0.0;
+};
+
 // GPU-Zonen (CORE-07): Zeitstempel vor und nach jeder Zone, abgeholt, wenn derselbe Platz unter den
 // Frames im Flug wieder an der Reihe ist (Frame::timestamps). Der Render-Graph setzt eine Zone um
 // jeden Pass. Mit Tracy gehen die Zonen über ngine.profile an Tracy; kann die GPU kalibrierte
@@ -46,6 +54,11 @@ public:
     }
     // Summe der Zonen der obersten Ebene in Millisekunden.
     [[nodiscard]] f64 total_ms() const noexcept;
+    // Zeitspanne des Frames, dessen Zeiten der letzte begin_frame() abgeholt hat; leer, wenn der
+    // Platz noch keine hatte oder nicht alle Zonen in max_frame_timestamps passten.
+    [[nodiscard]] const std::optional<FrameSpan>& frame_span() const noexcept {
+        return span_;
+    }
     // Mittel über alle Frames seit dem Start oder reset_averages() (R6.3): je Pass (gleichnamige
     // eines Frames zusammen, wie grouped_pass_times()) und der ganze Frame, dazu die Zahl der
     // Frames. Ein einzelner Bericht ist nur ein Momentwert und schwankt um mehr als die Kosten
@@ -72,6 +85,7 @@ public:
 
 private:
     [[nodiscard]] u16 query(u32 index) const noexcept;
+    void measure_span(const rhi::Frame& frame);
     void recalibrate();
 
     struct Zone {
@@ -95,6 +109,9 @@ private:
     // Zonen je Platz der Frames im Flug, bis ihre Zeitstempel zurück sind.
     std::vector<std::vector<Zone>> recorded_;
     std::vector<PassTime> times_;
+    std::optional<FrameSpan> span_;
+    // Nullpunkt von span_ (Ticks).
+    std::optional<u64> origin_ticks_;
     bool in_frame_ = false;
     // Summen für die Mittel (R6.3).
     std::vector<Average> sums_;

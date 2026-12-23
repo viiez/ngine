@@ -1,6 +1,7 @@
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/generators/catch_generators.hpp>
 
+#include <algorithm>
 #include <array>
 #include <chrono>
 #include <cmath>
@@ -192,6 +193,35 @@ TEST_CASE("Vulkan draws from buffers in GPU memory filled by upload", "[rhi][vul
     CHECK(device->validation_errors() == 0);
 }
 
+// Mit Validation ist neuer Speicher auf einer CPU-GPU (lavapipe in der CI) nie zufällig 0 (R7.2):
+// So fallen Shader auf, die vor dem ersten Schreiben lesen.
+TEST_CASE("Vulkan fills new memory with a pattern under validation", "[rhi][vulkan][gpu]") {
+    const auto device = make_device();
+    if (device->capabilities().device_type != ngine::rhi::DeviceType::Cpu) {
+        SKIP("Nur auf einer GPU, die die CPU rechnet");
+    }
+    constexpr ngine::u64 bytes = 4096;
+    const auto fresh = device->create_buffer({.size = bytes,
+                                              .usage = ngine::rhi::BufferUsage::Storage,
+                                              .memory = ngine::rhi::MemoryUsage::Gpu});
+    const auto readback = device->create_buffer({.size = bytes,
+                                                 .usage = ngine::rhi::BufferUsage::Storage,
+                                                 .memory = ngine::rhi::MemoryUsage::CpuRead});
+    REQUIRE(fresh);
+    REQUIRE(readback);
+    device->execute([&](ngine::rhi::CommandList& commands) {
+        commands.copy_buffer(**fresh, 0, **readback, 0, bytes);
+        const ngine::rhi::BufferBarrier to_host{.buffer = readback->get(),
+                                                .before = ResourceState::TransferDst,
+                                                .after = ResourceState::HostRead};
+        commands.barrier({}, std::span{&to_host, 1});
+    });
+    std::vector<std::byte> content(bytes);
+    (*readback)->read(0, content);
+    CHECK(std::ranges::all_of(content, [](std::byte value) { return value == std::byte{0xDE}; }));
+    CHECK(device->validation_errors() == 0);
+}
+
 TEST_CASE("Vulkan reuses bindless slots only after the GPU is done", "[rhi][vulkan][gpu]") {
     const auto device = make_device();
     const ngine::rhi::TextureDesc desc{.extent = {4, 4},
@@ -357,13 +387,13 @@ TEST_CASE("Vulkan swapchain rebuilds on resize without stalling", "[rhi][vulkan]
         if (!frame) {
             return std::nullopt;
         }
-        frame->commands.barrier(frame->backbuffer, ResourceState::Undefined,
+        frame->commands.barrier(*frame->backbuffer, ResourceState::Undefined,
                                 ResourceState::ColorTarget);
-        frame->commands.begin_rendering(frame->backbuffer, ngine::rhi::Color{0.1f, 0.2f, 0.3f, 1});
+        frame->commands.begin_rendering(*frame->backbuffer, ngine::rhi::Color{0.1f, 0.2f, 0.3f, 1});
         frame->commands.end_rendering();
-        frame->commands.barrier(frame->backbuffer, ResourceState::ColorTarget,
+        frame->commands.barrier(*frame->backbuffer, ResourceState::ColorTarget,
                                 ResourceState::Present);
-        const auto extent = frame->backbuffer.extent();
+        const auto extent = frame->backbuffer->extent();
         device->end_frame();
         return extent;
     };
@@ -441,12 +471,12 @@ TEST_CASE("Vulkan frames return their timestamps when the slot comes around",
             CHECK(frame->timestamps.empty());
         }
         frame->commands.write_timestamp(0);
-        frame->commands.barrier(frame->backbuffer, ResourceState::Undefined,
+        frame->commands.barrier(*frame->backbuffer, ResourceState::Undefined,
                                 ResourceState::ColorTarget);
-        frame->commands.begin_rendering(frame->backbuffer, ngine::rhi::Color{0.1f, 0.2f, 0.3f, 1});
+        frame->commands.begin_rendering(*frame->backbuffer, ngine::rhi::Color{0.1f, 0.2f, 0.3f, 1});
         frame->commands.end_rendering();
         frame->commands.write_timestamp(1);
-        frame->commands.barrier(frame->backbuffer, ResourceState::ColorTarget,
+        frame->commands.barrier(*frame->backbuffer, ResourceState::ColorTarget,
                                 ResourceState::Present);
         frame->commands.write_timestamp(2);
         // Lücken und Werte über der Grenze werden ignoriert.
@@ -456,6 +486,42 @@ TEST_CASE("Vulkan frames return their timestamps when the slot comes around",
     }
     CHECK(checked);
     device->wait_idle();
+    CHECK(device->validation_errors() == 0);
+}
+
+TEST_CASE("Vulkan frames run offscreen without a surface", "[rhi][vulkan][gpu]") {
+    // Ohne Surface laufen Frames ohne Backbuffer und Present (R7.2), mit Zeitstempeln je Platz.
+    const auto device = make_device();
+    CHECK(device->swapchain_format() == Format::Unknown);
+    auto target =
+        device->create_texture({.extent = {16, 16},
+                                .format = Format::RGBA8Unorm,
+                                .usage = TextureUsage::RenderTarget | TextureUsage::TransferSrc});
+    REQUIRE(target);
+    const bool timestamps = device->capabilities().timestamp_period > 0.0f;
+    const ngine::u32 slots = device->frames_in_flight();
+    for (ngine::u32 i = 0; i < slots * 2 + 1; ++i) {
+        auto frame = device->begin_frame();
+        REQUIRE(frame);
+        CHECK(frame->backbuffer == nullptr);
+        CHECK(frame->index == i % slots);
+        CHECK(frame->timestamps.size() == (timestamps && i >= slots ? 2u : 0u));
+        frame->commands.write_timestamp(0);
+        frame->commands.barrier(**target,
+                                i == 0 ? ResourceState::Undefined : ResourceState::TransferSrc,
+                                ResourceState::ColorTarget);
+        frame->commands.begin_rendering(**target, ngine::rhi::Color{1.0f, 0.0f, 0.0f, 1.0f});
+        frame->commands.end_rendering();
+        frame->commands.barrier(**target, ResourceState::ColorTarget, ResourceState::TransferSrc);
+        frame->commands.write_timestamp(1);
+        device->end_frame();
+    }
+    device->wait_idle();
+    const std::vector<ngine::u8> pixels =
+        device->read_texture(**target, ResourceState::TransferSrc);
+    REQUIRE(pixels.size() == 16u * 16u * 4u);
+    CHECK(pixels[0] == 255);
+    CHECK(pixels[1] == 0);
     CHECK(device->validation_errors() == 0);
 }
 

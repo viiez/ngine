@@ -53,7 +53,7 @@ MODULES = {
     "editor_ui": ("Editor-UI über Dear ImGui", "Werkzeuge"),
 }
 APPS = {
-    "benchmark": ("Benchmark `ngine_benchmark` (Regeln, Bericht, Vergleich)", "benchmark"),
+    "benchmark": ("Benchmark `ngine_benchmark`: Szenen, Vorgaben, Läufe, Bericht, Vergleich", "benchmark"),
     "common": ("Gemeinsamer Code von Sandbox und Editor (Spielwelt, Server, Client, Figur)", "app"),
     "cook": ("Kommandozeile `ngine_cook`", None),
     "editor": ("Editor", None),

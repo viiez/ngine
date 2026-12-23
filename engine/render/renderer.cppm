@@ -210,9 +210,11 @@ struct RenderStats {
     // (die übrigen ohne Vergleich behalten).
     u32 plant_blocks = 0;
     u32 plant_blocks_rebuilt = 0;
-    // Raytracing (R6.6): TLAS gebaut, Instanzen mit BLAS (davon mit älterer Fassung), BLAS
+    // Raytracing (R6.6): TLAS gebaut und mit wie vielen Plätzen (leere mitgezählt, mindestens
+    // einer, R7.2), Instanzen mit BLAS (davon mit älterer Fassung), BLAS
     // insgesamt und ihr Speicher, in diesem Frame gebaute BLAS und ihre Dreiecke, wartende Bauten.
     bool ray_tracing = false;
+    u32 tlas_slots = 0;
     u32 ray_instances = 0;
     u32 ray_stale = 0;
     u32 blas_count = 0;

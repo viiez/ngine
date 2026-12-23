@@ -426,7 +426,7 @@ export int run_windowed(const Options& options) {
                 // Jeder Frame ist ein Render-Graph; er setzt alle Barrieren, auch die für die
                 // Präsentation am Ende.
                 ngine::render::RenderGraph graph;
-                const auto backbuffer = graph.import_texture("Backbuffer", frame->backbuffer,
+                const auto backbuffer = graph.import_texture("Backbuffer", *frame->backbuffer,
                                                              ngine::rhi::ResourceState::Undefined,
                                                              ngine::rhi::ResourceState::Present);
                 if (voxels) {

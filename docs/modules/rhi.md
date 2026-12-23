@@ -10,7 +10,7 @@ Code Vulkan; der Renderer sieht nur diese Schnittstelle.
 
 | Bereich | Inhalt |
 | --- | --- |
-| Gerät | `Device` mit `DeviceDesc` (Validation, VSync, Surface, `disabled_features`, Present-Fences, Transfer-Queue), `Capabilities` mit `Features` (`mesh_shader`, `ray_tracing`), seit R7.2 mit `vendor_id`, `device_id`, `driver` und `device_local_bytes` (größter Heap im Grafikspeicher), `memory_budget()` mit `MemoryBudget` (belegt und zugestanden, über VMA und `VK_EXT_memory_budget`), `Frame` mit `begin_frame()` und `end_frame()`, `resize()`, `execute()` (sofort, für Werkzeuge und Tests), `read_texture()`, `wait_idle()` |
+| Gerät | `Device` mit `DeviceDesc` (Validation, VSync, Surface, `disabled_features`, Present-Fences, Transfer-Queue), `Capabilities` mit `Features` (`mesh_shader`, `ray_tracing`), seit R7.2 mit `vendor_id`, `device_id`, `driver` und `device_local_bytes` (größter Heap im Grafikspeicher), `memory_budget()` mit `MemoryBudget` (belegt und zugestanden, über VMA und `VK_EXT_memory_budget`), `Frame` mit `begin_frame()` und `end_frame()` (seit R7.2 auch ohne Surface: `Frame::backbuffer` ist dann null, es gibt kein Acquire und kein Present), `resize()`, `execute()` (sofort, für Werkzeuge und Tests), `read_texture()`, `wait_idle()` |
 | Ressourcen | `Texture` (2D und 3D, `TextureDesc`, `TextureUsage`, bindlose Indizes `sampled_index()`, `storage_index()`), `Buffer` (`BufferDesc`, `BufferUsage`, `MemoryUsage`, `device_address()`), `Sampler`, `AccelerationStructure` (BLAS und TLAS, R6.6) |
 | Hochladen | `upload()` vor der nächsten Abgabe ohne Warten, `upload_async()` mit `UploadTicket` und `upload_done()` über eine eigene Transfer-Queue, wo vorhanden ([ADR 0035](../adr/0035-transfer-queue-concurrent-sharing.md)) |
 | Aufzeichnen | `CommandList` mit Barrieren (`TextureBarrier`, `BufferBarrier` aus `ResourceState` vorher und nachher), `RenderingDesc`, Draws auch indirekt mit Zähler (`DrawIndexedCommand`), Compute, Mesh Shader, Bau von Beschleunigungsstrukturen |
@@ -34,10 +34,18 @@ wenn die GPU fertig ist.
   Render-Graph im Renderer ([ADR 0026](../adr/0026-render-graph-bindless.md)).
 - Rückfallpfade testen: `DeviceDesc::disabled_features` schaltet Stufen auch auf starker Hardware
   ab (`--baseline`).
+- `Frame::backbuffer` ist ein Zeiger und ohne Surface null. Wer ins Fenster zeichnet, prüft ihn;
+  wer offscreen zeichnet (Benchmark, `--headless`), nutzt die Frames im Flug trotzdem und zeichnet
+  in eigene Texturen.
+- Neuer Speicher ist nicht genullt. Frisch vom Treiber stehen dort meist Nullen, wiederverwendet
+  Reste alter Ressourcen: Ein Shader, der vor dem ersten Schreiben liest, fällt sonst erst spät auf,
+  auf echter Hardware als `VK_ERROR_DEVICE_LOST`. Mit Validation füllt das Backend deshalb jeden
+  Speicher, den die CPU erreicht, beim Anlegen mit `0xDE` (R7.2); auf lavapipe, also in allen
+  GPU-Tests der CI, sind das auch Texturen, Puffer im GPU-Speicher und Beschleunigungsstrukturen.
 - Neben `<ngine/profile.hpp>` gibt es mit `vulkan/vk.hpp` eine zweite eigene Header-Datei (nur die
   gemeinsamen Includes von volk und VMA, im globalen Modulfragment); sie gehört nur ins Backend.
 
-**Tests:** `tests/rhi/` (27 Testfälle; ohne Vulkan-Treiber übersprungen, in der CI über lavapipe),
+**Tests:** `tests/rhi/` (29 Testfälle; ohne Vulkan-Treiber übersprungen, in der CI über lavapipe),
 dazu `evaluate_device()` ohne GPU.
 
 ## Im Detail

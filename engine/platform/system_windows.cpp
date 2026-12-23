@@ -3,6 +3,8 @@ module;
 #define WIN32_LEAN_AND_MEAN
 #define NOMINMAX
 #include <windows.h>
+// Nach windows.h.
+#include <psapi.h>
 
 #include <bit>
 #include <charconv>
@@ -143,6 +145,16 @@ SystemInfo system_info() {
     }
     info.os = os_name();
     return info;
+}
+
+ProcessMemory process_memory() {
+    PROCESS_MEMORY_COUNTERS counters{};
+    counters.cb = sizeof(counters);
+    if (GetProcessMemoryInfo(GetCurrentProcess(), &counters, sizeof(counters)) == 0) {
+        return {};
+    }
+    return {.resident_bytes = counters.WorkingSetSize,
+            .peak_resident_bytes = counters.PeakWorkingSetSize};
 }
 
 } // namespace ngine::platform

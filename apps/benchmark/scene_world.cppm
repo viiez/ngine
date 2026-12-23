@@ -1,0 +1,206 @@
+module;
+
+#include <cmath>
+#include <expected>
+#include <memory>
+#include <optional>
+#include <span>
+#include <string>
+#include <utility>
+
+// Welt einer Benchmark-Szene (R7.2): aus der Beschreibung geladen (world::load_scene()), mit
+// eigener Kamera, Terrain, Eingriffen und Renderer. Was die Voxel-Demo der Sandbox dafür im Code
+// hatte (Terrain, Himmel, Wind), steht jetzt in den Daten der Szene.
+export module benchmark.scene_world;
+
+import ngine.asset;
+import ngine.core;
+import ngine.jobs;
+import ngine.math;
+import ngine.reflect;
+import ngine.render;
+import ngine.rhi;
+import ngine.serialize;
+import ngine.voxel;
+import ngine.world;
+import app.model_scene;
+import benchmark.path;
+import benchmark.scene;
+
+namespace benchmark {
+
+using namespace ngine;
+using math::DVec3;
+using math::Vec3;
+
+namespace {
+
+reflect::TypeRegistry make_types() {
+    reflect::TypeRegistry types;
+    world::register_types(types);
+    render::register_types(types);
+    return types;
+}
+
+} // namespace
+
+export class SceneWorld {
+    // Nur create() legt Szenen an (Passkey statt privatem Konstruktor, damit make_unique geht).
+    class Key {
+        friend class SceneWorld;
+        Key() = default;
+    };
+
+public:
+    explicit SceneWorld(Key /*key*/) {}
+    SceneWorld(const SceneWorld&) = delete;
+    SceneWorld& operator=(const SceneWorld&) = delete;
+    SceneWorld(SceneWorld&&) = delete;
+    SceneWorld& operator=(SceneWorld&&) = delete;
+    ~SceneWorld() {
+        release_gpu();
+    }
+
+    // Lädt die Welt der Szene und legt die Kamera an. Die Szene darf keine eigene Kamera haben
+    // (der Renderer nähme sonst die erste).
+    [[nodiscard]] static std::expected<std::unique_ptr<SceneWorld>, std::string>
+    create(const SceneDesc& desc) {
+        auto scene = std::make_unique<SceneWorld>(Key{});
+        if (auto loaded = world::load_scene(scene->world_, json::write(desc.world)); !loaded) {
+            return std::unexpected("Welt der Szene: " + loaded.error());
+        }
+        bool camera = false;
+        scene->world_.each<render::Camera>([&](render::Camera&) { camera = true; });
+        if (camera) {
+            return std::unexpected("Welt der Szene: enthält eine Kamera; der Benchmark setzt "
+                                   "seine eigene");
+        }
+        scene->world_.each<world::Terrain>([&](world::Entity entity, world::Terrain& terrain) {
+            if (!scene->terrain_) {
+                scene->terrain_ = entity;
+                scene->generator_.emplace(world::generator_desc(terrain));
+                if (const auto* transform = entity.get<world::Transform>()) {
+                    scene->terrain_origin_ = transform->position;
+                }
+            }
+        });
+        scene->camera_ = scene->world_.create("Benchmark-Kamera");
+        scene->camera_.set(world::Transform{})
+            .set(render::Camera{.near_plane = 0.2f})
+            .set(render::PostProcess{})
+            .set(world::TerrainObserver{});
+        return scene;
+    }
+
+    // Höhe des Bodens in Metern an der Stelle (x, z) der Welt nach den 2D-Regeln des Generators
+    // (ohne Höhlen und Überhänge); 0 ohne Terrain.
+    [[nodiscard]] f64 ground(f64 x, f64 z) const {
+        if (!generator_) {
+            return 0.0;
+        }
+        const auto vx = static_cast<i64>(std::round((x - terrain_origin_.x) / voxel::voxel_size));
+        const auto vz = static_cast<i64>(std::round((z - terrain_origin_.z) / voxel::voxel_size));
+        return terrain_origin_.y + generator_->height(vx, vz) * voxel::voxel_size;
+    }
+
+    void set_camera(const CameraPose& pose) {
+        const Vec3 forward = math::to_f32(pose.target - pose.eye);
+        camera_.set(world::Transform{.position = pose.eye,
+                                     .rotation = math::look_rotation(forward, Vec3{0, 1, 0})});
+    }
+
+    // Terrain für die Kamera nachladen und meshen; mit wait, bis es zu ihr passt (feste
+    // Zeitbasis). Liefert die Zahl der neuen Netze.
+    usize update_terrain(bool wait) {
+        static_cast<void>(world::update_transforms(world_));
+        return world::update_terrains(world_, jobs_, {.wait = wait});
+    }
+
+    // Ob das Terrain seit dem letzten update_terrain() zur Kamera passt und nichts mehr lädt.
+    [[nodiscard]] bool terrain_ready() const {
+        const auto* state = terrain_ ? terrain_.get<world::TerrainState>() : nullptr;
+        return state == nullptr || !state->data || !state->data->streamer ||
+               state->data->streamer->idle();
+    }
+
+    // Eingriffe ins Terrain (Mitte und Radius in Metern). Erst nach dem ersten update_terrain().
+    void apply_edits(std::span<const SphereEdit> edits) {
+        if (!terrain_) {
+            return;
+        }
+        for (const SphereEdit& edit : edits) {
+            const auto radius = static_cast<f32>(edit.radius / voxel::voxel_size);
+            static_cast<void>(world::edit_terrain(
+                terrain_, {.mode = edit.mode == EditMode::Remove ? voxel::BrushMode::Remove
+                                                                 : voxel::BrushMode::Add,
+                           .center = math::to_f32(world::terrain_voxels(terrain_, edit.center)),
+                           .radius = radius,
+                           .material = edit.material,
+                           .strength = 1.0f}));
+        }
+    }
+
+    // Renderer mit den Einstellungen und Ressourcen aus dem Asset-Ordner (database darf fehlen:
+    // Terrain dann nur in Farben).
+    rhi::Result<void> create_gpu(rhi::Device& device, rhi::Format color_format,
+                                 const asset::AssetDatabase* database,
+                                 const render::RenderSettings& settings) {
+        auto renderer = render::Renderer::create(device, color_format);
+        if (!renderer) {
+            return std::unexpected(renderer.error());
+        }
+        renderer_ = *std::move(renderer);
+        renderer_->apply_settings(settings);
+        resources_ = std::make_unique<asset::ResourceManager>(database, &jobs_);
+        render::register_loaders(*resources_, *renderer_);
+        renderer_->set_resources(resources_.get());
+        renderer_->set_terrain_materials(app::terrain_materials(database));
+        return {};
+    }
+
+    void release_gpu() {
+        // Texturen geben ihren Platz im Renderer frei, also vor ihm.
+        if (renderer_) {
+            renderer_->set_resources(nullptr);
+        }
+        resources_.reset();
+        renderer_.reset();
+    }
+
+    // Wartet, bis alle angefragten Texturen gelesen sind.
+    void wait_for_assets() {
+        if (resources_) {
+            resources_->wait();
+        }
+    }
+
+    // Pässe des Renderers in target; time ist die Zeit der Szene (Wind, Flackern), damit jeder
+    // Lauf dasselbe zeigt.
+    void add_passes(render::RenderGraph& graph, render::TextureHandle target, f64 time) {
+        render::apply_time_of_day(world_);
+        static_cast<void>(world::update_transforms(world_));
+        resources_->update();
+        renderer_->world_time = time;
+        renderer_->add_passes(graph, world_, target);
+    }
+
+    [[nodiscard]] render::Renderer& renderer() noexcept {
+        return *renderer_;
+    }
+    [[nodiscard]] world::World& world() noexcept {
+        return world_;
+    }
+
+private:
+    reflect::TypeRegistry types_{make_types()};
+    world::World world_{types_};
+    jobs::JobSystem jobs_;
+    world::Entity terrain_;
+    world::Entity camera_;
+    std::optional<voxel::Generator> generator_;
+    DVec3 terrain_origin_;
+    std::unique_ptr<render::Renderer> renderer_;
+    std::unique_ptr<asset::ResourceManager> resources_;
+};
+
+} // namespace benchmark

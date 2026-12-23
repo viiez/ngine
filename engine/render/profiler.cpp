@@ -68,14 +68,34 @@ u16 GpuProfiler::query(u32 index) const noexcept {
     return static_cast<u16>(slot_ * rhi::max_frame_timestamps + index);
 }
 
+void GpuProfiler::measure_span(const rhi::Frame& frame) {
+    // Die Zeitstempel stehen in der Reihenfolge, in der die Zonen sie schreiben. Sind alle Plätze
+    // belegt, fehlt vielleicht das Ende.
+    if (frame.timestamps.empty() || frame.timestamps.size() >= rhi::max_frame_timestamps) {
+        return;
+    }
+    const u64 begin = frame.timestamps.front();
+    const u64 end = frame.timestamps.back();
+    const u64 origin = origin_ticks_.value_or(begin);
+    if (begin < origin || end < begin) {
+        return;
+    }
+    origin_ticks_ = origin;
+    const f64 ms_per_tick = period_ns_ / 1.0e6;
+    span_ = FrameSpan{.begin_ms = static_cast<f64>(begin - origin) * ms_per_tick,
+                      .end_ms = static_cast<f64>(end - origin) * ms_per_tick};
+}
+
 void GpuProfiler::begin_frame(const rhi::Frame& frame) {
     slot_ = frame.index;
     next_ = 0;
     open_.clear();
     in_frame_ = true;
+    span_.reset();
     if (!active_) {
         return;
     }
+    measure_span(frame);
     if (recorded_.size() <= slot_) {
         recorded_.resize(slot_ + 1);
     }

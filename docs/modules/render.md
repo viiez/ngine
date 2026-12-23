@@ -36,10 +36,17 @@ Push-Constant-Structs, die die Passes in `*_pass.cpp` teilen.
   TD-95, TD-98 und TD-101. Alle vier kommen in R7.6.
 - Jede optionale Stufe (Mesh Shader, Raytracing) hat einen Rückfallpfad; Tests mit
   `disabled_features`, die Sandbox mit `--baseline`.
+- Materialien gehen erst nach dem Sammeln der Instanzen auf die GPU (`MaterialStore::flush()` in
+  `Renderer::add_passes()`): Eine neue Tabelle der Vegetation legt ihre Materialien beim Sammeln an.
+  Wer beim Sammeln Daten anlegt, die Draws desselben Frames lesen, lädt sie danach hoch; Speicher von
+  VMA ist nicht genullt, der Fehler zeigt sich oft erst in wiederverwendetem Speicher (R7.2).
+- Die TLAS wird in jedem Bild mit Raytracing gebaut, auch ohne Instanzen (dann mit einem leeren
+  Platz): Probes, Schatten und Verdeckung verfolgen sie immer, und die ersten Bilder einer Szene haben
+  noch keine Netze, weil das Terrain noch lädt (R7.2).
 - Shader liegen in `ngine::shaders` (Slang), Push Constants höchstens 128 Bytes und gleich aufgebaut
   wie das Struct in `renderer_detail.cppm`.
 
-**Tests:** `tests/render/` (166 Testfälle, davon 45 mit `[gpu]`; ohne Vulkan-Treiber übersprungen, in
+**Tests:** `tests/render/` (168 Testfälle, davon 50 mit `[gpu]`; ohne Vulkan-Treiber übersprungen, in
 der CI über lavapipe).
 
 ## Im Detail

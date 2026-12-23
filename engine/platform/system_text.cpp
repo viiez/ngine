@@ -114,6 +114,19 @@ u64 parse_meminfo_total(std::string_view text) {
     return bytes;
 }
 
+ProcessMemory parse_process_status(std::string_view text) {
+    ProcessMemory memory;
+    for_each_entry(text, ':', [&](std::string_view key, std::string_view value) {
+        // Angaben in kB, gemeint sind KiB.
+        if (key == "VmRSS") {
+            memory.resident_bytes = to_u64(value) * 1024;
+        } else if (key == "VmHWM") {
+            memory.peak_resident_bytes = to_u64(value) * 1024;
+        }
+    });
+    return memory;
+}
+
 std::string parse_os_release_name(std::string_view text) {
     std::string pretty;
     std::string name;

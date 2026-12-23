@@ -838,7 +838,6 @@ void Renderer::add_passes(RenderGraph& graph, world::World& world, TextureHandle
         frame.effects[3] = r.linear_wrap_u;
         frame_buffer.write(0, std::as_bytes(std::span{&frame, 1}));
     }
-    r.materials.flush();
 
     // Instanzen setzen und zu Gruppen von Meshlets ordnen (R3.5). Seit R6.1 bleiben sie auf der
     // GPU (TD-46): Die Tabelle merkt sich Änderungen, die Gruppen entstehen nur bei neuer Struktur.
@@ -861,6 +860,9 @@ void Renderer::add_passes(RenderGraph& graph, world::World& world, TextureHandle
         r.impostor_draws.clear();
     }
     r.instance_table.end_frame();
+    // Erst nach dem Sammeln: Eine neue Tabelle der Vegetation legt dort ihre Materialien an, und
+    // die Instanzen dieses Frames zeigen schon darauf (R7.2).
+    r.materials.flush();
     r.finish_skinning(slot);
     r.build_groups();
     r.stats.instances = r.instance_table.size();
