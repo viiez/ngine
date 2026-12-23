@@ -9,7 +9,7 @@ Spielwelt zusammen; Engine-Logik, die mehr als eine Anwendung braucht, liegt heu
 | `apps/sandbox` | `ngine_sandbox`, Module `sandbox.*` | Testanwendung jeder Iteration: Fenster oder `--headless`, Spielplatz (`--playground`), Server und Client (`--server`, `--client`, `--host`), Demos (`--voxel-demo`, `--scene-demo`, `--script-demo`, `--jobs-demo`, `--net-demo`), Bild als Datei (`--image`), Stufen (`--quality`, `--baseline`, viele `--no-…`) |
 | `apps/editor` | `ngine_editor`, Module `editor.*` | Editor mit Panels (Szene, Inspektor, Assets, Terrain, Rendering, Audio, Animation, Skripte), Play-in-Editor (`--play`, `--host-play`) |
 | `apps/cook` | `ngine_cook_tool` (Programm `ngine_cook`) | Kommandozeile zum Kochen der Assets ([ADR 0036](../adr/0036-cooked-assets-ktx2-cache.md)) |
-| `apps/benchmark` | `ngine_benchmark`, Bibliothek `ngine_benchmark_core` mit den Modulen `benchmark.*` | Benchmark als eigenständiges Programm (TOOL-09, R7.2): fliegt Szenen aus `assets/benchmark/szenen/` mit fester Kamera ab und misst je Frame. Die Bibliothek braucht weder GPU noch Fenster: Regeln für Läufe und Auswertung (`benchmark.rules`), Bericht als JSON und Markdown samt Punktzahl (`benchmark.report`), Vergleich zweier Berichte (`benchmark.compare`), Kameraflug (`benchmark.path`), Szenen und Vorgaben als Daten (`benchmark.scene`, `benchmark.presets`), Ablauf und Zeitgeber (`benchmark.schedule`), Messung je Frame (`benchmark.record`). Das Programm selbst: Welt der Szene (`benchmark.scene_world`), Anzeige im Fenster (`benchmark.display`), ein Lauf je Szene (`benchmark.runner`) |
+| `apps/benchmark` | `ngine_benchmark`, Bibliothek `ngine_benchmark_core` mit den Modulen `benchmark.*` | Benchmark als eigenständiges Programm (TOOL-09, R7.2): fliegt Szenen aus `assets/benchmark/szenen/` mit fester Kamera ab und misst je Frame. Die Bibliothek braucht weder GPU noch Fenster: Regeln für Läufe und Auswertung (`benchmark.rules`), Bericht als JSON und Markdown samt Punktzahl (`benchmark.report`), Vergleich zweier Berichte (`benchmark.compare`), Kameraflug (`benchmark.path`), Szenen und Vorgaben als Daten (`benchmark.scene`, `benchmark.presets`), Stresstests als Daten samt Auswertung (`benchmark.stress`), Ablauf und Zeitgeber (`benchmark.schedule`), Messung je Frame (`benchmark.record`). Das Programm selbst: Welt der Szene (`benchmark.scene_world`), Lasten der Stresstests (`benchmark.workload`), Anzeige im Fenster (`benchmark.display`), die Läufe einer Szene (`benchmark.runner`) |
 
 **Abhängigkeiten:** `apps/common` bindet fast alle Laufzeit-Module (`render`, `physics`, `voxel`,
 `script`, `audio`, `animation`, `net`, `replication` …); Sandbox und Editor darüber, der Editor
@@ -45,13 +45,19 @@ verbindet sich der Host über eine Verbindung im Speicher wie jeder andere Clien
 - Der Takt der GPU sinkt mit der Temperatur: Auf der RTX 3060 Ti sind kalte Läufe bis 5 % schneller als
   warme, und die ersten zwei Minuten Last gehören noch dazu. Verglichen wird deshalb nur mit gleicher
   Reihenfolge der Szenen und warmer Karte (`--warmup 120`).
+- Die Zeit des Hauptthreads (`main_thread_ms`) ist die Dauer des Frames auf der CPU ohne das Warten
+  auf einen freien Platz der GPU (`Device::begin_frame()`) und auf das Terrain. Warten auf eigene
+  Jobs zählt mit: Der Hauptthread ist dann belegt.
+- Ein Stresstest darf nichts messen, was er selbst aufbaut: `Workload::begin_run()` läuft vor dem
+  Einschwingen, und das dauert an, solange der Renderer noch Terrain oder BLAS hochlädt (höchstens
+  300 Frames).
 - Die Sandbox bindet `editor_ui`, obwohl sie kein Editor ist (Auffälligkeit 5 der Landkarte).
 
 **Tests:** `tests/app/` (21 Testfälle: Spielwelt, Vorhersage, Terrain und Tageszeit übers Netz,
-Listen-Server, Kommandozeile), `tests/benchmark/` (34 Testfälle, `[benchmark]`: Regeln, Kennzahlen
+Listen-Server, Kommandozeile), `tests/benchmark/` (43 Testfälle, `[benchmark]`: Regeln, Kennzahlen
 und Punktzahl gegen Hand-Werte, Bericht hin und zurück über JSON, Vergleich ohne und mit bekannter
-Änderung, Kameraflug, Szenen und Vorgaben samt den mitgelieferten, Ablauf, Messung je Frame; ein
-Wächter prüft am Generator, dass kein Kameraflug durch Fels geht). Sandbox und Editor prüft die CI durch Starten (ohne Fenster, über
+Änderung, Kameraflug, Szenen, Stresstests und Vorgaben samt den mitgelieferten, Ablauf, Messung je
+Frame; ein Wächter prüft am Generator, dass kein Kameraflug durch Fels geht). Sandbox und Editor prüft die CI durch Starten (ohne Fenster, über
 Xvfb und lavapipe).
 
 ## Im Detail
@@ -151,10 +157,12 @@ flowchart LR
 wählen, die Szenen laufen nacheinander, am Ende stehen Bericht und Punktzahl.
 
 ```sh
-ngine_benchmark --list                                  # Vorgaben und Szenen
+ngine_benchmark --list                                  # Vorgaben, Szenen und Stresstests
 ngine_benchmark --preset "1440p Ultra"                  # alle Szenen, Bericht benchmark.json
 ngine_benchmark --width 2560 --height 1080 --quality hoch --scenes tal,nacht --markdown bericht.md
 ngine_benchmark --headless --realtime --detail          # ohne Fenster, Echtzeit, CPU und GPU je Teil
+ngine_benchmark --stress alle --warmup 120              # alle Stresstests, ohne Szenen
+ngine_benchmark --stress lichter,koerper --scenes nacht # zwei Stresstests und eine Szene
 ngine_benchmark --compare vorher.json nachher.json      # Rückgabe 1, wenn schlechter
 ```
 
@@ -162,8 +170,10 @@ ngine_benchmark --compare vorher.json nachher.json      # Rückgabe 1, wenn schl
 flowchart LR
     V[vorgaben.json] --> M[main]
     S[szenen/*.json] --> M
-    M -->|je Szene| R[run_scene]
+    T[stress/*.json] --> M
+    M -->|je Szene oder Stresstest| R[run_scene]
     R --> W[SceneWorld: Welt, Terrain, Kamera, Renderer]
+    R -->|nur Stresstest| L[Workload: Last je Stufe]
     R --> P[RunSchedule: Aufwärmen, Läufe]
     R --> C[RunRecorder: Bildzeit, Abschnitte, GPU-Passes, Speicher]
     C --> B[Report: JSON, Markdown, Punktzahl]
@@ -185,13 +195,44 @@ flowchart LR
 - **Zeitgeber** (`TimeBase`): fest 1/60 s je Frame (Vorgabe, `--step` ändert den Schritt, für
   kurze Läufe in der CI) oder Echtzeit. Aufwärmen zählt Sekunden auf der Uhr und fliegt die Szene
   dabei in Schleife. Vor jedem Lauf steht die Kamera 30 Frames ungemessen am Anfang
-  (Einschwingen), sonst wäre der Sprung vom Ende zum Anfang der längste Frame jedes Laufs.
+  (Einschwingen, `--settle`), sonst wäre der Sprung vom Ende zum Anfang der längste Frame jedes
+  Laufs; lädt der Renderer dann noch hoch, bis zu zehnmal so lang.
 - **Messung je Frame** in vorab reservierte Puffer: Bildzeit (`frame_time()`: vom Ende des vorigen
   Frames auf der GPU bis zum Ende dieses, ohne Stillstand durch Warten aufs Terrain; Zeitstempel
   über `render::GpuProfiler::frame_span()`), Grafikspeicher. Mit `--detail` dazu CPU-Zeit je
   Abschnitt (`ngine.profile:sections`) und GPU-Zeit je Pass (`pass_times()`). Zeiten der GPU kommen
   einige Frames später an, deshalb zeichnet der Lauf am Ende weiter, bis alle da sind.
   Arbeitsspeicher (`platform::process_memory()`) je Lauf.
+- **Stresstests** (`assets/benchmark/stress/`): eine Szene mit dem Zusatz `stress`, die eine Last in
+  Stufen steigert. Der Bericht zeigt je Stufe Bildzeit (Median, p99, längster Frame), Hauptthread,
+  GPU-Zeit, den teuersten Pass und Abschnitt, was von der Last ankam, und bis zu welcher Last das
+  Budget reicht (zwischen den Stufen geradlinig): im Median, bei Graben und Flug im längsten Frame,
+  denn dort geht es um Ruckler. `--compare` vergleicht sie Stufe für Stufe; zur Punktzahl zählen sie
+  nicht.
+
+  | Test (`kind`) | Last | Aufbau |
+  | --- | --- | --- |
+  | `objekte` (`objects`) | stehende Kisten und Kugeln | jede eine eigene Entity mit Schatten, Raster mit 1 m Abstand |
+  | `lichter` (`lights`) | Punktlichter ohne Schatten | nachts, 4 m Abstand, 8 m Reichweite: rund zwölf Lichter je Fleck Boden, bei jeder Stufe gleich viele |
+  | `pflanzen` (`plants`) | Faktor auf die Zahl der Bäume und Büsche (engeres Raster je Art) | Hügel mit 2 km Sicht; das Ziel zählt die Pflanzen im Bild, als Netz und als Impostor |
+  | `sichtweite` (`view`) | Sichtweite in Metern | dieselben Hügel |
+  | `koerper` (`bodies`) | fallende Kisten und Kugeln | Physik wie in der Spielwelt, zehn Lagen über dem Boden |
+  | `figuren` (`figures`) | animierte Figuren | Puppe der Spielfigur, Stehen, Gehen und Laufen gemischt |
+  | `graben` (`digging`) | Eingriffe ins Terrain je Sekunde | Kugeln von 2 m Radius nahe der Kamera, in Echtzeit; die Kamera bleibt unter 2 m Weg, damit kein Terrain nachlädt |
+  | `flug` (`flight`) | Geschwindigkeit der Kamera in m/s | Terrain lädt in Echtzeit nach |
+
+  Felder von `stress`: `kind`, `stages` (Lasten, steigend, höchstens 16), `goal` (Ziel, 0: keins),
+  `budget_ms` (Vorgabe 8), `seconds` (gemessene Zeit je Lauf, Vorgabe 5), `spacing` (Abstand im
+  Raster). Aufgewärmt wird mit der höchsten Stufe. Graben und Flug folgen immer der Uhr, denn sie
+  messen gerade das Umbauen und Nachladen. Der Flug nennt dazu, wie weit das Terrain höchstens
+  hinter der Kamera zurücklag (`voxel::StreamStats::lag`). Bis 2 m sind normal, erst dann wählt der
+  `Streamer` neu; das Hochladen der Netze zur GPU steckt nicht darin. Eine neue Art von Last ist
+  eine Klasse in `benchmark.workload` und ein Eintrag in `benchmark.stress`; andere Stufen brauchen
+  nur eine Datei. `--stages <n>` misst nur die ersten Stufen (für die CI).
+- **Fallstricke der Stresstests:** Pflanzen in einem Chunk an der Grenze zwischen Netz und Impostor
+  zählen doppelt, weil der Renderer Impostors je Chunk zählt. Beim Flug kommt eine schnellere Stufe
+  in derselben Zeit weiter und sieht anderes Terrain; ihre Mediane sind deshalb nur zwischen zwei
+  Berichten vergleichbar, nicht zwischen den Stufen.
 - **Stufen der GPU:** `--baseline` ohne Mesh Shader und Raytracing, `--no-mesh-shaders` und
   `--no-raytracing` nur ohne eines davon: zum Vergleichen, was eine Stufe kostet, und zum Eingrenzen
   von Fehlern.

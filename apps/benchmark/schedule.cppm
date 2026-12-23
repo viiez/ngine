@@ -17,7 +17,8 @@ module;
 //
 // Vor jedem Lauf springt die Kamera vom Ende an den Anfang des Flugs. Damit das Hochladen des
 // neuen Terrains und der Neubeginn der zeitlichen Filter nicht als längster Frame im Ergebnis
-// stehen, steht sie dort erst einige Frames still (Einschwingen, nicht gemessen).
+// stehen, steht sie dort erst einige Frames still (Einschwingen, nicht gemessen), und länger,
+// solange der Renderer noch hochlädt.
 export module benchmark.schedule;
 
 import ngine.core;
@@ -101,6 +102,10 @@ export struct ScheduleDesc {
     u32 settle_frames = 30;
 };
 
+// Höchstens das Zehnfache von settle_frames wartet ein Lauf, bis der Renderer fertig ist: Was
+// jeden Frame neu entsteht (BLAS vieler verformter Figuren), wird es nie.
+export inline constexpr u32 settle_limit = 10;
+
 // Gang durch alle Frames eines Benchmarks:
 //
 //   for (RunSchedule schedule{time_base, desc}; !schedule.done(); schedule.advance(seconds)) {
@@ -133,8 +138,9 @@ public:
         return *time_base_;
     }
 
-    // Nach einem Frame, der frame_seconds gedauert hat (Uhr, einschließlich Warten).
-    void advance(f64 frame_seconds) noexcept {
+    // Nach einem Frame, der frame_seconds gedauert hat (Uhr, einschließlich Warten). settled:
+    // Der Renderer hat alles hochgeladen; bis dahin dauert das Einschwingen an (settle_limit).
+    void advance(f64 frame_seconds, bool settled = true) noexcept {
         switch (current_.phase) {
         case Phase::Warmup:
             warmup_elapsed_ += frame_seconds;
@@ -148,7 +154,7 @@ public:
             return;
         case Phase::Settle:
             ++current_.frame;
-            if (current_.frame >= desc_.settle_frames) {
+            if (current_.frame >= desc_.settle_frames * (settled ? 1u : settle_limit)) {
                 current_ = {.phase = Phase::Measure, .run = current_.run};
             }
             return;

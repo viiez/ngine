@@ -58,6 +58,9 @@ struct StreamStats {
     usize sample_bytes = 0;
     // Grobe Blätter, die wegen Änderungen über Pinsel neu erzeugt wurden (R3.4).
     u64 refreshed_total = 0;
+    // Rückstand in Voxeln (R7.2): größter Abstand eines Beobachters zu der Stelle, für die die
+    // gezeigte Auswahl gilt. Bis reselect_distance normal, 0 ohne gezeigte Auswahl.
+    f64 lag = 0.0;
 };
 
 // Was update() an den Netzen geändert hat: neue Fassungen und verschwundene Blätter.
@@ -189,6 +192,8 @@ private:
     jobs::JobSystem* jobs_ = nullptr;
 
     std::vector<math::DVec3> selected_for_;
+    // Beobachter, für die die gezeigte Auswahl (layout_) gilt.
+    std::vector<math::DVec3> shown_for_;
     StreamStats stats_;
 };
 

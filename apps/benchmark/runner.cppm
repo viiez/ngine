@@ -4,6 +4,7 @@ module;
 #include <chrono>
 #include <expected>
 #include <format>
+#include <memory>
 #include <optional>
 #include <span>
 #include <string>
@@ -16,7 +17,8 @@ module;
 //
 //   1. Pose aus dem Flug zur Zeit des Frames (Ablauf und Zeitgeber, benchmark.schedule)
 //   2. Terrain nachladen; mit fester Zeitbasis warten, bis es zur Kamera passt
-//      (Run::terrain_wait_ms). Die GPU zeichnet derweil an den Frames im Flug weiter.
+//      (Run::terrain_wait_ms). Die GPU zeichnet derweil an den Frames im Flug weiter. Bei einem
+//      Stresstest danach seine Last (benchmark.workload)
 //   3. Frame im Flug: Render-Graph in ein Ziel in der Auflösung der Vorgabe, mit Fenster danach
 //      verkleinert in den Backbuffer
 //   4. CPU je Abschnitt, Speicher der GPU
@@ -25,6 +27,10 @@ module;
 //
 // Die Zeiten der GPU kommen frames_in_flight() Frames später (GpuProfiler); nach dem letzten Lauf
 // zeichnet der Runner so viele Frames nach, bis alle da sind.
+//
+// Ein Stresstest (SceneDesc::stress) misst je Stufe Rules::runs Läufe hintereinander, jeder
+// StressDesc::seconds lang; split_stages() teilt das Ergebnis auf. Aufgewärmt wird mit der
+// höchsten Stufe: Eine leere Szene brächte den Takt der GPU nicht in die Nähe der Messung.
 export module benchmark.runner;
 
 import ngine.asset;
@@ -41,6 +47,8 @@ import benchmark.rules;
 import benchmark.scene;
 import benchmark.scene_world;
 import benchmark.schedule;
+import benchmark.stress;
+import benchmark.workload;
 
 namespace benchmark {
 
@@ -52,8 +60,10 @@ export struct RunConfig {
     render::RenderSettings settings;
     Rules rules;
     const TimeBase* time_base = nullptr;
-    // Zeiten je Abschnitt und Pass aufzeichnen (--detail).
+    // Zeiten je Abschnitt und Pass aufzeichnen (--detail; Stresstests immer).
     bool detail = false;
+    // Frames vor jedem Lauf (ScheduleDesc::settle_frames).
+    u32 settle_frames = ScheduleDesc{}.settle_frames;
     const asset::AssetDatabase* database = nullptr;
 };
 
@@ -146,14 +156,16 @@ private:
 
 } // namespace
 
-// Misst eine Szene nach config. display darf fehlen (ohne Fenster). Fehler beim Laden oder
-// Abbruch durch den Nutzer kommen als Meldung zurück.
+// Misst eine Szene oder einen Stresstest nach config. display darf fehlen (ohne Fenster). Fehler
+// beim Laden oder Abbruch durch den Nutzer kommen als Meldung zurück.
 export [[nodiscard]] std::expected<SceneResult, std::string>
 run_scene(rhi::Device& device, Display* display, std::string_view name, const SceneDesc& desc,
           const RunConfig& config) {
     verify(config.time_base != nullptr, "run_scene: Zeitgeber fehlt");
     const TimeBase& time_base = *config.time_base;
     const bool reproducible = time_base.reproducible();
+    const StressDesc* const stress = desc.stress ? &*desc.stress : nullptr;
+    const bool detail = config.detail || stress != nullptr;
     if (device.capabilities().timestamp_period <= 0.0f) {
         return std::unexpected("Die GPU hat keine Zeitstempel; ohne sie gibt es keine Bildzeiten");
     }
@@ -187,6 +199,16 @@ run_scene(rhi::Device& device, Display* display, std::string_view name, const Sc
     scene.set_camera(path.at(0.0));
     static_cast<void>(scene.update_terrain(true));
     scene.apply_edits(resolve_edits(desc, ground));
+    std::unique_ptr<Workload> workload;
+    if (stress != nullptr) {
+        auto made = make_workload(scene, *stress, path, config.database);
+        if (!made) {
+            return std::unexpected(made.error());
+        }
+        workload = *std::move(made);
+        const std::vector<f64>& stages = stress->stages;
+        workload->begin_run(config.rules.warmup_seconds > 0.0 ? stages.back() : stages.front());
+    }
     static_cast<void>(scene.update_terrain(true));
     render::TexturePool pool{device};
     render::GpuProfiler profiler{device};
@@ -236,25 +258,32 @@ run_scene(rhi::Device& device, Display* display, std::string_view name, const Sc
     log::info("Benchmark: {} geladen in {:.0f} ms", name, result.load_ms);
 
     // --- Aufwärmen und Läufe -------------------------------------------------------------------
+    const u32 stage_count = stress != nullptr ? static_cast<u32>(stress->stages.size()) : 1u;
+    const u32 run_count = stage_count * config.rules.runs;
+    const f64 duration = stress != nullptr ? stress->seconds : path.duration();
     RunSchedule schedule{time_base,
-                         {.duration = path.duration(),
+                         {.duration = duration,
                           .warmup_seconds = config.rules.warmup_seconds,
-                          .runs = config.rules.runs}};
+                          .runs = run_count,
+                          .settle_frames = config.settle_frames}};
     // Mit fester Zeitbasis ist die Zahl der Frames bekannt, in Echtzeit bis 1 000 je Sekunde.
-    const usize expected_frames = reproducible ? fixed_frame_count(path.duration(), fixed_step)
-                                               : static_cast<usize>(path.duration() * 1000.0);
+    const usize expected_frames = reproducible ? fixed_frame_count(duration, fixed_step)
+                                               : static_cast<usize>(duration * 1000.0);
     std::vector<RunRecorder> recorders;
-    recorders.reserve(config.rules.runs);
-    for (u32 run = 0; run < config.rules.runs; ++run) {
-        recorders.emplace_back(expected_frames, config.detail);
+    recorders.reserve(run_count);
+    for (u32 run = 0; run < run_count; ++run) {
+        recorders.emplace_back(expected_frames, detail);
     }
-    profile::set_sections_enabled(config.detail);
+    profile::set_sections_enabled(detail);
     std::vector<profile::SectionTime> sections(profile::max_sections);
     GpuResults gpu_results{device.frames_in_flight(), recorders};
     f64 last_total_ms = 0.0;
     // Zeit, in der kein Frame begann, weil das Fenster fehlte.
     f64 pause_ms = 0.0;
     u32 last_run = 0;
+    // Lauf, für den die Last des Stresstests steht, und die Zeit der Szene im letzten Frame.
+    std::optional<u32> begun_run;
+    f64 last_time = 0.0;
 
     auto start = Clock::now();
     while (!schedule.done() || gpu_results.pending() > 0) {
@@ -265,9 +294,18 @@ run_scene(rhi::Device& device, Display* display, std::string_view name, const Sc
         }
         // Nach dem letzten Lauf steht die Kamera am Ende, bis alle GPU-Zeiten da sind.
         const FrameTicket ticket = schedule.current();
-        const f64 time = schedule.done() ? path.duration() : ticket.time;
-        const CameraPose pose = path.at(time);
+        const f64 time = schedule.done() ? duration : ticket.time;
+        const CameraPose pose = path.at(workload ? workload->path_time(time) : time);
         scene.set_camera(pose);
+        if (stress != nullptr && ticket.phase == Phase::Settle && begun_run != ticket.run) {
+            const f64 load = stress->stages[ticket.run / config.rules.runs];
+            log::info("Benchmark: {} mit {} {}", name, load_text(load), load_unit(stress->kind));
+            workload->begin_run(load);
+            static_cast<void>(scene.update_terrain(true));
+            begun_run = ticket.run;
+            last_time = time;
+            start = Clock::now();
+        }
         static_cast<void>(scene.update_terrain(false));
         f64 wait_ms = 0.0;
         if (reproducible && !scene.terrain_ready()) {
@@ -276,17 +314,25 @@ run_scene(rhi::Device& device, Display* display, std::string_view name, const Sc
             const auto wait_start = Clock::now();
             static_cast<void>(scene.update_terrain(true));
             wait_ms = ms_since(wait_start);
-            profile::set_sections_enabled(config.detail);
+            profile::set_sections_enabled(detail);
+        }
+        const f64 terrain_lag_m = scene.terrain_lag();
+        if (workload) {
+            // Im Kreis (Aufwärmen) springt die Zeit zurück; die Last bleibt dann einen Frame
+            // stehen.
+            workload->update(std::max(time - std::exchange(last_time, time), 0.0));
         }
 
         const f64 shown_ms = gpu_results.frame_ms();
         status = std::format("{}\n{}\nZeit {:.1f} von {:.1f} s\nBild {:.2f} ms ({:.0f} fps)\n"
                              "{} × {}, Zeitbasis {}",
-                             desc.title.empty() ? name : desc.title,
-                             phase_text(ticket, config.rules.runs), time, path.duration(), shown_ms,
-                             shown_ms > 0.0 ? 1000.0 / shown_ms : 0.0, config.extent.width,
-                             config.extent.height, time_base.name());
+                             desc.title.empty() ? name : desc.title, phase_text(ticket, run_count),
+                             time, duration, shown_ms, shown_ms > 0.0 ? 1000.0 / shown_ms : 0.0,
+                             config.extent.width, config.extent.height, time_base.name());
+        // Hier wartet der Hauptthread, bis die GPU einen Platz frei hat.
+        const auto gpu_wait_start = Clock::now();
         auto frame = begin_frame();
+        const f64 gpu_wait_ms = ms_since(gpu_wait_start);
         if (!frame) {
             // Der Lauf steht, bis das Fenster wieder da ist.
             const auto now = Clock::now();
@@ -308,10 +354,18 @@ run_scene(rhi::Device& device, Display* display, std::string_view name, const Sc
             RunRecorder& recorder = recorders[ticket.run];
             recorder.add_frame(pose, std::span{sections}.first(section_count));
             recorder.add_wait(wait_ms);
+            recorder.add_main_thread(last_total_ms - wait_ms - gpu_wait_ms);
+            recorder.note_terrain_lag(terrain_lag_m);
+            if (workload) {
+                recorder.note_reached(workload->reached(scene.renderer().stats()));
+            }
             recorder.note_gpu_memory(device.memory_budget().used_bytes);
             last_run = ticket.run;
         }
-        schedule.advance(last_total_ms / 1000.0);
+        const render::RenderStats& stats = scene.renderer().stats();
+        const bool settled =
+            stats.terrain_uploads == 0 && stats.blas_pending == 0 && stats.impostor_baking == 0;
+        schedule.advance(last_total_ms / 1000.0, settled);
         // Ende eines Laufs: Arbeitsspeicher einmal je Lauf (kostet einen Aufruf des Systems).
         if (ticket.phase == Phase::Measure &&
             (schedule.done() || schedule.current().run != last_run)) {

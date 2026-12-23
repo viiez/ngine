@@ -132,6 +132,7 @@ StreamChanges Streamer::update(jobs::JobSystem& jobs, ChunkStore& store,
             if (planned_ == layout_ && regen_.empty()) {
                 planned_ = {};
                 phase_ = Phase::idle;
+                shown_for_ = selected_for_;
                 continue;
             }
             target_ = std::move(planned_);
@@ -187,6 +188,10 @@ StreamChanges Streamer::update(jobs::JobSystem& jobs, ChunkStore& store,
     }
     // Den Spiegel füllen eventuell gerade Jobs; gezählt wird er bei der Übernahme.
     stats_.sample_bytes = bytes + mirror_bytes_;
+    stats_.lag = 0.0;
+    for (usize i = 0; i < std::min(observers.size(), shown_for_.size()); ++i) {
+        stats_.lag = std::max(stats_.lag, math::length(observers[i] - shown_for_[i]));
+    }
     return changes;
 }
 
@@ -394,6 +399,7 @@ StreamChanges Streamer::commit(jobs::JobSystem& jobs, ChunkStore& store) {
     const auto start = std::chrono::steady_clock::now();
     StreamChanges changes;
     layout_ = std::move(target_);
+    shown_for_ = selected_for_;
     target_ = {};
     phase_ = Phase::idle;
 

@@ -2,14 +2,17 @@
 // Berichte. Ein eigenständiges Programm wie die Benchmarks von Unigine: Szenen und Vorgaben sind
 // Dateien unter assets/benchmark/, neue brauchen keinen neuen Build.
 //
-//   ngine_benchmark [Vorgabe] [Szenen] [Regeln] [--realtime] [--headless] [--detail]
+//   ngine_benchmark [Vorgabe] [Szenen] [Stresstests] [Regeln] [--realtime] [--headless] [--detail]
 //                   [--out <bericht.json>] [--markdown <bericht.md>]
 //   ngine_benchmark --list
 //   ngine_benchmark --compare <vorher.json> <nachher.json> [Regeln] [--out <datei.md>]
 //
 // Vorgabe: --preset <name> (Vorgabe „1080p Hoch“), darüber frei --width, --height, --quality
 // (niedrig, mittel, hoch, ultra) und --scene-scale (0.25 bis 1, Anteil vor dem Hochskalieren).
-// Szenen: --scenes <a,b,…> (Namen der Dateien ohne .json), sonst alle.
+// Szenen: --scenes <a,b,…> (Namen der Dateien ohne .json), sonst alle; mit --stress nur die, die
+// --scenes nennt.
+// Stresstests: --stress <a,b,…> oder --stress alle steigern je eine Last in Stufen
+// (benchmark.stress). Sie zählen nicht zur Punktzahl.
 // Regeln: die Vorgaben (bzw. beim Vergleich die des Berichts <nachher.json>), darüber eine Datei
 // mit Regeln und darüber die Schalter:
 //   --rules <datei.json>       Regeln als JSON (Felder wie im Bericht unter „rules“)
@@ -24,7 +27,9 @@
 // --no-raytracing schalten nur eines davon ab.
 // Zum Prüfen, nicht zum Vergleichen (verändern, was gemessen wird; der Bericht nennt sie):
 //   --step <sekunden>   Schritt der festen Zeitbasis statt 1/60 s (größer: weniger Frames)
-//   --view <meter>      Sichtweite des Terrains in allen Szenen
+//   --view <meter>      Sichtweite des Terrains in allen Szenen und Stresstests
+//   --stages <zahl>     nur die ersten Stufen jedes Stresstests
+//   --settle <frames>   Frames zum Einschwingen vor jedem Lauf statt 30
 //   --validation        mit Validation Layers
 //
 // Rückgabe wie bei diff: 0 ohne Verschlechterung bzw. nach einer Messung, 1 mit Verschlechterung,
@@ -61,6 +66,7 @@ import benchmark.rules;
 import benchmark.runner;
 import benchmark.scene;
 import benchmark.schedule;
+import benchmark.stress;
 
 namespace {
 
@@ -79,6 +85,7 @@ struct Options {
     std::optional<std::string> quality;
     std::optional<f64> scene_scale;
     std::optional<std::string> scenes;
+    std::optional<std::string> stress;
     std::optional<std::string> markdown;
     bool realtime = false;
     bool headless = false;
@@ -89,6 +96,8 @@ struct Options {
     bool list = false;
     std::optional<f64> step;
     std::optional<f64> view;
+    std::optional<u32> stages;
+    std::optional<u32> settle;
     bool validation = false;
     // Regeln
     std::optional<std::string> rules_file;
@@ -104,9 +113,9 @@ struct Options {
 void print_usage() {
     std::fputs("Aufruf: ngine_benchmark [--preset <name>] [--width <px>] [--height <px>]\n"
                "        [--quality niedrig|mittel|hoch|ultra] [--scene-scale <0.25..1>]\n"
-               "        [--scenes <a,b,...>] [--realtime] [--headless] [--detail] [--baseline]\n"
-               "        [--no-mesh-shaders] [--no-raytracing]\n"
-               "        [--step <s>] [--view <m>] [--validation]\n"
+               "        [--scenes <a,b,...>] [--stress alle|<a,b,...>] [--realtime] [--headless]\n"
+               "        [--detail] [--baseline] [--no-mesh-shaders] [--no-raytracing]\n"
+               "        [--step <s>] [--view <m>] [--stages <n>] [--settle <n>] [--validation]\n"
                "        [Regeln] [--out <bericht.json>] [--markdown <bericht.md>]\n"
                "    oder ngine_benchmark --list\n"
                "    oder ngine_benchmark --compare <vorher.json> <nachher.json> [Regeln]\n"
@@ -189,13 +198,38 @@ int run_compare(const Options& options) {
     return comparison.count(benchmark::Change::Worse) > 0 ? exit_worse : 0;
 }
 
-// Ordner assets/benchmark mit Vorgaben und Szenen.
+// Szene oder Stresstest: Name (Datei ohne .json) und Pfad.
+struct SceneFile {
+    std::string name;
+    std::string path;
+};
+
+// Ordner assets/benchmark mit Vorgaben, Szenen und Stresstests, nach Namen sortiert.
 struct BenchmarkFiles {
     std::string assets;
     std::vector<benchmark::Preset> presets;
-    // Namen (Datei ohne .json) und Pfade der Szenen, nach Namen sortiert.
-    std::vector<std::pair<std::string, std::string>> scenes;
+    std::vector<SceneFile> scenes;
+    std::vector<SceneFile> stress;
 };
+
+std::optional<std::vector<SceneFile>> find_scenes(const std::string& folder) {
+    const auto entries = filesystem::list_directory(folder);
+    if (!entries) {
+        log::error("{}", entries.error());
+        return std::nullopt;
+    }
+    std::vector<SceneFile> scenes;
+    scenes.reserve(entries->size());
+    for (const filesystem::FileEntry& entry : *entries) {
+        if (!entry.directory && filesystem::extension(entry.path) == ".json") {
+            std::string name = filesystem::file_name(entry.path);
+            name.resize(name.size() - std::string_view{".json"}.size());
+            scenes.push_back(
+                {.name = std::move(name), .path = filesystem::join(folder, entry.path)});
+        }
+    }
+    return scenes;
+}
 
 std::optional<BenchmarkFiles> find_files() {
     const auto root = app::find_upwards("assets", "benchmark/vorgaben.json");
@@ -203,7 +237,7 @@ std::optional<BenchmarkFiles> find_files() {
         log::error("Kein Asset-Ordner mit benchmark/vorgaben.json gefunden");
         return std::nullopt;
     }
-    BenchmarkFiles files{.assets = *root, .presets = {}, .scenes = {}};
+    BenchmarkFiles files{.assets = *root, .presets = {}, .scenes = {}, .stress = {}};
     const auto presets = read_json(*root + "/benchmark/vorgaben.json");
     if (!presets) {
         return std::nullopt;
@@ -214,20 +248,13 @@ std::optional<BenchmarkFiles> find_files() {
         return std::nullopt;
     }
     files.presets = *std::move(parsed);
-    const std::string folder = *root + "/benchmark/szenen";
-    const auto entries = filesystem::list_directory(folder);
-    if (!entries) {
-        log::error("{}", entries.error());
+    auto scenes = find_scenes(*root + "/benchmark/szenen");
+    auto stress = find_scenes(*root + "/benchmark/stress");
+    if (!scenes || !stress) {
         return std::nullopt;
     }
-    files.scenes.reserve(entries->size());
-    for (const filesystem::FileEntry& entry : *entries) {
-        if (!entry.directory && filesystem::extension(entry.path) == ".json") {
-            std::string name = filesystem::file_name(entry.path);
-            name.resize(name.size() - std::string_view{".json"}.size());
-            files.scenes.emplace_back(std::move(name), filesystem::join(folder, entry.path));
-        }
-    }
+    files.scenes = *std::move(scenes);
+    files.stress = *std::move(stress);
     return files;
 }
 
@@ -245,8 +272,12 @@ int run_list() {
                                 : std::string{});
     }
     text += "Szenen:\n";
-    for (const auto& [name, path] : files->scenes) {
-        text += std::format("  {}\n", name);
+    for (const SceneFile& scene : files->scenes) {
+        text += std::format("  {}\n", scene.name);
+    }
+    text += "Stresstests:\n";
+    for (const SceneFile& stress : files->stress) {
+        text += std::format("  {}\n", stress.name);
     }
     std::fputs(text.c_str(), stdout);
     return 0;
@@ -282,27 +313,61 @@ std::optional<benchmark::Preset> resolve_preset(const Options& options,
     return preset;
 }
 
-// Szenen nach --scenes (Komma getrennt) oder alle.
-std::optional<std::vector<std::pair<std::string, std::string>>>
-select_scenes(const Options& options, const BenchmarkFiles& files) {
-    if (!options.scenes) {
-        return files.scenes;
-    }
-    std::vector<std::pair<std::string, std::string>> selected;
-    std::string_view rest = *options.scenes;
-    while (!rest.empty()) {
-        const auto comma = rest.find(',');
-        const std::string_view name = rest.substr(0, comma);
-        rest = comma == std::string_view::npos ? std::string_view{} : rest.substr(comma + 1);
-        const auto found =
-            std::ranges::find(files.scenes, name, &std::pair<std::string, std::string>::first);
-        if (found == files.scenes.end()) {
-            log::error("Szene „{}“ unbekannt (--list zeigt alle)", name);
+// Die Dateien aus files, die names nennt (Komma getrennt).
+std::optional<std::vector<SceneFile>> select_files(std::string_view names,
+                                                   const std::vector<SceneFile>& files) {
+    std::vector<SceneFile> selected;
+    while (!names.empty()) {
+        const auto comma = names.find(',');
+        const std::string_view name = names.substr(0, comma);
+        names = comma == std::string_view::npos ? std::string_view{} : names.substr(comma + 1);
+        const auto found = std::ranges::find(files, name, &SceneFile::name);
+        if (found == files.end()) {
+            log::error("„{}“ unbekannt (--list zeigt alle)", name);
             return std::nullopt;
         }
         selected.push_back(*found);
     }
     return selected;
+}
+
+// Was gemessen wird: Szenen nach --scenes, danach Stresstests nach --stress; ohne beide alle
+// Szenen.
+std::optional<std::vector<SceneFile>> select_scenes(const Options& options,
+                                                    const BenchmarkFiles& files) {
+    std::optional<std::vector<SceneFile>> scenes = options.scenes
+                                                       ? select_files(*options.scenes, files.scenes)
+                                                   : options.stress ? std::vector<SceneFile>{}
+                                                                    : files.scenes;
+    const auto stress = !options.stress            ? std::vector<SceneFile>{}
+                        : options.stress == "alle" ? files.stress
+                                                   : select_files(*options.stress, files.stress);
+    if (!scenes || !stress) {
+        return std::nullopt;
+    }
+    scenes->insert(scenes->end(), stress->begin(), stress->end());
+    return scenes;
+}
+
+// Liest eine Szene oder einen Stresstest mit den Schaltern zum Prüfen.
+std::optional<benchmark::SceneDesc> read_scene(const SceneFile& file, const Options& options) {
+    const auto value = read_json(file.path);
+    if (!value) {
+        return std::nullopt;
+    }
+    auto desc = benchmark::parse_scene(*value);
+    if (!desc) {
+        log::error("{}: {}", file.path, desc.error());
+        return std::nullopt;
+    }
+    if (options.view) {
+        static_cast<void>(benchmark::override_view_distance(*desc, *options.view));
+    }
+    if (desc->stress && options.stages) {
+        std::vector<f64>& stages = desc->stress->stages;
+        stages.resize(std::min<usize>(stages.size(), *options.stages));
+    }
+    return *std::move(desc);
 }
 
 benchmark::Hardware hardware_of(const rhi::Capabilities& capabilities) {
@@ -333,7 +398,7 @@ int run_measure(const Options& options) {
         return exit_error;
     }
     if (scenes->empty()) {
-        log::error("Keine Szenen unter {}/benchmark/szenen", files->assets);
+        log::error("Nichts zu messen: Keine Szene und kein Stresstest gewählt");
         return exit_error;
     }
     if (options.step && !(*options.step > 0.0 && *options.step <= 60.0)) {
@@ -344,21 +409,17 @@ int run_measure(const Options& options) {
         log::error("--view muss zwischen 100 und 100000 m liegen");
         return exit_error;
     }
+    if (options.stages == 0u || options.settle == 0u) {
+        log::error("--stages und --settle müssen mindestens 1 sein");
+        return exit_error;
+    }
     // Alle Szenen vor dem Start lesen: Ein Fehler in der letzten soll nicht nach Minuten kommen.
     std::vector<benchmark::SceneDesc> descs;
     descs.reserve(scenes->size());
-    for (const auto& [name, path] : *scenes) {
-        const auto value = read_json(path);
-        if (!value) {
-            return exit_error;
-        }
-        auto desc = benchmark::parse_scene(*value);
+    for (const SceneFile& scene : *scenes) {
+        auto desc = read_scene(scene, options);
         if (!desc) {
-            log::error("{}: {}", path, desc.error());
             return exit_error;
-        }
-        if (options.view) {
-            static_cast<void>(benchmark::override_view_distance(*desc, *options.view));
         }
         descs.push_back(*std::move(desc));
     }
@@ -416,6 +477,7 @@ int run_measure(const Options& options) {
     // Feste Auflösung der Szene: Die dynamische würde die Arbeit je Frame ändern.
     config.settings.resolution_scale = static_cast<f32>(preset->scene_scale);
     config.settings.dynamic_resolution = false;
+    config.settle_frames = options.settle.value_or(config.settle_frames);
 
     benchmark::Report report;
     report.engine_version = std::format("{}.{}.{} ({})", engine_version.major, engine_version.minor,
@@ -433,20 +495,28 @@ int run_measure(const Options& options) {
     report.hardware = hardware_of((*device)->capabilities());
     report.startup_ms =
         std::chrono::duration<f64, std::milli>(std::chrono::steady_clock::now() - started).count();
-    log::info("Benchmark: {} auf {} ({}), {} Szenen, Zeitbasis {}", report.preset,
+    log::info("Benchmark: {} auf {} ({}), {} Szenen und Stresstests, Zeitbasis {}", report.preset,
               report.hardware.gpu.name, report.hardware.gpu.driver, scenes->size(),
               report.time_base);
 
     int exit_code = 0;
     for (usize i = 0; i < scenes->size(); ++i) {
-        auto result =
-            benchmark::run_scene(**device, display.get(), (*scenes)[i].first, descs[i], config);
+        const std::string& name = (*scenes)[i].name;
+        const auto& stress = descs[i].stress;
+        config.time_base =
+            stress && benchmark::follows_clock(stress->kind) ? &realtime : &time_base;
+        auto result = benchmark::run_scene(**device, display.get(), name, descs[i], config);
         if (!result) {
-            log::error("{}: {}", (*scenes)[i].first, result.error());
+            log::error("{}: {}", name, result.error());
             exit_code = exit_error;
             break;
         }
-        report.scenes.push_back(*std::move(result));
+        if (stress) {
+            report.stress.push_back(benchmark::split_stages(*std::move(result), descs[i].title,
+                                                            *stress, config.rules.runs));
+        } else {
+            report.scenes.push_back(*std::move(result));
+        }
     }
     if (const auto errors = (*device)->validation_errors(); errors > 0) {
         log::error("Die Validation Layers haben {} Fehler gemeldet", errors);
@@ -486,6 +556,7 @@ int run(std::span<char*> args) {
     command_line.value("--quality", options.quality);
     command_line.value("--scene-scale", options.scene_scale);
     command_line.value("--scenes", options.scenes);
+    command_line.value("--stress", options.stress);
     command_line.value("--markdown", options.markdown);
     command_line.flag("--realtime", options.realtime);
     command_line.flag("--headless", options.headless);
@@ -496,6 +567,8 @@ int run(std::span<char*> args) {
     command_line.flag("--list", options.list);
     command_line.value("--step", options.step);
     command_line.value("--view", options.view);
+    command_line.value("--stages", options.stages);
+    command_line.value("--settle", options.settle);
     command_line.flag("--validation", options.validation);
     command_line.value("--rules", options.rules_file);
     command_line.value("--warmup", options.warmup);
