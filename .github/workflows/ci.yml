@@ -793,12 +793,17 @@ jobs:
             --out $out/benchmark-raytracing.json
           stdbuf -oL "$exe" --headless --scenes tal --realtime --no-mesh-shaders --runs 1 --warmup 0 \
             --view 400 --width 640 --height 360 --validation --out $out/benchmark-echtzeit.json
+          # Stresstests: je Last die ersten zwei Stufen, damit auch der Wechsel der Stufe läuft.
+          stdbuf -oL "$exe" --headless --stress alle --stages 2 --settle 4 --runs 1 --warmup 0 \
+            --step 1 --view 400 --quality niedrig --width 320 --height 180 --validation \
+            --out $out/benchmark-stress.json --markdown $out/benchmark-stress.md
+          cat $out/benchmark-stress.md >> "$GITHUB_STEP_SUMMARY"
           # Ein Bericht gegen sich selbst: keine Änderung (Rückgabe 0).
           "$exe" --compare $out/benchmark.json $out/benchmark.json
           python3 - $out/benchmark.json $out/benchmark-ohne-fenster.json $out/benchmark-raytracing.json \
-            $out/benchmark-echtzeit.json <<'PY'
+            $out/benchmark-echtzeit.json $out/benchmark-stress.json <<'PY'
           import json, sys
-          full, offscreen, rays, realtime = (json.load(open(path)) for path in sys.argv[1:])
+          full, offscreen, rays, realtime, stress = (json.load(open(path)) for path in sys.argv[1:])
 
           # Bildzeit und Pässe stehen auf derselben Uhr der GPU: In jedem Frame ist die Bildzeit
           # mindestens die Arbeit der GPU, auch in Frames mit Warten aufs Terrain und danach.
@@ -832,6 +837,21 @@ jobs:
           # Echtzeit: Die Zahl der Frames hängt von der Maschine ab, die Prüfsumme fehlt.
           run = realtime['scenes'][0]['runs'][0]
           assert len(run['frame_ms']) >= 2 and run['camera_hash'] == '0' * 16
+          # Stresstests: Jede Last kommt an, und mehr Last kommt als mehr an.
+          tests = {test['name']: test['stages'] for test in stress['stress']}
+          assert sorted(tests) == ['figuren', 'flug', 'graben', 'koerper', 'lichter', 'objekte',
+                                   'pflanzen', 'sichtweite'], sorted(tests)
+          for name, stages in tests.items():
+              assert len(stages) == 2, name
+              runs = [stage['runs'][0] for stage in stages]
+              for stage, run in zip(stages, runs):
+                  print(f"{name}: Last {stage['load']}, angekommen {run['reached']},",
+                        f"{len(run['frame_ms'])} Frames")
+                  assert len(run['main_thread_ms']) == len(run['frame_ms']) >= 2, name
+                  if name in ('figuren', 'koerper', 'lichter', 'objekte'):
+                      assert run['reached'] >= stage['load'], name
+              if name != 'flug':
+                  assert runs[1]['reached'] > runs[0]['reached'], name
           PY
 
       - name: Stapel nach einem Absturz des Benchmarks
