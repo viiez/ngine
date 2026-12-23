@@ -27,8 +27,9 @@ module;
 //
 // Was eine Last ist, sagt StressKind. "goal" ist das Ziel für die Engine (Abstimmung von R7,
 // Block D), 0 heißt keins; bei Pflanzen zählt es die gezeichneten, nicht den Faktor; "budget_ms"
-// die Bildzeit, die bis dahin halten soll. Die Last selbst legt benchmark.workload an; hier stehen
-// Beschreibung, Aufstellung und Auswertung, ohne GPU.
+// die Bildzeit, die bis dahin halten soll (Median, bei Tests nach der Uhr der längste Frame). Die
+// Last selbst legt benchmark.workload an; hier stehen Beschreibung, Aufstellung und Auswertung,
+// ohne GPU.
 export module benchmark.stress;
 
 import ngine.core;
@@ -86,6 +87,7 @@ struct KindInfo {
     // Das Ziel zählt, was ankam, statt der eingestellten Last.
     bool goal_is_reached;
     // Folgt der Uhr: Nachladen und Umbauen des Terrains sind hier gerade das, was gemessen wird.
+    // Im Budget muss dann der längste Frame bleiben, sonst der Median.
     bool realtime;
 };
 

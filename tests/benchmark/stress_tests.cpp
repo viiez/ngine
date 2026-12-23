@@ -53,7 +53,7 @@ benchmark::Run run_of(f64 ms, f64 reached) {
     run.gpu.names = {"Himmel", "Vorwärts"};
     run.cpu.names = {"Renderer"};
     run.reached = reached;
-    run.terrain_behind_frames = 5;
+    run.terrain_lag_m = 1.5;
     return run;
 }
 
@@ -156,7 +156,8 @@ TEST_CASE("Benchmark stress runs split into stages with their cost", "[benchmark
     CHECK(cost.top_pass_ms == Approx(4.0));
     CHECK(cost.top_section == "Renderer");
     CHECK(cost.reached == 100.0);
-    CHECK(cost.terrain_behind == Approx(0.5));
+    CHECK(cost.max_ms == Approx(6.0));
+    CHECK(cost.terrain_lag_m == Approx(1.5));
 }
 
 TEST_CASE("Benchmark report keeps stress tests and compares them by stage", "[benchmark]") {
@@ -178,7 +179,7 @@ TEST_CASE("Benchmark report keeps stress tests and compares them by stage", "[be
         CHECK(stress.stages[2].result.runs[1].frame_ms == std::vector<f64>(10, 10.0));
         CHECK(stress.stages[2].result.runs[1].main_thread_ms == std::vector<f64>(10, 5.0));
         CHECK(stress.stages[2].result.runs[1].reached == 200.0);
-        CHECK(stress.stages[2].result.runs[1].terrain_behind_frames == 5);
+        CHECK(stress.stages[2].result.runs[1].terrain_lag_m == 1.5);
         // Die Mediane je Pass stehen auch ohne detail darin.
         const json::Value& run =
             (*(*(*value->find("stress")->array())[0].find("stages")->array())[2]
@@ -192,7 +193,7 @@ TEST_CASE("Benchmark report keeps stress tests and compares them by stage", "[be
     CHECK(text.find("## Stresstest: Lichter (lichter)") != std::string::npos);
     CHECK(text.find("8 ms im Median reichen bis rund 150 Lichter. Ziel: 1024 Lichter.") !=
           std::string::npos);
-    CHECK(text.find("| 200 | 200 | 10.00 | 10.00 | 5.00 | 9.00 | Vorwärts 8.00 |") !=
+    CHECK(text.find("| 200 | 200 | 10.00 | 10.00 | 10.00 | 5.00 | 9.00 | Vorwärts 8.00 |") !=
           std::string::npos);
     // Ohne Szenen gibt es keine Punktzahl.
     CHECK(text.find("Punktzahl") == std::string::npos);
@@ -208,6 +209,24 @@ TEST_CASE("Benchmark report keeps stress tests and compares them by stage", "[be
     }
     CHECK(comparison.unmatched_scenes == std::vector<std::string>{"lichter/200"});
     CHECK(comparison.current_score == 0.0);
+}
+
+TEST_CASE("Benchmark tests that follow the clock are judged by their longest frame",
+          "[benchmark]") {
+    // Median immer 5 ms, der längste Frame wächst mit der Geschwindigkeit: 10, 30 und 50 ms.
+    benchmark::SceneResult measured{.scene = "flug", .runs = {}};
+    for (const f64 longest : {10.0, 30.0, 50.0}) {
+        benchmark::Run run = run_of(5.0, 300.0);
+        run.frame_ms.back() = longest;
+        measured.runs.push_back(std::move(run));
+    }
+    const benchmark::StressDesc desc{
+        .kind = benchmark::StressKind::Flight, .stages = {25, 50, 100}, .budget_ms = 40.0};
+    const std::string text = benchmark::to_markdown(
+        benchmark::split_stages(std::move(measured), "Flug", desc, 1), benchmark::Rules{});
+    CHECK(text.find("40 ms im längsten Frame reichen bis rund 75 m/s.") != std::string::npos);
+    CHECK(text.find("Terrain hinkt nach (m)") != std::string::npos);
+    CHECK(text.find(" 1.5 |") != std::string::npos);
 }
 
 TEST_CASE("Benchmark comes with a stress test for every kind of load", "[benchmark]") {

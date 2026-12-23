@@ -846,12 +846,16 @@ jobs:
               runs = [stage['runs'][0] for stage in stages]
               for stage, run in zip(stages, runs):
                   print(f"{name}: Last {stage['load']}, angekommen {run['reached']},",
-                        f"{len(run['frame_ms'])} Frames")
+                        f"{len(run['frame_ms'])} Frames, Terrain {run['terrain_lag_m']:.1f} m zurück")
                   assert len(run['main_thread_ms']) == len(run['frame_ms']) >= 2, name
                   if name in ('figuren', 'koerper', 'lichter', 'objekte'):
                       assert run['reached'] >= stage['load'], name
               if name != 'flug':
                   assert runs[1]['reached'] > runs[0]['reached'], name
+              # Mit fester Zeitbasis wartet der Zeichner aufs Terrain, und beim Graben bleibt die
+              # Kamera unter den 2 m, nach denen es neu gewählt wird.
+              if name != 'flug':
+                  assert all(run['terrain_lag_m'] <= 2.0 for run in runs), name
           PY
 
       - name: Stapel nach einem Absturz des Benchmarks

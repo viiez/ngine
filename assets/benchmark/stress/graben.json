@@ -3,7 +3,7 @@
   "version": 1,
   "title": "Dauergraben",
   "heights": "ground",
-  "stress": {"kind": "digging", "stages": [0, 5, 20, 60], "seconds": 10},
+  "stress": {"kind": "digging", "stages": [0, 5, 20, 60], "budget_ms": 33, "seconds": 10},
   "world": {
     "format": "ngine.scene",
     "version": 1,
@@ -48,6 +48,6 @@
   },
   "path": [
     {"t": 0, "eye": [0, 20, 30], "target": [0, 0, 0]},
-    {"t": 10, "eye": [4, 20, 30], "target": [0, 0, 0]}
+    {"t": 10, "eye": [1.5, 20, 30], "target": [0, 0, 0]}
   ]
 }

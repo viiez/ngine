@@ -260,21 +260,31 @@ private:
     animation::AnimationSystem animation_;
 };
 
-// Dichte der Bäume und Büsche; Gras bleibt.
+// Dichte der Bäume und Büsche; Gras bleibt. Jede Art wächst in einem Raster mit höchstens einer
+// Pflanze je Zelle, world::Vegetation::density hört deshalb rund beim Doppelten auf zu wirken.
+// Hier wird das Raster enger: Die Zahl der Pflanzen steigt mit dem Faktor.
 class Plants final : public Workload {
 public:
-    explicit Plants(world::Entity terrain) : terrain_{terrain} {}
+    explicit Plants(SceneWorld& scene) : scene_{&scene} {}
 
     void begin_run(f64 load) override {
-        terrain_.get_mut<world::Vegetation>()->density = static_cast<f32>(load);
-        terrain_.modified<world::Vegetation>();
+        world::VegetationTable table = world::standard_vegetation();
+        for (world::VegetationKind& kind : table.kinds) {
+            if (load > 0.0) {
+                kind.spacing /= static_cast<f32>(std::sqrt(load));
+            } else {
+                kind.density = 0.0f;
+            }
+        }
+        scene_->set_vegetation(std::move(table));
     }
+    // Netze in der Nähe und Ansichten in der Ferne (Impostors, je Chunk gezählt).
     [[nodiscard]] f64 reached(const render::RenderStats& stats) const override {
-        return stats.plants;
+        return static_cast<f64>(stats.plants) + static_cast<f64>(stats.impostor_plants);
     }
 
 private:
-    world::Entity terrain_;
+    SceneWorld* scene_;
 };
 
 class View final : public Workload {
@@ -407,7 +417,7 @@ make_workload(SceneWorld& scene, const StressDesc& desc, const CameraPath& path,
         if (!terrain || !terrain.has<world::Vegetation>()) {
             return std::unexpected("Der Stresstest braucht ein Terrain mit Vegetation");
         }
-        return std::make_unique<Plants>(terrain);
+        return std::make_unique<Plants>(scene);
     case StressKind::View:
         if (!terrain) {
             return needs_terrain();

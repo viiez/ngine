@@ -3,7 +3,7 @@
   "version": 1,
   "title": "Schneller Flug",
   "heights": "ground",
-  "stress": {"kind": "flight", "stages": [25, 50, 100, 200], "seconds": 10},
+  "stress": {"kind": "flight", "stages": [25, 50, 100, 200], "budget_ms": 33, "seconds": 10},
   "world": {
     "format": "ngine.scene",
     "version": 1,

@@ -135,10 +135,11 @@ export struct Run {
     // wie viele Frames gewartet haben. In frame_ms steckt davon nichts, was die GPU stillstand.
     f64 terrain_wait_ms = 0.0;
     u32 terrain_wait_frames = 0;
-    // Stresstests: was von der Last ankam (reached_unit()) und Frames, in denen das Terrain
-    // hinterherhing.
+    // Stresstests: was von der Last ankam (reached_unit()).
     f64 reached = 0.0;
-    u32 terrain_behind_frames = 0;
+    // Größter Rückstand des Terrains hinter der Kamera in Metern (voxel::StreamStats::lag), ohne
+    // die Zeit, bis seine Netze auf der GPU sind.
+    f64 terrain_lag_m = 0.0;
     // Höchster belegter Grafikspeicher im Lauf und belegter Arbeitsspeicher am Ende (0 =
     // unbekannt).
     u64 gpu_memory_bytes = 0;
@@ -361,7 +362,7 @@ json::Value scene_json(const SceneResult& scene, const Rules& rules, bool detail
         run_value["camera_hash"] = std::format("{:016x}", run.camera_hash);
         run_value["terrain_wait_ms"] = run.terrain_wait_ms;
         run_value["terrain_wait_frames"] = run.terrain_wait_frames;
-        run_value["terrain_behind_frames"] = run.terrain_behind_frames;
+        run_value["terrain_lag_m"] = run.terrain_lag_m;
         run_value["reached"] = run.reached;
         run_value["gpu_memory_bytes"] = run.gpu_memory_bytes;
         run_value["ram_bytes"] = run.ram_bytes;
@@ -560,7 +561,7 @@ std::expected<SceneResult, std::string> scene_from_json(const json::Value& scene
         run.camera_hash = hex_of(run_value, "camera_hash");
         run.terrain_wait_ms = f64_of(run_value, "terrain_wait_ms");
         run.terrain_wait_frames = u32_of(run_value, "terrain_wait_frames");
-        run.terrain_behind_frames = u32_of(run_value, "terrain_behind_frames");
+        run.terrain_lag_m = f64_of(run_value, "terrain_lag_m");
         run.reached = f64_of(run_value, "reached");
         run.gpu_memory_bytes = u64_of(run_value, "gpu_memory_bytes");
         run.ram_bytes = u64_of(run_value, "ram_bytes");
@@ -719,6 +720,7 @@ export struct StageCost {
     // Bildzeit: Median und 99. Perzentil, in ms.
     f64 p50_ms = 0.0;
     f64 p99_ms = 0.0;
+    f64 max_ms = 0.0;
     // Mediane: Rechenzeit des Hauptthreads, Summe aller Pässe, teuerster Pass und Abschnitt.
     f64 main_thread_ms = 0.0;
     f64 gpu_ms = 0.0;
@@ -727,8 +729,7 @@ export struct StageCost {
     std::string top_section;
     f64 top_section_ms = 0.0;
     f64 reached = 0.0;
-    // Anteil der Frames, in denen das Terrain hinterherhing.
-    f64 terrain_behind = 0.0;
+    f64 terrain_lag_m = 0.0;
     u64 gpu_memory_bytes = 0;
 };
 
@@ -771,7 +772,8 @@ export [[nodiscard]] StageCost stage_cost(const StressStage& stage, const Rules&
         return aggregate(values, rules.aggregate, false);
     };
     StageCost cost{.p50_ms = scene_metric(stage.result, Metric::P50Ms, rules).value,
-                   .p99_ms = scene_metric(stage.result, Metric::P99Ms, rules).value};
+                   .p99_ms = scene_metric(stage.result, Metric::P99Ms, rules).value,
+                   .max_ms = scene_metric(stage.result, Metric::MaxMs, rules).value};
     cost.main_thread_ms = over_runs(
         [](const Run& run) { return aggregate(run.main_thread_ms, Aggregate::Median, false); });
     cost.gpu_ms = over_runs([](const Run& run) {
@@ -786,64 +788,66 @@ export [[nodiscard]] StageCost stage_cost(const StressStage& stage, const Rules&
     std::tie(cost.top_pass, cost.top_pass_ms) = top_column(runs, &Run::gpu, rules);
     std::tie(cost.top_section, cost.top_section_ms) = top_column(runs, &Run::cpu, rules);
     cost.reached = over_runs([](const Run& run) { return run.reached; });
-    cost.terrain_behind = over_runs([](const Run& run) {
-        return run.frame_ms.empty() ? 0.0
-                                    : static_cast<f64>(run.terrain_behind_frames) /
-                                          static_cast<f64>(run.frame_ms.size());
-    });
+    cost.terrain_lag_m = over_runs([](const Run& run) { return run.terrain_lag_m; });
     for (const Run& run : runs) {
         cost.gpu_memory_bytes = std::max(cost.gpu_memory_bytes, run.gpu_memory_bytes);
     }
     return cost;
 }
 
-// Ein Stresstest als Markdown: wie viel Last das Budget trägt, dann die Kurve als Tabelle.
+// Ein Stresstest als Markdown: wie viel Last das Budget trägt, dann die Kurve als Tabelle. Im
+// Budget muss der Median bleiben, bei Tests nach der Uhr der längste Frame: Dort geht es um
+// Ruckler.
 export [[nodiscard]] std::string to_markdown(const StressResult& stress, const Rules& rules) {
     const StressDesc& desc = stress.desc;
     const std::string_view unit = load_unit(desc.kind);
     std::vector<StageCost> costs;
     std::vector<f64> loads;
     std::vector<f64> frame_ms;
+    const bool clocked = follows_clock(desc.kind);
+    // Nur dort bewegt sich die Kamera so weit, dass Terrain nachlädt.
+    const bool loads_terrain = desc.kind == StressKind::Flight;
     for (const StressStage& stage : stress.stages) {
         costs.push_back(stage_cost(stage, rules));
         loads.push_back(stage.load);
-        frame_ms.push_back(costs.back().p50_ms);
+        frame_ms.push_back(clocked ? costs.back().max_ms : costs.back().p50_ms);
     }
     const BudgetLoad held = load_within_budget(loads, frame_ms, desc.budget_ms);
+    const std::string_view limited = clocked ? "im längsten Frame" : "im Median";
     std::string text = std::format("## Stresstest: {} ({})\n\n",
                                    stress.title.empty() ? stress.name : stress.title, stress.name);
     if (held.held) {
-        text += std::format("Alle Stufen bleiben im Median unter {} ms.", desc.budget_ms);
+        text += std::format("Alle Stufen bleiben {} unter {} ms.", limited, desc.budget_ms);
     } else if (held.load > 0.0) {
-        text += std::format("{} ms im Median reichen bis rund {} {}.", desc.budget_ms,
+        text += std::format("{} ms {} reichen bis rund {} {}.", desc.budget_ms, limited,
                             load_text(held.load >= 10.0 ? std::round(held.load) : held.load), unit);
     } else {
-        text += std::format("Schon die erste Stufe braucht im Median über {} ms.", desc.budget_ms);
+        text +=
+            std::format("Schon die erste Stufe braucht {} über {} ms.", limited, desc.budget_ms);
     }
     if (desc.goal > 0.0) {
         text += std::format(" Ziel: {} {}.", load_text(desc.goal), goal_unit(desc.kind));
     }
-    if (follows_clock(desc.kind)) {
+    if (clocked) {
         text += " Dieser Test folgt immer der Uhr.";
     }
-    text += std::format("\n\n| {} | {} | p50 (ms) | p99 (ms) | Hauptthread (ms) | GPU (ms) | "
-                        "teuerster Pass | teuerster Abschnitt |{} VRAM (GiB) |\n"
-                        "| ---: | ---: | ---: | ---: | ---: | ---: | --- | --- |{} ---: |\n",
-                        unit, reached_unit(desc.kind),
-                        follows_clock(desc.kind) ? " Terrain hinkt nach |" : "",
-                        follows_clock(desc.kind) ? " ---: |" : "");
+    text += std::format(
+        "\n\n| {} | {} | p50 (ms) | p99 (ms) | max (ms) | Hauptthread (ms) | GPU (ms) | "
+        "teuerster Pass | teuerster Abschnitt |{} VRAM (GiB) |\n"
+        "| ---: | ---: | ---: | ---: | ---: | ---: | ---: | --- | --- |{} ---: |\n",
+        unit, reached_unit(desc.kind), loads_terrain ? " Terrain hinkt nach (m) |" : "",
+        loads_terrain ? " ---: |" : "");
     const auto named = [](const std::string& name, f64 ms) {
         return name.empty() ? std::string{"–"} : std::format("{} {:.2f}", name, ms);
     };
     for (usize i = 0; i < costs.size(); ++i) {
         const StageCost& cost = costs[i];
         text += std::format(
-            "| {} | {:.0f} | {:.2f} | {:.2f} | {:.2f} | {:.2f} | {} | {} |{} {:.2f} |\n",
-            load_text(loads[i]), cost.reached, cost.p50_ms, cost.p99_ms, cost.main_thread_ms,
-            cost.gpu_ms, named(cost.top_pass, cost.top_pass_ms),
+            "| {} | {:.0f} | {:.2f} | {:.2f} | {:.2f} | {:.2f} | {:.2f} | {} | {} |{} {:.2f} |\n",
+            load_text(loads[i]), cost.reached, cost.p50_ms, cost.p99_ms, cost.max_ms,
+            cost.main_thread_ms, cost.gpu_ms, named(cost.top_pass, cost.top_pass_ms),
             named(cost.top_section, cost.top_section_ms),
-            follows_clock(desc.kind) ? std::format(" {:.0f} % |", cost.terrain_behind * 100.0)
-                                     : std::string{},
+            loads_terrain ? std::format(" {:.1f} |", cost.terrain_lag_m) : std::string{},
             static_cast<f64>(cost.gpu_memory_bytes) / (1024.0 * 1024.0 * 1024.0));
     }
     return text;

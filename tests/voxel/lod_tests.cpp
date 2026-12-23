@@ -397,6 +397,7 @@ TEST_CASE("Streaming follows an observer and keeps meshes and memory consistent"
         observer[0].z = step * 37.0;
         apply(meshes, streamer.update(jobs, store, observer, true));
         CHECK(streamer.idle());
+        CHECK(streamer.stats().lag == 0.0);
         CHECK(streamer.layout().balanced());
         CHECK(store.size() == streamer.layout().size());
         min_leaves = std::min(min_leaves, streamer.layout().size());
@@ -409,6 +410,31 @@ TEST_CASE("Streaming follows an observer and keeps meshes and memory consistent"
     CHECK(max_leaves <= min_leaves * 3 / 2);
     CHECK(streamer.stats().commits >= 20);
     CHECK(streamer.stats().generated_total > start_leaves);
+}
+
+TEST_CASE("Streaming reports how far the shown terrain lags behind", "[voxel]") {
+    jobs::JobSystem jobs;
+    voxel::ChunkStore store;
+    // Ein Chunk nach dem anderen: Für eine neue Auswahl reicht ein Aufruf ohne Warten nie.
+    voxel::StreamDesc desc = test_stream;
+    desc.max_generating = 1;
+    voxel::Streamer streamer{{.seed = 5}, desc};
+    std::array observer{DVec3{0.0, 60.0, 0.0}};
+    static_cast<void>(streamer.update(jobs, store, observer, true));
+    CHECK(streamer.stats().lag == 0.0);
+    // Unter reselect_distance bleibt die Auswahl, der Abstand zählt trotzdem.
+    observer[0].x = 3.0;
+    static_cast<void>(streamer.update(jobs, store, observer, true));
+    CHECK(streamer.stats().lag == 3.0);
+    const u64 before = streamer.stats().generated_total;
+    observer[0].x = 400.0;
+    static_cast<void>(streamer.update(jobs, store, observer));
+    CHECK_FALSE(streamer.idle());
+    CHECK(streamer.stats().lag == 400.0);
+    static_cast<void>(streamer.update(jobs, store, observer, true));
+    CHECK(streamer.stats().lag == 0.0);
+    // Mehr neue Chunks als Runden in einem Aufruf (64).
+    CHECK(streamer.stats().generated_total - before > 64);
 }
 
 TEST_CASE("Streaming without waiting commits only complete selections", "[voxel]") {

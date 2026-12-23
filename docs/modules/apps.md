@@ -54,7 +54,7 @@ verbindet sich der Host über eine Verbindung im Speicher wie jeder andere Clien
 - Die Sandbox bindet `editor_ui`, obwohl sie kein Editor ist (Auffälligkeit 5 der Landkarte).
 
 **Tests:** `tests/app/` (21 Testfälle: Spielwelt, Vorhersage, Terrain und Tageszeit übers Netz,
-Listen-Server, Kommandozeile), `tests/benchmark/` (42 Testfälle, `[benchmark]`: Regeln, Kennzahlen
+Listen-Server, Kommandozeile), `tests/benchmark/` (43 Testfälle, `[benchmark]`: Regeln, Kennzahlen
 und Punktzahl gegen Hand-Werte, Bericht hin und zurück über JSON, Vergleich ohne und mit bekannter
 Änderung, Kameraflug, Szenen, Stresstests und Vorgaben samt den mitgelieferten, Ablauf, Messung je
 Frame; ein Wächter prüft am Generator, dass kein Kameraflug durch Fels geht). Sandbox und Editor prüft die CI durch Starten (ohne Fenster, über
@@ -204,28 +204,35 @@ flowchart LR
   einige Frames später an, deshalb zeichnet der Lauf am Ende weiter, bis alle da sind.
   Arbeitsspeicher (`platform::process_memory()`) je Lauf.
 - **Stresstests** (`assets/benchmark/stress/`): eine Szene mit dem Zusatz `stress`, die eine Last in
-  Stufen steigert. Der Bericht zeigt je Stufe Bildzeit, Hauptthread, GPU-Zeit, den teuersten Pass und
-  Abschnitt, was von der Last ankam, und bis zu welcher Last das Budget reicht (zwischen den Stufen
-  geradlinig). `--compare` vergleicht sie Stufe für Stufe; zur Punktzahl zählen sie nicht.
+  Stufen steigert. Der Bericht zeigt je Stufe Bildzeit (Median, p99, längster Frame), Hauptthread,
+  GPU-Zeit, den teuersten Pass und Abschnitt, was von der Last ankam, und bis zu welcher Last das
+  Budget reicht (zwischen den Stufen geradlinig): im Median, bei Graben und Flug im längsten Frame,
+  denn dort geht es um Ruckler. `--compare` vergleicht sie Stufe für Stufe; zur Punktzahl zählen sie
+  nicht.
 
   | Test (`kind`) | Last | Aufbau |
   | --- | --- | --- |
   | `objekte` (`objects`) | stehende Kisten und Kugeln | jede eine eigene Entity mit Schatten, Raster mit 1 m Abstand |
   | `lichter` (`lights`) | Punktlichter ohne Schatten | nachts, 4 m Abstand, 8 m Reichweite: rund zwölf Lichter je Fleck Boden, bei jeder Stufe gleich viele |
-  | `pflanzen` (`plants`) | Faktor auf die Dichte der Bäume und Büsche | Hügel mit 2 km Sicht; das Ziel zählt die gezeichneten Pflanzen |
+  | `pflanzen` (`plants`) | Faktor auf die Zahl der Bäume und Büsche (engeres Raster je Art) | Hügel mit 2 km Sicht; das Ziel zählt die Pflanzen im Bild, als Netz und als Impostor |
   | `sichtweite` (`view`) | Sichtweite in Metern | dieselben Hügel |
   | `koerper` (`bodies`) | fallende Kisten und Kugeln | Physik wie in der Spielwelt, zehn Lagen über dem Boden |
   | `figuren` (`figures`) | animierte Figuren | Puppe der Spielfigur, Stehen, Gehen und Laufen gemischt |
-  | `graben` (`digging`) | Eingriffe ins Terrain je Sekunde | Kugeln von 2 m Radius nahe der Kamera, in Echtzeit |
+  | `graben` (`digging`) | Eingriffe ins Terrain je Sekunde | Kugeln von 2 m Radius nahe der Kamera, in Echtzeit; die Kamera bleibt unter 2 m Weg, damit kein Terrain nachlädt |
   | `flug` (`flight`) | Geschwindigkeit der Kamera in m/s | Terrain lädt in Echtzeit nach |
 
   Felder von `stress`: `kind`, `stages` (Lasten, steigend, höchstens 16), `goal` (Ziel, 0: keins),
   `budget_ms` (Vorgabe 8), `seconds` (gemessene Zeit je Lauf, Vorgabe 5), `spacing` (Abstand im
   Raster). Aufgewärmt wird mit der höchsten Stufe. Graben und Flug folgen immer der Uhr, denn sie
-  messen gerade das Nachladen: Der Bericht nennt den Anteil der Frames, in denen das Terrain noch
-  nicht passte. Eine neue Art von Last ist eine Klasse in `benchmark.workload` und ein Eintrag in
-  `benchmark.stress`; andere Stufen brauchen nur eine Datei. `--stages <n>` misst nur die ersten
-  Stufen (für die CI).
+  messen gerade das Umbauen und Nachladen. Der Flug nennt dazu, wie weit das Terrain höchstens
+  hinter der Kamera zurücklag (`voxel::StreamStats::lag`). Bis 2 m sind normal, erst dann wählt der
+  `Streamer` neu; das Hochladen der Netze zur GPU steckt nicht darin. Eine neue Art von Last ist
+  eine Klasse in `benchmark.workload` und ein Eintrag in `benchmark.stress`; andere Stufen brauchen
+  nur eine Datei. `--stages <n>` misst nur die ersten Stufen (für die CI).
+- **Fallstricke der Stresstests:** Pflanzen in einem Chunk an der Grenze zwischen Netz und Impostor
+  zählen doppelt, weil der Renderer Impostors je Chunk zählt. Beim Flug kommt eine schnellere Stufe
+  in derselben Zeit weiter und sieht anderes Terrain; ihre Mediane sind deshalb nur zwischen zwei
+  Berichten vergleichbar, nicht zwischen den Stufen.
 - **Stufen der GPU:** `--baseline` ohne Mesh Shader und Raytracing, `--no-mesh-shaders` und
   `--no-raytracing` nur ohne eines davon: zum Vergleichen, was eine Stufe kostet, und zum Eingrenzen
   von Fehlern.

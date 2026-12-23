@@ -37,7 +37,7 @@ Frame Risse zeigt.
   Ergebnis absichtlich, ändert sich die Prüfsumme in `tests/voxel/generator_tests.cpp` mit.
 - Wasser soll in den Daten eines Samples Platz finden; das legt R7.7 fest (Plan von R7).
 
-**Tests:** `tests/voxel/` (48 Testfälle, `[voxel]`, auch unter ThreadSanitizer), mit Prüfsummen.
+**Tests:** `tests/voxel/` (49 Testfälle, `[voxel]`, auch unter ThreadSanitizer), mit Prüfsummen.
 
 ## Im Detail
 
@@ -92,7 +92,9 @@ flowchart LR
   `TerrainObserver` und `TerrainUpdate::observers`), 2:1 ausgeglichen. Der `Streamer` erzeugt
   fehlende Chunks und ihre Netze im Job-System und übernimmt eine Auswahl erst, wenn alle da sind;
   der `LodMesher` schließt die Grenzen zwischen Stufen mit Nahtpolygonen. Terrains fester Größe nutzen
-  weiter `mesh_chunks()`.
+  weiter `mesh_chunks()`. Ob das Terrain mitkommt, sagt `StreamStats::lag` (R7.2): der größte Abstand
+  eines Beobachters zu der Stelle, für die die gezeigte Auswahl gilt, in Voxeln. `idle()` taugt dafür
+  nicht: Wer sich bewegt, löst alle `reselect_distance` eine neue Auswahl aus.
 
 ```mermaid
 sequenceDiagram

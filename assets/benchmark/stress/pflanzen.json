@@ -3,7 +3,7 @@
   "version": 1,
   "title": "Bäume und Büsche",
   "heights": "ground",
-  "stress": {"kind": "plants", "stages": [0, 0.5, 1, 2, 4], "goal": 1000000, "seconds": 5},
+  "stress": {"kind": "plants", "stages": [0, 1, 4, 16, 64], "goal": 1000000, "seconds": 5},
   "world": {
     "format": "ngine.scene",
     "version": 1,

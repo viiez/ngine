@@ -109,9 +109,9 @@ public:
     void note_reached(f64 value) noexcept {
         reached_ = std::max(reached_, value);
     }
-    // Ein Frame, in dem das Terrain noch nicht zur Kamera oder zu den Eingriffen passte.
-    void note_terrain_behind() noexcept {
-        ++terrain_behind_frames_;
+    // Rückstand des Terrains hinter der Kamera in Metern (voxel::StreamStats::lag): höchster Wert.
+    void note_terrain_lag(f64 meters) noexcept {
+        terrain_lag_m_ = std::max(terrain_lag_m_, meters);
     }
 
     // Wartezeit des Zeichners auf das Terrain vor einem Frame; 0, wenn es bereit war. Wie viel
@@ -142,7 +142,7 @@ public:
         run.frame_ms = frame_ms_;
         run.main_thread_ms = main_thread_ms_;
         run.reached = reached_;
-        run.terrain_behind_frames = terrain_behind_frames_;
+        run.terrain_lag_m = terrain_lag_m_;
         run.camera_hash = camera_hash_;
         run.terrain_wait_ms = terrain_wait_ms_;
         run.terrain_wait_frames = terrain_wait_frames_;
@@ -247,7 +247,7 @@ private:
     std::vector<f64> frame_ms_;
     std::vector<f64> main_thread_ms_;
     f64 reached_ = 0.0;
-    u32 terrain_behind_frames_ = 0;
+    f64 terrain_lag_m_ = 0.0;
     u64 camera_hash_ = pose_hash_seed;
     f64 terrain_wait_ms_ = 0.0;
     u32 terrain_wait_frames_ = 0;

@@ -316,7 +316,7 @@ run_scene(rhi::Device& device, Display* display, std::string_view name, const Sc
             wait_ms = ms_since(wait_start);
             profile::set_sections_enabled(detail);
         }
-        const bool terrain_behind = !scene.terrain_ready();
+        const f64 terrain_lag_m = scene.terrain_lag();
         if (workload) {
             // Im Kreis (Aufwärmen) springt die Zeit zurück; die Last bleibt dann einen Frame
             // stehen.
@@ -355,9 +355,7 @@ run_scene(rhi::Device& device, Display* display, std::string_view name, const Sc
             recorder.add_frame(pose, std::span{sections}.first(section_count));
             recorder.add_wait(wait_ms);
             recorder.add_main_thread(last_total_ms - wait_ms - gpu_wait_ms);
-            if (terrain_behind) {
-                recorder.note_terrain_behind();
-            }
+            recorder.note_terrain_lag(terrain_lag_m);
             if (workload) {
                 recorder.note_reached(workload->reached(scene.renderer().stats()));
             }
@@ -365,7 +363,8 @@ run_scene(rhi::Device& device, Display* display, std::string_view name, const Sc
             last_run = ticket.run;
         }
         const render::RenderStats& stats = scene.renderer().stats();
-        const bool settled = stats.terrain_uploads == 0 && stats.blas_pending == 0;
+        const bool settled =
+            stats.terrain_uploads == 0 && stats.blas_pending == 0 && stats.impostor_baking == 0;
         schedule.advance(last_total_ms / 1000.0, settled);
         // Ende eines Laufs: Arbeitsspeicher einmal je Lauf (kostet einen Aufruf des Systems).
         if (ticket.phase == Phase::Measure &&

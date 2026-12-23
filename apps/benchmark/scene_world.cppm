@@ -103,7 +103,7 @@ public:
     // Zeitbasis). Liefert die Zahl der neuen Netze.
     usize update_terrain(bool wait) {
         static_cast<void>(world::update_transforms(world_));
-        return world::update_terrains(world_, jobs_, {.wait = wait});
+        return world::update_terrains(world_, jobs_, {.wait = wait, .vegetation = &vegetation_});
     }
 
     // Ob das Terrain seit dem letzten update_terrain() zur Kamera passt und nichts mehr lädt.
@@ -111,6 +111,19 @@ public:
         const auto* state = terrain_ ? terrain_.get<world::TerrainState>() : nullptr;
         return state == nullptr || !state->data || !state->data->streamer ||
                state->data->streamer->idle();
+    }
+
+    // Wie weit das gezeigte Terrain hinter der Kamera zurückliegt, in Metern (seit dem letzten
+    // update_terrain(), voxel::StreamStats::lag).
+    [[nodiscard]] f64 terrain_lag() const {
+        const auto* state = terrain_ ? terrain_.get<world::TerrainState>() : nullptr;
+        return state != nullptr && state->data && state->data->streamer
+                   ? state->data->streamer->stats().lag * voxel::voxel_size
+                   : 0.0;
+    }
+    // Pflanzenarten statt world::standard_vegetation(), ab dem nächsten update_terrain().
+    void set_vegetation(world::VegetationTable table) {
+        vegetation_ = std::move(table);
     }
 
     // Ein erzeugtes Modell hochladen und unter id anmelden. Erst nach create_gpu().
@@ -208,6 +221,7 @@ private:
     jobs::JobSystem jobs_;
     world::Entity terrain_;
     world::Entity camera_;
+    world::VegetationTable vegetation_ = world::standard_vegetation();
     std::optional<voxel::Generator> generator_;
     DVec3 terrain_origin_;
     std::unique_ptr<render::Renderer> renderer_;
