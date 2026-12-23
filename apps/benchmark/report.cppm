@@ -822,6 +822,9 @@ export [[nodiscard]] std::string to_markdown(const StressResult& stress, const R
     if (desc.goal > 0.0) {
         text += std::format(" Ziel: {} {}.", load_text(desc.goal), goal_unit(desc.kind));
     }
+    if (follows_clock(desc.kind)) {
+        text += " Dieser Test folgt immer der Uhr.";
+    }
     text += std::format("\n\n| {} | {} | p50 (ms) | p99 (ms) | Hauptthread (ms) | GPU (ms) | "
                         "teuerster Pass | teuerster Abschnitt |{} VRAM (GiB) |\n"
                         "| ---: | ---: | ---: | ---: | ---: | ---: | --- | --- |{} ---: |\n",

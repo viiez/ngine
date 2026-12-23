@@ -94,6 +94,24 @@ TEST_CASE("Every run settles at the start of the flight before it counts", "[ben
     }
 }
 
+TEST_CASE("Settling waits for uploads but not forever", "[benchmark]") {
+    const benchmark::FixedStep fixed{0.5};
+    const auto settle_frames = [&](u32 busy_frames) {
+        benchmark::RunSchedule schedule{
+            fixed, {.duration = 1.0, .warmup_seconds = 0.0, .runs = 1, .settle_frames = 4}};
+        u32 frames = 0;
+        while (schedule.current().phase == benchmark::Phase::Settle) {
+            ++frames;
+            schedule.advance(0.01, frames > busy_frames);
+        }
+        return frames;
+    };
+    CHECK(settle_frames(0) == 4);
+    CHECK(settle_frames(3) == 4);
+    CHECK(settle_frames(9) == 10);
+    CHECK(settle_frames(1000) == 4 * benchmark::settle_limit);
+}
+
 TEST_CASE("Warmup loops the flight and can be switched off", "[benchmark]") {
     const benchmark::FixedStep fixed{0.5};
     const std::vector<Visit> visits =

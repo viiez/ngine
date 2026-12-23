@@ -41,6 +41,8 @@ TEST_CASE("Benchmark flights stay out of solid ground", "[benchmark]") {
         REQUIRE(value);
         const auto scene = benchmark::parse_scene(*value);
         REQUIRE(scene);
+        // Stresstests liegen in einem eigenen Ordner; Szenen zählen zur Punktzahl.
+        CHECK_FALSE(scene->stress);
         ngine::world::World world{types};
         REQUIRE(ngine::world::load_scene(world, json::write(scene->world)));
         std::optional<ngine::voxel::Generator> generator;

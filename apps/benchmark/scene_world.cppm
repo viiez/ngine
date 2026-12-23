@@ -23,6 +23,7 @@ import ngine.rhi;
 import ngine.serialize;
 import ngine.voxel;
 import ngine.world;
+import app.game_world;
 import app.model_scene;
 import benchmark.path;
 import benchmark.scene;
@@ -32,17 +33,6 @@ namespace benchmark {
 using namespace ngine;
 using math::DVec3;
 using math::Vec3;
-
-namespace {
-
-reflect::TypeRegistry make_types() {
-    reflect::TypeRegistry types;
-    world::register_types(types);
-    render::register_types(types);
-    return types;
-}
-
-} // namespace
 
 export class SceneWorld {
     // Nur create() legt Szenen an (Passkey statt privatem Konstruktor, damit make_unique geht).
@@ -123,6 +113,16 @@ public:
                state->data->streamer->idle();
     }
 
+    // Ein erzeugtes Modell hochladen und unter id anmelden. Erst nach create_gpu().
+    rhi::Result<void> add_model(asset::AssetId id, const asset::Model& model) {
+        auto uploaded = render::upload_model(*renderer_, model);
+        if (!uploaded) {
+            return std::unexpected(uploaded.error());
+        }
+        static_cast<void>(resources_->add(id, *std::move(uploaded)));
+        return {};
+    }
+
     // Eingriffe ins Terrain (Mitte und Radius in Metern). Erst nach dem ersten update_terrain().
     void apply_edits(std::span<const SphereEdit> edits) {
         if (!terrain_) {
@@ -190,9 +190,20 @@ public:
     [[nodiscard]] world::World& world() noexcept {
         return world_;
     }
+    [[nodiscard]] jobs::JobSystem& jobs() noexcept {
+        return jobs_;
+    }
+    // Erst nach create_gpu().
+    [[nodiscard]] asset::ResourceManager& resources() noexcept {
+        return *resources_;
+    }
+    // Leer in einer Szene ohne Terrain.
+    [[nodiscard]] world::Entity terrain() const noexcept {
+        return terrain_;
+    }
 
 private:
-    reflect::TypeRegistry types_{make_types()};
+    reflect::TypeRegistry types_{app::make_game_types()};
     world::World world_{types_};
     jobs::JobSystem jobs_;
     world::Entity terrain_;
