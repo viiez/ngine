@@ -15,10 +15,11 @@ module;
 #include <span>
 #include <string>
 #include <string_view>
+#include <thread>
 #include <vector>
 
 // Was Server und Clients gleich brauchen (R5.5): Registry und Skripte eines Clients ohne
-// Spielwelt, Komponenten, die jeder Client sieht.
+// Spielwelt, Komponenten, die jeder Client sieht, und der Takt der Bilder ohne Fenster.
 export module app.game_server:shared;
 
 import ngine.core;
@@ -46,6 +47,33 @@ import app.prediction;
 namespace app {
 
 using namespace ngine;
+
+// Taktet Bilder mit 60 Hz. Wer mehr als eine Viertelsekunde zurückliegt (Laden, Haltepunkt),
+// fängt neu an, statt hunderte Bilder nachzuholen.
+export class TickClock {
+public:
+    // Wartet bis zum nächsten Bild; false, wenn dessen Zeit schon vorbei ist.
+    bool wait() {
+        next_ += std::chrono::microseconds{16'667};
+        const auto now = std::chrono::steady_clock::now();
+        const bool on_time = now <= next_;
+        if (now > next_ + std::chrono::milliseconds{250}) {
+            next_ = now;
+            ++resets_;
+        } else if (now < next_) {
+            std::this_thread::sleep_until(next_);
+        }
+        profile::frame_mark();
+        return on_time;
+    }
+    [[nodiscard]] u64 resets() const noexcept {
+        return resets_;
+    }
+
+private:
+    std::chrono::steady_clock::time_point next_ = std::chrono::steady_clock::now();
+    u64 resets_ = 0;
+};
 
 // Registry, wie Clients sie brauchen: dieselben Typen wie die Spielwelt (gleiche Reihenfolge,
 // gleiches Schema) und Replicated.

@@ -77,7 +77,8 @@ ctest --preset linux-clang-debug --parallel 4
 
 - Benchmark: `ngine_benchmark` aus `linux-clang-release` bzw. `windows-msvc-release` (`--list`,
   `--preset "1080p Hoch"`, `--compare vorher.json nachher.json`); Szenen und Vorgaben in
-  `assets/benchmark/`, Einzelheiten in [apps.md](docs/modules/apps.md#benchmark-r72).
+  `assets/benchmark/`. Server mit Bots: `--server alle`; einzelne CPU-Funktionen: `ngine_bench`
+  (Catch2, nicht in `ctest`). Einzelheiten in [apps.md](docs/modules/apps.md#benchmark-r72).
 - ThreadSanitizer: Preset `linux-clang-tsan`, Tests
   `[jobs],[memory],[profile],[world],[voxel],[physics],[audio],[animation],[game]`.
 - AddressSanitizer und UBSan: Preset `linux-clang-asan` (Tests ohne GPU), auf demselben Build

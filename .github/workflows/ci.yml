@@ -136,14 +136,20 @@ jobs:
           "$exe" | tee "$RUNNER_TEMP/kochen.log"
           grep -q " 0 gekocht" "$RUNNER_TEMP/kochen.log"
 
-      # Benchmark (R7.2) ohne GPU: Vorgaben und Szenen lesen; gemessen wird im Job mit lavapipe.
+      # Benchmark (R7.2) ohne GPU: Vorgaben und Szenen lesen, Server mit 16 und 32 Bots und jeder
+      # Mikrobenchmark mit zwei Proben. Zeigt, dass alles auf beiden Systemen läuft; Messwerte aus
+      # einem Debug-Build bedeuten nichts. Gemessen wird im Job „Benchmark“ (Release).
       - name: Benchmark ohne GPU starten
         if: matrix.part != 'tests'
         shell: bash
         run: |
-          exe="build/${{ matrix.preset }}/apps/benchmark/ngine_benchmark"
-          [ "$RUNNER_OS" = "Windows" ] && exe="$exe.exe"
-          "$exe" --list
+          dir="build/${{ matrix.preset }}/apps/benchmark"
+          [ "$RUNNER_OS" = "Windows" ] && ext=.exe || ext=
+          "$dir/ngine_benchmark$ext" --list
+          "$dir/ngine_benchmark$ext" --server alle --stages 2 --seconds 2 --settle 30 --runs 1 \
+            --warmup 0 --out "$RUNNER_TEMP/benchmark-server.json"
+          "$dir/ngine_bench$ext" --benchmark-samples 2 --benchmark-no-analysis \
+            --benchmark-warmup-time 1 --json "$RUNNER_TEMP/mikrobenchmarks.json"
 
       - name: Sandbox ohne Fenster starten
         if: matrix.part != 'tests'
@@ -765,6 +771,48 @@ jobs:
             | tee $out/gefahr.log
           grep -q "Kamera: Tiefenschärfe Bewegungsunschärfe Linsenreflexe" $out/gefahr.log
 
+      # Server mit 16, 32 und 64 Bots und Mikrobenchmarks der CPU-Systeme (R7.2), beide ohne GPU:
+      # Release-Build, volle Stufen, Berichte als Artefakt. Die Zahlen gelten nur für den Runner,
+      # aber anders als unter lavapipe sagen sie etwas aus.
+      - name: Server und Mikrobenchmarks messen (Linux)
+        if: matrix.group == 'benchmark'
+        run: |
+          dir=build/$PRESET/apps/benchmark
+          out=build/$PRESET/berichte
+          mkdir -p "$out"
+          stdbuf -oL "$dir/ngine_benchmark" --server alle --seconds 10 --runs 1 --warmup 5 \
+            --out $out/benchmark-server.json --markdown $out/benchmark-server.md
+          "$dir/ngine_bench" --json $out/mikrobenchmarks.json --markdown $out/mikrobenchmarks.md
+          cat $out/benchmark-server.md $out/mikrobenchmarks.md >> "$GITHUB_STEP_SUMMARY"
+          python3 - $out/benchmark-server.json $out/mikrobenchmarks.json <<'PY'
+          import json, sys
+          server, micro = (json.load(open(path)) for path in sys.argv[1:])
+
+          assert not server['scenes'] and not server['hardware']['gpu']['name']
+          assert [test['name'] for test in server['stress']] == ['server-spielplatz'], server['stress']
+          stages = server['stress'][0]['stages']
+          assert [stage['load'] for stage in stages] == [16, 32, 64], stages
+          for stage in stages:
+              players, run = stage['load'], stage['runs'][0]
+              net = run['net']
+              print(f"{players:.0f} Spieler: {run['reached']:.0f} in Bewegung,",
+                    f"{net['to_player_bytes_per_second'] / 1000:.1f} KB/s je Spieler,",
+                    f"{net['entities']:.0f} Entities, {net['late'] * 100:.0f} % der Ticks zu spät")
+              # Die Figuren starten eng beieinander; dass eine an einer Kiste hängt, ist erlaubt.
+              assert run['reached'] >= players * 0.9, stage
+              assert net['entities'] >= players, stage
+              assert net['from_player_bytes_per_second'] > 0, stage
+          rates = [stage['runs'][0]['net']['to_player_bytes_per_second'] for stage in stages]
+          assert 0 < rates[0] < rates[-1], rates
+
+          assert micro['format'] == 'ngine.bench' and micro['hardware']['cpu']['logical_cores'] > 0
+          groups = {result['group'] for result in micro['results']}
+          assert groups == {'Entities', 'Transforms', 'Jobs', 'Terrain generator', 'Terrain meshing',
+                            'Terrain level of detail', 'Instance table', 'Lights', 'Serialize',
+                            'Snapshot encoding', 'Snapshot decoding'}, groups
+          assert all(result['mean_ns'] > 0 for result in micro['results'])
+          PY
+
       # Benchmark (R7.2) als Kurzlauf: unter lavapipe dauert ein Frame Sekunden, deshalb ein Frame
       # je 6 s Flug (11 je Lauf), zwei Läufe ohne Aufwärmen, 400 m Sicht und kleines Bild. Prüft
       # die App mit Fenster und ohne (Frames ohne Surface), alle Szenen, beide Zeitbasen, den
@@ -857,6 +905,14 @@ jobs:
               if name != 'flug':
                   assert all(run['terrain_lag_m'] <= 2.0 for run in runs), name
           PY
+
+      - name: Berichte des Benchmarks hochladen
+        if: matrix.group == 'benchmark' && !cancelled()
+        uses: actions/upload-artifact@v5
+        with:
+          name: benchmark-berichte
+          path: build/${{ env.PRESET }}/berichte/
+          if-no-files-found: warn
 
       - name: Stapel nach einem Absturz des Benchmarks
         if: failure() && steps.benchmark.outcome == 'failure'

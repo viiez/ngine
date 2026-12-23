@@ -58,6 +58,8 @@ export enum class StressKind : u8 {
     Digging,
     // Geschwindigkeit der Kamera auf dem Flug in m/s.
     Flight,
+    // Spieler auf einem Server ohne GPU (benchmark.server); nicht in einer Szene.
+    Players,
 };
 
 export struct StressDesc {
@@ -100,6 +102,7 @@ constexpr std::array kinds{
     KindInfo{StressKind::Figures, "figures", "Figuren", "verformte Netze", false, false},
     KindInfo{StressKind::Digging, "digging", "Eingriffe/s", "Eingriffe", false, true},
     KindInfo{StressKind::Flight, "flight", "m/s", "Chunks im Bild", false, true},
+    KindInfo{StressKind::Players, "players", "Spieler", "in Bewegung", false, true},
 };
 
 const KindInfo& info_of(StressKind kind) {

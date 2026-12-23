@@ -70,7 +70,7 @@ Eingaben der UI (`apps/editor/input.cppm`).
 | `apps/editor/` | Editor ab R2.1 ([Anwendungen](modules/apps.md)) |
 | `apps/common/` | Gemeinsamer Code von Sandbox, Editor und Server: Spielwelt ohne GPU (`app.game_world`), Standardszene, Server und Client, Vorhersage, Spielfigur ([Anwendungen](modules/apps.md)) |
 | `apps/cook/` | Werkzeug `ngine_cook` zum Kochen der Assets |
-| `apps/benchmark/` | Benchmark `ngine_benchmark` als eigenständiges Programm, Bibliothek `ngine_benchmark_core` ohne GPU ([Anwendungen](modules/apps.md)) |
+| `apps/benchmark/` | Benchmark `ngine_benchmark` und Mikrobenchmarks `ngine_bench` als eigenständige Programme, Bibliothek `ngine_benchmark_core` ohne GPU ([Anwendungen](modules/apps.md)) |
 | `tests/<system>/` | Catch2-Tests, gespiegelt zur Engine |
 | `cmake/` | Gemeinsame CMake-Funktionen |
 | `tools/` | Hilfsprogramme, z. B. `tools/landkarte/erzeugen.py` für die [Landkarte](modules/README.md) |

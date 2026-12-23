@@ -4,7 +4,8 @@
 mit zuverlässigen und unzuverlässigen Nachrichten über UDP, mit Fragmentierung und Verschlüsselung.
 Dahinter steckt GameNetworkingSockets. Was über das Netz geht, entscheidet `ngine.replication`.
 
-**Schnittstelle:** `Transport` mit `create()`, `listen(port)` (Port 0 wählt einen freien),
+**Schnittstelle:** `Transport` mit `create()`, `listen(port)` (Port 0 wählt einen freien; mit
+`ListenOn::Localhost` nur für denselben Rechner),
 `connect("adresse:port")`, `connect_local()` (Verbindung im Speicher für den Listen-Server, R5.5),
 `send()` mit `Delivery`, `disconnect()`, `poll(events)` einmal je Bild, `connections()`, `stats()`
 mit `ConnectionStats`; `simulate()` mit `NetworkConditions` für Latenz und Verlust (TD-14);

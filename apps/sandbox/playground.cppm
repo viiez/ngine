@@ -43,6 +43,7 @@ import ngine.render;
 import ngine.world;
 import ngine.audio;
 import ngine.animation;
+import app.bots;
 import app.game_world;
 import app.model_scene;
 import app.paths;
@@ -69,28 +70,6 @@ struct Timing {
 
 } // namespace
 
-// Dieselbe Spur als Ereignisse der Eingabe für die Skripte (Spielersteuerung.cs, R4.4): W, Shift,
-// Leertaste, Maus und Strg nach der Standardbelegung. frame zu 1/60 s.
-export std::vector<platform::Event> scripted_events(u64 frame) {
-    std::vector<platform::Event> events;
-    const auto edge = [&](u64 from, u64 to, platform::Key key) {
-        if (frame == from) {
-            events.emplace_back(platform::event::KeyPressed{key});
-        } else if (frame == to) {
-            events.emplace_back(platform::event::KeyReleased{key});
-        }
-    };
-    edge(0, 540, platform::Key::W);
-    edge(120, 240, platform::Key::Shift);
-    edge(150, 151, platform::Key::Space);
-    edge(400, 401, platform::Key::Space);
-    edge(420, 480, platform::Key::Ctrl);
-    if (frame >= 240 && frame < 360) {
-        events.emplace_back(platform::event::MouseMoved{.x = 0.0f, .y = 0.0f, .dx = 5.5f});
-    }
-    return events;
-}
-
 // Feste Spur der Spielfigur (R4.3, seit R5.1 als Aktionen der Figur): laufen, rennen, springen,
 // drehen, ducken; nach sechs Sekunden gräbt sie unter der ersten losen Kiste, die in die Grube
 // fällt. Steuert ein Skript die Figur, liest es die Aktionen, sonst GameWorld::steer_players().
@@ -109,7 +88,7 @@ public:
 
     void apply(u64 frame) {
         actions_.begin_frame();
-        for (const platform::Event& event : scripted_events(frame)) {
+        for (const platform::Event& event : app::scripted_events(frame)) {
             actions_.handle(event);
         }
         actions_.end_frame(1.0f / 60.0f);

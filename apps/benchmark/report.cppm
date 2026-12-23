@@ -7,6 +7,7 @@ module;
 #include <expected>
 #include <format>
 #include <numeric>
+#include <optional>
 #include <span>
 #include <string>
 #include <string_view>
@@ -118,9 +119,24 @@ export struct Breakdown {
     }
 };
 
+// Netz und Takt eines Laufs des Server-Benchmarks. Bandbreiten in Bytes pro Sekunde laut Transport,
+// also mit Köpfen und Verschlüsselung.
+export struct NetLoad {
+    // Vom Server zu einem Spieler: Mittel über Spieler und Sekunden, höchster Wert einer Sekunde.
+    f64 to_player = 0.0;
+    f64 to_player_peak = 0.0;
+    f64 from_player = 0.0;
+    // Replizierte Entities.
+    f64 entities = 0.0;
+    // Anteil der Ticks, die nicht rechtzeitig begannen, weil Server und Bots zusammen länger als
+    // 1/60 s brauchten. Dann vergeht im Spiel weniger Zeit als auf der Uhr, und die Bandbreiten
+    // sind zu niedrig.
+    f64 late = 0.0;
+};
+
 export struct Run {
     // Bildzeit jedes gemessenen Frames in ms auf der Uhr der GPU (frame_time() in
-    // benchmark.record), ohne Aufwärmen.
+    // benchmark.record), ohne Aufwärmen. Beim Server die Dauer jedes Ticks auf der CPU.
     std::vector<f64> frame_ms;
     // Rechenzeit des Hauptthreads je Frame in ms, ohne Warten auf GPU und Terrain (leer in alten
     // Berichten).
@@ -144,6 +160,8 @@ export struct Run {
     // unbekannt).
     u64 gpu_memory_bytes = 0;
     u64 ram_bytes = 0;
+    // Nur beim Server-Benchmark.
+    std::optional<NetLoad> net;
 };
 
 export struct SceneResult {
@@ -189,6 +207,12 @@ export [[nodiscard]] StressResult split_stages(SceneResult measured, std::string
     return result;
 }
 
+// Version der Engine samt Commit, wie sie im Bericht steht.
+export [[nodiscard]] std::string version_text(std::string_view commit) {
+    return std::format("{}.{}.{} ({})", engine_version.major, engine_version.minor,
+                       engine_version.patch, commit);
+}
+
 export struct Report {
     std::string engine_version;
     // Vorgabe (z. B. „1080p Hoch“) und Zeitbasis („fest“ oder „echtzeit“).
@@ -206,6 +230,7 @@ export struct Report {
     Rules rules;
     Hardware hardware;
     std::vector<SceneResult> scenes;
+    // Stresstests und Server.
     std::vector<StressResult> stress;
 };
 
@@ -298,15 +323,25 @@ json::Value summary_json(const profile::FrameTimeSummary& summary) {
     return value;
 }
 
-json::Value hardware_json(const Hardware& hardware) {
+} // namespace
+
+// CPU, Speicher und Betriebssystem.
+export [[nodiscard]] json::Value to_json(const platform::SystemInfo& system) {
     json::Value value;
     json::Value& cpu = value["cpu"];
-    cpu["model"] = hardware.system.cpu.model;
-    cpu["physical_cores"] = hardware.system.cpu.physical_cores;
-    cpu["logical_cores"] = hardware.system.cpu.logical_cores;
-    cpu["simd"] = strings(hardware.system.cpu.simd_features);
-    value["memory_bytes"] = hardware.system.memory_bytes;
-    value["os"] = hardware.system.os;
+    cpu["model"] = system.cpu.model;
+    cpu["physical_cores"] = system.cpu.physical_cores;
+    cpu["logical_cores"] = system.cpu.logical_cores;
+    cpu["simd"] = strings(system.cpu.simd_features);
+    value["memory_bytes"] = system.memory_bytes;
+    value["os"] = system.os;
+    return value;
+}
+
+namespace {
+
+json::Value hardware_json(const Hardware& hardware) {
+    json::Value value = to_json(hardware.system);
     json::Value& gpu = value["gpu"];
     gpu["name"] = hardware.gpu.name;
     gpu["vendor_id"] = hardware.gpu.vendor_id;
@@ -342,6 +377,19 @@ json::Value median_breakdown(const Breakdown& breakdown) {
     return object;
 }
 
+// Felder von NetLoad mit ihrem Namen im JSON.
+struct NetField {
+    std::string_view key;
+    f64 NetLoad::* value;
+};
+constexpr std::array net_fields{
+    NetField{"to_player_bytes_per_second", &NetLoad::to_player},
+    NetField{"to_player_peak_bytes_per_second", &NetLoad::to_player_peak},
+    NetField{"from_player_bytes_per_second", &NetLoad::from_player},
+    NetField{"entities", &NetLoad::entities},
+    NetField{"late", &NetLoad::late},
+};
+
 json::Value scene_json(const SceneResult& scene, const Rules& rules, bool detail) {
     json::Value scene_value;
     scene_value["scene"] = scene.scene;
@@ -366,6 +414,12 @@ json::Value scene_json(const SceneResult& scene, const Rules& rules, bool detail
         run_value["reached"] = run.reached;
         run_value["gpu_memory_bytes"] = run.gpu_memory_bytes;
         run_value["ram_bytes"] = run.ram_bytes;
+        if (run.net) {
+            json::Value& net = run_value["net"];
+            for (const NetField& field : net_fields) {
+                net[field.key] = (*run.net).*field.value;
+            }
+        }
         json::Value& slowest = run_value["slowest_frames"];
         slowest = json::Value{json::Array{}};
         for (const u32 frame : profile::slowest_frames(run.frame_ms, slowest_frame_count)) {
@@ -565,6 +619,12 @@ std::expected<SceneResult, std::string> scene_from_json(const json::Value& scene
         run.reached = f64_of(run_value, "reached");
         run.gpu_memory_bytes = u64_of(run_value, "gpu_memory_bytes");
         run.ram_bytes = u64_of(run_value, "ram_bytes");
+        if (const json::Value* net = run_value.find("net")) {
+            NetLoad& load = run.net.emplace();
+            for (const NetField& field : net_fields) {
+                load.*field.value = f64_of(*net, field.key);
+            }
+        }
         scene.runs.push_back(std::move(run));
     }
     return scene;
@@ -731,6 +791,8 @@ export struct StageCost {
     f64 reached = 0.0;
     f64 terrain_lag_m = 0.0;
     u64 gpu_memory_bytes = 0;
+    // Nur beim Server.
+    NetLoad net;
 };
 
 namespace {
@@ -792,8 +854,65 @@ export [[nodiscard]] StageCost stage_cost(const StressStage& stage, const Rules&
     for (const Run& run : runs) {
         cost.gpu_memory_bytes = std::max(cost.gpu_memory_bytes, run.gpu_memory_bytes);
     }
+    for (const NetField& field : net_fields) {
+        cost.net.*field.value =
+            over_runs([&](const Run& run) { return run.net ? (*run.net).*field.value : 0.0; });
+    }
     return cost;
 }
+
+namespace {
+
+std::string named_time(const std::string& name, f64 ms) {
+    return name.empty() ? std::string{"–"} : std::format("{} {:.2f}", name, ms);
+}
+
+// Kurve eines Stresstests mit GPU.
+std::string scene_table(const StressDesc& desc, std::span<const f64> loads,
+                        std::span<const StageCost> costs) {
+    // Nur dort bewegt sich die Kamera so weit, dass Terrain nachlädt.
+    const bool loads_terrain = desc.kind == StressKind::Flight;
+    std::string text = std::format(
+        "| {} | {} | p50 (ms) | p99 (ms) | max (ms) | Hauptthread (ms) | GPU (ms) | "
+        "teuerster Pass | teuerster Abschnitt |{} VRAM (GiB) |\n"
+        "| ---: | ---: | ---: | ---: | ---: | ---: | ---: | --- | --- |{} ---: |\n",
+        load_unit(desc.kind), reached_unit(desc.kind),
+        loads_terrain ? " Terrain hinkt nach (m) |" : "", loads_terrain ? " ---: |" : "");
+    for (usize i = 0; i < costs.size(); ++i) {
+        const StageCost& cost = costs[i];
+        text += std::format(
+            "| {} | {:.0f} | {:.2f} | {:.2f} | {:.2f} | {:.2f} | {:.2f} | {} | {} |{} {:.2f} |\n",
+            load_text(loads[i]), cost.reached, cost.p50_ms, cost.p99_ms, cost.max_ms,
+            cost.main_thread_ms, cost.gpu_ms, named_time(cost.top_pass, cost.top_pass_ms),
+            named_time(cost.top_section, cost.top_section_ms),
+            loads_terrain ? std::format(" {:.1f} |", cost.terrain_lag_m) : std::string{},
+            static_cast<f64>(cost.gpu_memory_bytes) / (1024.0 * 1024.0 * 1024.0));
+    }
+    return text;
+}
+
+// Kurve des Servers: Dauer der Ticks und Bandbreite je Spieler.
+std::string server_table(const StressDesc& desc, std::span<const f64> loads,
+                         std::span<const StageCost> costs) {
+    std::string text = std::format(
+        "| {} | {} | p50 (ms) | p99 (ms) | max (ms) | teuerster Abschnitt | Entities | "
+        "zum Spieler (KiB/s) | höchstens (KiB/s) | vom Spieler (KiB/s) | Ticks zu spät |\n"
+        "| ---: | ---: | ---: | ---: | ---: | --- | ---: | ---: | ---: | ---: | ---: |\n",
+        load_unit(desc.kind), reached_unit(desc.kind));
+    for (usize i = 0; i < costs.size(); ++i) {
+        const StageCost& cost = costs[i];
+        text +=
+            std::format("| {} | {:.0f} | {:.2f} | {:.2f} | {:.2f} | {} | {:.0f} | {:.1f} | "
+                        "{:.1f} | {:.1f} | {:.0f} % |\n",
+                        load_text(loads[i]), cost.reached, cost.p50_ms, cost.p99_ms, cost.max_ms,
+                        named_time(cost.top_section, cost.top_section_ms), cost.net.entities,
+                        cost.net.to_player / 1024.0, cost.net.to_player_peak / 1024.0,
+                        cost.net.from_player / 1024.0, cost.net.late * 100.0);
+    }
+    return text;
+}
+
+} // namespace
 
 // Ein Stresstest als Markdown: wie viel Last das Budget trägt, dann die Kurve als Tabelle. Im
 // Budget muss der Median bleiben, bei Tests nach der Uhr der längste Frame: Dort geht es um
@@ -805,15 +924,16 @@ export [[nodiscard]] std::string to_markdown(const StressResult& stress, const R
     std::vector<f64> loads;
     std::vector<f64> frame_ms;
     const bool clocked = follows_clock(desc.kind);
-    // Nur dort bewegt sich die Kamera so weit, dass Terrain nachlädt.
-    const bool loads_terrain = desc.kind == StressKind::Flight;
     for (const StressStage& stage : stress.stages) {
         costs.push_back(stage_cost(stage, rules));
         loads.push_back(stage.load);
         frame_ms.push_back(clocked ? costs.back().max_ms : costs.back().p50_ms);
     }
     const BudgetLoad held = load_within_budget(loads, frame_ms, desc.budget_ms);
-    const std::string_view limited = clocked ? "im längsten Frame" : "im Median";
+    const bool server = desc.kind == StressKind::Players;
+    const std::string_view limited = server    ? "im längsten Tick"
+                                     : clocked ? "im längsten Frame"
+                                               : "im Median";
     std::string text = std::format("## Stresstest: {} ({})\n\n",
                                    stress.title.empty() ? stress.name : stress.title, stress.name);
     if (held.held) {
@@ -831,59 +951,57 @@ export [[nodiscard]] std::string to_markdown(const StressResult& stress, const R
     if (clocked) {
         text += " Dieser Test folgt immer der Uhr.";
     }
-    text += std::format(
-        "\n\n| {} | {} | p50 (ms) | p99 (ms) | max (ms) | Hauptthread (ms) | GPU (ms) | "
-        "teuerster Pass | teuerster Abschnitt |{} VRAM (GiB) |\n"
-        "| ---: | ---: | ---: | ---: | ---: | ---: | ---: | --- | --- |{} ---: |\n",
-        unit, reached_unit(desc.kind), loads_terrain ? " Terrain hinkt nach (m) |" : "",
-        loads_terrain ? " ---: |" : "");
-    const auto named = [](const std::string& name, f64 ms) {
-        return name.empty() ? std::string{"–"} : std::format("{} {:.2f}", name, ms);
-    };
-    for (usize i = 0; i < costs.size(); ++i) {
-        const StageCost& cost = costs[i];
-        text += std::format(
-            "| {} | {:.0f} | {:.2f} | {:.2f} | {:.2f} | {:.2f} | {:.2f} | {} | {} |{} {:.2f} |\n",
-            load_text(loads[i]), cost.reached, cost.p50_ms, cost.p99_ms, cost.max_ms,
-            cost.main_thread_ms, cost.gpu_ms, named(cost.top_pass, cost.top_pass_ms),
-            named(cost.top_section, cost.top_section_ms),
-            loads_terrain ? std::format(" {:.1f} |", cost.terrain_lag_m) : std::string{},
-            static_cast<f64>(cost.gpu_memory_bytes) / (1024.0 * 1024.0 * 1024.0));
-    }
+    text += "\n\n";
+    text += server ? server_table(desc, loads, costs) : scene_table(desc, loads, costs);
     return text;
 }
 
 // Zusammenfassung als Markdown: Hardware, Punktzahl und je Szene die Kennzahlen mit Streuung.
-export [[nodiscard]] std::string to_markdown(const Report& report) {
-    const auto gib = [](u64 bytes) { return static_cast<f64>(bytes) / (1024.0 * 1024.0 * 1024.0); };
-    const auto& cpu = report.hardware.system.cpu;
+f64 gib(u64 bytes) {
+    return static_cast<f64>(bytes) / (1024.0 * 1024.0 * 1024.0);
+}
+
+// Zeilen für CPU, RAM und System in der Tabelle am Anfang eines Berichts.
+export [[nodiscard]] std::string system_rows(const platform::SystemInfo& system) {
     std::string simd;
-    for (const std::string& feature : cpu.simd_features) {
+    for (const std::string& feature : system.cpu.simd_features) {
         simd += simd.empty() ? "" : ", ";
         simd += feature;
     }
+    return std::format("| System | {} |\n| CPU | {} ({} Kerne, {} Threads; {}) |\n"
+                       "| RAM | {:.1f} GiB |\n",
+                       system.os, system.cpu.model, system.cpu.physical_cores,
+                       system.cpu.logical_cores, simd.empty() ? "kein SIMD erkannt" : simd,
+                       gib(system.memory_bytes));
+}
+
+export [[nodiscard]] std::string to_markdown(const Report& report) {
     std::string text = std::format("# Benchmark: {}\n\n", report.preset);
     if (!report.scenes.empty()) {
         text += std::format("**Punktzahl: {:.0f}** (10 × geometrisches Mittel der Bilder pro "
                             "Sekunde)\n\n",
                             score(report.scenes, report.rules));
     }
-    text += std::format(
-        "| | |\n| --- | --- |\n"
-        "| Engine | {} |\n| Einstellungen | {} × {}, {}, Szene in {:.0f} %{} |\n| Zeitbasis | {} "
-        "|\n"
-        "| Regeln | {} Läufe, {} s Aufwärmen, {} |\n| Start | {:.0f} ms |\n"
-        "| CPU | {} ({} Kerne, {} Threads; {}) |\n| RAM | {:.1f} GiB |\n"
-        "| GPU | {} ({:.1f} GiB, Treiber {}, Vulkan {}) |\n| System | {} |\n\n",
-        report.engine_version, report.width, report.height, report.quality,
-        report.scene_scale * 100.0,
-        report.view_distance > 0.0 ? std::format(", Sicht {:.0f} m", report.view_distance) : "",
-        report.time_base, report.rules.runs, report.rules.warmup_seconds,
-        to_string(report.rules.aggregate), report.startup_ms, cpu.model, cpu.physical_cores,
-        cpu.logical_cores, simd.empty() ? "kein SIMD erkannt" : simd,
-        gib(report.hardware.system.memory_bytes), report.hardware.gpu.name,
-        gib(report.hardware.gpu.memory_bytes), report.hardware.gpu.driver,
-        report.hardware.gpu.api_version, report.hardware.system.os);
+    text += std::format("| | |\n| --- | --- |\n| Engine | {} |\n", report.engine_version);
+    // Ein Lauf nur mit dem Server hat weder Bild noch GPU.
+    const GpuInfo& gpu = report.hardware.gpu;
+    if (report.width > 0) {
+        text += std::format(
+            "| Einstellungen | {} × {}, {}, Szene in {:.0f} %{} |\n"
+            "| Zeitbasis | {} |\n",
+            report.width, report.height, report.quality, report.scene_scale * 100.0,
+            report.view_distance > 0.0 ? std::format(", Sicht {:.0f} m", report.view_distance) : "",
+            report.time_base);
+    }
+    text += std::format("| Regeln | {} Läufe, {} s Aufwärmen, {} |\n| Start | {:.0f} ms |\n{}",
+                        report.rules.runs, report.rules.warmup_seconds,
+                        to_string(report.rules.aggregate), report.startup_ms,
+                        system_rows(report.hardware.system));
+    if (!gpu.name.empty()) {
+        text += std::format("| GPU | {} ({:.1f} GiB, Treiber {}, Vulkan {}) |\n", gpu.name,
+                            gib(gpu.memory_bytes), gpu.driver, gpu.api_version);
+    }
+    text += "\n";
     for (const StressResult& stress : report.stress) {
         text += to_markdown(stress, report.rules) + "\n";
     }

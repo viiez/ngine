@@ -1,11 +1,17 @@
+module;
+
+#include <ngine/profile.hpp>
+
 module ngine.world;
 
 import ngine.core;
 import ngine.math;
+import ngine.profile;
 
 namespace ngine::world {
 
 usize update_transforms(World& world) {
+    NGINE_PROFILE_SYSTEM("world::update_transforms");
     auto visit = [](void* /*context*/, u32 count, const void* own, void* out, const void* parent) {
         const auto* locals = static_cast<const Transform*>(own);
         auto* globals = static_cast<WorldTransform*>(out);

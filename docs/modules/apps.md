@@ -5,11 +5,11 @@ Spielwelt zusammen; Engine-Logik, die mehr als eine Anwendung braucht, liegt heu
 
 | Ordner | Ziel | Inhalt |
 | --- | --- | --- |
-| `apps/common` | `ngine_app_common`, Module `app.*` | Spielwelt ohne GPU (`app.game_world`), Standardszene mit Renderer, Audio und Kamera (`app.model_scene`), Server mit Spielwelt (`app.game_server` mit `:listen`, `:players`, `:session`, `:shared`), Client (`app.net_client`), Vorhersage (`app.prediction`), Spielfigur (`app.player`), Physik-Szene, Prefabs, Materialtabelle des Terrains, Pflanzenarten, Eingabebelegung, Kommandozeile, Pfade |
+| `apps/common` | `ngine_app_common`, Module `app.*` | Spielwelt ohne GPU (`app.game_world`), Standardszene mit Renderer, Audio und Kamera (`app.model_scene`), Server mit Spielwelt (`app.game_server` mit `:listen`, `:players`, `:session`, `:shared`), Client (`app.net_client`), Bots als simulierte Spieler (`app.bots`), Vorhersage (`app.prediction`), Spielfigur (`app.player`), Physik-Szene, Prefabs, Materialtabelle des Terrains, Pflanzenarten, Eingabebelegung, Kommandozeile, Pfade |
 | `apps/sandbox` | `ngine_sandbox`, Module `sandbox.*` | Testanwendung jeder Iteration: Fenster oder `--headless`, Spielplatz (`--playground`), Server und Client (`--server`, `--client`, `--host`), Demos (`--voxel-demo`, `--scene-demo`, `--script-demo`, `--jobs-demo`, `--net-demo`), Bild als Datei (`--image`), Stufen (`--quality`, `--baseline`, viele `--no-…`) |
 | `apps/editor` | `ngine_editor`, Module `editor.*` | Editor mit Panels (Szene, Inspektor, Assets, Terrain, Rendering, Audio, Animation, Skripte), Play-in-Editor (`--play`, `--host-play`) |
 | `apps/cook` | `ngine_cook_tool` (Programm `ngine_cook`) | Kommandozeile zum Kochen der Assets ([ADR 0036](../adr/0036-cooked-assets-ktx2-cache.md)) |
-| `apps/benchmark` | `ngine_benchmark`, Bibliothek `ngine_benchmark_core` mit den Modulen `benchmark.*` | Benchmark als eigenständiges Programm (TOOL-09, R7.2): fliegt Szenen aus `assets/benchmark/szenen/` mit fester Kamera ab und misst je Frame. Die Bibliothek braucht weder GPU noch Fenster: Regeln für Läufe und Auswertung (`benchmark.rules`), Bericht als JSON und Markdown samt Punktzahl (`benchmark.report`), Vergleich zweier Berichte (`benchmark.compare`), Kameraflug (`benchmark.path`), Szenen und Vorgaben als Daten (`benchmark.scene`, `benchmark.presets`), Stresstests als Daten samt Auswertung (`benchmark.stress`), Ablauf und Zeitgeber (`benchmark.schedule`), Messung je Frame (`benchmark.record`). Das Programm selbst: Welt der Szene (`benchmark.scene_world`), Lasten der Stresstests (`benchmark.workload`), Anzeige im Fenster (`benchmark.display`), die Läufe einer Szene (`benchmark.runner`) |
+| `apps/benchmark` | `ngine_benchmark` und `ngine_bench`, Bibliothek `ngine_benchmark_core` mit den Modulen `benchmark.*` | Benchmark als eigenständiges Programm (TOOL-09, R7.2): fliegt Szenen aus `assets/benchmark/szenen/` mit fester Kamera ab und misst je Frame. Die Bibliothek braucht weder GPU noch Fenster: Regeln für Läufe und Auswertung (`benchmark.rules`), Bericht als JSON und Markdown samt Punktzahl (`benchmark.report`), Vergleich zweier Berichte (`benchmark.compare`), Kameraflug (`benchmark.path`), Szenen und Vorgaben als Daten (`benchmark.scene`, `benchmark.presets`), Stresstests als Daten samt Auswertung (`benchmark.stress`), Server als Daten (`benchmark.server`), Bericht der Mikrobenchmarks (`benchmark.micro`), Ablauf und Zeitgeber (`benchmark.schedule`), Messung je Frame (`benchmark.record`). Das Programm selbst: Welt der Szene (`benchmark.scene_world`), Lasten der Stresstests (`benchmark.workload`), Anzeige im Fenster (`benchmark.display`), die Läufe einer Szene (`benchmark.runner`), Server mit Bots (`benchmark.server_run`). `ngine_bench` (`micro/`) misst einzelne Funktionen der CPU mit Catch2 |
 
 **Abhängigkeiten:** `apps/common` bindet fast alle Laufzeit-Module (`render`, `physics`, `voxel`,
 `script`, `audio`, `animation`, `net`, `replication` …); Sandbox und Editor darüber, der Editor
@@ -51,13 +51,17 @@ verbindet sich der Host über eine Verbindung im Speicher wie jeder andere Clien
 - Ein Stresstest darf nichts messen, was er selbst aufbaut: `Workload::begin_run()` läuft vor dem
   Einschwingen, und das dauert an, solange der Renderer noch Terrain oder BLAS hochlädt (höchstens
   300 Frames).
+- Der Server-Benchmark misst nur `ServerSession::frame()`; die Bots rechnen vorher auf demselben
+  Thread. Brauchen Server und Bots zusammen länger als 1/60 s, vergeht im Spiel weniger Zeit als auf
+  der Uhr: Die Zeit je Tick bleibt richtig, die Bandbreite je Sekunde fällt zu niedrig aus. Der
+  Bericht nennt den Anteil dieser Ticks (`late`).
 - Die Sandbox bindet `editor_ui`, obwohl sie kein Editor ist (Auffälligkeit 5 der Landkarte).
 
-**Tests:** `tests/app/` (21 Testfälle: Spielwelt, Vorhersage, Terrain und Tageszeit übers Netz,
-Listen-Server, Kommandozeile), `tests/benchmark/` (43 Testfälle, `[benchmark]`: Regeln, Kennzahlen
+**Tests:** `tests/app/` (22 Testfälle: Spielwelt, Vorhersage, Terrain und Tageszeit übers Netz,
+Listen-Server, Bots, Kommandozeile), `tests/benchmark/` (50 Testfälle, `[benchmark]`: Regeln, Kennzahlen
 und Punktzahl gegen Hand-Werte, Bericht hin und zurück über JSON, Vergleich ohne und mit bekannter
-Änderung, Kameraflug, Szenen, Stresstests und Vorgaben samt den mitgelieferten, Ablauf, Messung je
-Frame; ein Wächter prüft am Generator, dass kein Kameraflug durch Fels geht). Sandbox und Editor prüft die CI durch Starten (ohne Fenster, über
+Änderung, Kameraflug, Szenen, Stresstests, Server und Vorgaben samt den mitgelieferten, Ablauf,
+Messung je Frame, Bericht der Mikrobenchmarks; ein Wächter prüft am Generator, dass kein Kameraflug durch Fels geht). Sandbox und Editor prüft die CI durch Starten (ohne Fenster, über
 Xvfb und lavapipe).
 
 ## Im Detail
@@ -163,7 +167,10 @@ ngine_benchmark --width 2560 --height 1080 --quality hoch --scenes tal,nacht --m
 ngine_benchmark --headless --realtime --detail          # ohne Fenster, Echtzeit, CPU und GPU je Teil
 ngine_benchmark --stress alle --warmup 120              # alle Stresstests, ohne Szenen
 ngine_benchmark --stress lichter,koerper --scenes nacht # zwei Stresstests und eine Szene
+ngine_benchmark --server alle                           # Server mit 16, 32 und 64 Bots, ohne GPU
 ngine_benchmark --compare vorher.json nachher.json      # Rückgabe 1, wenn schlechter
+ngine_bench --json bericht.json                         # alle Mikrobenchmarks
+ngine_bench "[voxel]" --benchmark-samples 20            # Auswahl und Proben wie bei Catch2
 ```
 
 ```mermaid
@@ -171,7 +178,10 @@ flowchart LR
     V[vorgaben.json] --> M[main]
     S[szenen/*.json] --> M
     T[stress/*.json] --> M
+    N[server/*.json] --> M
     M -->|je Szene oder Stresstest| R[run_scene]
+    M -->|je Server| X[run_server: ServerSession und Bots über UDP]
+    X --> B
     R --> W[SceneWorld: Welt, Terrain, Kamera, Renderer]
     R -->|nur Stresstest| L[Workload: Last je Stufe]
     R --> P[RunSchedule: Aufwärmen, Läufe]
@@ -228,11 +238,39 @@ flowchart LR
   hinter der Kamera zurücklag (`voxel::StreamStats::lag`). Bis 2 m sind normal, erst dann wählt der
   `Streamer` neu; das Hochladen der Netze zur GPU steckt nicht darin. Eine neue Art von Last ist
   eine Klasse in `benchmark.workload` und ein Eintrag in `benchmark.stress`; andere Stufen brauchen
-  nur eine Datei. `--stages <n>` misst nur die ersten Stufen (für die CI).
+  nur eine Datei. `--stages <n>` misst nur die ersten Stufen, `--seconds <s>` kürzt die Läufe (beides
+  für die CI, auch beim Server).
 - **Fallstricke der Stresstests:** Pflanzen in einem Chunk an der Grenze zwischen Netz und Impostor
   zählen doppelt, weil der Renderer Impostors je Chunk zählt. Beim Flug kommt eine schnellere Stufe
   in derselben Zeit weiter und sieht anderes Terrain; ihre Mediane sind deshalb nur zwischen zwei
   Berichten vergleichbar, nicht zwischen den Stufen.
+- **Server** (`assets/benchmark/server/`, `ngine.benchmark-server`, Version 1): Titel, `scene` (eine
+  Szene aus `assets/`) und `stress` mit der Last `players`. Der Server rechnet wie
+  `ngine_sandbox --server`, die Spieler sind Bots (`app.bots`) über UDP im selben Prozess, nur
+  auf localhost offen (`net::ListenOn::Localhost`); sie laufen dieselbe Spur, versetzt. Eine Stufe lässt neue Spieler dazukommen. Der Bericht
+  nennt je Stufe die Zeit je Tick (Median, p99, längster), den teuersten Abschnitt, wie viele
+  Figuren sich bewegt haben, und die Bandbreite je Spieler laut Transport (mit Köpfen und
+  Verschlüsselung; Mittel und höchste Sekunde). Das Budget sind 16,67 ms je Tick. Braucht weder GPU
+  noch Fenster und läuft vor den Szenen.
+- **Grenzen des Server-Benchmarks:** ohne Skripte (das Paket soll ohne .NET laufen), die Bots graben
+  und werfen nicht, und alle Spieler sind beieinander: Jeder bekommt jeden, das ist für die
+  Replikation der teuerste Fall. Was verteilte Spieler an Terrain kosten, misst er nicht.
+- **Mikrobenchmarks** (`ngine_bench`, `apps/benchmark/micro/`): einzelne Funktionen der CPU mit
+  Catch2, Größen nach den Zielen von R7 (100 000 Entities und Instanzen, 1 024 Lichter, 64 Spieler).
+
+  | Datei | Misst |
+  | --- | --- |
+  | `world_bench.cpp` | `Entity::get<T>()`, `Query::each()`, Anlegen und Löschen, `update_transforms()` in Ruhe, zu 1 % und ganz bewegt |
+  | `jobs_bench.cpp` | ein Job, `parallel_for`, `TaskGraph`, alles mit leeren Jobs |
+  | `voxel_bench.cpp` | `Generator::fill()`, `Mesher`, `LodMesher`, `place_plants()` an der Oberfläche, `select_lod()` für 4 km |
+  | `render_bench.cpp` | Tabelle der Instanzen, Lichter sammeln, Schattenlichter im Sichtstumpf wählen. Objekte, Meshlets und Lichter je Zelle sortiert die GPU aus, das misst `ngine_benchmark` |
+  | `serialize_bench.cpp` | JSON lesen und schreiben, Szenen als JSON und binär |
+  | `replication_bench.cpp` | Welt lesen, Deltas für 64 Clients kodieren, Delta anwenden |
+
+  Kein Teil von `ctest`, damit PRs nicht warten. `--json` und `--markdown` schreiben einen Bericht
+  mit Rechner und Commit (`ngine.bench`, Version 1), denn der JSON-Reporter von Catch2 lässt
+  Benchmarks aus. Eine neue Messung ist ein `BENCHMARK` in der passenden Datei, mit `REQUIRE` davor
+  oder danach, dass die Arbeit wirklich anfiel. Werte zählen nur aus einem Release-Build.
 - **Stufen der GPU:** `--baseline` ohne Mesh Shader und Raytracing, `--no-mesh-shaders` und
   `--no-raytracing` nur ohne eines davon: zum Vergleichen, was eine Stufe kostet, und zum Eingrenzen
   von Fehlern.

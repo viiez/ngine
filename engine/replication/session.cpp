@@ -66,7 +66,7 @@ void Server::set_focus(net::ConnectionId client, std::optional<math::DVec3> focu
 }
 
 void Server::poll(std::vector<Received>& received) {
-    NGINE_PROFILE_ZONE("replication::Server::poll");
+    NGINE_PROFILE_SYSTEM("replication::Server::poll");
     events_.clear();
     transport_->poll(events_);
     for (net::Event& e : events_) {
