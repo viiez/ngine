@@ -3,6 +3,7 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include <cstddef>
+#include <expected>
 #include <format>
 #include <span>
 #include <vector>
@@ -28,10 +29,11 @@ struct Server {
     Server() : world{types()}, schema{types()}, encoder{world, schema} {
         for (u32 i = 0; i < entity_count; ++i) {
             // Raster von 25 mal 20 Entities im Abstand von 2 m: alle nah genug für jeden Tick.
+            const u32 row = i / 25;
             entities.push_back(
                 world.create(std::format("Entity {}", i))
                     .set(world::Transform{.position = {static_cast<f64>(i % 25) * 2.0, 0.0,
-                                                       static_cast<f64>(i / 25) * 2.0}}));
+                                                       static_cast<f64>(row) * 2.0}}));
         }
     }
 
@@ -111,7 +113,7 @@ TEST_CASE("Snapshot decoding", "[replication]") {
     };
     for (u32 i = 0; i < settle_ticks; ++i) {
         server.capture();
-        REQUIRE(apply(server.encode(1)));
+        REQUIRE(apply(server.encode(1)).value_or(false));
     }
     REQUIRE(mirror.entity_count() == entity_count);
 

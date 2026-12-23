@@ -83,6 +83,7 @@ TEST_CASE("Transforms", "[world]") {
     world::World world{types};
     constexpr u32 root_count = 10'000;
     constexpr u32 children = 9;
+    constexpr usize transform_count = usize{root_count} * (children + 1);
     std::vector<world::Entity> roots;
     roots.reserve(root_count);
     for (u32 i = 0; i < root_count; ++i) {
@@ -95,7 +96,7 @@ TEST_CASE("Transforms", "[world]") {
         }
         roots.push_back(root);
     }
-    REQUIRE(world::update_transforms(world) == root_count * (children + 1));
+    REQUIRE(world::update_transforms(world) == transform_count);
 
     BENCHMARK("100.000 Transforms in Ruhe") {
         return world::update_transforms(world);
@@ -115,5 +116,5 @@ TEST_CASE("Transforms", "[world]") {
     BENCHMARK("100.000 Transforms, alle bewegt") {
         return move(root_count);
     };
-    REQUIRE(move(root_count) == root_count * (children + 1));
+    REQUIRE(move(root_count) == transform_count);
 }

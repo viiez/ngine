@@ -2,6 +2,7 @@ module;
 
 #include <expected>
 #include <format>
+#include <optional>
 #include <string>
 #include <string_view>
 

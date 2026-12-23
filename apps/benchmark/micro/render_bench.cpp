@@ -63,9 +63,9 @@ TEST_CASE("Lights", "[render]") {
     render::register_types(types);
     world::World world{types};
     // 1.024 Lichter, das Ziel von R7, in einem Raster um die Kamera.
-    constexpr u32 side = 32;
-    for (u32 z = 0; z < side; ++z) {
-        for (u32 x = 0; x < side; ++x) {
+    constexpr usize side = 32;
+    for (usize z = 0; z < side; ++z) {
+        for (usize x = 0; x < side; ++x) {
             world.create()
                 .set(world::Transform{.position = {static_cast<f64>(x) * 4.0 - 64.0, 2.0,
                                                    static_cast<f64>(z) * 4.0 - 64.0}})
