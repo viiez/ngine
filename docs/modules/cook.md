@@ -21,7 +21,7 @@ meshoptimizer in `meshlets_meshoptimizer.cpp`.
   (die CI prüft das).
 - Klänge werden nicht gekocht (TD-56).
 
-**Tests:** `tests/cook/` (10 Testfälle, `[cook]`), mit Kopien der Beispiel-Assets in eigenen Ordnern.
+**Tests:** `tests/cook/` (11 Testfälle, `[cook]`), mit Kopien der Beispiel-Assets in eigenen Ordnern.
 
 ## Verlauf
 

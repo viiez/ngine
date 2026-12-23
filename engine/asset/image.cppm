@@ -24,7 +24,16 @@ struct Image {
     std::vector<std::byte> pixels;
 };
 
-// Dekodiert PNG, JPEG und die anderen Formate von stb_image aus dem Speicher.
+// Größte Maße, die decode_image() und decode_ktx2() annehmen. Eine Datei nennt ihre Maße selbst:
+// Ohne Grenze belegte ein Bild von 35 Bytes über 2 GB. 64 Mio. Pixel (8192x8192) sind als RGBA8
+// 256 MB; die Texturen der Engine liegen weit darunter.
+inline constexpr u32 max_image_extent = 16384;
+inline constexpr u64 max_image_pixels = u64{8192} * 8192;
+
+// Fehler, wenn ein Maß null ist oder die Grenzen überschreitet.
+[[nodiscard]] Result<void> check_image_size(u32 width, u32 height);
+
+// Dekodiert PNG, JPEG, TGA und BMP aus dem Speicher (die Endungen der Asset-Datenbank).
 [[nodiscard]] Result<Image> decode_image(std::span<const std::byte> data);
 
 // Lädt ein Bild von der Platte; der Pfad ist UTF-8.

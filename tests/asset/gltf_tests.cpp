@@ -444,6 +444,39 @@ TEST_CASE("Images decode to RGBA8", "[asset]") {
     CHECK_FALSE(asset::load_image("gibt/es/nicht.png").has_value());
 }
 
+TEST_CASE("Images with huge dimensions are rejected before decoding", "[asset]") {
+    CHECK(asset::check_image_size(1, 1).has_value());
+    CHECK(asset::check_image_size(8192, 8192).has_value());
+    CHECK(asset::check_image_size(asset::max_image_extent, 4096).has_value());
+    CHECK_FALSE(asset::check_image_size(8193, 8192).has_value());
+    CHECK_FALSE(asset::check_image_size(asset::max_image_extent + 1, 1).has_value());
+    CHECK_FALSE(asset::check_image_size(0, 4).has_value());
+    // Das Produkt passt nicht mehr in 32 Bit.
+    CHECK_FALSE(asset::check_image_size(0xFFFFFFFF, 0xFFFFFFFF).has_value());
+
+    // TGA mit Lauflängen: ein Kopf (18 Bytes) und ein Lauf. stb_image füllt den Rest auf, ohne die
+    // Grenze entsteht aus 23 Bytes ein Bild von 12000x12000 Pixeln.
+    const auto tga = [](u16 width, u16 height) {
+        Bytes file(18, std::byte{0});
+        file[2] = std::byte{10}; // Echtfarben, Lauflängen
+        std::memcpy(file.data() + 12, &width, sizeof(width));
+        std::memcpy(file.data() + 14, &height, sizeof(height));
+        file[16] = std::byte{32}; // Bits je Pixel
+        file[17] = std::byte{8};  // davon Alpha
+        for (const u8 value : {u8{0xFF}, u8{1}, u8{2}, u8{3}, u8{4}}) {
+            file.push_back(static_cast<std::byte>(value));
+        }
+        return file;
+    };
+    const auto small = asset::decode_image(tga(16, 8));
+    REQUIRE(small.has_value());
+    CHECK(small->width == 16);
+    CHECK(small->height == 8);
+    const auto huge = asset::decode_image(tga(12000, 12000));
+    REQUIRE_FALSE(huge.has_value());
+    CHECK(huge.error().find("12000x12000") != std::string::npos);
+}
+
 TEST_CASE("Generated tangents follow the texture coordinates", "[asset]") {
     // Quadrat in der xy-Ebene, u läuft entlang -y, v entlang +x: Tangente -y. Bitangente +x
     // = cross(n, t) mit n = +z und t = -y, also Vorzeichen +1.
