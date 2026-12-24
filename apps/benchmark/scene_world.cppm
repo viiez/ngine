@@ -9,8 +9,8 @@ module;
 #include <utility>
 
 // Welt einer Benchmark-Szene (R7.2): aus der Beschreibung geladen (world::load_scene()), mit
-// eigener Kamera, Terrain, Eingriffen und Renderer. Was die Voxel-Demo der Sandbox dafür im Code
-// hatte (Terrain, Himmel, Wind), steht jetzt in den Daten der Szene.
+// eigener Kamera, Terrain, Eingriffen und Renderer. Terrain, Himmel und Wind stehen in den Daten
+// der Szene, nicht im Code.
 export module benchmark.scene_world;
 
 import ngine.asset;
@@ -154,9 +154,10 @@ public:
     }
 
     // Renderer mit den Einstellungen und Ressourcen aus dem Asset-Ordner (database darf fehlen:
-    // Terrain dann nur in Farben).
+    // Terrain dann nur in Farben), gekocht aus cache, wenn dort Aktuelles liegt.
     rhi::Result<void> create_gpu(rhi::Device& device, rhi::Format color_format,
                                  const asset::AssetDatabase* database,
+                                 const asset::AssetCache* cache,
                                  const render::RenderSettings& settings) {
         auto renderer = render::Renderer::create(device, color_format);
         if (!renderer) {
@@ -165,7 +166,8 @@ public:
         renderer_ = *std::move(renderer);
         renderer_->apply_settings(settings);
         resources_ = std::make_unique<asset::ResourceManager>(database, &jobs_);
-        render::register_loaders(*resources_, *renderer_);
+        render::register_loaders(*resources_, *renderer_,
+                                 {.cache = cache, .cook = {}, .cook_image = {}});
         renderer_->set_resources(resources_.get());
         renderer_->set_terrain_materials(app::terrain_materials(database));
         return {};

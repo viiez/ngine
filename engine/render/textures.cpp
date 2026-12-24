@@ -2,6 +2,7 @@ module;
 
 #include <ngine/profile.hpp>
 
+#include <atomic>
 #include <expected>
 #include <format>
 #include <string>
@@ -55,6 +56,10 @@ namespace detail {
 
 namespace {
 
+std::atomic<u32> loads_cached{0};
+std::atomic<u32> loads_cooked{0};
+std::atomic<u32> loads_source{0};
+
 // Fertige Pixel aus einer gekochten Textur: BC7, wenn die GPU es kann, sonst aus KTX2 umgewandelt.
 asset::Result<asset::TextureData> from_cooked(asset::CookedImage& cooked,
                                               asset::TextureFormat target, bool srgb) {
@@ -85,6 +90,7 @@ void add_texture_loader(asset::ResourceManager& resources, Renderer& renderer,
             if (cache != nullptr) {
                 auto cached = cache->load_texture(context.id, Srgb);
                 if (cached && *cached) {
+                    ++loads_cached;
                     return from_cooked(**cached, target, Srgb);
                 }
             }
@@ -98,6 +104,7 @@ void add_texture_loader(asset::ResourceManager& resources, Renderer& renderer,
                             log::warn("Cache: {}", stored.error());
                         }
                     }
+                    ++loads_cooked;
                     return from_cooked(*cooked, target, Srgb);
                 }
                 log::warn("Textur kochen: {}", cooked.error());
@@ -107,6 +114,7 @@ void add_texture_loader(asset::ResourceManager& resources, Renderer& renderer,
             if (!image) {
                 return std::unexpected(std::move(image.error()));
             }
+            ++loads_source;
             return asset::texture_from_image(*image, Srgb, true);
         },
         [&renderer](asset::TextureData& data) -> asset::Result<T> {
@@ -164,5 +172,11 @@ void register_texture_loaders(asset::ResourceManager& resources, Renderer& rende
 }
 
 } // namespace detail
+
+LoadCounts texture_load_counts() noexcept {
+    return {.cached = detail::loads_cached.load(),
+            .cooked = detail::loads_cooked.load(),
+            .source = detail::loads_source.load()};
+}
 
 } // namespace ngine::render

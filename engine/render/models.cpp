@@ -371,7 +371,7 @@ void register_loaders(asset::ResourceManager& resources, Renderer& renderer, Mod
         });
 }
 
-ModelLoadCounts model_load_counts() noexcept {
+LoadCounts model_load_counts() noexcept {
     return {.cached = loads_cached.load(),
             .cooked = loads_cooked.load(),
             .source = loads_source.load()};
