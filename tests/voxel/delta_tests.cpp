@@ -24,8 +24,9 @@ namespace {
 
 constexpr voxel::GeneratorDesc test_world{.seed = 7};
 
+// Kleine Welt, damit die Tests auch im Debug-Build schnell sind: drei Stufen in Sicht.
 constexpr voxel::StreamDesc test_stream{
-    .lod = {.min_chunk_y = 0, .max_chunk_y = 4, .view_distance = 900.0, .detail = 1.5}};
+    .lod = {.min_chunk_y = 0, .max_chunk_y = 4, .view_distance = 450.0, .detail = 1.0}};
 
 using MeshMap = std::map<voxel::ChunkCoord, voxel::Mesh>;
 
@@ -284,7 +285,7 @@ TEST_CASE("A crater survives unloading and shows in coarse levels while streamin
     CHECK(stale_meshes(jobs, streamer, store, meshes) == 0);
 
     // Wegfliegen, bis der Krater nur noch in groben Stufen liegt: Dort ist er auch.
-    observer[0] = DVec3{1400.0, ground + 10.0, 0.0};
+    observer[0] = DVec3{350.0, ground + 10.0, 0.0};
     settle(jobs, streamer, store, observer, meshes);
     CHECK(store.find(crater) == nullptr);
     const auto far_leaf = streamer.layout().leaf_of(0, static_cast<i64>(ground) - 6, 0);
@@ -360,9 +361,9 @@ TEST_CASE("Brushing while streaming in the background keeps chunks and deltas co
     // Der Beobachter fliegt, in jedem Frame wird vor ihm gegraben, auch wo gerade Chunks
     // entstehen. Die Jobs brauchen Zeit, nicht Frames: Grenze nach Uhrzeit.
     const auto deadline = std::chrono::steady_clock::now() + std::chrono::minutes{10};
-    for (int frame = 0; frame < 150 && std::chrono::steady_clock::now() < deadline; ++frame) {
+    for (int frame = 0; frame < 60 && std::chrono::steady_clock::now() < deadline; ++frame) {
         std::this_thread::sleep_for(std::chrono::milliseconds{1});
-        observer[0].x += 4.0;
+        observer[0].x += 10.0;
         {
             const f32 x =
                 static_cast<f32>(observer[0].x) + 30.0f + static_cast<f32>(frame % 9) * 12.0f;

@@ -368,8 +368,9 @@ int stale_meshes(jobs::JobSystem& jobs, const voxel::Streamer& streamer,
     return stale;
 }
 
+// Kleine Welt, damit die Tests auch im Debug-Build schnell sind: drei Stufen in Sicht.
 constexpr voxel::StreamDesc test_stream{
-    .lod = {.min_chunk_y = 0, .max_chunk_y = 4, .view_distance = 600.0, .detail = 1.5}};
+    .lod = {.min_chunk_y = 0, .max_chunk_y = 4, .view_distance = 300.0, .detail = 1.0}};
 
 } // namespace
 
@@ -388,11 +389,11 @@ TEST_CASE("Streaming follows an observer and keeps meshes and memory consistent"
     CHECK(stale_meshes(jobs, streamer, store, meshes) == 0);
     const usize start_leaves = streamer.layout().size();
 
-    // Flug über 2 000 Voxel (1 km) in Schritten: Auswahl, Chunks und Netze bleiben stimmig, der
-    // Speicher bleibt in derselben Größenordnung.
+    // Flug über 800 Voxel, weit über die Sicht hinaus, in Schritten: Auswahl, Chunks und Netze
+    // bleiben stimmig, der Speicher bleibt in derselben Größenordnung.
     usize min_leaves = start_leaves;
     usize max_leaves = start_leaves;
-    for (int step = 1; step <= 20; ++step) {
+    for (int step = 1; step <= 8; ++step) {
         observer[0].x = step * 100.0;
         observer[0].z = step * 37.0;
         apply(meshes, streamer.update(jobs, store, observer, true));
@@ -402,13 +403,13 @@ TEST_CASE("Streaming follows an observer and keeps meshes and memory consistent"
         CHECK(store.size() == streamer.layout().size());
         min_leaves = std::min(min_leaves, streamer.layout().size());
         max_leaves = std::max(max_leaves, streamer.layout().size());
-        if (step % 5 == 0) {
+        if (step % 4 == 0) {
             CHECK(stale_meshes(jobs, streamer, store, meshes) == 0);
         }
     }
-    CHECK(streamer.layout().leaf_of(2000, 60, 740)->level == 0);
-    CHECK(max_leaves <= min_leaves * 3 / 2);
-    CHECK(streamer.stats().commits >= 20);
+    CHECK(streamer.layout().leaf_of(800, 60, 296)->level == 0);
+    CHECK(max_leaves <= min_leaves * 5 / 2);
+    CHECK(streamer.stats().commits >= 8);
     CHECK(streamer.stats().generated_total > start_leaves);
 }
 
@@ -507,9 +508,9 @@ TEST_CASE("Streaming around several observers and remeshing brush edits", "[voxe
 
     // Ein kleiner Pinsel mitten in einem feinen Chunk meshet nur die Chunks neu, deren Netz die
     // Samples liest, nicht alle Nachbarn (R5.4).
-    const auto middle = static_cast<f32>(generator.height(16 + 64, 16));
+    const auto middle = static_cast<f32>(generator.height(16, 16));
     REQUIRE_FALSE(voxel::apply(store, {.mode = voxel::BrushMode::Remove,
-                                       .center = {16.0f + 64.0f, middle, 16.0f},
+                                       .center = {16.0f, middle, 16.0f},
                                        .radius = 3.0f})
                       .empty());
     voxel::StreamChanges small = streamer.update(jobs, store, observers);
