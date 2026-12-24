@@ -2,8 +2,9 @@
 # tools/analyse/clang_tidy.sh. Abgeschaltete Prüfungen mit Grund:
 # - bugprone-easily-swappable-parameters: meldet fast jede Funktion mit zwei Zahlen gleichen Typs.
 # - bugprone-narrowing-conversions: deckt -Wconversion schon ab (Fehler in der CI).
-# - bugprone-reserved-identifier: deckt -Wreserved-identifier schon ab (Fehler in der CI). Die
-#   Prüfung liest bei Modulen alle Header noch einmal und kostet ein Viertel der Laufzeit.
+# - bugprone-reserved-identifier: liest bei Modulen alle Header noch einmal, ein Viertel der Laufzeit
+#   (R7.2). Dieselbe Regel prüft die Warnung -Wreserved-identifier des Compilers, hier ohne Aufpreis
+#   eingeschaltet. Nicht beim Bauen: Dort träfe sie auch Header von Bibliotheken wie SDL.
 Checks: >
   -*,
   bugprone-*,
@@ -11,6 +12,9 @@ Checks: >
   concurrency-*,
   -bugprone-easily-swappable-parameters,
   -bugprone-narrowing-conversions,
-  -bugprone-reserved-identifier
+  -bugprone-reserved-identifier,
+  clang-diagnostic-reserved-identifier,
+  clang-diagnostic-reserved-macro-identifier
+ExtraArgs: ['-Wreserved-identifier', '-Wno-error=reserved-identifier', '-Wno-error=reserved-macro-identifier']
 HeaderFilterRegex: '/(engine|apps)/'
 WarningsAsErrors: ''

@@ -5,10 +5,6 @@
 // statt das Programm zu beenden. C-Bibliotheken wie stb_vorbis prüfen das; eine riesige Länge aus
 // einer kaputten Datei endet dort als Fehler beim Lesen. operator new beendet das Programm
 // weiterhin, eigener C++-Code mit solchen Größen fällt also auf. OSS-Fuzz fuzzt ebenso.
-
-// Den Namen gibt der Sanitizer vor.
-#pragma clang diagnostic ignored "-Wreserved-identifier"
-
 extern "C" const char* __asan_default_options();
 
 extern "C" const char* __asan_default_options() {
