@@ -462,7 +462,9 @@ export int run_bots(const std::string& address, u32 count, u64 frames,
     }
     for (int i = 0; i < 10; ++i) {
         for (const auto& bot : bots) {
-            (void)bot->net().poll();
+            if (auto result = bot->net().poll(); !result) {
+                log::warn("Bot beim Trennen: {}", result.error());
+            }
         }
         std::this_thread::sleep_for(std::chrono::milliseconds{5});
     }
