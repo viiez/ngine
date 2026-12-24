@@ -1,6 +1,7 @@
 module;
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <format>
 #include <limits>
@@ -17,6 +18,7 @@ import ngine.core;
 import ngine.asset;
 import ngine.math;
 import ngine.render;
+import ngine.voxel;
 import ngine.world;
 import app.prefabs;
 import app.game_world;
@@ -212,7 +214,28 @@ void add_lanterns(world::World& world, DVec3 origin, asset::AssetId id, PrefabLi
     }
 }
 
-// Hüllquader aller Meshes, Lichter als Kugeln, Spotlichter mit Linie, Achsenkreuz im Ursprung.
+// Grenzen der Chunks mit Netz, nach Stufe gefärbt: fein gelb, dann orange, rot, violett, blau,
+// türkis. Zeigt, wo das Terrain gröber wird.
+void draw_chunk_bounds(world::World& world, render::DebugDraw& debug) {
+    constexpr std::array<Vec3, 6> colors{{{0.95f, 0.85f, 0.2f},
+                                          {0.95f, 0.55f, 0.15f},
+                                          {0.9f, 0.2f, 0.15f},
+                                          {0.7f, 0.2f, 0.8f},
+                                          {0.25f, 0.4f, 0.95f},
+                                          {0.2f, 0.85f, 0.85f}}};
+    world.each<const world::WorldTransform, const world::TerrainState>(
+        [&](const world::WorldTransform& transform, const world::TerrainState& terrain) {
+            for (const auto& [coord, mesh] : terrain.data->meshes) {
+                const DVec3 corner = transform.position() + voxel::chunk_position(coord);
+                const f64 size = voxel::chunk_size * static_cast<f64>(1u << coord.level);
+                debug.aabb(corner, corner + DVec3{size, size, size},
+                           colors[std::min<usize>(coord.level, colors.size() - 1)]);
+            }
+        });
+}
+
+// Hüllquader aller Meshes, Lichter als Kugeln, Spotlichter mit Linie, Chunks des Terrains,
+// Achsenkreuz im Ursprung.
 void draw_scene_debug(world::World& world, render::Renderer& renderer, DVec3 origin) {
     render::DebugDraw& debug = renderer.debug();
     world.each<const world::WorldTransform, const render::MeshRenderer>(
@@ -232,6 +255,7 @@ void draw_scene_debug(world::World& world, render::Renderer& renderer, DVec3 ori
             debug.line(transform.position(),
                        transform.position() + math::to_f64(direction * light.range), light.color);
         });
+    draw_chunk_bounds(world, debug);
     debug.axes(math::Affine::from(origin, math::quat_identity(), {1.0f, 1.0f, 1.0f}), 2.0f);
 }
 

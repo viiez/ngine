@@ -15,8 +15,8 @@ module;
 #include <type_traits>
 #include <variant>
 
-// Sandbox mit Fenster (seit R6.1 aus main.cpp): Kugelraster, Modell, Spielplatz, Voxel-Demo und
-// Client bzw. Listen-Server mit dem Fenster „Netzwerk“.
+// Sandbox mit Fenster (seit R6.1 aus main.cpp): Kugelraster, Modell, Spielplatz und Client
+// bzw. Listen-Server mit dem Fenster „Netzwerk“.
 export module sandbox.windowed;
 
 import ngine.core;
@@ -24,13 +24,11 @@ import ngine.filesystem;
 import ngine.render;
 import ngine.rhi;
 import ngine.rhi.vulkan;
-import ngine.shaders;
 import ngine.profile;
 import sandbox.options;
 import sandbox.jobs_demo;
 import sandbox.scene_demo;
 import sandbox.frame_stats;
-import sandbox.voxel_demo;
 import sandbox.model_demo;
 import app.model_scene;
 import app.paths;
@@ -56,7 +54,6 @@ import sandbox.audio_bench;
 import ngine.audio;
 import app.scripting;
 import ngine.script;
-import ngine.voxel;
 #if NGINE_WITH_WINDOW
 import ngine.platform;
 #endif
@@ -196,63 +193,39 @@ export int run_windowed(const Options& options) {
     int exit_code = 0;
     // .NET für die Skripte (R4.4); lebt länger als die Szene.
     const std::unique_ptr<ngine::script::ScriptRuntime> script_runtime =
-        options.voxel_demo || options.no_scripts ? nullptr : app::start_script_runtime();
+        options.no_scripts ? nullptr : app::start_script_runtime();
     {
         // Ressourcen leben in diesem Block, damit sie vor dem Device zerstört werden.
-        // Voxel-Demo (Durchstich D1) oder Standardansicht mit Renderer und Welt (R1.3).
-        std::optional<sandbox::VoxelScene> voxels;
         // Asset-Ordner und Cache leben länger als die Szene, ebenso das Audio (R4.5).
         sandbox::SandboxAssets sandbox_assets{options.no_cache};
         ngine::audio::AudioEngine audio_engine{{.mode = options.no_audio
                                                             ? ngine::audio::DeviceMode::Null
                                                             : ngine::audio::DeviceMode::Automatic}};
         audio_engine.set_bus_muted(ngine::audio::AudioBus::Master, options.mute);
-        std::unique_ptr<app::ModelScene> scene;
-        if (options.voxel_demo) {
-            voxels.emplace(sandbox::voxel_origin(options.far),
-                           sandbox::demo_terrain(options.seed, options.view));
-            if (auto result = voxels->create_gpu(**device, (*device)->swapchain_format(),
-                                                 sandbox_assets.database());
-                !result) {
-                ngine::log::fatal("Voxel-Demo: {}", result.error());
-                return 1;
-            }
-            apply_render_options(*voxels->renderer(), options);
-            apply_time_options(voxels->world(), options);
-            // Autopilot mit 80 m/s (R3.3): Messung von Frame-Zeit und Speicher beim Flug.
-            if (options.flight) {
-                voxels->start_flight(*options.flight, 80.0f);
-            } else if (options.hover) {
-                voxels->start_flight(*options.hover, 0.0f);
-            }
-        } else {
-            auto created =
-                networked ? app::ModelScene::create_client(**device, (*device)->swapchain_format(),
-                                                           sandbox_assets.scene_assets())
-                : options.playground
-                    ? app::ModelScene::create_playground(**device, (*device)->swapchain_format(),
-                                                         sandbox::voxel_origin(options.far),
-                                                         sandbox_assets.scene_assets(),
-                                                         options.bodies)
-                    : app::ModelScene::create(**device, (*device)->swapchain_format(),
-                                              options.model_path,
-                                              sandbox::voxel_origin(options.far),
-                                              app::SceneMode::Game, sandbox_assets.scene_assets());
-            if (!created) {
-                ngine::log::fatal("{}", created.error());
-                return 1;
-            }
-            scene = *std::move(created);
-            apply_render_options(scene->renderer(), options);
-            scene->set_debug_draw(options.debug_draw);
-            scene->enable_audio(audio_engine);
-            if (options.animators) {
-                scene->add_animated_crowd(*options.animators);
-            }
-            sandbox::prepare_scene(*scene, options);
-            if (!networked) {
-                sandbox::report_load(scene->load_all(**device));
-            }
+        auto created =
+            networked ? app::ModelScene::create_client(**device, (*device)->swapchain_format(),
+                                                       sandbox_assets.scene_assets())
+            : options.playground
+                ? app::ModelScene::create_playground(**device, (*device)->swapchain_format(),
+                                                     scene_origin(options),
+                                                     sandbox_assets.scene_assets(), options.bodies)
+                : app::ModelScene::create(**device, (*device)->swapchain_format(),
+                                          options.model_path, scene_origin(options),
+                                          app::SceneMode::Game, sandbox_assets.scene_assets());
+        if (!created) {
+            ngine::log::fatal("{}", created.error());
+            return 1;
+        }
+        const std::unique_ptr<app::ModelScene> scene = *std::move(created);
+        apply_render_options(scene->renderer(), options);
+        scene->set_debug_draw(options.debug_draw);
+        scene->enable_audio(audio_engine);
+        if (options.animators) {
+            scene->add_animated_crowd(*options.animators);
+        }
+        sandbox::prepare_scene(*scene, options);
+        if (!networked) {
+            sandbox::report_load(scene->load_all(**device));
         }
         // Eingabe als Aktionen (R4.1); die Belegung lädt neu, wenn sich die Datei ändert.
         app::InputBindings bindings;
@@ -267,7 +240,7 @@ export int run_windowed(const Options& options) {
         std::unique_ptr<app::NetClient> net;
         // Vorhersage der eigenen Figur (R5.3), sobald die Aktionen stehen.
         std::unique_ptr<app::PlayerPrediction> prediction;
-        if (networked && scene) {
+        if (networked) {
             if (script_runtime) {
                 scene->enable_scripts(*script_runtime, &actions,
                                       {.wait = true, .role = ngine::script::ScriptRole::Client});
@@ -332,15 +305,14 @@ export int run_windowed(const Options& options) {
             prediction->set_terrain(&net->terrain());
         }
         // Skripte aus assets/skripte, mit Hot Reload (R4.4); als Client nur die des Clients (oben).
-        if (scene && script_runtime && !net) {
+        if (script_runtime && !net) {
             scene->enable_scripts(*script_runtime, &actions);
         }
         bool looking = false;
         // Auf dem Spielplatz mit Figur ist die Maus gefangen und schaut ohne Taste (R4.3).
         // Als Client steuert man immer die eigene Figur des Servers (R5.2).
         const auto player_mode = [&] {
-            return net != nullptr ||
-                   (scene && !voxels && scene->active_player() && !scene->flying());
+            return net != nullptr || (scene->active_player() && !scene->flying());
         };
         if (player_mode() || net) {
             looking = true;
@@ -357,19 +329,7 @@ export int run_windowed(const Options& options) {
             last_time = now;
             actions.end_frame(dt);
             const app::FlyInput fly = app::fly_input(actions);
-            if (voxels) {
-                const auto extent = window->framebuffer_size();
-                voxels->update(dt, {extent.width, extent.height}, fly);
-                // Automatische Änderungen, wenn die Laufzeit begrenzt ist (CI).
-                if (options.frames && frame_count % 10 == 0) {
-                    voxels->scripted_edit(frame_count / 10);
-                }
-                voxels->remesh();
-                // Mit --flight endet die Sandbox nach dem Flug.
-                if ((options.flight || options.hover) && !voxels->flight_active()) {
-                    running = false;
-                }
-            } else if (net) {
+            if (net) {
                 if (listen_server) {
                     (void)listen_server->advance(dt);
                 }
@@ -399,8 +359,7 @@ export int run_windowed(const Options& options) {
                 scene->update(dt, fly, app::player_controls(actions));
             }
             if (now - last_report > std::chrono::seconds{3}) {
-                ngine::log::info("{}", voxels ? "Voxel-Terrain: " + voxels->stats()
-                                              : "Szene: " + scene->stats());
+                ngine::log::info("Szene: {}", scene->stats());
                 if (options.playground) {
                     ngine::log::info("{}", scene->physics_stats());
                     ngine::log::info("{}", scene->character_stats());
@@ -417,11 +376,7 @@ export int run_windowed(const Options& options) {
                 gpu_profiler.begin_frame(*frame);
                 // Dynamische Auflösung (R6.7): GPU-Zeit des letzten fertigen Frames.
                 if (!gpu_profiler.pass_times().empty()) {
-                    ngine::render::Renderer* renderer =
-                        voxels ? voxels->renderer() : &scene->renderer();
-                    if (renderer) {
-                        renderer->gpu_time = static_cast<float>(gpu_profiler.total_ms());
-                    }
+                    scene->renderer().gpu_time = static_cast<float>(gpu_profiler.total_ms());
                 }
                 // Jeder Frame ist ein Render-Graph; er setzt alle Barrieren, auch die für die
                 // Präsentation am Ende.
@@ -429,16 +384,11 @@ export int run_windowed(const Options& options) {
                 const auto backbuffer = graph.import_texture("Backbuffer", *frame->backbuffer,
                                                              ngine::rhi::ResourceState::Undefined,
                                                              ngine::rhi::ResourceState::Present);
-                if (voxels) {
-                    voxels->add_passes(**device, graph, backbuffer);
-                } else {
-                    if (options.night) {
-                        // Jedes Bild, damit auch die Sonne aus dem Spiegel eines Clients dunkel
-                        // bleibt.
-                        scene->apply_night();
-                    }
-                    scene->add_passes(graph, backbuffer);
+                if (options.night) {
+                    // Jedes Bild, damit auch die Sonne aus dem Spiegel eines Clients dunkel bleibt.
+                    scene->apply_night();
                 }
+                scene->add_passes(graph, backbuffer);
                 if (ui) {
                     const auto extent = window->framebuffer_size();
                     ui->begin_frame(static_cast<float>(extent.width),
@@ -485,23 +435,15 @@ export int run_windowed(const Options& options) {
                         } else if constexpr (std::is_same_v<T, event::KeyPressed>) {
                             if (ev.key == Key::Escape) {
                                 running = false;
-                            } else if (ev.key == Key::Space && voxels) {
-                                voxels->toggle_rotation();
-                            } else if (ev.key == Key::F && voxels) {
-                                voxels->toggle_fly();
-                            } else if (ev.key == Key::F1 && voxels) {
-                                voxels->toggle_chunk_bounds();
-                            } else if (ev.key == Key::G && voxels && !voxels->flight_active()) {
-                                voxels->start_flight(4000.0, 80.0f);
-                            } else if (ev.key == Key::F1 && scene) {
+                            } else if (ev.key == Key::F1) {
                                 scene->toggle_debug_draw();
-                            } else if (ev.key == Key::F2 && scene) {
+                            } else if (ev.key == Key::F2) {
                                 scene->toggle_cascades();
                             } else if (ev.key == Key::F3 && net) {
                                 show_network = !show_network;
-                            } else if (ev.key == Key::F3 && scene) {
+                            } else if (ev.key == Key::F3) {
                                 scene->toggle_draw_colliders();
-                            } else if (ev.key == Key::F4 && scene && scene->active_player()) {
+                            } else if (ev.key == Key::F4 && scene->active_player()) {
                                 scene->toggle_fly();
                                 looking = player_mode();
                                 window->set_relative_mouse(looking);
@@ -511,37 +453,15 @@ export int run_windowed(const Options& options) {
                             ngine::log::info("Gamepad angesteckt: {}", ev.name);
                         } else if constexpr (std::is_same_v<T, event::GamepadRemoved>) {
                             ngine::log::info("Gamepad abgezogen");
-                        } else if constexpr (std::is_same_v<T, event::MouseMoved>) {
-                            if (voxels) {
-                                voxels->set_cursor(ev.x, ev.y);
-                            }
                         } else if constexpr (std::is_same_v<T, event::MouseButtonPressed>) {
-                            const bool look_button = ev.button == MouseButton::Right &&
-                                                     (!voxels || voxels->flying()) &&
-                                                     !player_mode();
-                            if (voxels && !look_button) {
-                                using ngine::voxel::BrushMode;
-                                voxels->set_cursor(ev.x, ev.y);
-                                // Im Flugmodus dreht die rechte Taste; die mittlere trägt auf.
-                                const BrushMode middle =
-                                    voxels->flying() ? BrushMode::Add : BrushMode::Smooth;
-                                voxels->set_brush(ev.button == MouseButton::Left ? BrushMode::Remove
-                                                  : ev.button == MouseButton::Right ? BrushMode::Add
-                                                                                    : middle);
-                            } else if (look_button) {
+                            if (ev.button == MouseButton::Right && !player_mode()) {
                                 looking = true;
                                 window->set_relative_mouse(true);
                             }
                         } else if constexpr (std::is_same_v<T, event::MouseButtonReleased>) {
-                            if (voxels && (ev.button != MouseButton::Right || !looking)) {
-                                voxels->set_brush(std::nullopt);
-                            } else if (ev.button == MouseButton::Right && !player_mode()) {
+                            if (ev.button == MouseButton::Right && !player_mode()) {
                                 looking = false;
                                 window->set_relative_mouse(false);
-                            }
-                        } else if constexpr (std::is_same_v<T, event::MouseWheel>) {
-                            if (voxels) {
-                                voxels->zoom(ev.delta);
                             }
                         }
                     },
@@ -556,15 +476,7 @@ export int run_windowed(const Options& options) {
 
         window->set_redraw_callback({});
         (*device)->wait_idle();
-        if (voxels) {
-            ngine::log::info("Voxel-Terrain: {}", voxels->stats());
-            if (!voxels->flight_report().empty()) {
-                ngine::log::info("{}", voxels->flight_report());
-            }
-            voxels->release_gpu();
-        } else {
-            ngine::log::info("Szene: {}", scene->stats());
-        }
+        ngine::log::info("Szene: {}", scene->stats());
         ngine::log::info("{}", ngine::render::pass_report(gpu_profiler));
         // Mittel über den ganzen Lauf (R6.3); der Bericht davor ist nur der letzte Frame.
         ngine::log::info("{}", ngine::render::average_pass_report(gpu_profiler));

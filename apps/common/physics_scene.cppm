@@ -381,7 +381,7 @@ export world::Entity add_ball(world::World& world, DVec3 position, Vec3 velocity
 }
 
 // Terrain des Spielplatzes (R4.3): endlos mit festem Startwert, Hügel, Felsen und Höhlen. Die
-// Sichtweite ist kleiner als in der Voxel-Demo, damit der Start schnell bleibt.
+// Sichtweite ist kleiner als im Benchmark, damit der Start schnell bleibt.
 export world::Terrain playground_terrain() {
     return world::Terrain{.shape = world::TerrainShape::Procedural,
                           .seed = 7,

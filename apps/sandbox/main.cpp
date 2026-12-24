@@ -20,13 +20,11 @@ import ngine.core;
 import ngine.filesystem;
 import ngine.net;
 import ngine.render;
-import ngine.world;
 import sandbox.options;
 import sandbox.windowed;
 import sandbox.jobs_demo;
 import sandbox.scene_demo;
 import sandbox.frame_stats;
-import sandbox.voxel_demo;
 import sandbox.model_demo;
 import sandbox.script_demo;
 import sandbox.net_demo;
@@ -101,24 +99,10 @@ int main(int argc, char** argv) {
                                                 .database = sandbox_assets.database(),
                                                 .cache = sandbox_assets.cache(),
                                                 .runtime = runtime.get()});
-    } else if (options.voxel_demo && options.headless) {
-        exit_code = sandbox::run_voxel_demo_headless(options.frames.value_or(120), options.seed,
-                                                     options.view);
-    } else if (options.voxel_demo && options.image_path) {
-        const sandbox::SandboxAssets sandbox_assets{options.no_cache};
-        exit_code = sandbox::run_voxel_demo_offscreen(
-            options.frames.value_or(60), *options.image_path, options.baseline, options.far,
-            options.seed, options.view, sandbox_assets.database(),
-            [&options](ngine::render::Renderer& renderer) {
-                sandbox::apply_render_options(renderer, options);
-            },
-            [&options](ngine::world::World& world) {
-                sandbox::apply_time_options(world, options);
-            });
-    } else if (options.image_path && !options.voxel_demo) {
+    } else if (options.image_path) {
         exit_code = sandbox::run_model_offscreen(
             options.model_path, *options.image_path, options.baseline,
-            sandbox::voxel_origin(options.far), options.debug_draw, options.no_cache,
+            sandbox::scene_origin(options), options.debug_draw, options.no_cache,
             options.playground, options.night,
             [&options](ngine::render::Renderer& renderer) {
                 sandbox::apply_render_options(renderer, options);
@@ -137,7 +121,7 @@ int main(int argc, char** argv) {
     } else if (options.headless && options.playground) {
         const sandbox::SandboxAssets sandbox_assets{options.no_cache};
         exit_code = sandbox::run_playground_headless(
-            options.frames.value_or(600), sandbox::voxel_origin(options.far), options.bodies,
+            options.frames.value_or(600), sandbox::scene_origin(options), options.bodies,
             options.characters, !options.no_scripts, !options.no_audio, sandbox_assets.database(),
             sandbox_assets.cache());
     } else if (options.headless) {

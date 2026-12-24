@@ -12,15 +12,15 @@ module;
 // Optionen:
 //   --model <pfad>  glTF-Modell (.gltf oder .glb) statt des Kugelrasters
 //   --image <pfad>  ohne Fenster offscreen zeichnen und als PPM-Bild speichern (mit Kugelraster,
-//                   Modell oder --voxel-demo)
-//   --debug-draw    Debug-Zeichnen von Anfang an (Hüllquader, Lichter, Achsenkreuz)
+//                   Modell oder --playground)
+//   --debug-draw    Debug-Zeichnen von Anfang an (Hüllquader, Lichter, Chunks, Achsenkreuz)
 //   --headless      ohne Fenster und GPU starten (wie später der dedizierte Server): rechnet die
 //                   Welt der Szenen-Demo über die Spielschleife (60 Bilder, mit --frames mehr)
 //   --frames <n>    nach n Frames beenden (für automatische Tests)
 //   --no-vsync      ohne vertikale Synchronisation präsentieren
 //   --size <b> <h>  Fenstergröße in Pixeln (Vorgabe 1280 720), z. B. 1920 1080 für Messungen
 //   --quality <stufe> Qualitätsstufe des Renderers: niedrig, mittel, hoch (Vorgabe) oder ultra
-//                   (R6.1); gilt mit Fenster für Szene, Spielplatz, Client und Voxel-Demo
+//                   (R6.1); gilt mit Fenster für Szene, Spielplatz und Client
 //   --no-taa        ohne temporale Kantenglättung (R6.2), z. B. zum Vergleich
 //   --no-post       ohne TAA, Bloom und automatische Belichtung (Bild wie vor R6.2)
 //   --lights <n>    n Punktlichter vor der Spielfigur aufstellen (R6.3, mit denen der Szene
@@ -31,8 +31,8 @@ module;
 //   --night         Nacht zum Prüfen der Lichter (R6.3): Szenen mit Himmel stellen die Uhr auf
 //                   0:30 (auch --server; Clients nehmen die Uhr des Servers), die übrigen dunkeln
 //                   Sonne und Himmel ab; T schaltet die Taschenlampe der Figur
-//   --time <hh:mm>  Uhrzeit für Szenen mit Himmel (R6.4: Spielplatz, Voxel-Demo, Server), z. B.
-//                   6:30 für Morgennebel oder 21 für die Dämmerung
+//   --time <hh:mm>  Uhrzeit für Szenen mit Himmel (R6.4: Spielplatz, Server), z. B. 6:30 für
+//                   Morgennebel oder 21 für die Dämmerung
 //   --timelapse [f] Zeitraffer: f Spielsekunden je Sekunde (Vorgabe 1440, ein Tag pro Minute)
 //   --fog <dichte>  Dichte des Nebels (Extinktion je Meter, Vorgabe der Szene meist 0.004), z. B.
 //                   0.03 für dichten Nebel mit deutlichem Kegel der Taschenlampe
@@ -73,15 +73,6 @@ module;
 //   --scene-demo    ECS, Systeme und Szenen vorführen: bewegen, speichern, laden, vergleichen
 //   --scene <pfad>  Szenendatei für --scene-demo (sonst im Benutzerordner) bzw. für --server
 //                   (relativ zum Asset-Ordner, z. B. szenen/spielplatz.json)
-//   --voxel-demo    Voxel-Terrain vorführen: prozedurale Welt aus 12 × 4 × 12 Chunks (Hügel,
-//                   Felswände, Höhlen, Überhänge) mit Materialien, Licht und Schatten, mit der
-//                   Maus veränderbar, auch über Chunk-Grenzen (links abtragen, rechts auftragen,
-//                   Mitte glätten, Rad zoomt, Leertaste hält die Kamera an). F schaltet den
-//                   Flugmodus um (rechte Maustaste dreht, W/A/S/D, E/Q, Shift; links abtragen,
-//                   Mitte auftragen), F1 zeigt die Chunks. Mit --frames ändert sich das Terrain
-//                   automatisch; mit --headless ohne GPU, dann misst die Demo Erzeugen und
-//                   Meshing vieler Chunks seriell und parallel.
-//   --seed <n>      Startwert der Welt für --voxel-demo (Standard 1)
 //   --playground    Spielplatz der Physik (R4.2, seit R4.3 auf dem Terrain mit Spielfigur):
 //                   W/A/S/D laufen, Maus schaut (rechte Maustaste nicht nötig, die Maus ist
 //                   gefangen), Shift rennt, Leertaste springt, Strg duckt, V wechselt Ich- und
@@ -128,6 +119,7 @@ module;
 export module sandbox.options;
 
 import ngine.core;
+import ngine.math;
 import ngine.net;
 import ngine.render;
 import ngine.world;
@@ -145,14 +137,6 @@ struct Options {
     bool jobs_demo = false;
     bool scene_demo = false;
     std::optional<std::string> scene_path;
-    bool voxel_demo = false;
-    ngine::u32 seed = 1;
-    // Sichtweite des endlosen Terrains der Voxel-Demo in Metern (R3.3).
-    float view = 2000.0f;
-    // Autopilot der Voxel-Demo: fliegt so viele Meter, misst und beendet dann die Sandbox.
-    std::optional<double> flight;
-    // Wie --flight, aber die Kamera schwebt so viele Sekunden an der Startstelle (Vergleichswert).
-    std::optional<double> hover;
     bool script_demo = false;
     bool net_demo = false;
     bool server = false;
@@ -236,6 +220,10 @@ struct Options {
 // Liest die Kommandozeile; Unbekanntes und ungültige Werte meldet das Log als Warnung.
 Options parse_options(std::span<char*> args);
 
+// Lage der Szene in der Welt: im Ursprung oder, mit --far, 10 000 km entfernt. Dort hätte eine
+// 32-Bit-Position nur noch eine Auflösung von rund einem Meter.
+[[nodiscard]] ngine::math::DVec3 scene_origin(const Options& options);
+
 // Qualitätsstufe und Schalter des Bildaufbaus (--quality, --no-taa, --no-post), der Lichter
 // (--no-clusters, --no-local-shadows, --show-lights), seit R6.4 von Himmel und Nebel (--no-sky,
 // --no-fog), seit R6.5 von Vegetation und Wind (--no-vegetation, --no-grass, --no-wind) und seit
@@ -257,6 +245,10 @@ void apply_time_options(ngine::world::World& world, const Options& options);
 namespace sandbox {
 
 using namespace ngine;
+
+math::DVec3 scene_origin(const Options& options) {
+    return options.far ? math::DVec3{1.0e7, 0.0, -1.0e7} : math::DVec3{0.0, 0.0, 0.0};
+}
 
 void apply_render_options(ngine::render::Renderer& renderer, const Options& options) {
     if (options.quality) {
@@ -396,7 +388,6 @@ Options parse_options(std::span<char*> args) {
     cli.value("--scene", o.scene_path);
     cli.flag("--script-demo", o.script_demo);
     cli.flag("--net-demo", o.net_demo);
-    cli.flag("--voxel-demo", o.voxel_demo);
     cli.flag("--playground", o.playground);
     cli.value("--save-playground", o.save_playground);
     cli.value("--model", o.model_path);
@@ -429,11 +420,6 @@ Options parse_options(std::span<char*> args) {
         o.net_sim = net::NetworkConditions{.lag_ms = *lag, .loss_percent = *loss};
         return true;
     });
-    // Voxel-Demo.
-    cli.value("--seed", o.seed);
-    cli.value("--view", o.view);
-    cli.optional_value("--flight", o.flight, 4000.0);
-    cli.optional_value("--hover", o.hover, 50.0);
     // Messungen: Zahl n schaltet den Spielplatz ein.
     const auto playground_count = [&o](u32& target) {
         return [&o, &target](std::span<const std::string_view> values) {
