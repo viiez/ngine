@@ -96,6 +96,12 @@ inline constexpr f32 unbounded_shadow_range = 50.0f;
 // Faktor auf die Stärke eines flackernden Lichts: zwei Sinusse mit krummem Verhältnis wie bisher
 // in Laterne.cs, verschoben um phase. 1 ohne Flackern; bleibt zwischen 1 − flicker und 1 + flicker.
 [[nodiscard]] f32 flicker_factor(f32 flicker, f64 time, f32 phase) noexcept;
+// Zelle eines Orts für Zufallswerte, die am Ort hängen (Phase des Flackerns, Startwert der
+// Partikel): auf allen Clients gleich, auch wenn die Entities dort andere Nummern haben. Das Raster
+// wiederholt sich alle place_period Meter wie das Rauschen von Nebel und Wind; ein Ausschnitt der
+// Welt sieht so fern vom Ursprung genauso aus wie dort (--far in der Sandbox).
+inline constexpr u32 place_period = 2048;
+[[nodiscard]] std::array<u32, 3> place_cell(math::DVec3 position, u32 cells_per_metre) noexcept;
 // Phase aus dem Ort eines Lichts (auf Zentimeter gerundet): Zwei Laternen flackern verschieden,
 // jeder Client rechnet für dieselbe Laterne dieselbe.
 [[nodiscard]] f32 flicker_phase(math::DVec3 position) noexcept;

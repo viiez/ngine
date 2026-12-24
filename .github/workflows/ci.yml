@@ -62,7 +62,9 @@ jobs:
           python3 tools/landkarte/erzeugen.py --struktur
 
       - name: Werkzeuge testen
-        run: python3 tools/benchmark/trend_test.py
+        run: |
+          python3 tools/benchmark/trend_test.py
+          python3 tools/analyse/bilder_vergleichen_test.py
 
   build:
     name: ${{ matrix.name }}

@@ -168,11 +168,22 @@ f32 flicker_factor(f32 flicker, f64 time, f32 phase) noexcept {
     return std::max(0.0f, 1.0f + std::min(flicker, 1.0f) * static_cast<f32>(wobble));
 }
 
+std::array<u32, 3> place_cell(math::DVec3 position, u32 cells_per_metre) noexcept {
+    const i64 period = i64{place_period} * cells_per_metre;
+    const auto cell = [&](f64 value) {
+        // Erst runden, dann einrasten: Knapp unter null und fern vom Ursprung bleibt es so
+        // dieselbe Zelle.
+        const i64 rest = std::llround(value * cells_per_metre) % period;
+        return static_cast<u32>(rest < 0 ? rest + period : rest);
+    };
+    return {cell(position.x), cell(position.y), cell(position.z)};
+}
+
 f32 flicker_phase(math::DVec3 position) noexcept {
     // Ganze Zentimeter, gemischt wie bei einem Hash (splitmix64).
     u64 h = 0x9E3779B97F4A7C15ull;
-    for (const f64 c : {position.x, position.y, position.z}) {
-        h ^= static_cast<u64>(static_cast<i64>(std::llround(c * 100.0)));
+    for (const u32 cell : place_cell(position, 100)) {
+        h ^= cell;
         h += 0x9E3779B97F4A7C15ull;
         h = (h ^ (h >> 30)) * 0xBF58476D1CE4E5B9ull;
         h = (h ^ (h >> 27)) * 0x94D049BB133111EBull;
