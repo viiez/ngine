@@ -1,4 +1,3 @@
-#include <catch2/benchmark/catch_benchmark.hpp>
 #include <catch2/catch_test_macros.hpp>
 
 #include <array>
@@ -236,22 +235,6 @@ TEST_CASE("Memory that flecs allocates counts towards the world budget", "[world
     }
     // Andere Welten (z. B. in parallelen Tests) gibt es hier nicht: alles ist zurückgegeben.
     CHECK(memory::stats(memory::Category::World).current == before.current);
-}
-
-TEST_CASE("Component lookup by type", "[world][.benchmark]") {
-    const reflect::TypeRegistry types = make_types();
-    world::World world{types};
-    std::vector<world::Entity> entities;
-    for (i32 i = 0; i < 1000; ++i) {
-        entities.push_back(world.create().set(Position{}).set(Velocity{}));
-    }
-    BENCHMARK("Entity::get<T>() for 1000 entities") {
-        f32 sum = 0.0f;
-        for (const world::Entity& entity : entities) {
-            sum += entity.get<Position>()->x + entity.get<Velocity>()->y;
-        }
-        return sum;
-    };
 }
 
 TEST_CASE("Composite types made at runtime work as components and in scenes", "[world]") {

@@ -134,6 +134,7 @@ public:
     // Vor dem Schritt: der nächste Befehl jedes Spielers. Vor dem ersten Befehl gilt keine
     // Eingabe; fehlt einer, wiederholt die Warteschlange den letzten ohne Flanken.
     void apply_inputs() {
+        NGINE_PROFILE_SYSTEM("GameServer::apply_inputs");
         for (auto& [client, player] : players_) {
             player.processed = false;
             auto command = player.commands.next();
@@ -181,6 +182,7 @@ public:
 
     // Nach dem Schritt: jedem Spieler der Stand seiner Figur nach seinem letzten Befehl (R5.3).
     void send_owner_states() {
+        NGINE_PROFILE_SYSTEM("GameServer::send_owner_states");
         for (auto& [client, player] : players_) {
             if (player.commands.last() == 0) {
                 continue;
@@ -205,6 +207,7 @@ public:
     // Mit jedem Schnappschuss (R5.4): Stand aller Terrains an den Sender, dann jedem Client die
     // geänderten Deltas mit der Bestätigung seines letzten Befehls.
     void send_terrain() {
+        NGINE_PROFILE_SYSTEM("GameServer::send_terrain");
         world::World& world = game_->world();
         std::vector<u64> terrains;
         world.each<const world::Terrain>([&](world::Entity entity, const world::Terrain&) {

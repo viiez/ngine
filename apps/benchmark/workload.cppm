@@ -429,6 +429,7 @@ make_workload(SceneWorld& scene, const StressDesc& desc, const CameraPath& path,
         }
         return std::make_unique<Digging>(scene, center);
     case StressKind::Flight: return std::make_unique<Flight>(path);
+    case StressKind::Players: return std::unexpected("Spieler misst benchmark.server_run");
     }
     return std::unexpected("unbekannter Stresstest");
 }

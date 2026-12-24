@@ -97,8 +97,9 @@ public:
 
     // Nimmt Clients über UDP an (0 wählt einen freien Port). Verbindungen im Speicher
     // (Transport::connect_local) gehen auch ohne.
-    [[nodiscard]] std::expected<u16, std::string> listen(u16 port) {
-        auto bound = transport_->listen(port);
+    [[nodiscard]] std::expected<u16, std::string>
+    listen(u16 port, net::ListenOn on = net::ListenOn::AllAddresses) {
+        auto bound = transport_->listen(port, on);
         if (bound) {
             port_ = *bound;
         }
@@ -110,7 +111,7 @@ public:
 
     // Ein Bild des Servers, genau ein fester Schritt: Nachrichten und Spieler, Befehle,
     // before_step (z. B. die feste Spur der Figur der Szene), Steuerung, Schritt, mit 30 Hz
-    // Schnappschüsse, Stand der Figuren und Terrain. Alle 300 Bilder ein Statusbericht.
+    // Schnappschüsse, Stand der Figuren und Terrain. Danach, wenn fällig, ein Statusbericht.
     void frame(const std::function<void(u64)>& before_step = {}) {
         NGINE_PROFILE_ZONE("ServerSession::frame");
         const auto start = std::chrono::steady_clock::now();
@@ -144,10 +145,15 @@ public:
         stats_.total_ms += ms;
         stats_.max_ms = std::max(stats_.max_ms, ms);
         ++stats_.count;
-        if (frame_ % 300 == 299) {
+        if (report_interval_ > 0 && frame_ % report_interval_ == report_interval_ - 1) {
             report();
         }
         ++frame_;
+    }
+
+    // Bilder zwischen zwei Statusberichten (Vorgabe 300, also 5 s), 0: keine.
+    void set_report_interval(u64 frames) noexcept {
+        report_interval_ = frames;
     }
 
     // Statusbericht ins Log; setzt die Zeiten zurück.
@@ -282,6 +288,7 @@ private:
     std::optional<u16> port_;
     std::vector<replication::Received> received_;
     u64 frame_ = 0;
+    u64 report_interval_ = 300;
     ServerFrameStats stats_;
     ServerNetStats net_stats_;
     script::ScriptNet net_;

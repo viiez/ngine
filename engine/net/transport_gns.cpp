@@ -218,7 +218,7 @@ Transport::Transport(std::unique_ptr<Impl> impl) : impl_{std::move(impl)} {
 
 Transport::~Transport() = default;
 
-Result<u16> Transport::listen(u16 port) {
+Result<u16> Transport::listen(u16 port, ListenOn on) {
     if (impl_->listen_socket != k_HSteamListenSocket_Invalid) {
         return std::unexpected("Der Transport lauscht schon");
     }
@@ -227,6 +227,9 @@ Result<u16> Transport::listen(u16 port) {
         SteamNetworkingIPAddr address{};
         address.Clear();
         address.m_port = candidate;
+        if (on == ListenOn::Localhost) {
+            address.SetIPv4(0x7F000001u, candidate);
+        }
         impl_->listen_socket = impl_->sockets->CreateListenSocketIP(
             address, static_cast<int>(options.size()), options.data());
         return impl_->listen_socket != k_HSteamListenSocket_Invalid;

@@ -1,0 +1,4 @@
+# Wie .clang-tidy an der Wurzel, ohne die Prüfung, die jedes CHECK und REQUIRE von Catch2 meldet: Die
+# Makros zerlegen einen Ausdruck mit „Zerleger <= a == b“, das ist Absicht.
+InheritParentConfig: true
+Checks: '-bugprone-chained-comparison'

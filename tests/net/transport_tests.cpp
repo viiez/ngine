@@ -1,4 +1,5 @@
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
 
 #include <algorithm>
 #include <chrono>
@@ -63,9 +64,11 @@ std::string text(const std::vector<std::byte>& data) {
 } // namespace
 
 TEST_CASE("Transport connects over localhost and exchanges messages", "[net]") {
+    // Gleich, ob der Server im ganzen Netz oder nur auf diesem Rechner erreichbar ist.
+    const auto on = GENERATE(net::ListenOn::AllAddresses, net::ListenOn::Localhost);
     auto server = make_transport();
     auto client = make_transport();
-    const auto port = server->listen(0);
+    const auto port = server->listen(0, on);
     REQUIRE(port);
     CHECK(*port != 0);
 

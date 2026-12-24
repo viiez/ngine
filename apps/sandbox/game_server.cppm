@@ -54,6 +54,7 @@ import app.physics;
 import app.player;
 import app.prediction;
 import app.scripting;
+import app.bots;
 import app.game_server;
 import app.net_client;
 import sandbox.playground;
@@ -80,35 +81,6 @@ export struct GameServerOptions {
     const asset::AssetDatabase* database = nullptr;
     const asset::AssetCache* cache = nullptr;
 };
-namespace {
-
-// Taktet Bilder mit 60 Hz. Wer mehr als eine Viertelsekunde zurückliegt (Laden, Haltepunkt),
-// fängt neu an, statt hunderte Bilder nachzuholen.
-class TickClock {
-public:
-    void wait() {
-        next_ += std::chrono::microseconds{16'667};
-        const auto now = std::chrono::steady_clock::now();
-        if (now > next_ + std::chrono::milliseconds{250}) {
-            next_ = now;
-            ++resets_;
-        } else if (now < next_) {
-            std::this_thread::sleep_until(next_);
-        }
-        profile::frame_mark();
-    }
-    [[nodiscard]] u64 resets() const noexcept {
-        return resets_;
-    }
-
-private:
-    std::chrono::steady_clock::time_point next_ = std::chrono::steady_clock::now();
-    u64 resets_ = 0;
-};
-
-// Ein verbundener Spieler: seine Figur und seine Befehle (R5.3).
-
-} // namespace
 
 export int run_game_server(const GameServerOptions& options) {
     // Vor der Welt angelegt, damit sie nach deren Skripten endet.
@@ -188,7 +160,7 @@ export int run_game_server(const GameServerOptions& options) {
         return 1;
     }
 
-    TickClock clock;
+    app::TickClock clock;
     const auto apply_track = [&](u64 frame) {
         if (track) {
             track->apply(frame);
@@ -261,7 +233,7 @@ public:
         actions_.begin_frame();
         if (prediction_->figure() != 0) {
             // Die Spur beginnt, sobald die Figur feststeht.
-            for (const platform::Event& event : scripted_events(track_frame_++)) {
+            for (const platform::Event& event : app::scripted_events(track_frame_++)) {
                 actions_.handle(event);
             }
         }
@@ -359,7 +331,7 @@ export int run_game_client(const std::string& address, u64 frames,
     if (!client.connect(address)) {
         return 1;
     }
-    TickClock clock;
+    app::TickClock clock;
     for (u64 frame = 0; frame < frames; ++frame) {
         if (!client.frame(frame)) {
             return 1;
@@ -401,7 +373,7 @@ export int run_listen_server(const ListenServerOptions& options) {
     if (!client.connect_local(host.transport())) {
         return 1;
     }
-    TickClock clock;
+    app::TickClock clock;
     f64 server_ms = 0.0;
     f64 server_max_ms = 0.0;
     for (u64 frame = 0; frame < options.frames; ++frame) {
@@ -428,77 +400,35 @@ export int run_listen_server(const ListenServerOptions& options) {
     return result;
 }
 
-namespace {
-
-// Ein Bot: eigene Welt, eigene Verbindung, läuft die feste Spur versetzt und im Kreis.
-// Die Skript-Typen kommen vor Replicated in die Registry, wie beim Server (R5.5).
-struct Bot {
-    explicit Bot(script::ScriptRuntime* runtime, const asset::AssetDatabase* database)
-        : types{app::make_game_types()},
-          scripts{app::make_client_scripts(runtime, types, database)},
-          world{(replication::register_types(types), std::make_unique<world::World>(types))},
-          schema{std::make_unique<replication::Schema>(types)} {}
-
-    reflect::TypeRegistry types;
-    std::unique_ptr<script::ScriptSystem> scripts;
-    std::unique_ptr<world::World> world;
-    std::unique_ptr<replication::Schema> schema;
-    std::unique_ptr<app::NetClient> net;
-    input::ActionState actions{input::ActionMap::standard()};
-    u64 offset = 0;
-    u64 track_frame = 0;
-    // Bytes der Schnappschüsse pro Sekunde, einmal pro Sekunde gemessen.
-    std::vector<usize> rates;
-};
-
-} // namespace
-
 // count Clients ohne Fenster in einem Prozess (R5.2): messen Bandbreite pro Client. Fehlschlag,
 // wenn einer keine Figur bekommt oder getrennt wird.
 export int run_bots(const std::string& address, u32 count, u64 frames,
                     const asset::AssetDatabase* database, script::ScriptRuntime* runtime) {
-    std::vector<std::unique_ptr<Bot>> bots;
+    std::vector<std::unique_ptr<app::Bot>> bots;
+    // Bytes der Schnappschüsse pro Sekunde je Bot, einmal pro Sekunde gemessen.
+    std::vector<std::vector<usize>> rates(count);
     for (u32 i = 0; i < count; ++i) {
-        auto bot = std::make_unique<Bot>(runtime, database);
-        auto connected = app::NetClient::connect(*bot->world, *bot->schema, address);
-        if (!connected) {
+        auto bot = std::make_unique<app::Bot>(runtime, database, static_cast<u64>(i) * 97);
+        if (auto connected = bot->connect(address); !connected) {
             log::error("Bot {}: {}", i + 1, connected.error());
             return 1;
         }
-        bot->net = std::move(*connected);
-        // Bots haben kein Terrain; die Deltas zählen nur für die Bandbreite (R5.4).
-        bot->net->set_apply_terrain(false);
-        bot->offset = static_cast<u64>(i) * 97;
         bots.push_back(std::move(bot));
     }
-    TickClock clock;
+    app::TickClock clock;
     for (u64 frame = 0; frame < frames; ++frame) {
         for (usize i = 0; i < bots.size(); ++i) {
-            Bot& bot = *bots[i];
-            if (auto result = bot.net->poll(); !result) {
+            app::Bot& bot = *bots[i];
+            if (auto result = bot.frame(); !result) {
                 log::error("Bot {}: {}", i + 1, result.error());
                 return 1;
             }
-            if (bot.net->disconnected()) {
-                log::error("Bot {}: keine Verbindung zum Server", i + 1);
-                return 1;
-            }
-            if (!bot.net->ready()) {
-                continue;
-            }
-            bot.actions.begin_frame();
-            for (const platform::Event& event :
-                 scripted_events((bot.track_frame++ + bot.offset) % 600)) {
-                bot.actions.handle(event);
-            }
-            bot.actions.end_frame(1.0f / 60.0f);
-            bot.net->send_command(bot.actions);
-            if (frame % 60 == 59) {
-                bot.rates.push_back(bot.net->client().stats().snapshot_bytes_per_second);
+            if (bot.ready() && frame % 60 == 59) {
+                rates[i].push_back(bot.net().client().stats().snapshot_bytes_per_second);
             }
         }
         if (frame % 300 == 299) {
-            log::info("Bot 1: {}", bots.front()->net->report());
+            log::info("Bot 1: {}", bots.front()->net().report());
         }
         clock.wait();
     }
@@ -507,33 +437,34 @@ export int run_bots(const std::string& address, u32 count, u64 frames,
     usize peak = 0;
     bool ok = true;
     for (usize i = 0; i < bots.size(); ++i) {
-        Bot& bot = *bots[i];
+        app::NetClient& net = bots[i]->net();
         // Die ersten Sekunden (Beitritt) zählen für den Höchstwert, nicht für den Mittelwert.
         usize sum = 0;
         usize n = 0;
-        for (usize s = 0; s < bot.rates.size(); ++s) {
-            peak = std::max(peak, bot.rates[s]);
+        for (usize s = 0; s < rates[i].size(); ++s) {
+            peak = std::max(peak, rates[i][s]);
             if (s >= 2) {
-                sum += bot.rates[s];
+                sum += rates[i][s];
                 ++n;
             }
         }
         total += sum;
         samples += n;
         log::info("Bot {}: Figur {}, {} Schnappschüsse, {} Entities, im Mittel {:.1f} KB/s; {}",
-                  i + 1, bot.net->figure_on_server(), bot.net->client().snapshots_applied(),
-                  bot.net->client().mirror().entity_count(),
-                  n > 0 ? static_cast<f64>(sum) / static_cast<f64>(n) / 1024.0 : 0.0,
-                  bot.net->report());
-        if (!bot.net->ready()) {
+                  i + 1, net.figure_on_server(), net.client().snapshots_applied(),
+                  net.client().mirror().entity_count(),
+                  n > 0 ? static_cast<f64>(sum) / static_cast<f64>(n) / 1024.0 : 0.0, net.report());
+        if (!net.ready()) {
             log::error("Bot {} hat keine Figur bekommen", i + 1);
             ok = false;
         }
-        bot.net->disconnect();
+        net.disconnect();
     }
     for (int i = 0; i < 10; ++i) {
         for (const auto& bot : bots) {
-            (void)bot->net->poll();
+            if (auto result = bot->net().poll(); !result) {
+                log::warn("Bot beim Trennen: {}", result.error());
+            }
         }
         std::this_thread::sleep_for(std::chrono::milliseconds{5});
     }

@@ -6,9 +6,11 @@
 # Ohne Liste prüft es alle Dateien unter engine/ und apps/ aus compile_commands.json, mit Liste
 # (ein Pfad je Zeile, relativ zur Wurzel, z. B. aus git diff --name-only) nur die .cpp und .cppm
 # daraus. Der Build muss vorher gelaufen sein: clang-tidy liest die übersetzten Module (BMI) aus
-# dem Build-Ordner. Schreibt <Build-Ordner>/clang-tidy.log, die Funde ohne Doppelte nach
+# dem Build-Ordner. Wie viele Dateien zugleich laufen, entscheidet clang_tidy_lauf.py nach dem
+# Speicher. Schreibt <Build-Ordner>/clang-tidy.log, die Funde ohne Doppelte nach
 # <Build-Ordner>/clang-tidy-funde.txt und eine Zusammenfassung je Prüfung (in der CI auch in die
-# Zusammenfassung des Laufs). Funde brechen den Lauf nicht ab.
+# Zusammenfassung des Laufs). Funde sind kein Fehler; endet mit 1, wenn eine Datei nicht geprüft
+# werden konnte, weil clang-tidy abgebrochen wurde.
 set -euo pipefail
 
 build=$(cd "${1:?Build-Ordner fehlt}" && pwd)
@@ -16,39 +18,41 @@ list=${2:-}
 root=$(cd "$(dirname "$0")/../.." && pwd)
 cd "$root"
 
-patterns=()
+paths=()
 if [ -n "$list" ]; then
     while IFS= read -r file; do
         case "$file" in
         engine/*.cpp | engine/*.cppm | apps/*.cpp | apps/*.cppm)
-            [ -f "$file" ] && patterns+=("$root/$file")
+            [ -f "$file" ] && paths+=("$root/$file")
             ;;
         esac
     done < "$list"
-    if [ "${#patterns[@]}" -eq 0 ]; then
+    if [ "${#paths[@]}" -eq 0 ]; then
         echo "Keine geänderten C++-Dateien unter engine/ oder apps/."
         exit 0
     fi
 else
-    patterns=("^$root/(engine|apps)/")
+    paths=("$root/engine" "$root/apps")
 fi
 
 log="$build/clang-tidy.log"
 findings="$build/clang-tidy-funde.txt"
 start=$(date +%s)
-run-clang-tidy-20 -p "$build" -quiet -j "$(nproc)" -clang-tidy-binary clang-tidy-20 \
-    "${patterns[@]}" > "$log" 2>&1 || true
+status=0
+python3 "$root/tools/analyse/clang_tidy_lauf.py" "$build" "$log" "${paths[@]}" || status=$?
 seconds=$(( $(date +%s) - start ))
 
 # Funde in Headern erscheinen je Übersetzungseinheit einmal: nur eindeutige Zeilen zählen.
 grep -E '^/.+:[0-9]+:[0-9]+: warning: .+ \[[a-zA-Z0-9.,-]+\]$' "$log" | sort -u > "$findings" || true
 errors=$(grep -cE '^/.+:[0-9]+:[0-9]+: error: ' "$log" || true)
 total=$(wc -l < "$findings")
+checked=$(grep -c '^== /' "$log" || true)
+aborted=$(grep -c '^Abgebrochen mit Signal ' "$log" || true)
 
 report() {
     echo "### clang-tidy"
     echo
-    echo "${#patterns[@]} Muster, $seconds s, $total Funde, $errors Fehler beim Übersetzen."
+    echo "$checked Dateien, $seconds s, $total Funde, $errors Fehler beim Übersetzen, $aborted abgebrochen."
     echo
     if [ "$total" -gt 0 ]; then
         echo "| Prüfung | Funde |"
@@ -71,4 +75,4 @@ if [ "$errors" -gt 0 ]; then
     echo "Erste Fehler beim Übersetzen:"
     grep -E '^/.+:[0-9]+:[0-9]+: error: ' "$log" | sort -u | head -n 20
 fi
-exit 0
+exit "$status"

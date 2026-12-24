@@ -224,6 +224,10 @@ export [[nodiscard]] std::expected<SceneDesc, std::string> parse_scene(const jso
         if (!parsed) {
             return std::unexpected("Szene: " + parsed.error());
         }
+        if (parsed->kind == StressKind::Players) {
+            return std::unexpected("Szene: players misst ein Server (benchmark/server), keine "
+                                   "Szene");
+        }
         scene.stress = *std::move(parsed);
     }
     return scene;

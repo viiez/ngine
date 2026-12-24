@@ -159,7 +159,7 @@ void AnimationSystem::run(Instance& instance, f32 dt) const {
 }
 
 void AnimationSystem::update(world::World& world, f64 dt) {
-    NGINE_PROFILE_ZONE("AnimationSystem::update");
+    NGINE_PROFILE_SYSTEM("AnimationSystem::update");
     const auto begin = std::chrono::steady_clock::now();
     ++frame_;
     stats_ = {};

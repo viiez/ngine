@@ -66,6 +66,13 @@ struct NetworkConditions {
     f32 loss_percent = 0.0f;
 };
 
+// Wo ein Server Verbindungen annimmt.
+enum class ListenOn : u8 {
+    AllAddresses,
+    // Nur vom selben Rechner (127.0.0.1): nichts ist im Netz offen, und die Firewall fragt nicht.
+    Localhost,
+};
+
 // Ein Endpunkt: Server (listen) oder Client (connect), auch beides. Mehrere Transporte im selben
 // Prozess sind erlaubt (Listen-Server, Tests). Gehört einem Thread.
 class Transport {
@@ -81,9 +88,8 @@ public:
     Transport& operator=(const Transport&) = delete;
     ~Transport();
 
-    // Nimmt Verbindungen auf allen Adressen an. Port 0 wählt einen freien Port; geliefert wird
-    // der tatsächliche Port.
-    [[nodiscard]] Result<u16> listen(u16 port);
+    // Nimmt Verbindungen an. Port 0 wählt einen freien Port; geliefert wird der tatsächliche Port.
+    [[nodiscard]] Result<u16> listen(u16 port, ListenOn on = ListenOn::AllAddresses);
     // Verbindet zu "adresse:port", z. B. "127.0.0.1:27020". Fertig ist die Verbindung erst mit
     // event::Connected.
     [[nodiscard]] Result<ConnectionId> connect(std::string_view address);
