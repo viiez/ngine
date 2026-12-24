@@ -64,9 +64,9 @@ jobs:
       - name: Werkzeuge testen
         run: |
           python3 tools/benchmark/trend_test.py
-          python3 tools/benchmark/auswerten_test.py
+          python3 tools/benchmark/evaluate_test.py
           python3 tools/analyse/bilder_vergleichen_test.py
-          python3 tools/analyse/clang_tidy_lauf_test.py
+          python3 tools/analyse/clang_tidy_run_test.py
 
   build:
     name: ${{ matrix.name }}

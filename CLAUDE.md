@@ -115,7 +115,8 @@ ctest --preset linux-clang-debug --parallel 4
 - Linux ist Hauptplattform, Windows baut immer mit. Plattformcode nur in Plattform-Adaptern.
 - Namen: Typen `PascalCase`, Funktionen, Variablen und Konstanten `snake_case`, Namespaces klein
   (`ngine::log`). Zahlentypen aus `ngine.core:types` (`u32`, `f32`, …).
-- Kommentare und Log-Ausgaben auf Deutsch, Bezeichner auf Englisch.
+- Namen auf Englisch: Bezeichner, Dateien, Ordner, Assets, Werkzeuge, Werte von Schaltern. Texte auf
+  Deutsch: Kommentare, Log-Ausgaben, Doku. Ältere deutsche Namen werden gesammelt umbenannt (TD-107).
 - Keine nackten `new`/`delete`; Besitz über `std::unique_ptr`/`std::shared_ptr` oder Handles.
 - Keine Warnungen (CI mit `NGINE_WARNINGS_AS_ERRORS=ON`). Formatierung mit `.clang-format`.
 - Testnamen (`TEST_CASE`) nur ASCII: ctest gibt sie unter Windows sonst falsch kodiert weiter.

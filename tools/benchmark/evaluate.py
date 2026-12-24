@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Wertet eine Messung von referenz_messen.ps1 aus (R7.2): Tabellen für das Review als Markdown.
+"""Wertet eine Messung von measure_reference.ps1 aus (R7.2): Tabellen für das Review als Markdown.
 
-    python3 tools/benchmark/auswerten.py <Ordner messung-…>
+    python3 tools/benchmark/evaluate.py <Ordner measurement-…>
 
 Stellt gegenüber, was über mehrere Berichte verteilt ist: Szenen und Vorgaben mit den Zielen für die
 Bildzeit, gleiche Messungen untereinander, Pässe und Abschnitte je Szene, Ausreißer mit ihrer
@@ -211,7 +211,7 @@ def held_loads(folder: Path) -> str:
 
 def gpu_by_step(folder: Path) -> str:
     """Mittel von Takt, Temperatur, Leistung und Speicher der Karte je Schritt."""
-    if not (folder / "gpu.csv").is_file() or not (folder / "schritte.csv").is_file():
+    if not (folder / "gpu.csv").is_file() or not (folder / "steps.csv").is_file():
         return "Nicht aufgezeichnet.\n"
     samples = []
     with (folder / "gpu.csv").open(encoding="utf-8", errors="replace") as file:
@@ -226,22 +226,22 @@ def gpu_by_step(folder: Path) -> str:
             except (KeyError, ValueError, IndexError):
                 continue  # Letzte Zeile halb geschrieben oder „[N/A]“.
     rows = []
-    with (folder / "schritte.csv").open(encoding="ascii") as file:
+    with (folder / "steps.csv").open(encoding="ascii") as file:
         for step in csv.DictReader(file, delimiter=";"):
-            begin, end = (datetime.fromisoformat(step[key]) for key in ("beginn", "ende"))
+            begin, end = (datetime.fromisoformat(step[key]) for key in ("begin", "end"))
             values = [value for time, value in samples if begin <= time <= end]
             means = [statistics.fmean(column) for column in zip(*values)] or [None] * 4
-            rows.append([step["schritt"], number((end - begin).total_seconds() / 60.0)]
-                        + [number(mean, 0) for mean in means] + [step["rueckgabe"]])
+            rows.append([step["step"], number((end - begin).total_seconds() / 60.0)]
+                        + [number(mean, 0) for mean in means] + [step["exit_code"]])
     return table(["Schritt", "Minuten", "Takt (MHz)", "Temperatur (°C)", "Leistung (W)",
                   "Speicher (MiB)", "Rückgabe"], rows)
 
 
 PAIRS = [
-    ("04-1080p-hoch-a", "05-1080p-hoch-b", "Hoch zweimal gleich"),
-    ("05-1080p-hoch-b", "06-1080p-hoch-detail", "Hoch ohne und mit --detail"),
-    ("06-1080p-hoch-detail", "07-1080p-mittel", "Hoch gegen Mittel"),
-    ("06-1080p-hoch-detail", "08-1080p-ohne-raytracing", "Hoch mit und ohne Raytracing"),
+    ("04-1080p-high-a", "05-1080p-high-b", "Hoch zweimal gleich"),
+    ("05-1080p-high-b", "06-1080p-high-detail", "Hoch ohne und mit --detail"),
+    ("06-1080p-high-detail", "07-1080p-medium", "Hoch gegen Mittel"),
+    ("06-1080p-high-detail", "08-1080p-no-raytracing", "Hoch mit und ohne Raytracing"),
 ]
 
 
@@ -249,7 +249,7 @@ def evaluate(folder: Path) -> str:
     reports = load_reports(folder)
     # Das Vorheizen zählt nicht, eine Probe vorab auch nicht.
     reports = {step: report for step, report in reports.items()
-               if not step.endswith(("-vorheizen", "-probe"))}
+               if not step.endswith(("-preheat", "-probe"))}
     if not reports:
         raise SystemExit(f"{folder}: keine Berichte von ngine_benchmark")
     parts = [("Rechner", machine(reports)),

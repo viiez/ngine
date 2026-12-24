@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Führt clang-tidy über viele Dateien aus, so viele zugleich, wie in den Speicher passen (R7.2).
 
-    python3 tools/analyse/clang_tidy_lauf.py <Build-Ordner> <Log> <Pfad>...
+    python3 tools/analyse/clang_tidy_run.py <Build-Ordner> <Log> <Pfad>...
 
 Prüft jede Datei aus compile_commands.json, die einer der Pfade ist oder darunter liegt, und
 schreibt die Ausgaben nach <Log>. Endet mit 1, wenn eine Datei nicht geprüft werden konnte (etwa

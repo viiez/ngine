@@ -24,7 +24,7 @@ runs:
         cmake --install "$build" --component benchmark --prefix "$package" --strip
         cd "$package"
         ls -la
-        test -f LIESMICH.txt
+        test -f README.txt
         test -f assets/benchmark/vorgaben.json
         test -n "$(ls assets/.cache/*.ntex)"
         test "$(ls lizenzen/*.txt | wc -l)" -ge 10
@@ -36,8 +36,8 @@ runs:
           # Liest das Messskript ganz mit Windows PowerShell 5.1, wie es auf jedem PC liegt. Im
           # Ordner ohne die Programme endet es mit 2.
           code=0
-          powershell -NoProfile -ExecutionPolicy Bypass -File referenz_messen.ps1 \
-            -Paket "$RUNNER_TEMP" || code=$?
+          powershell -NoProfile -ExecutionPolicy Bypass -File measure_reference.ps1 \
+            -Package "$RUNNER_TEMP" || code=$?
           test "$code" -eq 2
         else
           # Nur Bibliotheken des Systems: Der Rest ist statisch gelinkt.

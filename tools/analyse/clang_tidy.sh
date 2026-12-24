@@ -6,7 +6,7 @@
 # Ohne Liste prüft es alle Dateien unter engine/ und apps/ aus compile_commands.json, mit Liste
 # (ein Pfad je Zeile, relativ zur Wurzel, z. B. aus git diff --name-only) nur die .cpp und .cppm
 # daraus. Der Build muss vorher gelaufen sein: clang-tidy liest die übersetzten Module (BMI) aus
-# dem Build-Ordner. Wie viele Dateien zugleich laufen, entscheidet clang_tidy_lauf.py nach dem
+# dem Build-Ordner. Wie viele Dateien zugleich laufen, entscheidet clang_tidy_run.py nach dem
 # Speicher. Schreibt <Build-Ordner>/clang-tidy.log, die Funde ohne Doppelte nach
 # <Build-Ordner>/clang-tidy-funde.txt und eine Zusammenfassung je Prüfung (in der CI auch in die
 # Zusammenfassung des Laufs). Funde sind kein Fehler; endet mit 1, wenn eine Datei nicht geprüft
@@ -45,7 +45,7 @@ log="$build/clang-tidy.log"
 findings="$build/clang-tidy-funde.txt"
 start=$(date +%s)
 status=0
-python3 "$root/tools/analyse/clang_tidy_lauf.py" "$build" "$log" "${paths[@]}" || status=$?
+python3 "$root/tools/analyse/clang_tidy_run.py" "$build" "$log" "${paths[@]}" || status=$?
 seconds=$(( $(date +%s) - start ))
 
 # Funde in Headern erscheinen je Übersetzungseinheit einmal: nur eindeutige Zeilen zählen.
