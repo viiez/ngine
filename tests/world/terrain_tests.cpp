@@ -165,7 +165,7 @@ TEST_CASE("Endless terrains stream around observers in levels", "[world]") {
     jobs::JobSystem jobs{{.worker_count = 2}};
     // Seit R3.3: endlos um die Beobachter, hier mit kurzer Sicht für einen schnellen Test.
     world::Entity terrain = world.create("Terrain").set(world::Terrain{
-        .size_y = 4, .seed = 21, .streaming = true, .view_distance = 300.0f, .detail = 1.5f});
+        .size_y = 4, .seed = 21, .streaming = true, .view_distance = 150.0f, .detail = 1.0f});
     world::Entity eye = world.create("Kamera")
                             .set(world::Transform{.position = {0.0, 30.0, 0.0}})
                             .set(world::TerrainObserver{});
@@ -195,12 +195,12 @@ TEST_CASE("Endless terrains stream around observers in levels", "[world]") {
     // Der Chunk unter dem Beobachter ist fein (Stufe 0).
     CHECK(level_at(0, 60, 0) == 0);
 
-    // Beobachter 200 m weiter: Dort wird es fein, am alten Ort grob. Positionen relativ zum
+    // Beobachter 100 m weiter: Dort wird es fein, am alten Ort grob. Positionen relativ zum
     // Terrain (in Voxeln) folgen der Lage der Entity.
-    eye.set(world::Transform{.position = {200.0, 30.0, 0.0}});
+    eye.set(world::Transform{.position = {100.0, 30.0, 0.0}});
     static_cast<void>(world::update_transforms(world));
     CHECK(world::update_terrains(world, jobs, {.wait = true}) > 0);
-    CHECK(level_at(400, 60, 0) == 0);
+    CHECK(level_at(200, 60, 0) == 0);
     CHECK(level_at(0, 60, 0) > 0);
 
     // Ein Beobachter ohne Entity (Kamera des Editors); der inaktive zählt nicht mehr.
@@ -208,7 +208,7 @@ TEST_CASE("Endless terrains stream around observers in levels", "[world]") {
     const math::DVec3 editor{-100.0, 30.0, 50.0};
     world::update_terrains(world, jobs, {.observers = std::span{&editor, 1}, .wait = true});
     CHECK(level_at(-200, 60, 100) == 0);
-    CHECK(level_at(400, 60, 0) != 0);
+    CHECK(level_at(200, 60, 0) != 0);
 }
 
 TEST_CASE("Endless terrains without observers load around their position", "[world]") {

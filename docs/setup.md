@@ -401,17 +401,11 @@ Bei Problemen hilft die komplette Konsolenausgabe von Konfigurieren, Bauen oder 
 
 1. **Tests:** `ctest` meldet alle Tests als bestanden, auch `[voxel]` und den neuen GPU-Test
    „Vulkan zeichnet indiziert mit Tiefe, Puffern und Push Constants“.
-2. **Voxel-Demo:** `ngine_sandbox --voxel-demo` zeigt einen grünen Hügel auf einer Ebene, um den
-   die Kamera kreist. Linke Maustaste gedrückt halten trägt an der Mausposition ab (darunter
-   kommt braune Erde zum Vorschein), rechte trägt grauen Fels auf, die mittlere glättet. Das
-   Mausrad zoomt, die Leertaste hält die Kamera an. Alle drei Sekunden steht im Log, wie viele
-   Dreiecke das Netz hat und wie lange das Meshing dauert.
-3. **Ohne optionale Stufen:** `ngine_sandbox --voxel-demo --baseline` sieht genauso aus.
-4. **Ohne GPU und offscreen:** `ngine_sandbox --voxel-demo --headless` misst das Meshing für 32³,
-   64³ und 128³ Voxel; `ngine_sandbox --voxel-demo --image hügel.ppm` speichert ein Bild nach 60
-   automatischen Änderungen.
-5. **Tracy (optional):** Die Zonen „VoxelScene::remesh“, „voxel::Mesher::build“ und
-   „VoxelScene::upload“ zeigen, wie viel Zeit eine Änderung kostet.
+2. **Graben** (bis R7.2 die Voxel-Demo der Sandbox): `ngine_sandbox --playground`. Die rechte
+   Maustaste gräbt; unter dem Gras kommt braune Erde zum Vorschein.
+3. **Ohne optionale Stufen:** `ngine_sandbox --playground --baseline` gräbt genauso.
+4. **Ohne GPU:** `ngine_bench "[voxel]"` misst Generator und Meshing je Chunk.
+5. **Tracy (optional):** Die Zone „voxel::Mesher::build“ zeigt, wie viel Zeit eine Änderung kostet.
 
 ## D2 testen: C#-Skripte
 
@@ -595,13 +589,12 @@ Zeile „Szene: …“ nennt „entrauscht“, die Größe der Szene und die Imp
    dasselbe mit `--dynamic-resolution 33.3`. Bitte die Kopfzeile „GPU im Mittel über … Frames“ und
    die letzte Zeile „Szene: …“ (Größe der Szene) in den Thread. Abnahme: 30 Bilder pro Sekunde
    (GPU unter 33 ms), mit dynamischer Auflösung auch, wenn die feste Stufe es nicht schafft.
-4. **Wald bis zum Horizont (Abnahme):** `ngine_sandbox --voxel-demo --flight --no-vsync --size
-   1920 1080` und dasselbe mit `--no-impostors`, jeweils mit dem Bericht am Ende (Frame-Zeiten,
-   „Impostors … bis …“). Abnahme: kein Einbruch auf dem Flug, der Wald reicht bis zur Weite der
-   Pflanzen. Beim Hinsehen: Bäume ab 90 m (Hoch) sind Impostors; der Wechsel ist beim Fliegen kaum
-   zu sehen, kein Springen und kein Flackern. Die Atlanten entstehen in den ersten Sekunden im
-   Hintergrund („Atlanten der Impostors im Bau“ in der Zeile „Voxel-Terrain: …“), bis dahin sind die
-   Pflanzen Netze; der längste Frame im Bericht zeigt, ob es dabei ruckelt.
+4. **Wald bis zum Horizont (Abnahme):** `ngine_benchmark --scenes tal` (bis R7.2 der Flug der
+   Voxel-Demo). Abnahme: kein Einbruch auf dem Flug, der Wald reicht bis zur Weite der Pflanzen.
+   Beim Hinsehen: Bäume ab 90 m (Hoch) sind Impostors; der Wechsel ist beim Fliegen kaum zu sehen,
+   kein Springen und kein Flackern. Vergleich ohne Impostors: `ngine_sandbox --playground
+   --no-impostors`. Die Atlanten entstehen in den ersten Sekunden im Hintergrund („Atlanten der
+   Impostors im Bau“ in der Zeile „Szene: …“), bis dahin sind die Pflanzen Netze.
 5. **Kosten je Pass (Abnahme):** Läufe mit je 3 000 Frames auf dem Spielplatz, Figur still:
    `ngine_sandbox --playground --no-vsync --size 1920 1080 --frames 3000`, dann mit
    `--no-denoise`, mit `--resolution 0.67` und mit `--quality niedrig`. Bitte die Summe aus der
@@ -631,10 +624,9 @@ Bauten, wartende Aufträge und Probes, am Ende jedes Laufs steht „GPU im Mitte
    Aus den Berichten bitte die Summe aus der Kopfzeile und die Zeilen „Strukturen (Raytracing)“,
    „Probes (Strahlen)“, „Probes (aktualisieren)“, „Verdeckung (Strahlen)“ bzw. „Verdeckung
    (Bildraum)“, „Verdeckung auftragen“, „Schatten“ und „Vorwärts“ in den Thread kopieren, dazu die
-   letzte Zeile „Szene: …“. Dann der Flug mit und ohne Raytracing:
-   `ngine_sandbox --voxel-demo --flight --no-vsync --size 1920 1080` und dasselbe mit
-   `--no-raytracing`, jeweils mit dem Bericht am Ende (Frame-Zeiten, „Raytracing: …“ mit BLAS je
-   Frame und Speicher). Abnahme: Der Flug bleibt mit Raytracing flüssig.
+   letzte Zeile „Szene: …“. Dann der Flug mit und ohne Raytracing: `ngine_benchmark --scenes tal`
+   und dasselbe mit `--no-raytracing` (bis R7.2 der Flug der Voxel-Demo), jeweils mit dem Bericht am
+   Ende. Abnahme: Der Flug bleibt mit Raytracing flüssig.
 2. **Weiche Schatten:** `ngine_sandbox --playground --time 16`. Die Schatten von Bäumen, Kisten
    und Türmen sind am Fuß scharf und werden mit dem Abstand zum Werfer weicher. Mit
    `--no-soft-shadows` sind sie überall gleich hart (Kaskaden). Mit V (Schulterkamera) wirft die
@@ -668,7 +660,7 @@ Bauten, wartende Aufträge und Probes, am Ende jedes Laufs steht „GPU im Mitte
 ## R6.5 testen: Vegetation und Wind
 
 Am besten im Release-Build (`cmake --preset windows-msvc-release` bzw. `linux-clang-release`).
-Spielplatz und Voxel-Demo haben jetzt Pflanzen (Komponente `Vegetation` am Terrain, Arten aus
+Der Spielplatz hat jetzt Pflanzen (Komponente `Vegetation` am Terrain, Arten aus
 `assets/terrain/standard.vegetation`) und Wind (Komponente `Wind` am „Himmel“). Um den Start des
 Spielplatzes liegt eine Lichtung von 55 m ohne Bäume und Büsche, Gras wächst auch dort.
 `--no-vegetation` und `--no-grass` schalten das Zeichnen ab (Stämme bleiben in der Kollision),
@@ -683,8 +675,8 @@ Zahl der Pflanzen.
 
    Aus den Berichten bitte die Summe aus der Kopfzeile und die Zeilen „Vorwärts“, „Vorwärts (Phase
    2)“, „Gras“, „Terrain“, „Schatten (Sonne)“ und „Prüfen“ in den Thread kopieren. Dazu der Flug:
-   `ngine_sandbox --voxel-demo --flight --no-vsync --size 1920 1080` (4 km mit 80 m/s), mit dem
-   Bericht am Ende (Frame-Zeiten, „Pflanzen“). Abnahme: flüssig auf dem ganzen Flug.
+   `ngine_benchmark --scenes tal` (bis R7.2 der Flug der Voxel-Demo), mit dem Bericht am Ende.
+   Abnahme: flüssig auf dem ganzen Flug.
 2. **Wiese und Wald:** `ngine_sandbox --playground`. Um die Lichtung wachsen Gras, Büsche in
    Gruppen und Wald aus Laub- und Nadelbäumen; an steilen Hängen und auf Fels steht nichts, auf
    Sand am Wasser auch nichts. In der Ferne dünnt das Gras aus und Bäume blenden ohne harte Kante
@@ -717,7 +709,7 @@ Zahl der Pflanzen.
 ## R6.4 testen: Himmel, Tag-Nacht und Nebel
 
 Am besten im Release-Build (`cmake --preset windows-msvc-release` bzw. `linux-clang-release`).
-Spielplatz und Voxel-Demo haben jetzt einen Himmel (Entity „Himmel“ mit `TimeOfDay` und
+Der Spielplatz hat jetzt einen Himmel (Entity „Himmel“ mit `TimeOfDay` und
 `Atmosphere`, dazu „Sonne“ und „Mond“); die Standardszene ohne Schalter bleibt ohne und zeigt den
 Rückfall. `--time 6:30` stellt die Uhr, `--timelapse` lässt einen Tag in einer Minute vergehen
 (`--timelapse 360`: vier Minuten), `--night` stellt 0:30 Uhr, `--fog 0.03` macht den Nebel
@@ -740,10 +732,8 @@ Mittel über … Frames“.
    Dämmerung, wenn die Sonne gut unter dem Horizont steht (gegen 21 Uhr), und bleiben auch neben
    dem Mond sichtbar; mit `--night` und der Maus nach oben schauen. Am Morgen geht die Sonne im
    Osten auf. Die Helligkeit des Bildes ändert sich nirgends ruckartig. Die Laterne geht um 20 Uhr
-   von selbst an und um 6:30 Uhr aus. Dasselbe in der Voxel-Demo:
-   `ngine_sandbox --voxel-demo --timelapse`; ferne Hügel verblassen im Dunst.
-3. **Nebel am Morgen:** `ngine_sandbox --playground --time 6:30` und
-   `ngine_sandbox --voxel-demo --time 6:30`. In den Senken liegt Nebel. Seine Schwaden ziehen mit
+   von selbst an und um 6:30 Uhr aus. Ferne Hügel verblassen im Dunst.
+3. **Nebel am Morgen:** `ngine_sandbox --playground --time 6:30`. In den Senken liegt Nebel. Seine Schwaden ziehen mit
    einer leichten Brise (gut 2 m/s) nach Osten und etwas nach Süden: am besten ein paar Sekunden
    still auf eine Stelle schauen, z. B. auf den Übergang zum Himmel; mit `--fog 0.02` deutlicher.
    Mit `--time 12` ist er fast fort. Gegen die Sonne leuchtet er heller.
@@ -806,11 +796,10 @@ Mittel über den ganzen Lauf („GPU im Mittel über … Frames“).
 
 Am besten im Release-Build (`cmake --preset windows-msvc-release` bzw. `linux-clang-release`).
 
-1. **Flug:** `ngine_sandbox --voxel-demo --flight --no-vsync --size 1920 1080`. Kanten und
-   Felswände flimmern nicht, das Bild bleibt scharf. Den Bericht am Ende in den Thread kopieren; er
-   nennt die GPU-Zeiten der neuen Pässe (TAA, Bloom abwärts und aufwärts, Histogramm, Belichtung,
-   Tone Mapping). Zum Vergleich denselben Lauf mit `--no-post` (Bild wie vor R6.2) und mit
-   `--no-taa`. Steht unter „Pässe“ wieder ein einzelner Wert um 20 ms wie in R6.1, bitte notieren.
+1. **Flug:** `ngine_benchmark --scenes tal --detail` (bis R7.2 der Flug der Voxel-Demo). Kanten und
+   Felswände flimmern nicht, das Bild bleibt scharf. Der Bericht am Ende nennt die GPU-Zeiten der
+   neuen Pässe (TAA, Bloom abwärts und aufwärts, Histogramm, Belichtung, Tone Mapping). Zum
+   Vergleich `ngine_sandbox --playground` mit `--no-post` (Bild wie vor R6.2) und mit `--no-taa`.
 2. **Spielplatz:** `ngine_sandbox --playground`. Hinter laufenden Figuren und geworfenen Kugeln
    (linke Maustaste) bleiben keine Schlieren, auch nicht beim Drehen der Kamera. Die Laterne (F)
    und die Leuchtkugeln strahlen leicht. In eine Grube graben (rechte Maustaste) und hineinspringen:
@@ -829,15 +818,13 @@ Am besten im Release-Build (`cmake --preset windows-msvc-release` bzw. `linux-cl
 
 Am besten im Release-Build (`cmake --preset windows-msvc-release` bzw. `linux-clang-release`).
 
-1. **Messlauf:** `ngine_sandbox --voxel-demo --flight --no-vsync --size 1920 1080`. Nach dem Flug
-   steht in der Konsole ein Bericht mit Bildzeiten, Pässen im 99. Perzentil und der neuen Zeile
-   „Instanzen geschrieben im Mittel … je Frame, Gruppen neu in … Frames“. Den ganzen Bericht in
-   den Thread kopieren; zum Vergleich denselben Lauf einmal mit `main` vor R6.1 (dort ohne
-   `--size`, das Fenster auf 1920 × 1080 ziehen).
+1. **Messlauf:** `ngine_benchmark --scenes tal` (bis R7.2 der Flug der Voxel-Demo). Nach dem Flug
+   steht in der Konsole ein Bericht mit Bildzeiten; zwei Stände vergleicht `ngine_benchmark
+   --compare vorher.json nachher.json`.
 2. **Ruhende Körper:** `ngine_sandbox --playground --bodies 2000`. Die Konsole zeigt alle drei
    Sekunden „Szene: … Instanzen (… geändert, … geschrieben)“. Liegen die Körper still, ist
    „geschrieben“ fast 0.
-3. **Stufen:** `ngine_sandbox --voxel-demo --quality niedrig` und `--quality ultra`: Die Schatten
+3. **Stufen:** `ngine_sandbox --playground --quality niedrig` und `--quality ultra`: Die Schatten
    werden unscharf bzw. schärfer, sonst sieht alles gleich aus.
 4. **Ohne Mesh Shader:** dieselben Schritte mit `--baseline` sehen genauso aus.
 
@@ -1050,8 +1037,8 @@ gebauten Assembly aus `assets/.cache/skripte`, sonst ohne Skripte; die Figur ste
    (am Gamepad X bzw. Quadrat) wirft eine Kugel in Blickrichtung. F3 zeigt die Kollisionsformen:
    grün wach, blau schlafend, grau unbewegt. Eine kleine rote Kugel mit Normale zeigt, was der
    Strahl aus der Bildmitte trifft.
-3. **Weit weg vom Ursprung:** `ngine_sandbox --playground --far` baut denselben Spielplatz 10 000 km
-   vom Ursprung entfernt. Die Kisten liegen genauso ruhig wie am Ursprung und zittern nicht.
+3. **Weit weg vom Ursprung:** `ngine_sandbox --playground --far` zeigt denselben Spielplatz knapp
+   10 000 km vom Ursprung entfernt. Die Kisten liegen genauso ruhig wie am Ursprung und zittern nicht.
 4. **Ohne Fenster:** `ngine_sandbox --headless --playground` rechnet 300 Schritte und meldet am Ende
    eine „Prüfsumme der Lagen“. Zwei Läufe mit demselben Build ergeben dieselbe Summe.
 5. **Messung:** Im Release-Build `ngine_sandbox --headless --playground --bodies 2000 --frames 600`.

@@ -28,7 +28,9 @@ Hintergrund laden. Läuft ohne GPU; den Upload macht der Renderer.
 - `.meta`-Dateien gehören ins Repository und wandern beim Verschieben mit; fehlt eine, legt die
   Datenbank eine neue Kennung an, und Verweise darauf brechen.
 - Der Cache gekochter Modelle braucht die Quellen für die Stempel (TD-35): Ein Spiel ohne
-  `assets/` kann noch nicht nur aus gekochten Dateien starten.
+  `assets/` kann noch nicht nur aus gekochten Dateien starten. Quellen neben dem Cache (im
+  Ordner, in dem `.cache` liegt) stehen relativ in den gekochten Dateien; der Asset-Ordner samt
+  Cache lässt sich deshalb verschieben und mit einem Paket ausliefern (R7.2).
 - `TypeKey` gibt es hier und in `ngine.reflect` getrennt.
 - Bilder und KTX2 nennen ihre Maße selbst, und die Bibliotheken legen danach Speicher an:
   `decode_image()` und `decode_ktx2()` prüfen sie vorher mit `check_image_size()` (höchstens 16384
@@ -37,7 +39,7 @@ Hintergrund laden. Läuft ohne GPU; den Upload macht der Renderer.
 - KTX-Software 4.4.2 verliert Speicher, wenn ein KTX2-Kopf kaputt ist: `decode_ktx2()` prüft die
   Kennung deshalb selbst, den Rest unterdrückt `cmake/lsan.supp` (TD-104).
 
-**Tests:** `tests/asset/` (23 Testfälle, `[asset]`).
+**Tests:** `tests/asset/` (24 Testfälle, `[asset]`).
 
 ## Verlauf
 

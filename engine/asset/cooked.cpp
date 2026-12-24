@@ -146,6 +146,19 @@ void write_model(BinaryWriter& w, const Model& model) {
     }
 }
 
+// Pfade unter base stehen relativ dazu in der Datei, alle anderen absolut.
+void write_stamps(BinaryWriter& w, std::span<const SourceStamp> stamps, std::string_view base) {
+    w.write(static_cast<u32>(stamps.size()));
+    for (const SourceStamp& stamp : stamps) {
+        const std::string inside =
+            base.empty() ? std::string{} : filesystem::relative(stamp.path, base);
+        w.write_string(inside.empty() ? stamp.path : inside);
+        w.write(stamp.size);
+        w.write(stamp.modified);
+        w.write(stamp.hash);
+    }
+}
+
 // --- Lesen ---
 
 // Liest der Reihe nach und merkt sich den ersten Fehler; danach liefert alles nur noch Nullen.
@@ -223,6 +236,21 @@ private:
     BinaryReader reader_;
     bool ok_ = true;
 };
+
+std::vector<SourceStamp> read_stamps(Input& in, std::string_view base) {
+    std::vector<SourceStamp> stamps(in.count(28));
+    for (SourceStamp& stamp : stamps) {
+        stamp.path = in.text();
+        if (!base.empty()) {
+            // Ein absoluter Pfad bleibt beim Anhängen, wie er ist.
+            stamp.path = filesystem::normalize(filesystem::join(base, stamp.path));
+        }
+        stamp.size = in.get<u64>();
+        stamp.modified = in.get<i64>();
+        stamp.hash = in.get<u64>();
+    }
+    return stamps;
+}
 
 Material read_material(Input& in) {
     Material m;
@@ -491,18 +519,12 @@ bool stamps_current(std::vector<SourceStamp>& stamps, bool* refreshed) {
     return true;
 }
 
-std::vector<std::byte> write_cooked_model(const CookedModel& cooked) {
+std::vector<std::byte> write_cooked_model(const CookedModel& cooked, std::string_view base) {
     NGINE_PROFILE_ZONE("asset::write_cooked_model");
     BinaryWriter w;
     w.write(cooked_magic);
     w.write(cooked_model_version);
-    w.write(static_cast<u32>(cooked.sources.size()));
-    for (const SourceStamp& stamp : cooked.sources) {
-        w.write_string(stamp.path);
-        w.write(stamp.size);
-        w.write(stamp.modified);
-        w.write(stamp.hash);
-    }
+    write_stamps(w, cooked.sources, base);
     write_model(w, cooked.model);
     w.write(static_cast<u32>(cooked.textures.size()));
     for (const CookedTexture& texture : cooked.textures) {
@@ -517,7 +539,7 @@ std::vector<std::byte> write_cooked_model(const CookedModel& cooked) {
     return w.take();
 }
 
-Result<CookedModel> read_cooked_model(std::span<const std::byte> data) {
+Result<CookedModel> read_cooked_model(std::span<const std::byte> data, std::string_view base) {
     NGINE_PROFILE_ZONE("asset::read_cooked_model");
     Input in{data};
     if (in.get<u32>() != cooked_magic) {
@@ -527,13 +549,7 @@ Result<CookedModel> read_cooked_model(std::span<const std::byte> data) {
         return std::unexpected(std::format("Version {} statt {}", version, cooked_model_version));
     }
     CookedModel cooked;
-    cooked.sources.resize(in.count(28));
-    for (SourceStamp& stamp : cooked.sources) {
-        stamp.path = in.text();
-        stamp.size = in.get<u64>();
-        stamp.modified = in.get<i64>();
-        stamp.hash = in.get<u64>();
-    }
+    cooked.sources = read_stamps(in, base);
     cooked.model = read_model(in);
     cooked.textures.resize(in.count(33));
     for (CookedTexture& texture : cooked.textures) {
@@ -556,18 +572,12 @@ Result<CookedModel> read_cooked_model(std::span<const std::byte> data) {
     return cooked;
 }
 
-std::vector<std::byte> write_cooked_image(const CookedImage& cooked) {
+std::vector<std::byte> write_cooked_image(const CookedImage& cooked, std::string_view base) {
     NGINE_PROFILE_ZONE("asset::write_cooked_image");
     BinaryWriter w;
     w.write(cooked_image_magic);
     w.write(cooked_image_version);
-    w.write(static_cast<u32>(cooked.sources.size()));
-    for (const SourceStamp& stamp : cooked.sources) {
-        w.write_string(stamp.path);
-        w.write(stamp.size);
-        w.write(stamp.modified);
-        w.write(stamp.hash);
-    }
+    write_stamps(w, cooked.sources, base);
     const CookedTexture& texture = cooked.texture;
     w.write(texture.srgb);
     write_raw(w, texture.ktx2);
@@ -578,7 +588,7 @@ std::vector<std::byte> write_cooked_image(const CookedImage& cooked) {
     return w.take();
 }
 
-Result<CookedImage> read_cooked_image(std::span<const std::byte> data) {
+Result<CookedImage> read_cooked_image(std::span<const std::byte> data, std::string_view base) {
     NGINE_PROFILE_ZONE("asset::read_cooked_image");
     Input in{data};
     if (in.get<u32>() != cooked_image_magic) {
@@ -588,13 +598,7 @@ Result<CookedImage> read_cooked_image(std::span<const std::byte> data) {
         return std::unexpected(std::format("Version {} statt {}", version, cooked_image_version));
     }
     CookedImage cooked;
-    cooked.sources.resize(in.count(28));
-    for (SourceStamp& stamp : cooked.sources) {
-        stamp.path = in.text();
-        stamp.size = in.get<u64>();
-        stamp.modified = in.get<i64>();
-        stamp.hash = in.get<u64>();
-    }
+    cooked.sources = read_stamps(in, base);
     CookedTexture& texture = cooked.texture;
     texture.srgb = in.get<bool>();
     texture.ktx2 = in.blob();
@@ -618,6 +622,10 @@ Result<CookedImage> read_cooked_image(std::span<const std::byte> data) {
 AssetCache::AssetCache(std::string directory)
     : directory_{directory.empty() ? std::string{} : filesystem::normalize(directory)} {}
 
+std::string AssetCache::source_base() const {
+    return filesystem::parent_path(directory_);
+}
+
 std::string AssetCache::model_path(AssetId id) const {
     return filesystem::join(directory_, hex(id) + ".nmodel");
 }
@@ -635,7 +643,7 @@ Result<std::optional<CookedModel>> AssetCache::load_model(AssetId id) const {
     if (!bytes) {
         return std::unexpected(std::move(bytes.error()));
     }
-    auto cooked = read_cooked_model(*bytes);
+    auto cooked = read_cooked_model(*bytes, source_base());
     if (!cooked) {
         // Andere Version oder kaputt: wie veraltet behandeln, Kochen ersetzt die Datei.
         log::debug("Cache {}: {}", path, cooked.error());
@@ -668,13 +676,7 @@ bool AssetCache::model_current(AssetId id) const {
     if (in.get<u32>() != cooked_magic || in.get<u32>() != cooked_model_version) {
         return false;
     }
-    std::vector<SourceStamp> stamps(in.count(28));
-    for (SourceStamp& stamp : stamps) {
-        stamp.path = in.text();
-        stamp.size = in.get<u64>();
-        stamp.modified = in.get<i64>();
-        stamp.hash = in.get<u64>();
-    }
+    std::vector<SourceStamp> stamps = read_stamps(in, source_base());
     return in.ok() && !stamps.empty() && stamps_current(stamps);
 }
 
@@ -683,7 +685,7 @@ Result<void> AssetCache::store_model(AssetId id, const CookedModel& model) const
         return std::unexpected(std::string{"kein Cache-Ordner"});
     }
     // write_file() schreibt über eine temporäre Datei und legt Ordner an.
-    return filesystem::write_file(model_path(id), write_cooked_model(model));
+    return filesystem::write_file(model_path(id), write_cooked_model(model, source_base()));
 }
 
 std::string AssetCache::texture_path(AssetId id, bool srgb) const {
@@ -703,7 +705,7 @@ Result<std::optional<CookedImage>> AssetCache::load_texture(AssetId id, bool srg
     if (!bytes) {
         return std::unexpected(std::move(bytes.error()));
     }
-    auto cooked = read_cooked_image(*bytes);
+    auto cooked = read_cooked_image(*bytes, source_base());
     if (!cooked) {
         log::debug("Cache {}: {}", path, cooked.error());
         return std::optional<CookedImage>{};
@@ -724,7 +726,7 @@ Result<void> AssetCache::store_texture(AssetId id, bool srgb, const CookedImage&
     if (!enabled()) {
         return std::unexpected(std::string{"kein Cache-Ordner"});
     }
-    return filesystem::write_file(texture_path(id, srgb), write_cooked_image(image));
+    return filesystem::write_file(texture_path(id, srgb), write_cooked_image(image, source_base()));
 }
 
 std::string default_cache_dir(std::string_view asset_root) {

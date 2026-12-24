@@ -34,6 +34,7 @@ benchmark::Report sample_report() {
     report.quality = "hoch";
     report.scene_scale = 0.5;
     report.view_distance = 400.0;
+    report.assets_from_source = 3;
     report.startup_ms = 812.0;
     report.hardware.system.cpu = {.model = "Test-CPU",
                                   .physical_cores = 8,
@@ -121,6 +122,7 @@ TEST_CASE("Benchmark report round-trips through JSON", "[benchmark]") {
         CHECK(loaded->quality == "hoch");
         CHECK(loaded->scene_scale == 0.5);
         CHECK(loaded->view_distance == 400.0);
+        CHECK(loaded->assets_from_source == 3);
         CHECK(loaded->startup_ms == 812.0);
         CHECK(loaded->scenes[0].load_ms == 1500.0);
         const benchmark::Run& valley_run = loaded->scenes[0].runs[2];
@@ -171,8 +173,8 @@ TEST_CASE("Benchmark report summary lists hardware and scenes as Markdown", "[be
     CHECK(text.find("# Benchmark: 1080p Hoch") != std::string::npos);
     CHECK(text.find("Test-CPU (8 Kerne, 16 Threads; sse4.2, avx2)") != std::string::npos);
     CHECK(text.find("Test-GPU (8.0 GiB, Treiber NVIDIA 566.36") != std::string::npos);
-    CHECK(text.find("| Einstellungen | 1920 × 1080, hoch, Szene in 50 %, Sicht 400 m |") !=
-          std::string::npos);
+    CHECK(text.find("| Einstellungen | 1920 × 1080, hoch, Szene in 50 %, Sicht 400 m, 3 Assets aus "
+                    "den Quellen statt gekocht |") != std::string::npos);
     CHECK(text.find("| Start | 812 ms |") != std::string::npos);
     CHECK(text.find("| tal | 180 | 1500 | gleich | 3.00 |") != std::string::npos);
     CHECK(text.find("| hoehle | 4 | 0 | – | 0.00 |") != std::string::npos);

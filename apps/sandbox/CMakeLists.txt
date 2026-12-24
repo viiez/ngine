@@ -1,6 +1,6 @@
 add_executable(ngine_sandbox main.cpp)
 target_sources(ngine_sandbox PRIVATE FILE_SET CXX_MODULES FILES
-    frame_stats.cppm jobs_demo.cppm scene_demo.cppm voxel_demo.cppm model_demo.cppm script_demo.cppm
+    frame_stats.cppm jobs_demo.cppm scene_demo.cppm model_demo.cppm script_demo.cppm
     net_demo.cppm game_server.cppm playground.cppm audio_bench.cppm animation_bench.cppm
     options.cppm windowed.cppm)
 target_link_libraries(ngine_sandbox PRIVATE

@@ -35,13 +35,18 @@ struct Fixture {
     edit::SceneDocument document{world, &bus};
     jobs::JobSystem jobs{{.worker_count = 2}};
 
-    // Endloses Terrain mit Sicht 200 m um einen Beobachter über dem Ursprung.
+    // Endloses Terrain mit Sicht 160 m um einen Beobachter über dem Ursprung, mit wenigen feinen
+    // Chunks: Die Tests prüfen Pinsel und Dokument, nicht die Stufen.
     edit::EntityId add_terrain(bool streaming = true) {
         auto created = edit::create_entity(document, "Terrain");
         REQUIRE(document.execute(std::move(created.command)));
         id = created.id;
-        terrain().set(world::Terrain{
-            .size_x = 4, .size_z = 4, .seed = 3, .streaming = streaming, .view_distance = 200.0f});
+        terrain().set(world::Terrain{.size_x = 4,
+                                     .size_z = 4,
+                                     .seed = 3,
+                                     .streaming = streaming,
+                                     .view_distance = 160.0f,
+                                     .detail = 1.0f});
         update();
         return created.id;
     }

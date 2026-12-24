@@ -53,6 +53,7 @@ using namespace ngine;
 
 export struct ServerRunConfig {
     const asset::AssetDatabase* database = nullptr;
+    const asset::AssetCache* cache = nullptr;
     Rules rules;
     // Ticks vor jedem Lauf, die nicht zählen: Ein Beitritt schickt die ganze Welt auf einmal.
     u32 settle_ticks = 120;
@@ -74,8 +75,9 @@ f64 ms_since(Clock::time_point start) {
 class ServerBench {
 public:
     [[nodiscard]] static std::expected<std::unique_ptr<ServerBench>, std::string>
-    create(const ServerDesc& desc, const asset::AssetDatabase* database) {
-        std::unique_ptr<ServerBench> bench{new ServerBench{database}};
+    create(const ServerDesc& desc, const asset::AssetDatabase* database,
+           const asset::AssetCache* cache) {
+        std::unique_ptr<ServerBench> bench{new ServerBench{database, cache}};
         app::GameWorld& game = bench->game_;
         game.animation().set_rendering(false);
         game.animation().set_parameter_sync(animation::ParameterSync::Publish);
@@ -188,8 +190,8 @@ private:
         bool on_time = true;
     };
 
-    explicit ServerBench(const asset::AssetDatabase* database)
-        : game_{{.database = database, .deterministic = true}} {}
+    ServerBench(const asset::AssetDatabase* database, const asset::AssetCache* cache)
+        : game_{{.database = database, .cache = cache, .deterministic = true}} {}
 
     [[nodiscard]] std::expected<Tick, std::string> tick() {
         for (usize i = 0; i < bots_.size(); ++i) {
@@ -238,7 +240,7 @@ private:
 export [[nodiscard]] std::expected<StressResult, std::string>
 run_server(std::string_view name, const ServerDesc& desc, const ServerRunConfig& config) {
     const auto load_start = Clock::now();
-    auto created = ServerBench::create(desc, config.database);
+    auto created = ServerBench::create(desc, config.database, config.cache);
     if (!created) {
         return std::unexpected(created.error());
     }

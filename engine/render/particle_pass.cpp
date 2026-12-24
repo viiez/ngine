@@ -3,6 +3,7 @@ module;
 #include <ngine/profile.hpp>
 
 #include <algorithm>
+#include <array>
 #include <bit>
 #include <cmath>
 #include <cstddef>
@@ -42,14 +43,11 @@ u32 groups_for(u32 count, u32 group) {
 // Sortierung.
 constexpr u32 max_particle_budget = 1u << 20;
 
-// Seed eines Emitters aus dem Ort, an dem er zuerst erscheint, und seiner Form: auf allen Clients
-// gleich, auch wenn die Entities dort andere Nummern haben.
+// Seed eines Emitters aus dem Ort, an dem er zuerst erscheint (place_cell()), und seiner Form.
 u32 emitter_seed(math::DVec3 position, ParticleShape shape) {
-    const auto cell = [](f64 value) {
-        return static_cast<u32>(static_cast<i64>(std::floor(value * 4.0)));
-    };
-    return (cell(position.x) * 73856093u) ^ (cell(position.y) * 19349663u) ^
-           (cell(position.z) * 83492791u) ^ (static_cast<u32>(shape) * 2654435761u);
+    const std::array<u32, 3> cell = place_cell(position, 4);
+    return (cell[0] * 73856093u) ^ (cell[1] * 19349663u) ^ (cell[2] * 83492791u) ^
+           (static_cast<u32>(shape) * 2654435761u);
 }
 
 // Größter Faktor der Skalierung einer Lage (Radius und Größe der Partikel wachsen mit).

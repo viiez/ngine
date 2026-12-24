@@ -39,7 +39,7 @@ module;
 // alles erzeugt wie bisher.
 //
 // Seit R3.2 bekommt der Renderer die Materialtabelle des Terrains (terrain_materials(), auch für
-// die Voxel-Demo der Sandbox); seit R4.3 ist sie ein Asset, das Renderer und Physik teilen und das
+// den Benchmark); seit R4.3 ist sie ein Asset, das Renderer und Physik teilen und das
 // beim Speichern neu lädt.
 //
 // Seit R4.2 rechnet die Szene Physik (ngine.physics) als Stufe der festen Simulation. Der
@@ -125,7 +125,7 @@ export struct LoadReport {
     u32 models = 0;
     u32 failed = 0;
     // Aus welcher Quelle der Lader las (Zuwachs während des Wartens).
-    render::ModelLoadCounts counts;
+    render::LoadCounts counts;
 };
 
 export class ModelScene {
@@ -154,8 +154,8 @@ public:
     }
 
     // Spielplatz der Physik (R4.2): Rampe, 20 Kisten und Kugeln, seit R4.3 auf dem Terrain mit
-    // Spielfigur. Aus der Szene szenen/spielplatz.json, wenn es sie im Asset-Ordner gibt und origin
-    // der Ursprung ist, sonst aus Code (app::build_playground()). extra_bodies weitere Körper
+    // Spielfigur. Aus der Szene szenen/spielplatz.json, wenn es sie im Asset-Ordner gibt, sonst aus
+    // Code (app::build_playground()), jeweils um origin verschoben. extra_bodies weitere Körper
     // regnen für Messungen herab (--bodies).
     [[nodiscard]] static rhi::Result<std::unique_ptr<ModelScene>>
     create_playground(rhi::Device& device, rhi::Format target_format, DVec3 origin,
@@ -607,7 +607,7 @@ public:
     // Ladezeit (Cache gegen Quellen).
     LoadReport load_all(rhi::Device& device, f64 timeout_seconds = 60.0) {
         const auto start = std::chrono::steady_clock::now();
-        const render::ModelLoadCounts before = render::model_load_counts();
+        const render::LoadCounts before = render::model_load_counts();
         LoadReport report;
         while (true) {
             std::vector<asset::AssetId> ids;
@@ -643,7 +643,7 @@ public:
             // Uploads auf der Transfer-Queue werden erst mit einer Abgabe als fertig erkannt.
             device.execute([](rhi::CommandList&) {});
         }
-        const render::ModelLoadCounts after = render::model_load_counts();
+        const render::LoadCounts after = render::model_load_counts();
         report.counts = {.cached = after.cached - before.cached,
                          .cooked = after.cooked - before.cooked,
                          .source = after.source - before.source};

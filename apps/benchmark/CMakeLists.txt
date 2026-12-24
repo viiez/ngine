@@ -50,3 +50,33 @@ target_link_libraries(ngine_bench PRIVATE
     Catch2::Catch2)
 ngine_set_compiler_options(ngine_bench)
 target_compile_definitions(ngine_bench PRIVATE NGINE_BENCHMARK_COMMIT="${NGINE_BENCHMARK_COMMIT}")
+
+# Paket (R7.2): beide Programme, Assets samt Cache (vorher ngine_cook ausführen), Lizenzen der
+# Fremdbibliotheken und LIESMICH.txt in einem Ordner, der ohne Entwicklungsumgebung läuft:
+#   cmake --install <build> --component benchmark --prefix <ordner> [--strip]
+set(package COMPONENT benchmark)
+if(WIN32)
+    # DLLs aus vcpkg liegen nach dem Bauen neben den Programmen; Windows und Treiber bringt der
+    # Rechner mit. Die Laufzeit von MSVC kommt aus dem Visual Studio, das baut.
+    install(TARGETS ngine_benchmark ngine_bench
+        RUNTIME_DEPENDENCIES
+            DIRECTORIES "$<TARGET_FILE_DIR:ngine_benchmark>"
+            PRE_EXCLUDE_REGEXES "^api-ms-" "^ext-ms-"
+                "^[Mm][Ss][Vv][Cc][Pp]" "^[Vv][Cc][Rr][Uu][Nn][Tt][Ii][Mm][Ee]" "^[Cc][Oo][Nn][Cc][Rr][Tt]"
+            POST_EXCLUDE_REGEXES "[/\\\\][Ss][Yy][Ss][Tt][Ee][Mm]32[/\\\\]"
+        RUNTIME DESTINATION . ${package})
+    set(CMAKE_INSTALL_SYSTEM_RUNTIME_DESTINATION .)
+    set(CMAKE_INSTALL_SYSTEM_RUNTIME_COMPONENT benchmark)
+    include(InstallRequiredSystemLibraries)
+else()
+    # vcpkg linkt unter Linux statisch; der Rest gehört zum System (ab Ubuntu 24.04).
+    install(TARGETS ngine_benchmark ngine_bench RUNTIME DESTINATION . ${package})
+endif()
+install(FILES LIESMICH.txt DESTINATION . ${package})
+install(DIRECTORY "${PROJECT_SOURCE_DIR}/assets" DESTINATION . ${package})
+file(GLOB licenses "${VCPKG_INSTALLED_DIR}/${VCPKG_TARGET_TRIPLET}/share/*/copyright")
+foreach(license IN LISTS licenses)
+    cmake_path(GET license PARENT_PATH port)
+    cmake_path(GET port FILENAME port)
+    install(FILES "${license}" DESTINATION lizenzen RENAME "${port}.txt" ${package})
+endforeach()

@@ -1,5 +1,8 @@
 #include <catch2/catch_test_macros.hpp>
 
+#include <vector>
+
+import ngine.asset;
 import ngine.core;
 import ngine.input;
 import ngine.math;
@@ -62,6 +65,24 @@ Run run_two_players(u32 frames) {
     return run;
 }
 
+// Wo auf dem Spielplatz alles liegt, wenn er um origin verschoben ist.
+struct Places {
+    std::vector<math::DVec3> transforms;
+    std::vector<math::DVec3> orbits;
+};
+
+Places playground_places(const asset::AssetDatabase& database, math::DVec3 origin) {
+    app::GameWorld game{{.database = &database, .worker_count = 1}};
+    REQUIRE(game.load_playground(origin).from_scene);
+    Places places;
+    game.world().each<const world::WorldTransform>([&](const world::WorldTransform& transform) {
+        places.transforms.push_back(transform.position());
+    });
+    game.world().each<const app::Orbit>(
+        [&](const app::Orbit& orbit) { places.orbits.push_back(orbit.center); });
+    return places;
+}
+
 } // namespace
 
 TEST_CASE("Game world steers each figure with its own actions", "[game]") {
@@ -76,6 +97,26 @@ TEST_CASE("Game world computes the same result twice", "[game]") {
     const Run a = run_two_players(60);
     const Run b = run_two_players(60);
     CHECK(a.checksum == b.checksum);
+}
+
+TEST_CASE("Playground scene moves as a whole", "[game]") {
+    // Fern vom Ursprung (--far) steht dieselbe Szene, nicht der ältere Spielplatz aus Code: Der
+    // Bildvergleich der CI hält beide nebeneinander.
+    const auto database = asset::AssetDatabase::open(NGINE_ASSET_SOURCE_DIR);
+    REQUIRE(database.has_value());
+    const math::DVec3 origin{9.984e6, 0.0, -9.984e6};
+    const Places here = playground_places(*database, {0.0, 0.0, 0.0});
+    const Places far = playground_places(*database, origin);
+    REQUIRE(here.transforms.size() > 50);
+    REQUIRE(far.transforms.size() == here.transforms.size());
+    for (usize i = 0; i < here.transforms.size(); ++i) {
+        CHECK(math::length(far.transforms[i] - origin - here.transforms[i]) < 1e-6);
+    }
+    REQUIRE_FALSE(here.orbits.empty());
+    REQUIRE(far.orbits.size() == here.orbits.size());
+    for (usize i = 0; i < here.orbits.size(); ++i) {
+        CHECK(math::length(far.orbits[i] - origin - here.orbits[i]) < 1e-6);
+    }
 }
 
 TEST_CASE("Orbit moves along its path in fixed steps", "[game]") {

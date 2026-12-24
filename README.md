@@ -62,16 +62,16 @@ Schatten und acht kreisenden Punktlichtern, mit `--model <pfad>` ein glTF-Modell
 `.glb`); freie Kamera mit gedrückter rechter Maustaste, WASD, Q/E und Shift; F1 schaltet
 Debug-Zeichnen um (von Anfang an mit `--debug-draw`), F2 färbt die Kaskaden der Schatten ein; mit
 `--image <pfad>` offscreen als Bild, mit `--far` 10 000 km vom Ursprung. Demos:
-`--jobs-demo`, `--scene-demo`, `--script-demo` (C#-Skripte), `--net-demo` (Server und Client in
-einem Prozess) und `--voxel-demo` (endloses prozedurales Voxel-Terrain mit Materialien und LOD,
-`--seed <n>` wählt den Startwert, `--view <m>` die Sichtweite (Standard 2000), G oder `--flight [m]`
-startet einen Autopiloten, der Frame-Zeiten und Speicher misst, `--hover [s]` misst zum Vergleich
-ohne Flug; links trägt die Maus ab, rechts auf, die mittlere
-Taste glättet, das Mausrad zoomt; F schaltet den Flugmodus um, dort dreht die rechte Taste die Kamera, WASD, Q/E und Shift fliegen und die mittlere
-Taste trägt auf; F1 zeigt die Grenzen der Chunks nach Stufe; mit `--headless` ohne GPU samt Messung der Zeit
-pro Chunk und Streaming um drei Beobachter, mit `--image <pfad>` offscreen als Bild). Netzwerk: `--server [--port n]`
+`--jobs-demo`, `--scene-demo`, `--script-demo` (C#-Skripte) und `--net-demo` (Server und Client in
+einem Prozess). `--playground` startet den Spielplatz: endloses prozedurales Voxel-Terrain mit
+Vegetation, Himmel und Spielfigur; F1 zeigt dort auch die Grenzen der Chunks nach Stufe. Netzwerk: `--server [--port n]`
 startet einen dedizierten Server ohne Fenster, `--client <adresse>` verbindet sich mit ihm. Mit `-DNGINE_WITH_WINDOW=OFF` entsteht ein Build ohne SDL3, mit `-DNGINE_WITH_DOTNET=OFF` einer ohne
 C#-Assemblies.
+
+Der Benchmark `ngine_benchmark` misst Szenen, Stresstests und einen Server mit simulierten Spielern
+(R7.2). Fertige Pakete für Windows und Linux, die ohne Entwicklungsumgebung laufen, liegen als
+Artefakte `ngine-benchmark-windows` und `ngine-benchmark-linux` an jedem Lauf der CI auf `main`
+([Einzelheiten](docs/modules/apps.md#benchmark-r72)).
 
 Der Editor (ab R2.1, braucht ein Fenster) zeigt die Standardszene im Viewport-Fenster, dazu den
 Szenenbaum, den Inspector, eine Konsole mit dem Log und eine Statistik; alle Fenster lassen sich

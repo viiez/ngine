@@ -601,12 +601,14 @@ void register_loaders(asset::ResourceManager& resources, Renderer& renderer,
                       ModelLoading loading = {});
 
 // Wie oft der Lader aus welcher Quelle gelesen hat, seit dem Start (Messung, Tests).
-struct ModelLoadCounts {
+struct LoadCounts {
     u32 cached = 0;
     u32 cooked = 0;
     u32 source = 0;
 };
-[[nodiscard]] ModelLoadCounts model_load_counts() noexcept;
+[[nodiscard]] LoadCounts model_load_counts() noexcept;
+// Dasselbe für ColorTexture und DataTexture.
+[[nodiscard]] LoadCounts texture_load_counts() noexcept;
 
 // Legt für die Knoten der Szene Entities an (Name, Transform, MeshRenderer mit Verweisen auf das
 // Modell model_id, Hierarchie) unter einer neuen Wurzel-Entity und liefert sie.

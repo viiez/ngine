@@ -94,11 +94,17 @@ struct CookedModel {
 // Cache gelten dann als veraltet.
 // 2: Meshlets je Teilnetz (R3.5).
 // 3: Skins, Clips und Gewichte je Eckpunkt, Hüllen verformter Meshlets (R4.6).
-inline constexpr u32 cooked_model_version = 3;
+// 4: Pfade der Stempel relativ (R7.2).
+inline constexpr u32 cooked_model_version = 4;
 
-[[nodiscard]] std::vector<std::byte> write_cooked_model(const CookedModel& model);
+// Quelldateien unter base stehen mit relativem Pfad in den Daten, damit sie auch gelten, wenn der
+// Ordner verschoben oder auf einen anderen Rechner kopiert wird. Ohne base bleiben Pfade, wie sie
+// sind. Beim Lesen dieselbe Stelle angeben; SourceStamp::path ist danach wieder absolut.
+[[nodiscard]] std::vector<std::byte> write_cooked_model(const CookedModel& model,
+                                                        std::string_view base = {});
 // Liest ein gekochtes Modell; kaputte Daten und andere Versionen liefern einen Fehler.
-[[nodiscard]] Result<CookedModel> read_cooked_model(std::span<const std::byte> data);
+[[nodiscard]] Result<CookedModel> read_cooked_model(std::span<const std::byte> data,
+                                                    std::string_view base = {});
 
 // Eine gekochte Einzeltextur (R4.3, z. B. die Texturen des Terrains): KTX2 und BC7 wie bei
 // Modellen, dazu der Stempel der Bilddatei. texture.image ist 0.
@@ -107,10 +113,14 @@ struct CookedImage {
     std::vector<SourceStamp> sources;
 };
 
-inline constexpr u32 cooked_image_version = 1;
+// 2: Pfade der Stempel relativ (R7.2).
+inline constexpr u32 cooked_image_version = 2;
 
-[[nodiscard]] std::vector<std::byte> write_cooked_image(const CookedImage& image);
-[[nodiscard]] Result<CookedImage> read_cooked_image(std::span<const std::byte> data);
+// base wie bei write_cooked_model().
+[[nodiscard]] std::vector<std::byte> write_cooked_image(const CookedImage& image,
+                                                        std::string_view base = {});
+[[nodiscard]] Result<CookedImage> read_cooked_image(std::span<const std::byte> data,
+                                                    std::string_view base = {});
 
 // Kocht eine Bilddatei (absolut, normalisiert) im Farbraum srgb mit Mip-Stufen. Kommt von
 // ngine.cook.
@@ -121,7 +131,9 @@ using ImageCooker = std::function<Result<CookedImage>(std::string_view source, b
 using ModelCooker = std::function<Result<CookedModel>(std::string_view source)>;
 
 // Ordner mit gekochten Assets, eine Datei pro Kennung (<Kennung hex>.nmodel, Texturen .ntex). Lesen
-// und Schreiben verschiedener Kennungen darf parallel laufen.
+// und Schreiben verschiedener Kennungen darf parallel laufen. Quelldateien neben dem Cache (sein
+// übergeordneter Ordner, üblich der Asset-Ordner) merkt er sich relativ: Beide zusammen lassen sich
+// verschieben oder mit einem Paket ausliefern.
 class AssetCache {
 public:
     AssetCache() = default;
@@ -151,6 +163,9 @@ public:
     [[nodiscard]] Result<void> store_texture(AssetId id, bool srgb, const CookedImage& image) const;
 
 private:
+    // Ordner, zu dem Pfade der Quellen relativ gespeichert werden.
+    [[nodiscard]] std::string source_base() const;
+
     std::string directory_;
 };
 

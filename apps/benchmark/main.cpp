@@ -491,8 +491,8 @@ f64 ms_since(Clock::time_point start) {
 
 // Misst die Server des Plans in den Bericht; ohne GPU und Fenster.
 bool measure_servers(const Options& options, const Plan& plan, const asset::AssetDatabase* database,
-                     benchmark::Report& report) {
-    benchmark::ServerRunConfig config{.database = database, .rules = report.rules};
+                     const asset::AssetCache* cache, benchmark::Report& report) {
+    benchmark::ServerRunConfig config{.database = database, .cache = cache, .rules = report.rules};
     config.settle_ticks = options.settle.value_or(config.settle_ticks);
     for (usize i = 0; i < plan.servers.size(); ++i) {
         // Eigener Name im Bericht: Ein Stresstest darf heißen wie ein Server.
@@ -510,7 +510,7 @@ bool measure_servers(const Options& options, const Plan& plan, const asset::Asse
 // Misst die Szenen und Stresstests des Plans in den Bericht.
 bool measure_scenes(const Options& options, const Plan& plan, const benchmark::Preset& preset,
                     render::Quality quality, const asset::AssetDatabase* database,
-                    benchmark::Report& report) {
+                    const asset::AssetCache* cache, benchmark::Report& report) {
     const auto started = Clock::now();
     // Fenster (außer --headless) und Device; immer ohne VSync, die Bildrate ist offen.
     std::unique_ptr<benchmark::Display> display;
@@ -555,7 +555,8 @@ bool measure_scenes(const Options& options, const Plan& plan, const benchmark::P
                                 .rules = report.rules,
                                 .time_base = &time_base,
                                 .detail = options.detail,
-                                .database = database};
+                                .database = database,
+                                .cache = cache};
     // Feste Auflösung der Szene: Die dynamische würde die Arbeit je Frame ändern.
     config.settings.resolution_scale = static_cast<f32>(preset.scene_scale);
     config.settings.dynamic_resolution = false;
@@ -596,6 +597,13 @@ bool measure_scenes(const Options& options, const Plan& plan, const benchmark::P
             report.scenes.push_back(*std::move(result));
         }
     }
+    report.assets_from_source =
+        render::model_load_counts().source + render::texture_load_counts().source;
+    if (report.assets_from_source > 0) {
+        log::warn("{} Modelle und Texturen kamen aus den Quellen statt gekocht aus dem Cache: "
+                  "Texturen brauchen so viermal so viel Speicher. Vorher ngine_cook ausführen.",
+                  report.assets_from_source);
+    }
     if (const auto errors = (*device)->validation_errors(); errors > 0) {
         log::error("Die Validation Layers haben {} Fehler gemeldet", errors);
         ok = false;
@@ -633,6 +641,8 @@ int run_measure(const Options& options) {
         log::warn("Asset-Ordner {} lässt sich nicht öffnen: {}", files->assets, opened.error());
     }
     const asset::AssetDatabase* const assets = database ? &*database : nullptr;
+    // Gekochte Assets wie im fertigen Spiel; das Paket bringt sie mit.
+    const asset::AssetCache cooked{asset::default_cache_dir(files->assets)};
 
     benchmark::Report report;
     report.engine_version = benchmark::version_text(NGINE_BENCHMARK_COMMIT);
@@ -641,9 +651,9 @@ int run_measure(const Options& options) {
     report.hardware.system = platform::system_info();
     report.startup_ms = ms_since(started);
     // Server zuerst: Dann laufen noch weder Fenster noch Treiber der GPU mit.
-    bool ok = measure_servers(options, *plan, assets, report);
+    bool ok = measure_servers(options, *plan, assets, &cooked, report);
     if (!plan->scenes.empty()) {
-        ok = measure_scenes(options, *plan, *preset, *quality, assets, report) && ok;
+        ok = measure_scenes(options, *plan, *preset, *quality, assets, &cooked, report) && ok;
     }
 
     const std::string text = benchmark::to_markdown(report);

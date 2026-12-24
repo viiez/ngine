@@ -82,15 +82,12 @@ include(NgineDotnet)
 
 add_subdirectory(engine)
 
-# apps/common auch für die Tests: tests/app prüft die Spielwelt ohne GPU, auch unter den Sanitizern
-# (bis R7.1 fehlten diese Tests dort, weil die Presets ohne Sandbox bauen).
-if(NGINE_BUILD_SANDBOX OR NGINE_BUILD_TESTS OR (NGINE_BUILD_EDITOR AND NGINE_WITH_WINDOW))
-    add_subdirectory(apps/common)
-    # Werkzeug zum Kochen des Asset-Ordners (R2.5).
-    add_subdirectory(apps/cook)
-    # Benchmark (R7.2); seine Bibliothek prüfen die Tests.
-    add_subdirectory(apps/benchmark)
-endif()
+# Immer dabei: gemeinsamer Code der Anwendungen (tests/app prüft die Spielwelt ohne GPU, auch unter
+# den Sanitizern), das Werkzeug zum Kochen des Asset-Ordners (R2.5) und der Benchmark (R7.2), dessen
+# Bibliothek die Tests prüfen. Sein Paket baut ohne Tests, Sandbox und Editor.
+add_subdirectory(apps/common)
+add_subdirectory(apps/cook)
+add_subdirectory(apps/benchmark)
 
 if(NGINE_BUILD_SANDBOX)
     add_subdirectory(apps/sandbox)

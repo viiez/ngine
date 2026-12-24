@@ -29,7 +29,9 @@ aus den Quellen.
   versteckt (Datenbank und Dateibeobachter übergehen ihn) und steht in `.gitignore`. Jede Datei
   enthält Stempel aller Quelldateien (Pfad, Größe, Änderungszeit, FNV-1a über den Inhalt). Stimmen
   Größe und Zeit, gilt eine Quelle ohne Lesen als unverändert; sonst entscheidet die Prüfsumme,
-  damit ein `git checkout` mit neuen Zeiten nicht alles neu kocht.
+  damit ein `git checkout` mit neuen Zeiten nicht alles neu kocht. Seit R7.2 stehen die Pfade der
+  Quellen im Asset-Ordner relativ zu ihm in der Datei; vorher war ein mitgelieferter Cache auf jedem
+  anderen Rechner veraltet.
 - **Wer kocht:** Kochen (Basis-Kodierung, MikkTSpace) steckt in `ngine.cook`, das nur Editor,
   Werkzeug (`ngine_cook`) und Tests linken. Der Editor kocht beim Laden, was fehlt oder veraltet
   ist, und legt es in den Cache. Spiel, Sandbox und Server lesen gekochte Dateien (`ngine.asset`

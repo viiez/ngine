@@ -225,6 +225,9 @@ export struct Report {
     f64 scene_scale = 1.0;
     // Sichtweite des Terrains in Metern, wenn sie die Szenen überschreibt (--view), sonst 0.
     f64 view_distance = 0.0;
+    // Modelle und Texturen, die aus den Quellen kamen statt gekocht aus dem Cache (Texturen dann
+    // unkomprimiert). Messungen zum Vergleichen brauchen 0.
+    u32 assets_from_source = 0;
     // Start der App bis Gerät und Renderer bereit sind.
     f64 startup_ms = 0.0;
     Rules rules;
@@ -489,6 +492,7 @@ export [[nodiscard]] json::Value to_json(const Report& report, bool detail) {
     settings["quality"] = report.quality;
     settings["scene_scale"] = report.scene_scale;
     settings["view_distance"] = report.view_distance;
+    settings["assets_from_source"] = report.assets_from_source;
     value["startup_ms"] = report.startup_ms;
     value["rules"] = to_json(report.rules);
     value["hardware"] = hardware_json(report.hardware);
@@ -679,6 +683,7 @@ export [[nodiscard]] std::expected<Report, std::string> report_from_json(const j
         report.quality = text_of(*settings, "quality");
         report.scene_scale = f64_of(*settings, "scene_scale", 1.0);
         report.view_distance = f64_of(*settings, "view_distance");
+        report.assets_from_source = u32_of(*settings, "assets_from_source");
     }
     report.startup_ms = f64_of(value, "startup_ms");
     if (const json::Value* rules = value.find("rules")) {
@@ -1014,10 +1019,13 @@ export [[nodiscard]] std::string to_markdown(const Report& report) {
     const GpuInfo& gpu = report.hardware.gpu;
     if (report.width > 0) {
         text += std::format(
-            "| Einstellungen | {} × {}, {}, Szene in {:.0f} %{} |\n"
+            "| Einstellungen | {} × {}, {}, Szene in {:.0f} %{}{} |\n"
             "| Zeitbasis | {} |\n",
             report.width, report.height, report.quality, report.scene_scale * 100.0,
             report.view_distance > 0.0 ? std::format(", Sicht {:.0f} m", report.view_distance) : "",
+            report.assets_from_source > 0 ? std::format(", {} Assets aus den Quellen statt gekocht",
+                                                        report.assets_from_source)
+                                          : "",
             report.time_base);
     }
     text += std::format("| Regeln | {} Läufe, {} s Aufwärmen, {} |\n| Start | {:.0f} ms |\n{}",

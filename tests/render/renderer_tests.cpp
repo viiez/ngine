@@ -435,7 +435,7 @@ TEST_CASE("Renderer loads cooked models from the cache with and without BC7",
             render::register_loaders(
                 resources, r,
                 {.cache = &cache, .cook = cook::model_cooker({.textures = {.uastc_level = 0}})});
-            const render::ModelLoadCounts before = render::model_load_counts();
+            const render::LoadCounts before = render::model_load_counts();
             auto handle = resources.load<render::GpuModel>(kiste->id);
             for (int i = 0; i < 200 && handle.get() == nullptr; ++i) {
                 resources.wait();
@@ -443,7 +443,7 @@ TEST_CASE("Renderer loads cooked models from the cache with and without BC7",
                 resources.update();
             }
             REQUIRE(handle.get() != nullptr);
-            const render::ModelLoadCounts after = render::model_load_counts();
+            const render::LoadCounts after = render::model_load_counts();
             if (first_round) {
                 CHECK(after.cooked == before.cooked + 1);
             } else {

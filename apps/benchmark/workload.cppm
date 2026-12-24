@@ -379,7 +379,7 @@ private:
 // Meldung zurück.
 export [[nodiscard]] std::expected<std::unique_ptr<Workload>, std::string>
 make_workload(SceneWorld& scene, const StressDesc& desc, const CameraPath& path,
-              const asset::AssetDatabase* database) {
+              const asset::AssetDatabase* database, const asset::AssetCache* cache) {
     const DVec3 center = path.keys().front().target;
     const auto grid = [&] { return Grid{scene, center, desc.spacing}; };
     const auto add_shapes = [&] {
@@ -409,7 +409,7 @@ make_workload(SceneWorld& scene, const StressDesc& desc, const CameraPath& path,
         if (model == nullptr || graph == nullptr) {
             return std::unexpected("Puppe oder Automat fehlen im Asset-Ordner");
         }
-        animation::register_loaders(scene.resources());
+        animation::register_loaders(scene.resources(), cache);
         animation::register_graph_loader(scene.resources());
         return std::make_unique<Figures>(grid(), model->id, graph->id);
     }

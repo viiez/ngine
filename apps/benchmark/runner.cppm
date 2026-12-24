@@ -65,6 +65,8 @@ export struct RunConfig {
     // Frames vor jedem Lauf (ScheduleDesc::settle_frames).
     u32 settle_frames = ScheduleDesc{}.settle_frames;
     const asset::AssetDatabase* database = nullptr;
+    // Gekochte Assets, wie im fertigen Spiel; ohne kommt alles aus den Quellen.
+    const asset::AssetCache* cache = nullptr;
 };
 
 namespace {
@@ -180,7 +182,9 @@ run_scene(rhi::Device& device, Display* display, std::string_view name, const Sc
     const GroundHeight ground = [&scene](f64 x, f64 z) { return scene.ground(x, z); };
     const CameraPath path = resolve_path(desc, ground);
     constexpr rhi::Format color_format = rhi::Format::RGBA8Srgb;
-    if (auto gpu = scene.create_gpu(device, color_format, config.database, config.settings); !gpu) {
+    if (auto gpu =
+            scene.create_gpu(device, color_format, config.database, config.cache, config.settings);
+        !gpu) {
         return std::unexpected(gpu.error());
     }
     // Feste Zeit je Bild: Belichtung und Verläufe passen sich in jedem Lauf gleich an. Der
@@ -201,7 +205,7 @@ run_scene(rhi::Device& device, Display* display, std::string_view name, const Sc
     scene.apply_edits(resolve_edits(desc, ground));
     std::unique_ptr<Workload> workload;
     if (stress != nullptr) {
-        auto made = make_workload(scene, *stress, path, config.database);
+        auto made = make_workload(scene, *stress, path, config.database, config.cache);
         if (!made) {
             return std::unexpected(made.error());
         }

@@ -138,6 +138,30 @@ export void add_playground_hum(world::World& world, const PlaygroundLayout& layo
                                 .max_distance = 35.0f});
 }
 
+// Verschiebt alles in der Welt um offset: die Lagen ohne Vorfahren mit Transform und die
+// Mittelpunkte ihrer Kreisbahnen. Lichtungen der Vegetation liegen relativ zum Terrain und gehen
+// mit.
+void move_everything(world::World& world, DVec3 offset) {
+    const world::ComponentId transform = world.component<world::Transform>();
+    const auto moves_alone = [&](world::Entity entity) {
+        u64 ancestor = world.parent(entity.id());
+        while (ancestor != 0 && !world.has(ancestor, transform)) {
+            ancestor = world.parent(ancestor);
+        }
+        return ancestor == 0;
+    };
+    world.each<world::Transform>([&](world::Entity entity, world::Transform& value) {
+        if (moves_alone(entity)) {
+            value.position = value.position + offset;
+        }
+    });
+    world.each<Orbit>([&](world::Entity entity, Orbit& orbit) {
+        if (moves_alone(entity)) {
+            orbit.center = orbit.center + offset;
+        }
+    });
+}
+
 // Wie die Welt ihre Skripte bekommt (R4.4).
 export struct ScriptOptions {
     // Mit dem .NET-SDK bauen; sonst nur die Assembly aus dem Cache.
@@ -387,19 +411,22 @@ public:
         return figure;
     }
 
-    // Spielplatz (R4.2, R4.3): aus der Szene szenen/spielplatz.json, wenn es sie im Asset-Ordner
-    // gibt und origin der Ursprung ist, sonst aus Code (build_playground()) mit Figur, Laterne und
-    // Klängen. extra_bodies weitere Körper regnen für Messungen herab (--bodies).
+    // Spielplatz (R4.2, R4.3) in einer noch leeren Welt: aus der Szene szenen/spielplatz.json, wenn
+    // es sie im Asset-Ordner gibt, sonst aus Code (build_playground()) mit Figur, Laterne und
+    // Klängen. origin verschiebt alles, auch die Szene (R7.2; bis dahin entstand der Spielplatz
+    // fern vom Ursprung immer aus Code und war ein anderer). extra_bodies weitere Körper regnen für
+    // Messungen herab (--bodies).
     PlaygroundInfo load_playground(DVec3 origin = {}, u32 extra_bodies = 0) {
         PlaygroundInfo info{.spawn = origin};
         const asset::AssetInfo* scene =
             database_ != nullptr ? database_->find_path("szenen/spielplatz.json") : nullptr;
         bool loaded = false;
-        if (scene != nullptr && origin == DVec3{0.0, 0.0, 0.0}) {
+        if (scene != nullptr) {
             loaded = true;
             if (auto result = world::load_scene_file(world_, scene->file, prefabs_.lookup())) {
                 log::info("Spielplatz aus {} ({} Einträge)", scene->path, *result);
                 info.from_scene = true;
+                move_everything(world_, origin);
             } else {
                 log::error("Spielplatz: {}", result.error());
             }

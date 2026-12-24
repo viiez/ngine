@@ -226,6 +226,45 @@ TEST_CASE("Asset cache returns cooked models only while sources are unchanged", 
           filesystem::join(dir.file("assets"), ".cache"));
 }
 
+TEST_CASE("Asset folders keep their cooked files when they move", "[asset]") {
+    const TempDir dir;
+    const std::string source = dir.file("alt/assets/modelle/kiste.gltf");
+    const std::string outside = dir.file("anderswo/holz.png");
+    REQUIRE(filesystem::write_text(source, "{}"));
+    REQUIRE(filesystem::write_text(outside, "bild"));
+    constexpr asset::AssetId id = 7;
+    {
+        const asset::AssetCache cache{asset::default_cache_dir(dir.file("alt/assets"))};
+        asset::CookedModel model = sample_model();
+        const auto inside_stamp = asset::stamp_file(source);
+        const auto outside_stamp = asset::stamp_file(outside);
+        REQUIRE(inside_stamp);
+        REQUIRE(outside_stamp);
+        model.sources = {*inside_stamp, *outside_stamp};
+        REQUIRE(cache.store_model(id, model));
+        REQUIRE(cache.store_texture(id, true, {.texture = {}, .sources = {*inside_stamp}}));
+    }
+    std::filesystem::rename(dir.file("alt"), dir.file("neu"));
+
+    const asset::AssetCache cache{asset::default_cache_dir(dir.file("neu/assets"))};
+    CHECK(cache.model_current(id));
+    const auto loaded = cache.load_model(id);
+    REQUIRE(loaded);
+    REQUIRE(loaded->has_value());
+    // Nach dem Laden wieder absolut, am neuen Ort; Quellen außerhalb bleiben, wo sie waren.
+    REQUIRE((*loaded)->sources.size() == 2);
+    CHECK((*loaded)->sources[0].path ==
+          filesystem::normalize(dir.file("neu/assets/modelle/kiste.gltf")));
+    CHECK((*loaded)->sources[1].path == filesystem::normalize(outside));
+    const auto texture = cache.load_texture(id, true);
+    REQUIRE(texture);
+    CHECK(texture->has_value());
+
+    // Auch am neuen Ort zählt der Inhalt.
+    REQUIRE(filesystem::write_text(dir.file("neu/assets/modelle/kiste.gltf"), "{ }"));
+    CHECK_FALSE(cache.model_current(id));
+}
+
 TEST_CASE("Textures from images contain all mip levels", "[asset]") {
     asset::Image image{.name = "bild", .width = 4, .height = 2, .pixels = {}};
     image.pixels.resize(4 * 2 * 4, std::byte{200});

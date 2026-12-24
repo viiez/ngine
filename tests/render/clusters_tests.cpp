@@ -398,6 +398,11 @@ TEST_CASE("Flicker stays bounded and is the same for the same lamp", "[render][l
     CHECK(flicker_phase(a) < 10.0f);
     // Weniger als ein halber Zentimeter verschiebt die Phase nicht.
     CHECK(flicker_phase(a) == flicker_phase(a + DVec3{0.001, 0.0, 0.0}));
+    // Fern vom Ursprung flackert derselbe Ausschnitt der Welt gleich (--far: 9 984 km).
+    const DVec3 lamp{-12.345, 0.0, 7.5};
+    CHECK(flicker_phase(lamp) == flicker_phase(lamp + DVec3{9.984e6, 0.0, -9.984e6}));
+    CHECK(place_cell(lamp, 4) == place_cell(lamp + DVec3{9.984e6, 0.0, -9.984e6}, 4));
+    CHECK(place_cell(DVec3{-1.0e-9, 0.0, 0.0}, 4) == place_cell(DVec3{}, 4));
 
     f32 lowest = 2.0f;
     f32 highest = 0.0f;

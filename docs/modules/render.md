@@ -281,6 +281,9 @@ flowchart LR
 - **Flackern:** `flicker_factor()` aus der Zeit der Welt und `flicker_phase()` aus dem Ort.
   `Renderer::world_time` gibt die Zeit vor (Clients: gezeichnete Zeit des Servers), sonst zählt der
   Renderer selbst.
+- **Zufall am Ort:** Phase des Flackerns und Seed der Partikel kommen aus `place_cell()`. Das Raster
+  wiederholt sich alle 2 048 m, damit ein Ausschnitt der Welt fern vom Ursprung genauso aussieht
+  (Bildvergleich mit `--far`).
 - **Mittelwerte der GPU-Zeiten:** `GpuProfiler` mittelt seit R6.3 über den ganzen Lauf
   (`average_pass_times()`, `average_pass_report()`); die Sandbox gibt beides am Ende aus.
 
@@ -310,7 +313,7 @@ flowchart LR
   `TimeOfDayFollower::follow()` in `NetClient::deliver()` erkennt einen neuen Wert des Servers
   daran, dass er nicht der zuletzt geschriebene ist, und rechnet ab dem Tick des Schnappschusses
   mit dem Tempo weiter. `apply_time_of_day()` läuft im Abschnitt Bild der Spielschleife, im
-  Editor in jedem Bild und in der Voxel-Demo vor `update_transforms()`.
+  Editor und im Benchmark in jedem Bild vor `update_transforms()`.
 - **Daten für die GPU:** `GpuSky` (352 Bytes, je Frame im Flug ein Puffer, Adresse in
   `GpuFrame::sky`) trägt Planet, Streuung, Sonne und Mond mit Licht am Ort der Kamera, Drehung der
   Sterne, Nebel (Dichte, Höhe, Rauschen, Gitter), bindlose Indizes der Tabellen und die Adresse der
