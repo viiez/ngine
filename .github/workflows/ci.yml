@@ -4,8 +4,8 @@ on:
   push:
     branches: [main]
   pull_request:
-  # Nachts ThreadSanitizer mit fünf Durchläufen, längeres Fuzzing, clang-tidy über alles und die
-  # Abdeckung (R7.1).
+  # Nachts ThreadSanitizer mit fünf Durchläufen, längeres Fuzzing, clang-tidy über alles, die
+  # Abdeckung (R7.1) und der Trend der Messungen ohne GPU (R7.2).
   schedule:
     - cron: '30 2 * * *'
   workflow_dispatch:
@@ -28,6 +28,7 @@ jobs:
     runs-on: ubuntu-24.04
     outputs:
       code: ${{ steps.check.outputs.code }}
+      package: ${{ steps.check.outputs.package }}
     steps:
       - uses: actions/checkout@v5
         with:
@@ -37,21 +38,31 @@ jobs:
         id: check
         run: |
           code=true
+          package=true
           if [ "${{ github.event_name }}" = "pull_request" ]; then
             files=$(git diff --name-only "${{ github.event.pull_request.base.sha }}" "${{ github.sha }}")
             echo "$files"
             if ! echo "$files" | grep -qvE '^docs/|\.md$'; then
               code=false
             fi
+            # Das Paket des Benchmarks für Windows hängt an diesen Dateien; sonst reicht es nach
+            # dem Merge.
+            if ! echo "$files" | grep -qE '^(apps/(benchmark|cook)|cmake|\.github)/|^CMake|^vcpkg'; then
+              package=false
+            fi
           fi
-          echo "Code geändert: $code"
+          echo "Code geändert: $code, Paket für Windows bauen: $package"
           echo "code=$code" >> "$GITHUB_OUTPUT"
+          echo "package=$package" >> "$GITHUB_OUTPUT"
 
       # Läuft auch bei reinen Doku-PRs: Links müssen Ziele haben, jedes Modul eine Seite.
       - name: Doku prüfen
         run: |
           python3 tools/doku/links_pruefen.py
           python3 tools/landkarte/erzeugen.py --struktur
+
+      - name: Werkzeuge testen
+        run: python3 tools/benchmark/trend_test.py
 
   build:
     name: ${{ matrix.name }}
@@ -138,7 +149,7 @@ jobs:
 
       # Benchmark (R7.2) ohne GPU: Vorgaben und Szenen lesen, Server mit 16 und 32 Bots und jeder
       # Mikrobenchmark mit zwei Proben. Zeigt, dass alles auf beiden Systemen läuft; Messwerte aus
-      # einem Debug-Build bedeuten nichts. Gemessen wird im Job „Benchmark“ (Release).
+      # einem Debug-Build bedeuten nichts. Gemessen wird im Job „Linux (Benchmark, Paket)“.
       - name: Benchmark ohne GPU starten
         if: matrix.part != 'tests'
         shell: bash
@@ -160,9 +171,6 @@ jobs:
           "$exe" --headless
           "$exe" --jobs-demo --frames 10
           "$exe" --scene-demo --frames 10 --scene "build/${{ matrix.preset }}/scene-demo.json"
-          # Seit R3.3 mit Streaming um drei Beobachter; kürzere Sicht als auf dem PC (2 km), damit
-          # der Debug-Build schnell bleibt.
-          "$exe" --voxel-demo --headless --frames 60 --view 1000
           # Seit R4.3: Spielplatz auf dem Terrain mit Figur, die eine feste Spur läuft und gräbt.
           "$exe" --headless --playground --frames 420
           "$exe" --script-demo --frames 60
@@ -490,7 +498,7 @@ jobs:
           path: build/linux-clang-coverage/abdeckung/
           if-no-files-found: ignore
 
-  # Läufe mit Fenster (Xvfb) und Bilder über lavapipe, in drei Gruppen parallel. Sie brauchen
+  # Läufe mit Fenster (Xvfb) und Bilder über lavapipe, in Gruppen parallel. Sie brauchen
   # die Tests nicht und bauen ohne sie.
   gpu:
     name: Linux mit lavapipe (${{ matrix.name }})
@@ -514,24 +522,13 @@ jobs:
           - name: Editor mit Assets
             group: editor
             cmake-args: -DNGINE_BUILD_TESTS=OFF
-          # Die Starts der Voxel-Demo (zusammen rund 14 Minuten) ebenso.
-          - name: Voxel-Demo
-            group: voxel
-            cmake-args: -DNGINE_BUILD_TESTS=OFF -DNGINE_BUILD_EDITOR=OFF
-          - name: Voxel-Demo als Bild
-            group: voxel-images
-            cmake-args: -DNGINE_BUILD_TESTS=OFF -DNGINE_BUILD_EDITOR=OFF
           # Ein Bild vom Spielplatz kostet unter lavapipe rund 2,5 Minuten (30 Bilder mit 1,6 Mio.
-          # Dreiecken); die sechs verteilen sich auf zwei Jobs (R7.1).
+          # Dreiecken); sie verteilen sich auf zwei Jobs (R7.1).
           - name: Bilder
             group: images
             cmake-args: -DNGINE_BUILD_TESTS=OFF -DNGINE_BUILD_EDITOR=OFF
           - name: Bilder bei Nacht und Gefahr
             group: images-night
-            cmake-args: -DNGINE_BUILD_TESTS=OFF -DNGINE_BUILD_EDITOR=OFF
-          # Kurzlauf des Benchmarks (R7.2); ersetzt in Schritt 5 die Gruppen der Voxel-Demo.
-          - name: Benchmark
-            group: benchmark
             cmake-args: -DNGINE_BUILD_TESTS=OFF -DNGINE_BUILD_EDITOR=OFF
 
     steps:
@@ -567,10 +564,17 @@ jobs:
         run: xvfb-run -a build/$PRESET/apps/sandbox/ngine_sandbox --frames 60
 
       # Dasselbe ohne optionale Stufen (Mesh Shader, Raytracing): Die Engine muss auch auf
-      # GPUs laufen, die nur die Mindestanforderung erfüllen.
+      # GPUs laufen, die nur die Mindestanforderung erfüllen. Dazu die dynamische Auflösung (R6.7):
+      # lavapipe braucht viel länger als 16,6 ms, die Szene schrumpft deshalb gleich auf die
+      # kleinste Stufe (50 %), und die TAA skaliert hoch.
       - name: Sandbox ohne optionale Stufen starten (Linux, Xvfb)
         if: matrix.group == 'window'
-        run: xvfb-run -a build/$PRESET/apps/sandbox/ngine_sandbox --frames 60 --baseline
+        # bash ausdrücklich: Nur so bricht ein Fehler vor „| tee“ den Schritt.
+        shell: bash
+        run: |
+          xvfb-run -a build/$PRESET/apps/sandbox/ngine_sandbox --frames 60 --baseline \
+            --dynamic-resolution | tee "$RUNNER_TEMP/dynamisch.log"
+          grep -q "Szene in .* (50 %)" "$RUNNER_TEMP/dynamisch.log"
 
       # Editor (R2.1) im virtuellen Fenster: Docking, Viewport-Textur, UI-Pass über die RHI und
       # Konsole, mit und ohne optionale Stufen, ohne Meldung der Validation Layers. Seit R2.2
@@ -639,76 +643,13 @@ jobs:
             --save-playground "$RUNNER_TEMP/spielplatz-code.json"
           cmp assets/szenen/spielplatz.json "$RUNNER_TEMP/spielplatz-code.json"
 
-      # Voxel-Demo (D1) im Fenster mit automatischen Änderungen, mit und ohne optionale Stufen,
-      # und offscreen als Bild. Prüft Puffer, Tiefe und Push Constants mit den Validation Layers.
-      - name: Voxel-Demo starten (Linux, Xvfb)
-        if: matrix.group == 'voxel'
-        run: |
-          exe=build/$PRESET/apps/sandbox/ngine_sandbox
-          # Seit R3.3 ist das Terrain endlos; lavapipe zeichnet eine kürzere Sicht. Der Autopilot
-          # fliegt 300 m und misst Frame-Zeiten (im Log).
-          xvfb-run -a "$exe" --voxel-demo --frames 120 --view 400
-          xvfb-run -a "$exe" --voxel-demo --view 400 --flight 300 | tee "$RUNNER_TEMP/flug.log"
-          grep -q "Flug: 0.3 km" "$RUNNER_TEMP/flug.log"
-
-      # Die übrigen Starts der Voxel-Demo in einem eigenen Job (R7.1): Allein die 120 Frames oben
-      # brauchen unter lavapipe gut sechs Minuten.
-      - name: Voxel-Demo ohne Stufen und als Bild (Linux, Xvfb)
-        if: matrix.group == 'voxel-images'
-        run: |
-          exe=build/$PRESET/apps/sandbox/ngine_sandbox
-          xvfb-run -a "$exe" --voxel-demo --frames 60 --baseline --view 400
-          # Seit R6.7 mit dynamischer Auflösung: lavapipe braucht viel länger als 16,6 ms, die
-          # Szene schrumpft deshalb gleich auf die kleinste Stufe (50 %), das TAA skaliert hoch.
-          xvfb-run -a "$exe" --voxel-demo --frames 60 --view 400 --dynamic-resolution | tee "$RUNNER_TEMP/dynamisch.log"
-          grep -q "Szene in .* (50 %)" "$RUNNER_TEMP/dynamisch.log"
-          "$exe" --voxel-demo --frames 40 --view 400 --image build/$PRESET/voxel-demo.ppm
-          # Dasselbe 10 000 km vom Ursprung (R1.1): Kamerarelativ gezeichnet muss das Bild bis
-          # auf Rundung gleich bleiben. Seit R3.2 werfen Felswände und Überhänge viele Schatten;
-          # wie bei der Standardszene rasten die Schattenkarten fern vom Ursprung auf ein anderes
-          # Texelgitter ein. Seit R6.4 hat die Demo einen Himmel: Mit dem Umgebungslicht aus dem
-          # Himmel sind Schatten kontrastreicher, die Abweichungen an ihren Kanten treffen mehr
-          # Bytes um eine Stufe (lokal 3,6 % statt 2,7 %, ohne Nebel und Luftperspektive
-          # ebenso). Stark abweichende Bytes bleiben so selten wie vorher. Seit R6.5 stehen
-          # Bäume in der Demo, deren Schatten viele weitere Kanten ergeben (lokal 5,3 %, mit
-          # --no-vegetation 3,6 %; der Wind trägt nichts bei). Seit R6.6 mit Raytracing und Probes
-          # auf dem Raster der Welt: lokal 5,6 %. Seit R6.7 mit Denoiser und Impostors: lokal 6,0 %.
-          "$exe" --voxel-demo --frames 40 --view 400 --far --image build/$PRESET/voxel-demo-far.ppm
-          python3 - build/$PRESET/voxel-demo.ppm build/$PRESET/voxel-demo-far.ppm <<'PY'
-          import sys
-          a = open(sys.argv[1], 'rb').read()
-          b = open(sys.argv[2], 'rb').read()
-          assert len(a) == len(b), 'Bilder unterschiedlich groß'
-          changed = sum(x != y for x, y in zip(a, b))
-          large = sum(abs(x - y) > 8 for x, y in zip(a, b))
-          print(f'Abweichende Bytes mit --far: {changed} von {len(a)}, davon {large} um mehr als 8')
-          assert changed <= len(a) * 0.07, 'zu viele abweichende Bytes'
-          assert large <= len(a) * 0.003, 'zu viele stark abweichende Bytes'
-          PY
-          # Rückfallpfad mit indirekten Draws gegen den Mesh-Shader-Pfad (R3.5), wo lavapipe ihn kann.
-          # Seit R6.2 trägt die TAA Rundungsunterschiede (Reihenfolge der Dreiecke) in die
-          # Nachbarpixel, deshalb mehr leicht abweichende Bytes; stark abweichende bleiben selten.
-          # Seit R6.6 schaltet --baseline auch Raytracing ab (weiche Schatten, Verdeckung per
-          # Strahl, Probes); verglichen wird deshalb mit --no-raytracing, das nur Raytracing
-          # abschaltet (lokal 1,4 %).
-          "$exe" --voxel-demo --frames 40 --view 400 --no-raytracing --image build/$PRESET/voxel-demo-noray.ppm
-          "$exe" --voxel-demo --frames 40 --view 400 --baseline --image build/$PRESET/voxel-demo-baseline.ppm
-          python3 - build/$PRESET/voxel-demo-noray.ppm build/$PRESET/voxel-demo-baseline.ppm <<'PY'
-          import sys
-          a = open(sys.argv[1], 'rb').read()
-          b = open(sys.argv[2], 'rb').read()
-          assert len(a) == len(b), 'Bilder unterschiedlich groß'
-          changed = sum(x != y for x, y in zip(a, b))
-          large = sum(abs(x - y) > 8 for x, y in zip(a, b))
-          print(f'Abweichende Bytes mit --baseline: {changed} von {len(a)}, davon {large} um mehr als 8')
-          assert changed <= len(a) * 0.03, 'zu viele abweichende Bytes'
-          assert large <= len(a) * 0.001, 'zu viele stark abweichende Bytes'
-          PY
-
       # Kugelraster (R1.3) offscreen: PBR-Materialien, Tone Mapping und Kamera als Komponente.
-      # Wie bei der Voxel-Demo muss das Bild 10 000 km vom Ursprung bis auf Rundung gleich bleiben.
+      # Das Bild muss 10 000 km vom Ursprung bis auf Rundung gleich bleiben (R1.1), auch auf dem
+      # Terrain des Spielplatzes (bis R7.2 mit der Voxel-Demo geprüft).
       - name: Standardszene als Bild (Linux)
         if: matrix.group == 'images'
+        # bash ausdrücklich: Nur so bricht ein Fehler vor „| tee“ den Schritt.
+        shell: bash
         run: |
           exe=build/$PRESET/apps/sandbox/ngine_sandbox
           out=build/$PRESET
@@ -724,38 +665,25 @@ jobs:
           "$exe" --playground --image $out/spielplatz.ppm
           # Seit R6.4: Spielplatz am Morgen mit Himmel, Luftperspektive und Nebel in den Senken.
           "$exe" --playground --time 6:30 --image $out/spielplatz-morgen.ppm
-          # Seit R6.7: Szene in halber Auflösung, das TAA skaliert auf die Größe des Bilds hoch.
-          "$exe" --playground --resolution 0.5 --image $out/spielplatz-halb.ppm
+          # Seit R6.7: Szene in halber Auflösung, das TAA skaliert auf die Größe des Bilds hoch. Dazu
+          # Debug-Zeichnen mit den Grenzen der Chunks (R7.2).
+          "$exe" --playground --resolution 0.5 --debug-draw --image $out/spielplatz-halb.ppm
+          "$exe" --playground --far --image $out/spielplatz-far.ppm
+          vergleich=tools/analyse/bilder_vergleichen.py
           # 10 000 km vom Ursprung rasten die Schattenkarten auf ein anderes Texelgitter ein:
           # Schattenkanten verschieben sich um Bruchteile eines Texels, sonst bleibt das Bild gleich.
-          python3 - $out/scene.ppm $out/scene-far.ppm <<'PY'
-          import sys
-          a = open(sys.argv[1], 'rb').read()
-          b = open(sys.argv[2], 'rb').read()
-          assert len(a) == len(b), 'Bilder unterschiedlich groß'
-          changed = sum(x != y for x, y in zip(a, b))
-          large = sum(abs(x - y) > 8 for x, y in zip(a, b))
-          print(f'Abweichende Bytes mit --far: {changed} von {len(a)}, davon {large} um mehr als 8')
-          assert changed <= len(a) * 0.03, 'zu viele abweichende Bytes'
-          assert large <= len(a) * 0.003, 'zu viele stark abweichende Bytes'
-          PY
+          python3 $vergleich $out/scene.ppm $out/scene-far.ppm --abweichend 0.03 --stark 0.003
+          # Terrain und Bäume werfen viele Schatten; an deren Kanten weicht mehr ab.
+          python3 $vergleich $out/spielplatz.ppm $out/spielplatz-far.ppm --abweichend 0.1 --stark 0.005
           # Ohne optionale Stufen zeichnet der Rückfallpfad (R3.5: indirekte Draws statt Mesh
           # Shader) dieselben Dreiecke; nur ihre Reihenfolge kann bei gleicher Tiefe abweichen.
           # Seit R6.6 ohne Raytracing auf beiden Seiten (--baseline schaltet es mit ab).
-          python3 - $out/scene-noray.ppm $out/scene-baseline.ppm <<'PY'
-          import sys
-          a = open(sys.argv[1], 'rb').read()
-          b = open(sys.argv[2], 'rb').read()
-          assert len(a) == len(b), 'Bilder unterschiedlich groß'
-          changed = sum(x != y for x, y in zip(a, b))
-          large = sum(abs(x - y) > 8 for x, y in zip(a, b))
-          print(f'Abweichende Bytes mit --baseline: {changed} von {len(a)}, davon {large} um mehr als 8')
-          assert changed <= len(a) * 0.01, 'zu viele abweichende Bytes'
-          assert large <= len(a) * 0.001, 'zu viele stark abweichende Bytes'
-          PY
+          python3 $vergleich $out/scene-noray.ppm $out/scene-baseline.ppm --abweichend 0.01 --stark 0.001
 
       - name: Spielplatz bei Nacht und in Gefahr als Bild (Linux)
         if: matrix.group == 'images-night'
+        # bash ausdrücklich: Nur so bricht ein Fehler vor „| tee“ den Schritt.
+        shell: bash
         run: |
           exe=build/$PRESET/apps/sandbox/ngine_sandbox
           out=build/$PRESET
@@ -771,18 +699,88 @@ jobs:
             | tee $out/gefahr.log
           grep -q "Kamera: Tiefenschärfe Bewegungsunschärfe Linsenreflexe" $out/gefahr.log
 
-      # Server mit 16, 32 und 64 Bots und Mikrobenchmarks der CPU-Systeme (R7.2), beide ohne GPU:
-      # Release-Build, volle Stufen, Berichte als Artefakt. Die Zahlen gelten nur für den Runner,
-      # aber anders als unter lavapipe sagen sie etwas aus.
-      - name: Server und Mikrobenchmarks messen (Linux)
-        if: matrix.group == 'benchmark'
+      # Rückfallpfad mit indirekten Draws gegen den Mesh-Shader-Pfad (R3.5) auf Terrain und
+      # Vegetation, beide ohne Raytracing (bis R7.2 mit der Voxel-Demo geprüft). Die TAA trägt
+      # Rundungsunterschiede (Reihenfolge der Dreiecke) in die Nachbarpixel.
+      - name: Spielplatz ohne optionale Stufen als Bild (Linux)
+        if: matrix.group == 'images-night'
         run: |
-          dir=build/$PRESET/apps/benchmark
-          out=build/$PRESET/berichte
+          exe=build/$PRESET/apps/sandbox/ngine_sandbox
+          out=build/$PRESET
+          "$exe" --playground --no-raytracing --image $out/spielplatz-noray.ppm
+          "$exe" --playground --baseline --image $out/spielplatz-baseline.ppm
+          python3 tools/analyse/bilder_vergleichen.py $out/spielplatz-noray.ppm \
+            $out/spielplatz-baseline.ppm --abweichend 0.05 --stark 0.002
+
+      - name: Bilder hochladen
+        if: matrix.group == 'images'
+        uses: actions/upload-artifact@v5
+        with:
+          name: bilder-szenen
+          path: |
+            build/${{ env.PRESET }}/scene.ppm
+            build/${{ env.PRESET }}/scene-debug.ppm
+            build/${{ env.PRESET }}/spielplatz-morgen.ppm
+          if-no-files-found: error
+
+      - name: Bilder bei Nacht und Gefahr hochladen
+        if: matrix.group == 'images-night'
+        uses: actions/upload-artifact@v5
+        with:
+          name: bilder-spielplatz-nacht
+          path: |
+            build/${{ env.PRESET }}/spielplatz-nacht.ppm
+            build/${{ env.PRESET }}/spielplatz-feuer.ppm
+            build/${{ env.PRESET }}/spielplatz-gefahr.ppm
+          if-no-files-found: error
+
+  # Benchmark (R7.2) im Release-Build, eigenständig und aus seinem Paket gestartet: Server und
+  # Mikrobenchmarks messen, dazu ein Kurzlauf aller Szenen und Stresstests unter lavapipe. Nachts
+  # und von Hand mit drei Läufen je Server für den Trend.
+  benchmark:
+    name: Linux (Benchmark, Paket)
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    env:
+      PRESET: linux-clang-benchmark
+      NIGHTLY: ${{ github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' }}
+
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Bauumgebung einrichten
+        uses: ./.github/actions/setup-build
+        with:
+          preset: ${{ env.PRESET }}
+          validation: true
+          cache-id: benchmark
+
+      - name: Bauen
+        run: cmake --build --preset "$PRESET"
+
+      - name: Paket
+        uses: ./.github/actions/benchmark-package
+        with:
+          preset: ${{ env.PRESET }}
+          name: ngine-benchmark-linux
+
+      - name: Ordner des Pakets merken
+        run: echo "PACKAGE=$RUNNER_TEMP/ngine-benchmark" >> "$GITHUB_ENV"
+
+      # Server mit 16, 32 und 64 Bots und Mikrobenchmarks der CPU-Systeme, beide ohne GPU: volle
+      # Stufen, Berichte als Artefakt. Die Zahlen gelten nur für den Runner, aber anders als unter
+      # lavapipe sagen sie etwas aus.
+      - name: Server und Mikrobenchmarks messen
+        shell: bash
+        run: |
+          out="$GITHUB_WORKSPACE/build/$PRESET/berichte"
           mkdir -p "$out"
-          stdbuf -oL "$dir/ngine_benchmark" --server alle --seconds 10 --runs 1 --warmup 5 \
-            --out $out/benchmark-server.json --markdown $out/benchmark-server.md
-          "$dir/ngine_bench" --json $out/mikrobenchmarks.json --markdown $out/mikrobenchmarks.md
+          cd "$PACKAGE"
+          stdbuf -oL ./ngine_benchmark --server alle --seconds 10 --runs ${{ env.NIGHTLY == 'true' && 3 || 1 }} \
+            --warmup 5 --out $out/benchmark-server.json --markdown $out/benchmark-server.md
+          ./ngine_bench --json $out/mikrobenchmarks.json --markdown $out/mikrobenchmarks.md
           cat $out/benchmark-server.md $out/mikrobenchmarks.md >> "$GITHUB_STEP_SUMMARY"
           python3 - $out/benchmark-server.json $out/mikrobenchmarks.json <<'PY'
           import json, sys
@@ -813,22 +811,55 @@ jobs:
           assert all(result['mean_ns'] > 0 for result in micro['results'])
           PY
 
-      # Benchmark (R7.2) als Kurzlauf: unter lavapipe dauert ein Frame Sekunden, deshalb ein Frame
+      # Verlauf der Nächte: Ein PR vergleicht nur damit, nachts kommt der Lauf dazu. Langsamer als
+      # die letzten Läufe ist ein Hinweis, kein Fehler (Regeln in trend.py).
+      - name: Verlauf laden
+        uses: actions/cache/restore@v5
+        with:
+          path: build/${{ env.PRESET }}/trend
+          key: benchmark-trend-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: benchmark-trend-
+
+      - name: Trend
+        shell: bash
+        run: |
+          out=build/$PRESET
+          python3 tools/benchmark/trend.py $out/trend/verlauf.jsonl \
+            --server $out/berichte/benchmark-server.json --micro $out/berichte/mikrobenchmarks.json \
+            --commit "${GITHUB_SHA::12}" ${{ env.NIGHTLY == 'true' && '--speichern' || '' }} \
+            | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Verlauf speichern
+        if: env.NIGHTLY == 'true'
+        uses: actions/cache/save@v5
+        with:
+          path: build/${{ env.PRESET }}/trend
+          key: benchmark-trend-${{ github.run_id }}-${{ github.run_attempt }}
+
+      - name: Verlauf hochladen
+        if: env.NIGHTLY == 'true'
+        uses: actions/upload-artifact@v5
+        with:
+          name: benchmark-trend
+          path: build/${{ env.PRESET }}/trend/
+
+      # Szenen und Stresstests als Kurzlauf: unter lavapipe dauert ein Frame Sekunden, deshalb ein Frame
       # je 6 s Flug (11 je Lauf), zwei Läufe ohne Aufwärmen, 400 m Sicht und kleines Bild. Prüft
       # die App mit Fenster und ohne (Frames ohne Surface), alle Szenen, beide Zeitbasen, den
       # Bericht und den Vergleich, mit Validation Layers. Messwerte sind unter lavapipe bedeutungslos.
-      - name: Benchmark kurz (Linux, Xvfb)
+      - name: Szenen und Stresstests kurz (Xvfb, lavapipe)
         id: benchmark
-        if: matrix.group == 'benchmark'
+        if: github.event_name != 'schedule'
+        shell: bash
         run: |
           # Bei einem Absturz bleibt ein Speicherabbild für den nächsten Schritt, und die Zeilen
           # des Logs bis dahin sind sichtbar (stdout in eine Pipe ist sonst gepuffert).
           sudo sysctl -w kernel.core_pattern="$RUNNER_TEMP/core.%p"
           ulimit -c unlimited
-          exe=build/$PRESET/apps/benchmark/ngine_benchmark
-          out=build/$PRESET
+          cd "$PACKAGE"
+          exe=./ngine_benchmark
+          out="$GITHUB_WORKSPACE/build/$PRESET"
           kurz="--runs 2 --warmup 0 --step 6 --view 400 --width 640 --height 360 --validation"
-          "$exe" --list
           stdbuf -oL xvfb-run -a "$exe" --preset "720p Niedrig" $kurz --detail \
             --out $out/benchmark.json --markdown $out/benchmark.md
           cat $out/benchmark.md >> "$GITHUB_STEP_SUMMARY"
@@ -852,6 +883,10 @@ jobs:
             $out/benchmark-echtzeit.json $out/benchmark-stress.json <<'PY'
           import json, sys
           full, offscreen, rays, realtime, stress = (json.load(open(path)) for path in sys.argv[1:])
+
+          # Das Paket bringt alle Assets gekocht mit, und sein Cache gilt auch in diesem Ordner.
+          for report in (full, offscreen, rays, realtime, stress):
+              assert report['settings']['assets_from_source'] == 0, report['settings']
 
           # Bildzeit und Pässe stehen auf derselben Uhr der GPU: In jedem Frame ist die Bildzeit
           # mindestens die Arbeit der GPU, auch in Frames mit Warten aufs Terrain und danach.
@@ -907,7 +942,7 @@ jobs:
           PY
 
       - name: Berichte des Benchmarks hochladen
-        if: matrix.group == 'benchmark' && !cancelled()
+        if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v5
         with:
           name: benchmark-berichte
@@ -928,34 +963,32 @@ jobs:
               build/$PRESET/apps/benchmark/ngine_benchmark "$core"
           done
 
-      - name: Bilder hochladen
-        if: matrix.group == 'images'
-        uses: actions/upload-artifact@v5
-        with:
-          name: bilder-szenen
-          path: |
-            build/${{ env.PRESET }}/scene.ppm
-            build/${{ env.PRESET }}/scene-debug.ppm
-            build/${{ env.PRESET }}/spielplatz-morgen.ppm
-          if-no-files-found: error
+  # Paket des Benchmarks für Windows (R7.2), läuft ohne Visual Studio und vcpkg. In PRs nur, wenn
+  # sich Dateien ändern, an denen es hängt; der Code baut unter Windows schon im Job „Windows
+  # (MSVC)“.
+  package-windows:
+    name: Windows (MSVC, Paket des Benchmarks)
+    needs: changes
+    if: needs.changes.outputs.package == 'true' && github.event_name != 'schedule'
+    runs-on: windows-latest
+    timeout-minutes: 120
+    env:
+      PRESET: windows-msvc-benchmark
 
-      - name: Bilder bei Nacht und Gefahr hochladen
-        if: matrix.group == 'images-night'
-        uses: actions/upload-artifact@v5
-        with:
-          name: bilder-spielplatz-nacht
-          path: |
-            build/${{ env.PRESET }}/spielplatz-nacht.ppm
-            build/${{ env.PRESET }}/spielplatz-feuer.ppm
-            build/${{ env.PRESET }}/spielplatz-gefahr.ppm
-          if-no-files-found: error
+    steps:
+      - uses: actions/checkout@v5
 
-      - name: Bilder der Voxel-Demo hochladen
-        if: matrix.group == 'voxel-images'
-        uses: actions/upload-artifact@v5
+      - name: Bauumgebung einrichten
+        uses: ./.github/actions/setup-build
         with:
-          name: bilder-voxel-demo
-          path: |
-            build/${{ env.PRESET }}/voxel-demo.ppm
-            build/${{ env.PRESET }}/voxel-demo-noray.ppm
-          if-no-files-found: error
+          preset: ${{ env.PRESET }}
+          cache-id: package-windows
+
+      - name: Bauen
+        run: cmake --build --preset $env:PRESET
+
+      - name: Paket
+        uses: ./.github/actions/benchmark-package
+        with:
+          preset: ${{ env.PRESET }}
+          name: ngine-benchmark-windows

@@ -30,6 +30,18 @@
       "cacheVariables": { "CMAKE_BUILD_TYPE": "RelWithDebInfo" }
     },
     {
+      "name": "linux-clang-benchmark",
+      "displayName": "Linux, Clang, Paket des Benchmarks",
+      "inherits": "linux-clang-release",
+      "cacheVariables": {
+        "NGINE_WITH_TRACY": "OFF",
+        "NGINE_WITH_DOTNET": "OFF",
+        "NGINE_BUILD_TESTS": "OFF",
+        "NGINE_BUILD_SANDBOX": "OFF",
+        "NGINE_BUILD_EDITOR": "OFF"
+      }
+    },
+    {
       "name": "linux-clang-tsan",
       "displayName": "Linux, Clang, ThreadSanitizer",
       "inherits": "linux-clang",
@@ -87,16 +99,30 @@
       "displayName": "Windows, MSVC, Release",
       "inherits": "windows-msvc",
       "cacheVariables": { "CMAKE_BUILD_TYPE": "RelWithDebInfo" }
+    },
+    {
+      "name": "windows-msvc-benchmark",
+      "displayName": "Windows, MSVC, Paket des Benchmarks",
+      "inherits": "windows-msvc-release",
+      "cacheVariables": {
+        "NGINE_WITH_TRACY": "OFF",
+        "NGINE_WITH_DOTNET": "OFF",
+        "NGINE_BUILD_TESTS": "OFF",
+        "NGINE_BUILD_SANDBOX": "OFF",
+        "NGINE_BUILD_EDITOR": "OFF"
+      }
     }
   ],
   "buildPresets": [
     { "name": "linux-clang-debug", "configurePreset": "linux-clang-debug" },
     { "name": "linux-clang-release", "configurePreset": "linux-clang-release" },
+    { "name": "linux-clang-benchmark", "configurePreset": "linux-clang-benchmark" },
     { "name": "linux-clang-tsan", "configurePreset": "linux-clang-tsan" },
     { "name": "linux-clang-asan", "configurePreset": "linux-clang-asan" },
     { "name": "linux-clang-coverage", "configurePreset": "linux-clang-coverage" },
     { "name": "windows-msvc-debug", "configurePreset": "windows-msvc-debug" },
-    { "name": "windows-msvc-release", "configurePreset": "windows-msvc-release" }
+    { "name": "windows-msvc-release", "configurePreset": "windows-msvc-release" },
+    { "name": "windows-msvc-benchmark", "configurePreset": "windows-msvc-benchmark" }
   ],
   "testPresets": [
     {

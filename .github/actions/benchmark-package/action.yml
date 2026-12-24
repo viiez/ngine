@@ -1,0 +1,70 @@
+name: Paket des Benchmarks
+description: >-
+  Kocht die Assets, legt das Paket des Benchmarks (R7.2) in $RUNNER_TEMP/ngine-benchmark ab, prüft
+  seinen Inhalt und startet beide Programme daraus ohne GPU. Lädt es als Artefakt hoch.
+
+inputs:
+  preset:
+    description: CMake-Preset, mit dem gebaut wurde
+    required: true
+  name:
+    description: Name des Artefakts, z. B. ngine-benchmark-linux
+    required: true
+
+runs:
+  using: composite
+  steps:
+    - name: Paket bauen
+      shell: bash
+      run: |
+        build="build/${{ inputs.preset }}"
+        [ "$RUNNER_OS" = "Windows" ] && ext=.exe || ext=
+        "$build/apps/cook/ngine_cook$ext"
+        package="$RUNNER_TEMP/ngine-benchmark"
+        cmake --install "$build" --component benchmark --prefix "$package" --strip
+        cd "$package"
+        ls -la
+        test -f LIESMICH.txt
+        test -f assets/benchmark/vorgaben.json
+        test -n "$(ls assets/.cache/*.ntex)"
+        test "$(ls lizenzen/*.txt | wc -l)" -ge 10
+        if [ "$RUNNER_OS" = "Windows" ]; then
+          # Ohne die Laufzeit von MSVC startet das Programm nur auf Rechnern, die sie schon haben.
+          test -f vcruntime140.dll
+          test -f msvcp140.dll
+          test -f SDL3.dll
+        else
+          # Nur Bibliotheken des Systems: Der Rest ist statisch gelinkt.
+          ldd ngine_benchmark
+          if ldd ngine_benchmark ngine_bench | grep -E 'not found|vcpkg'; then
+            exit 1
+          fi
+        fi
+
+    # Aus dem Ordner des Pakets, damit es seine eigenen Assets findet und nicht die des
+    # Repositorys. Zeigt, dass alles läuft; gemessen wird mit längeren Läufen.
+    - name: Paket ohne GPU starten
+      shell: bash
+      run: |
+        cd "$RUNNER_TEMP/ngine-benchmark"
+        ./ngine_benchmark --list
+        ./ngine_benchmark --server alle --stages 1 --seconds 2 --settle 30 --runs 1 --warmup 0 \
+          --out "$RUNNER_TEMP/paket-server.json"
+        ./ngine_bench --benchmark-samples 2 --benchmark-no-analysis --benchmark-warmup-time 1 \
+          --json "$RUNNER_TEMP/paket-mikrobenchmarks.json"
+
+    # Unter Linux als Archiv: Das ZIP der Artefakte verliert die Rechte zum Ausführen.
+    - name: Archiv packen (Linux)
+      if: runner.os == 'Linux'
+      shell: bash
+      run: tar -C "$RUNNER_TEMP" -czf "$RUNNER_TEMP/${{ inputs.name }}.tar.gz" ngine-benchmark
+
+    - name: Paket hochladen
+      uses: actions/upload-artifact@v5
+      with:
+        name: ${{ inputs.name }}
+        path: ${{ runner.temp }}/${{ runner.os == 'Linux' && format('{0}.tar.gz', inputs.name) || 'ngine-benchmark/' }}
+        # assets/.cache mit den gekochten Assets.
+        include-hidden-files: true
+        if-no-files-found: error
+        retention-days: 30

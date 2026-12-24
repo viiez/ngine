@@ -31,6 +31,11 @@ if [ -n "$list" ]; then
         echo "Keine geänderten C++-Dateien unter engine/ oder apps/."
         exit 0
     fi
+    # Der Build der CI hat z. B. keine Sandbox und keinen Editor: sagen, was ungeprüft bleibt.
+    for path in "${paths[@]}"; do
+        grep -qF "\"$path\"" "$build/compile_commands.json" ||
+            echo "Nicht in diesem Build, ungeprüft: ${path#"$root"/}"
+    done
 else
     paths=("$root/engine" "$root/apps")
 fi
