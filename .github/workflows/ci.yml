@@ -281,10 +281,14 @@ jobs:
           tests=build/linux-clang-tsan/tests/ngine_tests
           shards=4
           for run in $(seq 1 "$RUNS"); do
+            # Alle Teile brauchen denselben Startwert: Catch2 mischt die Tests und teilt danach,
+            # sonst liefen manche Tests doppelt und andere gar nicht.
+            seed=$(( (GITHUB_RUN_ID + run) % 4294967296 ))
             pids=()
             for shard in $(seq 0 $((shards - 1))); do
               "$tests" "[jobs],[memory],[profile],[world],[voxel],[physics],[audio],[animation],[game]" \
-                --shard-count "$shards" --shard-index "$shard" > "$RUNNER_TEMP/tsan-$shard.log" 2>&1 &
+                --rng-seed "$seed" --shard-count "$shards" --shard-index "$shard" \
+                > "$RUNNER_TEMP/tsan-$shard.log" 2>&1 &
               pids+=("$!")
             done
             failed=0
