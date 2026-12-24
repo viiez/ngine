@@ -6,7 +6,7 @@ Spielwelt zusammen; Engine-Logik, die mehr als eine Anwendung braucht, liegt heu
 | Ordner | Ziel | Inhalt |
 | --- | --- | --- |
 | `apps/common` | `ngine_app_common`, Module `app.*` | Spielwelt ohne GPU (`app.game_world`), Standardszene mit Renderer, Audio und Kamera (`app.model_scene`), Server mit Spielwelt (`app.game_server` mit `:listen`, `:players`, `:session`, `:shared`), Client (`app.net_client`), Bots als simulierte Spieler (`app.bots`), Vorhersage (`app.prediction`), Spielfigur (`app.player`), Physik-Szene, Prefabs, Materialtabelle des Terrains, Pflanzenarten, Eingabebelegung, Kommandozeile, Pfade |
-| `apps/sandbox` | `ngine_sandbox`, Module `sandbox.*` | Testanwendung jeder Iteration: Fenster oder `--headless`, Spielplatz (`--playground`), Server und Client (`--server`, `--client`, `--host`), Demos (`--voxel-demo`, `--scene-demo`, `--script-demo`, `--jobs-demo`, `--net-demo`), Bild als Datei (`--image`), Stufen (`--quality`, `--baseline`, viele `--no-…`) |
+| `apps/sandbox` | `ngine_sandbox`, Module `sandbox.*` | Testanwendung jeder Iteration: Fenster oder `--headless`, Spielplatz (`--playground`), Server und Client (`--server`, `--client`, `--host`), Demos (`--scene-demo`, `--script-demo`, `--jobs-demo`, `--net-demo`), Bild als Datei (`--image`), Stufen (`--quality`, `--baseline`, viele `--no-…`) |
 | `apps/editor` | `ngine_editor`, Module `editor.*` | Editor mit Panels (Szene, Inspektor, Assets, Terrain, Rendering, Audio, Animation, Skripte), Play-in-Editor (`--play`, `--host-play`) |
 | `apps/cook` | `ngine_cook_tool` (Programm `ngine_cook`) | Kommandozeile zum Kochen der Assets ([ADR 0036](../adr/0036-cooked-assets-ktx2-cache.md)) |
 | `apps/benchmark` | `ngine_benchmark` und `ngine_bench`, Bibliothek `ngine_benchmark_core` mit den Modulen `benchmark.*` | Benchmark als eigenständiges Programm (TOOL-09, R7.2): fliegt Szenen aus `assets/benchmark/szenen/` mit fester Kamera ab und misst je Frame. Die Bibliothek braucht weder GPU noch Fenster: Regeln für Läufe und Auswertung (`benchmark.rules`), Bericht als JSON und Markdown samt Punktzahl (`benchmark.report`), Vergleich zweier Berichte (`benchmark.compare`), Kameraflug (`benchmark.path`), Szenen und Vorgaben als Daten (`benchmark.scene`, `benchmark.presets`), Stresstests als Daten samt Auswertung (`benchmark.stress`), Server als Daten (`benchmark.server`), Bericht der Mikrobenchmarks (`benchmark.micro`), Ablauf und Zeitgeber (`benchmark.schedule`), Messung je Frame (`benchmark.record`). Das Programm selbst: Welt der Szene (`benchmark.scene_world`), Lasten der Stresstests (`benchmark.workload`), Anzeige im Fenster (`benchmark.display`), die Läufe einer Szene (`benchmark.runner`), Server mit Bots (`benchmark.server_run`). `ngine_bench` (`micro/`) misst einzelne Funktionen der CPU mit Catch2 |
@@ -28,8 +28,10 @@ verbindet sich der Host über eine Verbindung im Speicher wie jeder andere Clien
   der Simulation gehören dorthin, nicht in `ModelScene`.
 - Rund 5 500 Zeilen in `apps/common` sind Engine-Code ohne eigenes Modul unter `engine/`
   (Auffälligkeit 3 der [Landkarte](README.md)); R7.3 entscheidet, was davon in die Engine wandert.
-- Die Voxel-Demo der Sandbox wird mit R7.2 durch `ngine_benchmark` ersetzt; was taugt, wird
-  übernommen.
+- `ngine_benchmark` lädt Modelle und Texturen gekocht aus `assets/.cache`, wie ein fertiges Spiel.
+  Fehlt dort etwas oder ist es veraltet, kommt es aus der Quelle: Texturen liegen dann
+  unkomprimiert im Speicher (viermal so groß wie BC7), und der Bericht nennt die Zahl
+  (`assets_from_source`). Vor einer Messung aus einem eigenen Build also `ngine_cook` ausführen.
 - `ngine_benchmark` rendert immer in die Auflösung der Vorgabe in ein eigenes Bild; das Fenster
   zeigt es nur verkleinert. Die Fenstergröße misst also nicht mit, die Anzeige kostet einen kleinen
   UI-Pass.
@@ -277,6 +279,24 @@ flowchart LR
   von Fehlern.
 - **Rückgabe:** 0 gut, 1 schlechter (nur `--compare`), 2 Fehler (auch Fehler der Validation mit
   `--validation`).
+- **Paket:** ein Ordner mit beiden Programmen, `assets/` samt gekochtem Cache, `LIESMICH.txt` und
+  den Lizenzen der Fremdbibliotheken; unter Windows dazu die DLLs und die Laufzeit von MSVC. Er
+  braucht weder Entwicklungsumgebung noch .NET. Die CI legt ihn als Artefakt `ngine-benchmark-linux`
+  (ab Ubuntu 24.04) und `ngine-benchmark-windows` ab, gebaut mit eigenen Presets ohne Tracy. Selbst
+  bauen (Windows entsprechend mit `windows-msvc-benchmark`):
+
+  ```sh
+  cmake --preset linux-clang-benchmark
+  cmake --build --preset linux-clang-benchmark
+  ./build/linux-clang-benchmark/apps/cook/ngine_cook
+  cmake --install build/linux-clang-benchmark --component benchmark --prefix paket --strip
+  ```
+
+- **Trend:** Nachts misst die CI Server (drei Läufe je Stufe) und Mikrobenchmarks aus dem Paket.
+  `tools/benchmark/trend.py` vergleicht mit dem Median der letzten sieben Nächte auf demselben
+  CPU-Modell und hinterlässt einen Hinweis, wenn ein Wert über 25 % darüber und über allen diesen
+  Nächten liegt; er bricht nichts ab. Tabelle in der Zusammenfassung des Laufs, Verlauf als Artefakt
+  `benchmark-trend`. Pull Requests vergleichen mit demselben Verlauf, ändern ihn aber nicht.
 
 ## Verlauf
 

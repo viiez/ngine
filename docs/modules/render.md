@@ -310,7 +310,7 @@ flowchart LR
   `TimeOfDayFollower::follow()` in `NetClient::deliver()` erkennt einen neuen Wert des Servers
   daran, dass er nicht der zuletzt geschriebene ist, und rechnet ab dem Tick des Schnappschusses
   mit dem Tempo weiter. `apply_time_of_day()` läuft im Abschnitt Bild der Spielschleife, im
-  Editor in jedem Bild und in der Voxel-Demo vor `update_transforms()`.
+  Editor und im Benchmark in jedem Bild vor `update_transforms()`.
 - **Daten für die GPU:** `GpuSky` (352 Bytes, je Frame im Flug ein Puffer, Adresse in
   `GpuFrame::sky`) trägt Planet, Streuung, Sonne und Mond mit Licht am Ort der Kamera, Drehung der
   Sterne, Nebel (Dichte, Höhe, Rauschen, Gitter), bindlose Indizes der Tabellen und die Adresse der
