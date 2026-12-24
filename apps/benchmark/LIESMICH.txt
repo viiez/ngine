@@ -33,7 +33,7 @@ vergleicht
   ngine_benchmark --compare vorher.json nachher.json
 
 Unter Windows misst referenz_messen.ps1 alles nacheinander und packt die Berichte in eine ZIP-Datei,
-rund 100 Minuten ohne Eingaben:
+knapp zwei Stunden ohne Eingaben:
 
   powershell -ExecutionPolicy Bypass -File .\referenz_messen.ps1
 

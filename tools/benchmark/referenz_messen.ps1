@@ -3,8 +3,8 @@
 Misst den Ist-Stand der Engine auf einem Windows-PC mit dem Paket des Benchmarks (R7.2, Schritt 6).
 
 .DESCRIPTION
-Liegt im Ordner des Pakets neben ngine_benchmark.exe und läuft ohne weitere Eingaben, rund 100
-Minuten:
+Liegt im Ordner des Pakets neben ngine_benchmark.exe und läuft ohne weitere Eingaben, knapp
+zwei Stunden:
 
     powershell -ExecutionPolicy Bypass -File .\referenz_messen.ps1
 
@@ -12,10 +12,16 @@ Reihenfolge und Aufwärmen sind fest, damit Messungen von verschiedenen Tagen ve
 taktet die Karte höher. Alles landet in einem neuen Ordner messung-<Datum> und am Ende in einer
 gleichnamigen ZIP-Datei. Ein gescheiterter Schritt hält die übrigen nicht auf; Strg+C beendet die
 Messung und packt, was schon da ist.
+
+Nur einzelne Schritte, etwa 1080p Hoch mit warmer Karte:
+
+    powershell -ExecutionPolicy Bypass -File .\referenz_messen.ps1 -Nur "03*,04*"
 #>
 param(
     # Ordner mit ngine_benchmark.exe und ngine_bench.exe.
-    [string]$Paket = $PSScriptRoot
+    [string]$Paket = $PSScriptRoot,
+    # Namen der Schritte, durch Komma getrennt, * steht für beliebigen Text.
+    [string]$Nur = '*'
 )
 
 $ErrorActionPreference = 'Stop'
@@ -60,8 +66,20 @@ $schritte = @(
     @{ Name = '14-flug'; Exe = $benchmark; Minuten = 8; Text = 'Schneller Flug, zehnmal, für seltene Ruckler'
         Schalter = '--stress flug --warmup 20 --runs 10 --detail' },
     @{ Name = '15-echtzeit'; Exe = $benchmark; Minuten = 6; Text = 'Tal in Echtzeit, fünfmal, für seltene Ruckler'
-        Schalter = '--scenes tal --realtime --warmup 20 --runs 5 --detail' }
+        Schalter = '--scenes tal --realtime --warmup 20 --runs 5 --detail' },
+    @{ Name = '16-1080p-ultra'; Exe = $benchmark; Minuten = 8; Text = '1080p Ultra'
+        Schalter = '--preset "1080p Hoch" --quality ultra --warmup 20 --runs 2 --detail' },
+    @{ Name = '17-1440p-hoch-hochskaliert'; Exe = $benchmark; Minuten = 6; Text = '1440p Hoch, hochskaliert'
+        Schalter = '--preset "1440p Ultra" --quality hoch --scene-scale 0.67 --warmup 20 --runs 2 --detail' }
 )
+$schritte = @($schritte | Where-Object {
+        $name = $_.Name
+        $Nur -split ',' | Where-Object { $name -like $_.Trim() }
+    })
+if ($schritte.Count -eq 0) {
+    Write-Host "Kein Schritt passt zu -Nur `"$Nur`"."
+    exit 2
+}
 
 # Startet ein Programm im Ordner des Pakets, wartet und liefert die Rückgabe. Ausgaben landen in
 # <Name>.log und <Name>.err.log.

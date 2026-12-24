@@ -293,11 +293,14 @@ flowchart LR
   ```
 
 - **Messung auf dem Referenz-PC:** `referenz_messen.ps1` (`tools/benchmark/`, im Paket für Windows)
-  misst Server, Mikrobenchmarks, alle Vorgaben und Stresstests nacheinander, rund 100 Minuten ohne
-  Eingaben. Reihenfolge und Aufwärmen stehen fest, weil der Takt der Karte mit der Temperatur um 5 %
+  misst Server, Mikrobenchmarks, alle Vorgaben und Stresstests nacheinander, knapp zwei Stunden ohne
+  Eingaben (`-Nur "03*,04*"` nur einzelne Schritte). Reihenfolge und Aufwärmen stehen fest, weil der Takt der Karte mit der Temperatur um 5 %
   fällt: zwei Minuten vorheizen, dann 20 s vor jeder Vorgabe. Es zeichnet Takt, Temperatur, Leistung
   und Speicher der Karte jede Sekunde auf (`gpu.csv`, nur mit `nvidia-smi`), macht nach einem Fehler mit
   dem nächsten Schritt weiter und packt am Ende oder nach Strg+C alles in `messung-<Datum>.zip`.
+  `tools/benchmark/auswerten.py <Ordner>` macht daraus Tabellen in Markdown: Szenen gegen die Ziele von
+  R7, gleiche Messungen untereinander, Pässe und Abschnitte je Szene, Ausreißer mit ihrer Ursache und
+  den Takt der Karte je Schritt.
 - **Trend:** Nachts misst die CI Server (drei Läufe je Stufe) und Mikrobenchmarks aus dem Paket.
   `tools/benchmark/trend.py` vergleicht mit dem Median der letzten sieben Nächte auf demselben
   CPU-Modell und hinterlässt einen Hinweis, wenn ein Wert über 25 % darüber und über allen diesen
