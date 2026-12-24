@@ -154,8 +154,8 @@ public:
     }
 
     // Spielplatz der Physik (R4.2): Rampe, 20 Kisten und Kugeln, seit R4.3 auf dem Terrain mit
-    // Spielfigur. Aus der Szene szenen/spielplatz.json, wenn es sie im Asset-Ordner gibt und origin
-    // der Ursprung ist, sonst aus Code (app::build_playground()). extra_bodies weitere Körper
+    // Spielfigur. Aus der Szene szenen/spielplatz.json, wenn es sie im Asset-Ordner gibt, sonst aus
+    // Code (app::build_playground()), jeweils um origin verschoben. extra_bodies weitere Körper
     // regnen für Messungen herab (--bodies).
     [[nodiscard]] static rhi::Result<std::unique_ptr<ModelScene>>
     create_playground(rhi::Device& device, rhi::Format target_format, DVec3 origin,

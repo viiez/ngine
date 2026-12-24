@@ -52,12 +52,12 @@ python3 tools/landkarte/erzeugen.py
 | Ordner | Aufgabe | C++ (Dateien) | C# | Tests | Größte Datei |
 | --- | --- | --- | --- | --- | --- |
 | [`apps/benchmark`](apps.md) | Benchmark `ngine_benchmark`: Szenen, Vorgaben, Läufe, Bericht, Vergleich | 5 799 (25) | – | 50 | `report.cppm` (1 073) |
-| [`apps/common`](apps.md) | Gemeinsamer Code von Sandbox und Editor (Spielwelt, Server, Client, Figur) | 5 730 (22) | – | 22 | `model_scene.cppm` (968) |
+| [`apps/common`](apps.md) | Gemeinsamer Code von Sandbox und Editor (Spielwelt, Server, Client, Figur) | 5 757 (22) | – | 23 | `model_scene.cppm` (968) |
 | [`apps/cook`](apps.md) | Kommandozeile `ngine_cook` | 83 (1) | – | 0 | `main.cpp` (83) |
 | [`apps/editor`](apps.md) | Editor | 4 459 (16) | – | 0 | `main.cpp` (994) |
-| [`apps/sandbox`](apps.md) | Testanwendung | 3 551 (13) | 48 | 0 | `playground.cppm` (555) |
+| [`apps/sandbox`](apps.md) | Testanwendung | 3 553 (13) | 48 | 0 | `playground.cppm` (555) |
 
-**Summe:** 89 260 Zeilen C++, 7 440 Zeilen Slang, 2 526 Zeilen C#, 700 Testfälle.
+**Summe:** 89 289 Zeilen C++, 7 440 Zeilen Slang, 2 526 Zeilen C#, 701 Testfälle.
 
 ### Größte Dateien
 

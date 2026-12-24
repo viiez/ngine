@@ -88,7 +88,7 @@ module;
 //                   Skinning-Passes in den GPU-Zeiten im Log)
 //   --save-playground <pfad>  Spielplatz aus Code als Szene speichern (für
 //                   assets/szenen/spielplatz.json), ohne Fenster
-//   --far           Szene 10 000 km vom Ursprung: zeigt, dass kamerarelatives Zeichnen mit
+//   --far           Szene knapp 10 000 km vom Ursprung: zeigt, dass kamerarelatives Zeichnen mit
 //                   64-Bit-Positionen nicht zittert
 //   --script-demo   C#-Scripting vorführen: .NET starten, Skripte laden, Daten ändern, neu laden
 //   --scripts <n>   n Skript-Komponenten mit Update pro Bild messen (R4.4), ohne Fenster
@@ -220,8 +220,10 @@ struct Options {
 // Liest die Kommandozeile; Unbekanntes und ungültige Werte meldet das Log als Warnung.
 Options parse_options(std::span<char*> args);
 
-// Lage der Szene in der Welt: im Ursprung oder, mit --far, 10 000 km entfernt. Dort hätte eine
-// 32-Bit-Position nur noch eine Auflösung von rund einem Meter.
+// Lage der Szene in der Welt: im Ursprung oder, mit --far, knapp 10 000 km entfernt. Dort hätte
+// eine 32-Bit-Position nur noch eine Auflösung von rund einem Meter. Die 9 984 km sind ein
+// Vielfaches der Perioden, mit denen sich Nebelschwaden (256 × 24 m) und Böen (8 × 25 m)
+// wiederholen: So zeigt das Bild dieselben wie im Ursprung und lässt sich mit ihm vergleichen.
 [[nodiscard]] ngine::math::DVec3 scene_origin(const Options& options);
 
 // Qualitätsstufe und Schalter des Bildaufbaus (--quality, --no-taa, --no-post), der Lichter
@@ -247,7 +249,7 @@ namespace sandbox {
 using namespace ngine;
 
 math::DVec3 scene_origin(const Options& options) {
-    return options.far ? math::DVec3{1.0e7, 0.0, -1.0e7} : math::DVec3{0.0, 0.0, 0.0};
+    return options.far ? math::DVec3{9.984e6, 0.0, -9.984e6} : math::DVec3{0.0, 0.0, 0.0};
 }
 
 void apply_render_options(ngine::render::Renderer& renderer, const Options& options) {

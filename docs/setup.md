@@ -1037,8 +1037,8 @@ gebauten Assembly aus `assets/.cache/skripte`, sonst ohne Skripte; die Figur ste
    (am Gamepad X bzw. Quadrat) wirft eine Kugel in Blickrichtung. F3 zeigt die Kollisionsformen:
    grün wach, blau schlafend, grau unbewegt. Eine kleine rote Kugel mit Normale zeigt, was der
    Strahl aus der Bildmitte trifft.
-3. **Weit weg vom Ursprung:** `ngine_sandbox --playground --far` baut denselben Spielplatz 10 000 km
-   vom Ursprung entfernt. Die Kisten liegen genauso ruhig wie am Ursprung und zittern nicht.
+3. **Weit weg vom Ursprung:** `ngine_sandbox --playground --far` zeigt denselben Spielplatz knapp
+   10 000 km vom Ursprung entfernt. Die Kisten liegen genauso ruhig wie am Ursprung und zittern nicht.
 4. **Ohne Fenster:** `ngine_sandbox --headless --playground` rechnet 300 Schritte und meldet am Ende
    eine „Prüfsumme der Lagen“. Zwei Läufe mit demselben Build ergeben dieselbe Summe.
 5. **Messung:** Im Release-Build `ngine_sandbox --headless --playground --bodies 2000 --frames 600`.

@@ -29,7 +29,7 @@ struct Wind {
     // Anteil der Böen 0 bis 1: Die Stärke schwankt zwischen (1 − gusts) und (1 + gusts) mal speed.
     f32 gusts = 0.6f;
     // Größe der Böen in Metern; sie ziehen mit dem Wind. Das Feld wiederholt sich nach wind_cells
-    // Böen (200 m), das teilt runde Entfernungen wie die 10 000 km von --far.
+    // Böen (200 m), das teilt runde Entfernungen wie die 9 984 km von --far.
     f32 gust_size = 25.0f;
 };
 

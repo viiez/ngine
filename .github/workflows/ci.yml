@@ -670,7 +670,7 @@ jobs:
           "$exe" --playground --resolution 0.5 --debug-draw --image $out/spielplatz-halb.ppm
           "$exe" --playground --far --image $out/spielplatz-far.ppm
           vergleich=tools/analyse/bilder_vergleichen.py
-          # 10 000 km vom Ursprung rasten die Schattenkarten auf ein anderes Texelgitter ein:
+          # Fern vom Ursprung rasten die Schattenkarten auf ein anderes Texelgitter ein:
           # Schattenkanten verschieben sich um Bruchteile eines Texels, sonst bleibt das Bild gleich.
           python3 $vergleich $out/scene.ppm $out/scene-far.ppm --abweichend 0.03 --stark 0.003
           # Terrain und Bäume werfen viele Schatten; an deren Kanten weicht mehr ab.

@@ -95,6 +95,8 @@ if(TARGET ngine_app_common)
         app/terrain_net_tests.cpp app/listen_server_tests.cpp app/command_line_tests.cpp
         app/time_of_day_net_tests.cpp app/bots_tests.cpp)
     target_link_libraries(ngine_tests PRIVATE ngine_app_common)
+    set_source_files_properties(app/game_world_tests.cpp PROPERTIES
+        COMPILE_DEFINITIONS "NGINE_ASSET_SOURCE_DIR=\"${PROJECT_SOURCE_DIR}/assets\"")
 endif()
 # Bibliothek des Benchmarks (R7.2): Regeln, Bericht, Vergleich, Szenen, Vorgaben, Flug und Läufe.
 if(TARGET ngine_benchmark_core)
