@@ -76,9 +76,10 @@ flowchart LR
 | R7.11 Apps und Editor | Sandbox, Editor, gemeinsamer Code der Apps, Logik ohne UI | `apps/`, `edit`, `editor_ui` | – |
 | R7.12 Fazit | Zielbild, Vision, Roadmap und Feature-Katalog anpassen; was vor dem Prototyp umgebaut sein muss und was warten kann; offene Entscheidungen (z. B. Bibliothek der Spiel-UI, UI-01); Planung von Wasser, Wolken und Wetter, Spiel-UI, Navigation und Klang; Einordnung von PLAT-07 und PLAT-08 | – | – |
 
-Zwischen R7.2 und R7.3 bekommt der Bestand englische Dateinamen (TD-107), in einem eigenen PR ohne
-andere Änderungen (viiez, 24.12.2026). Reviews und Messungen nutzen so von Anfang an die endgültigen
-Namen; der Benchmark vergleicht Berichte über die Namen der Szenen.
+Zwischen R7.2 und R7.3 wird Englisch zur Fachsprache im ganzen Code (TD-107, viiez, 24.12.2026), in
+zwei PRs ohne andere Änderungen: erst Namen (Dateien, Assets, Skripte, Schalter), dann Texte (Log,
+Fehlermeldungen, Oberfläche, CI). Reviews und Messungen nutzen so von Anfang an die endgültigen Namen;
+der Benchmark vergleicht Berichte über die Namen der Szenen.
 
 Reihenfolge der Detail-Reviews: von unten nach oben in den Schichten, damit Umbauten im Fundament
 (z. B. SIMD in der Mathematik) den Modulen darüber zugutekommen, bevor wir diese prüfen. Der
