@@ -678,9 +678,9 @@ jobs:
           vergleich=tools/analyse/bilder_vergleichen.py
           # Fern vom Ursprung rasten die Schattenkarten auf ein anderes Texelgitter ein:
           # Schattenkanten verschieben sich um Bruchteile eines Texels, sonst bleibt das Bild gleich.
-          python3 $vergleich $out/scene.ppm $out/scene-far.ppm --abweichend 0.03 --stark 0.003
-          # Terrain und Bäume werfen viele Schatten; an deren Kanten weicht mehr ab.
-          python3 $vergleich $out/spielplatz.ppm $out/spielplatz-far.ppm --abweichend 0.1 --stark 0.005
+          python3 $vergleich $out/scene.ppm $out/scene-far.ppm --abweichend 0.01 --stark 0.001
+          # Terrain und Bäume werfen viele Schatten; an deren Kanten weicht mehr ab (1,6 %).
+          python3 $vergleich $out/spielplatz.ppm $out/spielplatz-far.ppm --abweichend 0.05 --stark 0.001
           # Ohne optionale Stufen zeichnet der Rückfallpfad (R3.5: indirekte Draws statt Mesh
           # Shader) dieselben Dreiecke; nur ihre Reihenfolge kann bei gleicher Tiefe abweichen.
           # Seit R6.6 ohne Raytracing auf beiden Seiten (--baseline schaltet es mit ab).
