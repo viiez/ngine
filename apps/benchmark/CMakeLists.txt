@@ -68,6 +68,8 @@ if(WIN32)
     set(CMAKE_INSTALL_SYSTEM_RUNTIME_DESTINATION .)
     set(CMAKE_INSTALL_SYSTEM_RUNTIME_COMPONENT benchmark)
     include(InstallRequiredSystemLibraries)
+    # Misst den Ist-Stand auf dem Referenz-PC (docs/modules/apps.md).
+    install(FILES "${PROJECT_SOURCE_DIR}/tools/benchmark/referenz_messen.ps1" DESTINATION . ${package})
 else()
     # vcpkg linkt unter Linux statisch; der Rest gehört zum System (ab Ubuntu 24.04).
     install(TARGETS ngine_benchmark ngine_bench RUNTIME DESTINATION . ${package})

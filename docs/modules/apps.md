@@ -292,6 +292,12 @@ flowchart LR
   cmake --install build/linux-clang-benchmark --component benchmark --prefix paket --strip
   ```
 
+- **Messung auf dem Referenz-PC:** `referenz_messen.ps1` (`tools/benchmark/`, im Paket für Windows)
+  misst Server, Mikrobenchmarks, alle Vorgaben und Stresstests nacheinander, rund 100 Minuten ohne
+  Eingaben. Reihenfolge und Aufwärmen stehen fest, weil der Takt der Karte mit der Temperatur um 5 %
+  fällt: zwei Minuten vorheizen, dann 20 s vor jeder Vorgabe. Es zeichnet Takt, Temperatur, Leistung
+  und Speicher der Karte jede Sekunde auf (`gpu.csv`, nur mit `nvidia-smi`), macht nach einem Fehler mit
+  dem nächsten Schritt weiter und packt am Ende oder nach Strg+C alles in `messung-<Datum>.zip`.
 - **Trend:** Nachts misst die CI Server (drei Läufe je Stufe) und Mikrobenchmarks aus dem Paket.
   `tools/benchmark/trend.py` vergleicht mit dem Median der letzten sieben Nächte auf demselben
   CPU-Modell und hinterlässt einen Hinweis, wenn ein Wert über 25 % darüber und über allen diesen

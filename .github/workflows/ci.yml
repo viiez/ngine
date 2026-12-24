@@ -65,6 +65,7 @@ jobs:
         run: |
           python3 tools/benchmark/trend_test.py
           python3 tools/analyse/bilder_vergleichen_test.py
+          python3 tools/analyse/clang_tidy_lauf_test.py
 
   build:
     name: ${{ matrix.name }}

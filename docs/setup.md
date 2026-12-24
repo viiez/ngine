@@ -320,7 +320,8 @@ tools/fuzz/laufen.sh build/linux-clang-asan 60
 build/linux-clang-asan/tests/fuzz/ngine_fuzz_net build/linux-clang-asan/fuzz/funde/net-crash-…
 
 # clang-tidy (Regeln in .clang-tidy) auf einem fertigen Build, alles oder nur eine Liste von Dateien
-# (große Dateien brauchen bis 8 GB; es laufen nur so viele zugleich, wie in den Speicher passen)
+# (große Dateien brauchen bis 8 GB; es laufen nur so viele zugleich, wie in den Speicher passen;
+# „ohne … geprüft“ heißt, dass clang-tidy in dieser Prüfung abstürzt, TD-106)
 tools/analyse/clang_tidy.sh build/linux-clang-asan
 # Wie im PR: nur die geänderten Dateien, Funde in geänderten Zeilen brechen
 git diff --name-only origin/main > /tmp/geaendert.txt

@@ -10,7 +10,8 @@
 # Speicher. Schreibt <Build-Ordner>/clang-tidy.log, die Funde ohne Doppelte nach
 # <Build-Ordner>/clang-tidy-funde.txt und eine Zusammenfassung je Prüfung (in der CI auch in die
 # Zusammenfassung des Laufs). Funde sind kein Fehler; endet mit 1, wenn eine Datei nicht geprüft
-# werden konnte, weil clang-tidy abgebrochen wurde.
+# werden konnte, weil clang-tidy abgebrochen wurde. Dateien, bei denen eine einzelne Prüfung wegen
+# eines Fehlers in clang-tidy fehlt (TD-106), stehen in der Ausgabe und zählen als unvollständig.
 set -euo pipefail
 
 build=$(cd "${1:?Build-Ordner fehlt}" && pwd)
@@ -53,11 +54,12 @@ errors=$(grep -cE '^/.+:[0-9]+:[0-9]+: error: ' "$log" || true)
 total=$(wc -l < "$findings")
 checked=$(grep -c '^== /' "$log" || true)
 aborted=$(grep -c '^Abgebrochen mit Signal ' "$log" || true)
+incomplete=$(grep -cE '^Ohne [a-z0-9.-]+ wiederholt: ' "$log" || true)
 
 report() {
     echo "### clang-tidy"
     echo
-    echo "$checked Dateien, $seconds s, $total Funde, $errors Fehler beim Übersetzen, $aborted abgebrochen."
+    echo "$checked Dateien, $seconds s, $total Funde, $errors Fehler beim Übersetzen, $aborted abgebrochen, $incomplete unvollständig (TD-106)."
     echo
     if [ "$total" -gt 0 ]; then
         echo "| Prüfung | Funde |"

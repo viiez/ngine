@@ -33,6 +33,12 @@ runs:
           test -f vcruntime140.dll
           test -f msvcp140.dll
           test -f SDL3.dll
+          # Liest das Messskript ganz mit Windows PowerShell 5.1, wie es auf jedem PC liegt. Im
+          # Ordner ohne die Programme endet es mit 2.
+          code=0
+          powershell -NoProfile -ExecutionPolicy Bypass -File referenz_messen.ps1 \
+            -Paket "$RUNNER_TEMP" || code=$?
+          test "$code" -eq 2
         else
           # Nur Bibliotheken des Systems: Der Rest ist statisch gelinkt.
           ldd ngine_benchmark
