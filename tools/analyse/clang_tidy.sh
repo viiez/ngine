@@ -6,11 +6,12 @@
 # Ohne Liste prüft es alle Dateien unter engine/ und apps/ aus compile_commands.json, mit Liste
 # (ein Pfad je Zeile, relativ zur Wurzel, z. B. aus git diff --name-only) nur die .cpp und .cppm
 # daraus. Der Build muss vorher gelaufen sein: clang-tidy liest die übersetzten Module (BMI) aus
-# dem Build-Ordner. Wie viele Dateien zugleich laufen, entscheidet clang_tidy_lauf.py nach dem
+# dem Build-Ordner. Wie viele Dateien zugleich laufen, entscheidet clang_tidy_run.py nach dem
 # Speicher. Schreibt <Build-Ordner>/clang-tidy.log, die Funde ohne Doppelte nach
 # <Build-Ordner>/clang-tidy-funde.txt und eine Zusammenfassung je Prüfung (in der CI auch in die
 # Zusammenfassung des Laufs). Funde sind kein Fehler; endet mit 1, wenn eine Datei nicht geprüft
-# werden konnte, weil clang-tidy abgebrochen wurde.
+# werden konnte, weil clang-tidy abgebrochen wurde. Dateien, bei denen eine einzelne Prüfung wegen
+# eines Fehlers in clang-tidy fehlt (TD-106), stehen in der Ausgabe und zählen als unvollständig.
 set -euo pipefail
 
 build=$(cd "${1:?Build-Ordner fehlt}" && pwd)
@@ -44,7 +45,7 @@ log="$build/clang-tidy.log"
 findings="$build/clang-tidy-funde.txt"
 start=$(date +%s)
 status=0
-python3 "$root/tools/analyse/clang_tidy_lauf.py" "$build" "$log" "${paths[@]}" || status=$?
+python3 "$root/tools/analyse/clang_tidy_run.py" "$build" "$log" "${paths[@]}" || status=$?
 seconds=$(( $(date +%s) - start ))
 
 # Funde in Headern erscheinen je Übersetzungseinheit einmal: nur eindeutige Zeilen zählen.
@@ -53,11 +54,12 @@ errors=$(grep -cE '^/.+:[0-9]+:[0-9]+: error: ' "$log" || true)
 total=$(wc -l < "$findings")
 checked=$(grep -c '^== /' "$log" || true)
 aborted=$(grep -c '^Abgebrochen mit Signal ' "$log" || true)
+incomplete=$(grep -cE '^Ohne [a-z0-9.-]+ wiederholt: ' "$log" || true)
 
 report() {
     echo "### clang-tidy"
     echo
-    echo "$checked Dateien, $seconds s, $total Funde, $errors Fehler beim Übersetzen, $aborted abgebrochen."
+    echo "$checked Dateien, $seconds s, $total Funde, $errors Fehler beim Übersetzen, $aborted abgebrochen, $incomplete unvollständig (TD-106)."
     echo
     if [ "$total" -gt 0 ]; then
         echo "| Prüfung | Funde |"

@@ -279,7 +279,7 @@ flowchart LR
   von Fehlern.
 - **Rückgabe:** 0 gut, 1 schlechter (nur `--compare`), 2 Fehler (auch Fehler der Validation mit
   `--validation`).
-- **Paket:** ein Ordner mit beiden Programmen, `assets/` samt gekochtem Cache, `LIESMICH.txt` und
+- **Paket:** ein Ordner mit beiden Programmen, `assets/` samt gekochtem Cache, `README.txt` und
   den Lizenzen der Fremdbibliotheken; unter Windows dazu die DLLs und die Laufzeit von MSVC. Er
   braucht weder Entwicklungsumgebung noch .NET. Die CI legt ihn als Artefakt `ngine-benchmark-linux`
   (ab Ubuntu 24.04) und `ngine-benchmark-windows` ab, gebaut mit eigenen Presets ohne Tracy. Selbst
@@ -292,6 +292,15 @@ flowchart LR
   cmake --install build/linux-clang-benchmark --component benchmark --prefix paket --strip
   ```
 
+- **Messung auf dem Referenz-PC:** `measure_reference.ps1` (`tools/benchmark/`, im Paket für Windows)
+  misst Server, Mikrobenchmarks, alle Vorgaben und Stresstests nacheinander, knapp zwei Stunden ohne
+  Eingaben (`-Only "03*,04*"` nur einzelne Schritte). Reihenfolge und Aufwärmen stehen fest, weil der Takt der Karte mit der Temperatur um 5 %
+  fällt: zwei Minuten vorheizen, dann 20 s vor jeder Vorgabe. Es zeichnet Takt, Temperatur, Leistung
+  und Speicher der Karte jede Sekunde auf (`gpu.csv`, nur mit `nvidia-smi`), macht nach einem Fehler mit
+  dem nächsten Schritt weiter und packt am Ende oder nach Strg+C alles in `measurement-<Datum>.zip`.
+  `tools/benchmark/evaluate.py <Ordner>` macht daraus Tabellen in Markdown: Szenen gegen die Ziele von
+  R7, gleiche Messungen untereinander, Pässe und Abschnitte je Szene, Ausreißer mit ihrer Ursache und
+  den Takt der Karte je Schritt.
 - **Trend:** Nachts misst die CI Server (drei Läufe je Stufe) und Mikrobenchmarks aus dem Paket.
   `tools/benchmark/trend.py` vergleicht mit dem Median der letzten sieben Nächte auf demselben
   CPU-Modell und hinterlässt einen Hinweis, wenn ein Wert über 25 % darüber und über allen diesen

@@ -1,11 +1,13 @@
 #!/usr/bin/env python3
 """Führt clang-tidy über viele Dateien aus, so viele zugleich, wie in den Speicher passen (R7.2).
 
-    python3 tools/analyse/clang_tidy_lauf.py <Build-Ordner> <Log> <Pfad>...
+    python3 tools/analyse/clang_tidy_run.py <Build-Ordner> <Log> <Pfad>...
 
 Prüft jede Datei aus compile_commands.json, die einer der Pfade ist oder darunter liegt, und
-schreibt die Ausgaben nach <Log>. Endet mit 1, wenn eine Prüfung abgebrochen wurde (etwa weil der
-Speicher ausging): Sonst sähe eine nicht geprüfte Datei aus wie eine ohne Funde.
+schreibt die Ausgaben nach <Log>. Endet mit 1, wenn eine Datei nicht geprüft werden konnte (etwa
+weil der Speicher ausging): Sonst sähe sie aus wie eine ohne Funde. Stürzt clang-tidy in einer
+Prüfung mit bekanntem Fehler ab (KNOWN_CRASHES), läuft die Datei ohne diese Prüfung noch einmal und
+steht als unvollständig geprüft in der Ausgabe.
 
 Warum nicht run-clang-tidy: Es startet immer gleich viele Prüfungen. clang-tidy 20 geht bei jeder
 Datei auch durch alle importierten Module; eine Datei der Anwendungen braucht so bis 8 GB, eine
@@ -19,6 +21,7 @@ import re
 import subprocess
 import sys
 from concurrent.futures import FIRST_COMPLETED, Future, ThreadPoolExecutor, wait
+from dataclasses import dataclass, field
 from pathlib import Path
 
 # Anteil des freien Speichers, den alle Prüfungen zusammen nach Schätzung belegen dürfen.
@@ -26,6 +29,19 @@ SHARE = 0.9
 # Schätzung des Bedarfs, gemessen in R7.2, Schritt 4: fester Teil und Vielfaches der Module.
 BASE_BYTES = 0.5e9
 BYTES_PER_MODULE_BYTE = 4.2
+# Prüfungen, in denen clang-tidy 20 selbst abstürzt (TD-106). bugprone-unchecked-optional-access:
+# Bindet eine Datei einen Header direkt ein und kommt er auch über ein importiertes Modul, dann
+# stürzt die Prüfung bei Funktionen des Moduls ab, die einen Typ daraus mit geschachtelten Klammern
+# anlegen (vk.hpp, Jolt). Jeder andere Absturz bleibt ein Fehler, damit ihn jemand ansieht.
+KNOWN_CRASHES = {"bugprone-unchecked-optional-access"}
+
+
+@dataclass
+class Result:
+    """Dateien, die nicht oder nicht mit allen Prüfungen durchliefen, je mit Grund."""
+
+    aborted: dict[str, str] = field(default_factory=dict)
+    incomplete: dict[str, str] = field(default_factory=dict)
 
 
 def estimated_bytes(build: Path, output: str) -> float:
@@ -54,18 +70,44 @@ def selected_files(build: Path, paths: list[Path]) -> dict[str, float]:
     return dict(sorted(needs.items(), key=lambda item: -item[1]))
 
 
-def check(build: Path, file: str) -> subprocess.CompletedProcess:
-    return subprocess.run(["clang-tidy-20", f"-p={build}", "-quiet", file],
+def tidy(build: Path, file: str, *options: str) -> subprocess.CompletedProcess:
+    return subprocess.run(["clang-tidy-20", f"-p={build}", "-quiet", *options, file],
                           stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
 
 
-def run(build: Path, log_path: Path, needs: dict[str, float]) -> list[str]:
-    """Prüft alle Dateien und gibt die abgebrochenen zurück."""
+def crashed_check(output: bytes) -> str | None:
+    """Die Prüfung, in der clang-tidy abstürzte. Bei einem Kill von außen steht dort nichts."""
+    match = re.search(rb"^\d+\.\s+ASTMatcher: Processing '([^']+)'", output, re.MULTILINE)
+    return match[1].decode() if match else None
+
+
+def check(build: Path, file: str, result: Result) -> bytes:
+    """Prüft eine Datei, trägt Abbrüche in result ein und gibt die Ausgabe zurück."""
+    process = tidy(build, file)
+    if process.returncode >= 0:
+        return process.stdout
+
+    crash = crashed_check(process.stdout)
+    output = process.stdout
+    if crash in KNOWN_CRASHES:
+        process = tidy(build, file, f"--checks=-{crash}")
+        output += b"\n" + process.stdout
+        if process.returncode >= 0:
+            result.incomplete[file] = crash
+            return output + f"\nOhne {crash} wiederholt: {file}\n".encode()
+        crash = crashed_check(process.stdout)
+
+    result.aborted[file] = f"Signal {-process.returncode}" + (f" in {crash}" if crash else "")
+    return output + f"\nAbgebrochen mit {result.aborted[file]}: {file}\n".encode()
+
+
+def run(build: Path, log_path: Path, needs: dict[str, float]) -> Result:
+    """Prüft alle Dateien."""
     budget = SHARE * available_bytes()
     threads = os.cpu_count() or 1
     waiting = list(needs)
     running: dict[Future, str] = {}
-    aborted = []
+    result = Result()
     with log_path.open("wb") as log, ThreadPoolExecutor(threads) as pool:
         while waiting or running:
             free = budget - sum(needs[file] for file in running.values())
@@ -74,18 +116,14 @@ def run(build: Path, log_path: Path, needs: dict[str, float]) -> list[str]:
             file = next(fitting, None) if len(running) < threads else None
             if file is not None:
                 waiting.remove(file)
-                running[pool.submit(check, build, file)] = file
+                running[pool.submit(check, build, file, result)] = file
                 continue
 
             done, _ = wait(running, return_when=FIRST_COMPLETED)
             for future in done:
                 file = running.pop(future)
-                result = future.result()
-                log.write(f"== {file}\n".encode() + result.stdout)
-                if result.returncode < 0:
-                    log.write(f"\nAbgebrochen mit Signal {-result.returncode}: {file}\n".encode())
-                    aborted.append(file)
-    return aborted
+                log.write(f"== {file}\n".encode() + future.result())
+    return result
 
 
 def main() -> int:
@@ -96,10 +134,12 @@ def main() -> int:
     needs = selected_files(build, [Path(path).resolve() for path in sys.argv[3:]])
     print(f"clang-tidy: {len(needs)} Dateien, größter geschätzter Bedarf "
           f"{max(needs.values(), default=0) / 1e9:.1f} GB, frei {available_bytes() / 1e9:.1f} GB")
-    aborted = run(build, Path(sys.argv[2]), needs)
-    for file in aborted:
-        print(f"clang-tidy abgebrochen, nicht geprüft: {file}")
-    return 1 if aborted else 0
+    result = run(build, Path(sys.argv[2]), needs)
+    for file, crash in result.incomplete.items():
+        print(f"clang-tidy: ohne {crash} geprüft, dort stürzt es ab (TD-106): {file}")
+    for file, reason in result.aborted.items():
+        print(f"clang-tidy abgebrochen, nicht geprüft ({reason}): {file}")
+    return 1 if result.aborted else 0
 
 
 if __name__ == "__main__":

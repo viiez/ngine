@@ -21,6 +21,7 @@ Messung vor ([process.md](docs/process.md#grundsätze)).
 | --- | --- |
 | Ziel, aktueller Stand, nächste Iteration | [vision.md](docs/vision.md), [roadmap.md](docs/roadmap.md), [iterations/](docs/iterations/README.md) |
 | Ablauf einer Iteration, Definition of Done | [process.md](docs/process.md) |
+| Werkzeugkasten für Reviews und Refactoring; wer einen Agenten startet, gibt ihm die Anker seiner Rolle mit | [review-methods.md](docs/review-methods.md) |
 | Features mit ID und Status, bekannte Schulden | [features.md](docs/features.md), [tech-debt.md](docs/tech-debt.md) |
 | Schichten, Regeln, Verzeichnisse | [architecture.md](docs/architecture.md) |
 | Ein Modul im Detail (Schnittstelle, Threading, Fallstricke, Entwurf) | `docs/modules/<system>.md`, Landkarte in [modules/README.md](docs/modules/README.md) |
@@ -115,7 +116,9 @@ ctest --preset linux-clang-debug --parallel 4
 - Linux ist Hauptplattform, Windows baut immer mit. Plattformcode nur in Plattform-Adaptern.
 - Namen: Typen `PascalCase`, Funktionen, Variablen und Konstanten `snake_case`, Namespaces klein
   (`ngine::log`). Zahlentypen aus `ngine.core:types` (`u32`, `f32`, …).
-- Kommentare und Log-Ausgaben auf Deutsch, Bezeichner auf Englisch.
+- Fachsprache im Code ist Englisch: Bezeichner, Dateien, Ordner, Assets, Schalter und ihre Werte, Log
+  und Fehlermeldungen, Testnamen, Oberfläche, CI. Deutsch sind `docs/`, Commits und PRs; Kommentare in
+  einer der beiden Sprachen. Ältere deutsche Stellen werden gesammelt umgestellt (TD-107).
 - Keine nackten `new`/`delete`; Besitz über `std::unique_ptr`/`std::shared_ptr` oder Handles.
 - Keine Warnungen (CI mit `NGINE_WARNINGS_AS_ERRORS=ON`). Formatierung mit `.clang-format`.
 - Testnamen (`TEST_CASE`) nur ASCII: ctest gibt sie unter Windows sonst falsch kodiert weiter.

@@ -76,6 +76,11 @@ flowchart LR
 | R7.11 Apps und Editor | Sandbox, Editor, gemeinsamer Code der Apps, Logik ohne UI | `apps/`, `edit`, `editor_ui` | – |
 | R7.12 Fazit | Zielbild, Vision, Roadmap und Feature-Katalog anpassen; was vor dem Prototyp umgebaut sein muss und was warten kann; offene Entscheidungen (z. B. Bibliothek der Spiel-UI, UI-01); Planung von Wasser, Wolken und Wetter, Spiel-UI, Navigation und Klang; Einordnung von PLAT-07 und PLAT-08 | – | – |
 
+Zwischen R7.2 und R7.3 wird Englisch zur Fachsprache im ganzen Code (TD-107, viiez, 24.12.2026), in
+zwei PRs ohne andere Änderungen: erst Namen (Dateien, Assets, Skripte, Schalter), dann Texte (Log,
+Fehlermeldungen, Oberfläche, CI). Reviews und Messungen nutzen so von Anfang an die endgültigen Namen;
+der Benchmark vergleicht Berichte über die Namen der Szenen.
+
 Reihenfolge der Detail-Reviews: von unten nach oben in den Schichten, damit Umbauten im Fundament
 (z. B. SIMD in der Mathematik) den Modulen darüber zugutekommen, bevor wir diese prüfen. Der
 Renderer kommt früh, weil dort das größte Problem der Leistung liegt (TD-102). Den genauen Zuschnitt
@@ -131,7 +136,9 @@ Ansätze für R7.1 (Auswahl in der Detailplanung):
   spezialisierte Agenten ein, die den Code aus ihrer Sicht prüfen, z. B. Experte für Game Engines,
   Sicherheit (vor allem Netzwerk), Algorithmen und Datenstrukturen, Software-Architektur und
   Engineering. Ihre Vorschläge fließen an der passenden Stelle in die Befunde und den Plan zur
-  Verbesserung ein; die Rollen legt die Abstimmung fest.
+  Verbesserung ein; die Rollen legt die Abstimmung fest. Jeder Agent bekommt die
+  Fachbegriffe (Anker) seiner Rolle aus dem [Werkzeugkasten](../review-methods.md) mit (viiez,
+  25.12.2026).
 - **Messen vor Optimieren:** Jede Optimierung hat einen Messwert vorher und nachher aus dem
   Benchmark oder einem Mikrobenchmark, im Release-Build auf der Referenz (RTX 3060 Ti, 1920 × 1080).
   Ohne Messung kein Umbau aus Gründen der Leistung.

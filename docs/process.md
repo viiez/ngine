@@ -94,8 +94,13 @@ Ergebnis im Iterationsdokument fest:
   ohne Nutzer, tiefe Vererbung (KISS)?
 - Gibt es Abkürzungen, die als technische Schulden ins Register gehören?
 - Passen Leistung und Speicherverbrauch zu dem, was wir erwarten? Gibt es offensichtliche Engpässe?
+- Stimmt die Doku noch? Stichprobe: Aussagen (Namen, Pfade, Werte) am Code nachprüfen und festhalten,
+  wie viele geprüft und wie viele falsch waren.
+- Ist ein Fehler wiederholt aufgetreten? Dann die Ursache suchen und die stärkste passende Sicherung
+  einbauen: Typ vor Test vor Regel in der Doku.
 
-Am Ende jeder Phase kommt ein größeres Review dazu, das die Architektur als Ganzes betrachtet.
+Am Ende jeder Phase kommt ein größeres Review dazu, das die Architektur als Ganzes betrachtet. Als
+Hilfe dafür gibt es einen [Werkzeugkasten](review-methods.md) mit Methoden.
 
 ## Technische Schulden
 

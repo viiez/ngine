@@ -52,7 +52,7 @@ ngine_set_compiler_options(ngine_bench)
 target_compile_definitions(ngine_bench PRIVATE NGINE_BENCHMARK_COMMIT="${NGINE_BENCHMARK_COMMIT}")
 
 # Paket (R7.2): beide Programme, Assets samt Cache (vorher ngine_cook ausführen), Lizenzen der
-# Fremdbibliotheken und LIESMICH.txt in einem Ordner, der ohne Entwicklungsumgebung läuft:
+# Fremdbibliotheken und README.txt in einem Ordner, der ohne Entwicklungsumgebung läuft:
 #   cmake --install <build> --component benchmark --prefix <ordner> [--strip]
 set(package COMPONENT benchmark)
 if(WIN32)
@@ -68,11 +68,13 @@ if(WIN32)
     set(CMAKE_INSTALL_SYSTEM_RUNTIME_DESTINATION .)
     set(CMAKE_INSTALL_SYSTEM_RUNTIME_COMPONENT benchmark)
     include(InstallRequiredSystemLibraries)
+    # Misst den Ist-Stand auf dem Referenz-PC (docs/modules/apps.md).
+    install(FILES "${PROJECT_SOURCE_DIR}/tools/benchmark/measure_reference.ps1" DESTINATION . ${package})
 else()
     # vcpkg linkt unter Linux statisch; der Rest gehört zum System (ab Ubuntu 24.04).
     install(TARGETS ngine_benchmark ngine_bench RUNTIME DESTINATION . ${package})
 endif()
-install(FILES LIESMICH.txt DESTINATION . ${package})
+install(FILES README.txt DESTINATION . ${package})
 install(DIRECTORY "${PROJECT_SOURCE_DIR}/assets" DESTINATION . ${package})
 file(GLOB licenses "${VCPKG_INSTALLED_DIR}/${VCPKG_TARGET_TRIPLET}/share/*/copyright")
 foreach(license IN LISTS licenses)

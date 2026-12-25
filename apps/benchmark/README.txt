@@ -32,6 +32,11 @@ vergleicht
 
   ngine_benchmark --compare vorher.json nachher.json
 
+Unter Windows misst measure_reference.ps1 alles nacheinander und packt die Berichte in eine ZIP-Datei,
+knapp zwei Stunden ohne Eingaben:
+
+  powershell -ExecutionPolicy Bypass -File .\measure_reference.ps1
+
 Für vergleichbare Werte: Netzbetrieb, andere Programme schließen, Treiber und Einstellungen der
 Grafikkarte zwischen den Messungen nicht ändern.
 
