@@ -53,6 +53,8 @@ verbindet sich der Host über eine Verbindung im Speicher wie jeder andere Clien
 - Ein Stresstest darf nichts messen, was er selbst aufbaut: `Workload::begin_run()` läuft vor dem
   Einschwingen, und das dauert an, solange der Renderer noch Terrain oder BLAS hochlädt (höchstens
   300 Frames).
+- Die niedrigen Stufen bei Objekten und Pflanzen messen die Kosten leerer Plätze der höchsten Stufe mit,
+  weil sie nach dem Aufwärmen bleiben (TD-108).
 - Der Server-Benchmark misst nur `ServerSession::frame()`; die Bots rechnen vorher auf demselben
   Thread. Brauchen Server und Bots zusammen länger als 1/60 s, vergeht im Spiel weniger Zeit als auf
   der Uhr: Die Zeit je Tick bleibt richtig, die Bandbreite je Sekunde fällt zu niedrig aus. Der

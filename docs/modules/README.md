@@ -29,7 +29,7 @@ python3 tools/module_map/generate.py
 | [`ngine.audio`](audio.md) | Eigener Mixer, Klänge im Raum (miniaudio) | Laufzeit | `math`, `reflect`, `asset`, `world`, `filesystem`¹, `serialize`¹ | 1 | 2 869 (23) | – | 22 | `mixer.cpp` (454) |
 | [`ngine.editor_ui`](editor_ui.md) | Editor-UI über Dear ImGui | Werkzeuge | `rhi`, `render`, `shaders`¹ | 0 | 1 954 (11) | – | 9 | `widgets.cpp` (574) |
 | [`ngine.animation`](animation.md) | Skelette, Clips, Automat, Skinning | Laufzeit | `math`, `reflect`, `jobs`, `asset`, `world`, `filesystem`¹, `serialize`¹ | 2 | 1 786 (11) | – | 9 | `system.cpp` (378) |
-| [`ngine.platform`](platform.md) | Fenster und Ereignisse (SDL3), Prozesse, Angaben zur Hardware | Plattform und RHI | – | 2 | 1 395 (11) | – | 5 | `window_sdl.cpp` (424) |
+| [`ngine.platform`](platform.md) | Fenster und Ereignisse (SDL3), Prozesse, Angaben zur Hardware | Plattform und RHI | – | 2 | 1 396 (11) | – | 5 | `window_sdl.cpp` (424) |
 | [`ngine.serialize`](serialize.md) | JSON und Binärformat, auch für reflektierte Typen | Core | `reflect` | 8 | 1 381 (8) | – | 19 | `json_parse.cpp` (371) |
 | [`ngine.math`](math.md) | Vektoren, Matrizen, Quaternionen, 64-Bit-Lagen | Core | – | 12 | 943 (8) | – | 15 | `vector.cppm` (274) |
 | [`ngine.cook`](cook.md) | Kochen von Modellen und Texturen (Asset-Pipeline) | Werkzeuge | `asset`, `jobs`, `math`¹, `meshlet`¹, `filesystem`¹, `world`¹ | 0 | 872 (5) | – | 11 | `cooker.cpp` (374) |
@@ -57,7 +57,7 @@ python3 tools/module_map/generate.py
 | [`apps/editor`](apps.md) | Editor | 4 454 (16) | – | 0 | `main.cpp` (993) |
 | [`apps/sandbox`](apps.md) | Testanwendung | 3 552 (13) | 48 | 0 | `playground.cppm` (554) |
 
-**Summe:** 89 272 Zeilen C++, 7 440 Zeilen Slang, 2 526 Zeilen C#, 701 Testfälle.
+**Summe:** 89 273 Zeilen C++, 7 440 Zeilen Slang, 2 526 Zeilen C#, 701 Testfälle.
 
 ### Größte Dateien
 
