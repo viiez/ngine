@@ -40,7 +40,7 @@ bool RendererCore::ensure_occlusion_history(rhi::Extent2D extent) {
              .format = rhi::Format::RG16Float,
              .usage = rhi::TextureUsage::Sampled | rhi::TextureUsage::Storage});
         if (!created) {
-            log::error("Renderer, Verlauf der Verdeckung: {}", created.error());
+            log::error("Renderer, occlusion history: {}", created.error());
             occlusion_history = {};
             occlusion_history_extent = {};
             occlusion_history_valid = false;
@@ -179,7 +179,7 @@ bool RendererCore::ensure_denoise_history(rhi::Extent2D extent) {
                  .format = rhi::Format::RGBA16Float,
                  .usage = rhi::TextureUsage::Sampled | rhi::TextureUsage::Storage});
             if (!created) {
-                log::error("Renderer, Verlauf des Denoisers: {}", created.error());
+                log::error("Renderer, denoiser history: {}", created.error());
                 denoise_history_a = {};
                 denoise_history_b = {};
                 denoise_history_extent = {};

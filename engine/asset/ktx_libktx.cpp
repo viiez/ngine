@@ -55,19 +55,19 @@ Result<TextureData> decode_ktx2(std::span<const std::byte> data, TextureFormat t
     // cmake/lsan.supp). Fremde Dateien weisen wir deshalb selbst ab, mit klarerer Meldung.
     if (data.size() < ktx2_identifier.size() ||
         std::memcmp(data.data(), ktx2_identifier.data(), ktx2_identifier.size()) != 0) {
-        return std::unexpected(std::string{"KTX2 lässt sich nicht lesen: keine KTX2-Datei"});
+        return std::unexpected(std::string{"Cannot read KTX2: not a KTX2 file"});
     }
     KtxGuard guard;
     KTX_error_code code =
         ktxTexture2_CreateFromMemory(reinterpret_cast<const ktx_uint8_t*>(data.data()), data.size(),
                                      KTX_TEXTURE_CREATE_LOAD_IMAGE_DATA_BIT, &guard.texture);
     if (code != KTX_SUCCESS) {
-        return std::unexpected(std::format("KTX2 lässt sich nicht lesen: {}", error_text(code)));
+        return std::unexpected(std::format("Cannot read KTX2: {}", error_text(code)));
     }
     ktxTexture2* texture = guard.texture;
     if (texture->numDimensions != 2 || texture->numFaces != 1 || texture->numLayers != 1 ||
         texture->isArray) {
-        return std::unexpected(std::string{"KTX2: nur einfache 2D-Texturen werden unterstützt"});
+        return std::unexpected(std::string{"KTX2: only simple 2D textures are supported"});
     }
     // Vor dem Umwandeln, das Speicher nach den Maßen im Kopf anlegt.
     if (auto valid = check_image_size(texture->baseWidth, texture->baseHeight); !valid) {
@@ -81,14 +81,14 @@ Result<TextureData> decode_ktx2(std::span<const std::byte> data, TextureFormat t
             target == TextureFormat::BC7 ? KTX_TTF_BC7_RGBA : KTX_TTF_RGBA32;
         code = ktxTexture2_TranscodeBasis(texture, wanted, 0);
         if (code != KTX_SUCCESS) {
-            return std::unexpected(std::format(
-                "KTX2: Basis Universal lässt sich nicht umwandeln: {}", error_text(code)));
+            return std::unexpected(
+                std::format("KTX2: cannot transcode Basis Universal: {}", error_text(code)));
         }
         format = target;
     } else if (texture->vkFormat != 37 /* VK_FORMAT_R8G8B8A8_UNORM */ &&
                texture->vkFormat != 43 /* VK_FORMAT_R8G8B8A8_SRGB */) {
         return std::unexpected(
-            std::format("KTX2: Format {} wird nicht unterstützt (nur Basis Universal und RGBA8)",
+            std::format("KTX2: format {} is not supported (only Basis Universal and RGBA8)",
                         texture->vkFormat));
     }
 
@@ -103,7 +103,7 @@ Result<TextureData> decode_ktx2(std::span<const std::byte> data, TextureFormat t
     const ktx_size_t source_size = ktxTexture_GetDataSize(ktxTexture(texture));
     // Vor dem Anlegen: Der Kopf kann mehr versprechen, als die Datei enthält.
     if (expected > source_size) {
-        return std::unexpected(std::string{"KTX2: Größe der Stufen passt nicht zum Format"});
+        return std::unexpected(std::string{"KTX2: level size does not match the format"});
     }
     result.data.resize(expected);
     u64 offset = 0;
@@ -113,13 +113,13 @@ Result<TextureData> decode_ktx2(std::span<const std::byte> data, TextureFormat t
         const ktx_size_t size = ktxTexture_GetImageSize(ktxTexture(texture), level);
         if (code != KTX_SUCCESS || level_offset + size > source_size ||
             offset + size > result.data.size()) {
-            return std::unexpected(std::format("KTX2: Stufe {} passt nicht", level));
+            return std::unexpected(std::format("KTX2: level {} does not match", level));
         }
         std::memcpy(result.data.data() + offset, source + level_offset, size);
         offset += size;
     }
     if (offset != expected) {
-        return std::unexpected(std::string{"KTX2: Größe der Stufen passt nicht zum Format"});
+        return std::unexpected(std::string{"KTX2: level size does not match the format"});
     }
     return result;
 }

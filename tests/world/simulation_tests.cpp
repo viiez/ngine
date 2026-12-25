@@ -55,7 +55,7 @@ Outcome simulate(f64 fps, f64 seconds) {
     jobs::JobSystem jobs{{.worker_count = 2}};
     world::Simulation simulation{world, jobs};
     simulation.add<Velocity, world::Transform>(
-        "Feder",
+        "Spring",
         [&world](Velocity& velocity, world::Transform& transform) {
             const f64 dt = world.time().delta;
             velocity.x -= transform.position.x * 0.5 * dt;
@@ -94,12 +94,12 @@ TEST_CASE("Phases run separately and after orders systems", "[world][schedule]")
     world.create().set(Log{}).set(Counter{});
     jobs::JobSystem jobs{{.worker_count = 3}};
     world::Schedule schedule{world};
-    schedule.add<Log>("Fest", [](Log& log) { log.order += "F"; }, {.phase = world::Phase::Fixed});
-    schedule.add<Log>("Bild", [](Log& log) { log.order += "B"; });
-    schedule.add<Log>("Spaet", [](Log& log) { log.order += "S"; }, {.phase = world::Phase::Late});
+    schedule.add<Log>("Fixed", [](Log& log) { log.order += "F"; }, {.phase = world::Phase::Fixed});
+    schedule.add<Log>("Image", [](Log& log) { log.order += "B"; });
+    schedule.add<Log>("Late", [](Log& log) { log.order += "S"; }, {.phase = world::Phase::Late});
     // Ohne gemeinsame Komponente liefen die beiden parallel; after erzwingt die Reihenfolge.
-    schedule.add<Counter>("Zaehlen", [](Counter& counter) { ++counter.frame; });
-    schedule.add<const Log>("Lesen", [](const Log&) {}, {.after = "Zaehlen"});
+    schedule.add<Counter>("Count", [](Counter& counter) { ++counter.frame; });
+    schedule.add<const Log>("Read", [](const Log&) {}, {.after = "Count"});
 
     CHECK(schedule.waits_for(4, 3));
     CHECK(schedule.waits_for(4, 1));       // liest Log, das Bild schreibt
@@ -134,13 +134,13 @@ TEST_CASE("Simulation runs phases with their time", "[world][simulation]") {
     world::Simulation simulation{world, jobs};
     std::vector<f32> fixed_deltas;
     std::vector<f32> frame_deltas;
-    simulation.add<Counter>("Fest",
+    simulation.add<Counter>("Fixed",
                             [&](Counter& counter) {
                                 ++counter.fixed;
                                 fixed_deltas.push_back(world.time().delta);
                             },
                             {.phase = world::Phase::Fixed});
-    simulation.add<Counter>("Bild", [&](Counter& counter) {
+    simulation.add<Counter>("Image", [&](Counter& counter) {
         ++counter.frame;
         frame_deltas.push_back(world.time().delta);
     });
@@ -197,19 +197,19 @@ TEST_CASE("Simulation runs phases with their time", "[world][simulation]") {
 TEST_CASE("Simulation interpolates only Interpolated entities", "[world][simulation]") {
     const auto types = make_types();
     world::World world{types};
-    world::Entity smooth = world.create("Weich");
+    world::Entity smooth = world.create("Smooth");
     smooth.set(world::Transform{}).set(Velocity{.x = 6.0}).set(world::Interpolated{});
     world::Entity child = world.create("Kind");
     child.set(world::Transform{.position = {0.0, 1.0, 0.0}}).set_parent(smooth);
-    world::Entity jumpy = world.create("Sprung");
+    world::Entity jumpy = world.create("Leap");
     jumpy.set(world::Transform{}).set(Velocity{.x = 6.0});
-    world::Entity still = world.create("Ruhig");
+    world::Entity still = world.create("Calm");
     still.set(world::Transform{.position = {5.0, 0.0, 0.0}}).set(world::Interpolated{});
 
     jobs::JobSystem jobs{{.worker_count = 1}};
     world::Simulation simulation{world, jobs};
     simulation.add<const Velocity, world::Transform>(
-        "Bewegen",
+        "Move",
         [&world](const Velocity& velocity, world::Transform& transform) {
             transform.position.x += velocity.x * world.time().delta;
         },

@@ -77,12 +77,12 @@ TEST_CASE("Reflected structs round trip through JSON", "[serialize][reflect]") {
 TEST_CASE("Missing JSON fields keep defaults and unknown fields are skipped",
           "[serialize][reflect]") {
     const auto types = make_types();
-    const auto value = json::parse(R"({"count": 7, "neu": "egal", "position": {"z": 4}})");
+    const auto value = json::parse(R"({"count": 7, "new": "ignored", "position": {"z": 4}})");
     REQUIRE(value);
     Item item;
-    item.name = "bleibt";
+    item.name = "kept";
     REQUIRE(serialize::from_json(*value, item, types));
-    CHECK(item.name == "bleibt");
+    CHECK(item.name == "kept");
     CHECK(item.count == 7);
     CHECK(item.position == Vec3{0.0f, 0.0f, 4.0f});
 }
@@ -96,7 +96,7 @@ TEST_CASE("JSON values that do not fit report the field path", "[serialize][refl
     CHECK(too_big.error().find("count") != std::string::npos);
 
     const auto wrong_type =
-        serialize::from_json(*json::parse(R"({"position": {"x": "eins"}})"), item, types);
+        serialize::from_json(*json::parse(R"({"position": {"x": "one"}})"), item, types);
     REQUIRE_FALSE(wrong_type);
     CHECK(wrong_type.error().find("position.x") != std::string::npos);
 
@@ -176,7 +176,7 @@ reflect::TypeRegistry make_weather_types() {
     reflect::TypeRegistry types;
     types.add<Weather>("Weather")
         .value("Sun", Weather::Sun)
-        .value("Regen", Weather::Rain)
+        .value("Rain", Weather::Rain)
         .value("Fog", Weather::Fog);
     types.add<Forecast>("Forecast")
         .field("today", &Forecast::today)
@@ -190,7 +190,7 @@ TEST_CASE("Enums are written as names in JSON and as numbers in binary", "[seria
     const reflect::TypeRegistry types = make_weather_types();
     const Forecast forecast{.today = Weather::Fog, .tomorrow = Weather::Rain};
     const json::Value value = serialize::to_json(forecast, types);
-    CHECK(json::write(value) == json::write(*json::parse(R"({"today":"Fog","tomorrow":"Regen"})")));
+    CHECK(json::write(value) == json::write(*json::parse(R"({"today":"Fog","tomorrow":"Rain"})")));
 
     Forecast read;
     REQUIRE(serialize::from_json(value, read, types));
@@ -200,7 +200,7 @@ TEST_CASE("Enums are written as names in JSON and as numbers in binary", "[seria
     Forecast numbers;
     REQUIRE(serialize::from_json(*json::parse(R"({"today":1})"), numbers, types));
     CHECK(numbers.today == Weather::Rain);
-    auto bad = serialize::from_json(*json::parse(R"({"today":"Hagel"})"), numbers, types);
+    auto bad = serialize::from_json(*json::parse(R"({"today":"Hail"})"), numbers, types);
     REQUIRE_FALSE(bad);
     CHECK(bad.error().find("today") != std::string::npos);
 

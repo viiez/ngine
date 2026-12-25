@@ -73,8 +73,8 @@ void add_text_loader(asset::ResourceManager& resources, std::atomic<int>* reads 
             return *text;
         },
         [](std::string& text) -> asset::Result<Text> {
-            if (text == "fehler") {
-                return std::unexpected(std::string{"absichtlich kaputt"});
+            if (text == "error") {
+                return std::unexpected(std::string{"broken on purpose"});
             }
             return Text{text};
         });
@@ -89,13 +89,13 @@ TEST_CASE("Asset meta files round trip", "[asset]") {
     CHECK(*id == 123456789012345ull);
     CHECK_FALSE(asset::parse_meta("{}"));
     CHECK_FALSE(asset::parse_meta(R"({"format":"ngine.meta","version":1,"id":0})"));
-    CHECK_FALSE(asset::parse_meta("kein json"));
+    CHECK_FALSE(asset::parse_meta("not json"));
 }
 
 TEST_CASE("Asset types follow the file extension", "[asset]") {
     CHECK(asset::type_of("models/crate.gltf") == asset::AssetType::Model);
     CHECK(asset::type_of("a.GLB") == asset::AssetType::Model);
-    CHECK(asset::type_of("holz.png") == asset::AssetType::Texture);
+    CHECK(asset::type_of("image.png") == asset::AssetType::Texture);
     CHECK(asset::type_of("pbr.slang") == asset::AssetType::Shader);
     CHECK(asset::type_of("level.json") == asset::AssetType::Scene);
     CHECK(asset::type_of("scripts/Lantern.cs") == asset::AssetType::Script);
@@ -111,14 +111,14 @@ TEST_CASE("Asset database creates stable ids in meta files", "[asset]") {
     const TempDir dir;
     REQUIRE(filesystem::write_text(dir.file("models/crate.gltf"), "{}"));
     REQUIRE(filesystem::write_text(dir.file("models/crate.bin"), "x"));
-    REQUIRE(filesystem::write_text(dir.file("holz.png"), "x"));
+    REQUIRE(filesystem::write_text(dir.file("image.png"), "x"));
 
     asset::AssetId crate = 0;
     {
         auto database = asset::AssetDatabase::open(dir.path());
         REQUIRE(database);
         REQUIRE(database->assets().size() == 2);
-        CHECK(database->assets()[0].path == "holz.png");
+        CHECK(database->assets()[0].path == "image.png");
         CHECK(database->assets()[1].path == "models/crate.gltf");
         CHECK(filesystem::exists(dir.file("models/crate.gltf.meta")));
         CHECK_FALSE(filesystem::exists(dir.file("models/crate.bin.meta")));
@@ -140,20 +140,20 @@ TEST_CASE("Asset database creates stable ids in meta files", "[asset]") {
     CHECK(moved->path == "crate.gltf");
 
     // Kopierte .meta-Datei: die Kopie bekommt eine neue Kennung.
-    REQUIRE(filesystem::write_text(dir.file("kopie.gltf"), "{}"));
+    REQUIRE(filesystem::write_text(dir.file("duplicate.gltf"), "{}"));
     const auto meta = filesystem::read_text(dir.file("crate.gltf.meta"));
     REQUIRE(meta);
-    REQUIRE(filesystem::write_text(dir.file("kopie.gltf.meta"), *meta));
+    REQUIRE(filesystem::write_text(dir.file("duplicate.gltf.meta"), *meta));
     const auto changes = database->refresh();
     REQUIRE(changes);
     CHECK(changes->added == 1);
     CHECK(changes->created_meta == 1);
-    const auto* copy = database->find_path("kopie.gltf");
+    const auto* copy = database->find_path("duplicate.gltf");
     REQUIRE(copy != nullptr);
     CHECK(copy->id != crate);
     CHECK(database->find(crate)->path == "crate.gltf");
 
-    REQUIRE(filesystem::remove(dir.file("kopie.gltf")));
+    REQUIRE(filesystem::remove(dir.file("duplicate.gltf")));
     const auto removed = database->refresh();
     REQUIRE(removed);
     CHECK(removed->removed == 1);
@@ -161,12 +161,12 @@ TEST_CASE("Asset database creates stable ids in meta files", "[asset]") {
 
 TEST_CASE("Resources load once, report errors and unload when unused", "[asset]") {
     const TempDir dir;
-    REQUIRE(filesystem::write_text(dir.file("a.slang"), "hallo"));
-    REQUIRE(filesystem::write_text(dir.file("kaputt.slang"), "fehler"));
+    REQUIRE(filesystem::write_text(dir.file("a.slang"), "hello"));
+    REQUIRE(filesystem::write_text(dir.file("broken.slang"), "error"));
     auto database = asset::AssetDatabase::open(dir.path());
     REQUIRE(database);
     const auto a = database->find_path("a.slang")->id;
-    const auto broken = database->find_path("kaputt.slang")->id;
+    const auto broken = database->find_path("broken.slang")->id;
 
     std::atomic<int> reads = 0;
     asset::ResourceManager resources{&*database};
@@ -180,7 +180,7 @@ TEST_CASE("Resources load once, report errors and unload when unused", "[asset]"
         CHECK(handle.state() == asset::ResourceState::Loading);
         resources.update();
         REQUIRE(handle.state() == asset::ResourceState::Ready);
-        CHECK(handle.get()->value == "hallo");
+        CHECK(handle.get()->value == "hello");
         CHECK(again.get() == handle.get());
         CHECK(handle.version() == 1);
 
@@ -204,8 +204,8 @@ TEST_CASE("Resources load once, report errors and unload when unused", "[asset]"
 
 TEST_CASE("Resources reload when their files or dependencies change", "[asset]") {
     const TempDir dir;
-    REQUIRE(filesystem::write_text(dir.file("a.slang"), "include:teil.txt"));
-    REQUIRE(filesystem::write_text(dir.file("teil.txt"), "eins"));
+    REQUIRE(filesystem::write_text(dir.file("a.slang"), "include:part.txt"));
+    REQUIRE(filesystem::write_text(dir.file("part.txt"), "one"));
     auto database = asset::AssetDatabase::open(dir.path());
     REQUIRE(database);
     const auto a = database->find_path("a.slang")->id;
@@ -215,25 +215,25 @@ TEST_CASE("Resources reload when their files or dependencies change", "[asset]")
     auto handle = resources.load<Text>(a);
     resources.update();
     REQUIRE(handle.get() != nullptr);
-    CHECK(handle.get()->value == "eins");
+    CHECK(handle.get()->value == "one");
 
     // Unbeteiligte Datei: nichts passiert.
     CHECK(resources.reload_files(
-              std::vector<std::string>{filesystem::normalize(dir.file("anderes.txt"))}) == 0);
+              std::vector<std::string>{filesystem::normalize(dir.file("other.txt"))}) == 0);
 
-    REQUIRE(filesystem::write_text(dir.file("teil.txt"), "zwei"));
+    REQUIRE(filesystem::write_text(dir.file("part.txt"), "two"));
     CHECK(resources.reload_files(
-              std::vector<std::string>{filesystem::normalize(dir.file("teil.txt"))}) == 1);
+              std::vector<std::string>{filesystem::normalize(dir.file("part.txt"))}) == 1);
     resources.update();
-    CHECK(handle.get()->value == "zwei");
+    CHECK(handle.get()->value == "two");
     CHECK(handle.version() == 2);
 
     // Kaputtes Neuladen behält den alten Stand.
-    REQUIRE(filesystem::write_text(dir.file("teil.txt"), "fehler"));
+    REQUIRE(filesystem::write_text(dir.file("part.txt"), "error"));
     resources.reload(a);
     resources.update();
     CHECK(handle.state() == asset::ResourceState::Ready);
-    CHECK(handle.get()->value == "zwei");
+    CHECK(handle.get()->value == "two");
     CHECK_FALSE(handle.error().empty());
     CHECK(resources.stats().reloads == 2);
 }
@@ -241,14 +241,14 @@ TEST_CASE("Resources reload when their files or dependencies change", "[asset]")
 TEST_CASE("Generated resources stay until removed", "[asset]") {
     asset::ResourceManager resources;
     const auto id = asset::generated_id("test.text");
-    resources.add(id, Text{"erzeugt"});
+    resources.add(id, Text{"generated"});
     resources.keep_updates = 0;
     for (int i = 0; i < 3; ++i) {
         resources.update();
     }
     auto handle = resources.find<Text>(id);
     REQUIRE(handle.get() != nullptr);
-    CHECK(handle.get()->value == "erzeugt");
+    CHECK(handle.get()->value == "generated");
     // reload() lässt erzeugte Ressourcen in Ruhe.
     resources.reload(id);
     CHECK(handle.state() == asset::ResourceState::Ready);
@@ -263,7 +263,7 @@ TEST_CASE("Resources load in the background on the job system", "[asset][jobs]")
     const TempDir dir;
     constexpr int count = 32;
     for (int i = 0; i < count; ++i) {
-        REQUIRE(filesystem::write_text(dir.file("datei" + std::to_string(i) + ".slang"),
+        REQUIRE(filesystem::write_text(dir.file("file" + std::to_string(i) + ".slang"),
                                        std::to_string(i)));
     }
     auto database = asset::AssetDatabase::open(dir.path());
@@ -324,7 +324,7 @@ TEST_CASE("Reloaded resources wait until their loader reports ready", "[asset]")
     // TD-30: Ein neu geladener Wert ersetzt den alten erst, wenn er fertig ist (z. B. die GPU
     // ihre Texturen hochgeladen hat); bis dahin zeigen Handles auf den alten Stand.
     const TempDir dir;
-    REQUIRE(filesystem::write_text(dir.file("a.slang"), "eins"));
+    REQUIRE(filesystem::write_text(dir.file("a.slang"), "one"));
     auto database = asset::AssetDatabase::open(dir.path());
     REQUIRE(database);
     const auto a = database->find_path("a.slang")->id;
@@ -352,20 +352,20 @@ TEST_CASE("Reloaded resources wait until their loader reports ready", "[asset]")
     ready = true;
     resources.update();
     REQUIRE(handle.get() != nullptr);
-    CHECK(handle.get()->value == "eins");
+    CHECK(handle.get()->value == "one");
     CHECK(handle.version() == 1);
     CHECK(resources.stats().pending == 0);
 
     ready = false;
-    REQUIRE(filesystem::write_text(dir.file("a.slang"), "zwei"));
+    REQUIRE(filesystem::write_text(dir.file("a.slang"), "two"));
     resources.reload(a);
     resources.update();
     resources.update();
     // Der alte Stand bleibt sichtbar, bis der neue bereit ist.
-    CHECK(handle.get()->value == "eins");
+    CHECK(handle.get()->value == "one");
     CHECK(handle.version() == 1);
     ready = true;
     resources.update();
-    CHECK(handle.get()->value == "zwei");
+    CHECK(handle.get()->value == "two");
     CHECK(handle.version() == 2);
 }

@@ -9,7 +9,7 @@ public class Orbit : IScript
     private float time;
     private int frames;
 
-    public void Start() => Log.Info("Hallo aus C#: Orbit startet");
+    public void Start() => Log.Info("Hello from C#: Orbit starts");
 
     public void Update(in Frame frame)
     {
@@ -24,9 +24,9 @@ public class Orbit : IScript
         }
         if (++frames % 60 == 0)
         {
-            Log.Info($"Orbit: {frames} Frames, {positions.Length} Positionen, Zeit {time:F2} s");
+            Log.Info($"Orbit: {frames} frames, {positions.Length} positions, time {time:F2} s");
         }
     }
 
-    public void Stop() => Log.Info($"Orbit endet nach {frames} Frames");
+    public void Stop() => Log.Info($"Orbit ends after {frames} frames");
 }

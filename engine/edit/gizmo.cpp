@@ -62,9 +62,9 @@ char axis_name(GizmoAxis axis) {
 // Beschriftung des Schritts im Verlauf.
 std::string_view mode_label(GizmoMode mode) {
     switch (mode) {
-    case GizmoMode::Translate: return "Verschieben";
-    case GizmoMode::Rotate: return "Drehen";
-    case GizmoMode::Scale: return "Skalieren";
+    case GizmoMode::Translate: return "Move";
+    case GizmoMode::Rotate: return "Rotate";
+    case GizmoMode::Scale: return "Scale";
     }
     return "Transform";
 }
@@ -373,12 +373,11 @@ std::string Gizmo::drag_label() const {
     }
     const char axis = drag_->axis == GizmoAxis::All ? ' ' : axis_name(drag_->axis);
     switch (mode) {
-    case GizmoMode::Translate: return std::format("Verschieben {} {:+.2f} m", axis, drag_->value);
-    case GizmoMode::Rotate: return std::format("Drehen {} {:+.1f}°", axis, drag_->value);
+    case GizmoMode::Translate: return std::format("Move {} {:+.2f} m", axis, drag_->value);
+    case GizmoMode::Rotate: return std::format("Rotate {} {:+.1f}°", axis, drag_->value);
     case GizmoMode::Scale:
-        return drag_->axis == GizmoAxis::All
-                   ? std::format("Skalieren ×{:.2f}", drag_->value)
-                   : std::format("Skalieren {} ×{:.2f}", axis, drag_->value);
+        return drag_->axis == GizmoAxis::All ? std::format("Scale ×{:.2f}", drag_->value)
+                                             : std::format("Scale {} ×{:.2f}", axis, drag_->value);
     }
     return {};
 }

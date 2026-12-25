@@ -65,7 +65,7 @@ public:
         if (*table == table_) {
             return false;
         }
-        log::info("Vegetation neu geladen ({} Arten)", table->kinds.size());
+        log::info("Vegetation reloaded ({} kinds)", table->kinds.size());
         table_ = *std::move(table);
         return true;
     }
@@ -80,10 +80,10 @@ private:
         if (!path_.empty()) {
             auto table = world::load_vegetation_file(path_);
             if (table) {
-                log::info("Vegetation aus {} ({} Arten)", path_, table->kinds.size());
+                log::info("Vegetation from {} ({} kinds)", path_, table->kinds.size());
                 return *std::move(table);
             }
-            log::warn("Vegetation: {}; nehme die eingebaute Tabelle", table.error());
+            log::warn("Vegetation: {}; using the built-in table", table.error());
         }
         return world::standard_vegetation();
     }

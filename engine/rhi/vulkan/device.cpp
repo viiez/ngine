@@ -219,8 +219,7 @@ private:
 
 std::expected<void, std::string> VulkanDevice::init(const DeviceDesc& desc) {
     if (!load_vulkan()) {
-        return std::unexpected(
-            "Vulkan-Loader nicht gefunden (ist ein Vulkan-Treiber installiert?)");
+        return std::unexpected("Vulkan loader not found (is a Vulkan driver installed?)");
     }
     if (auto result = instance_.init(desc, validation_errors_); !result) {
         return result;
@@ -288,21 +287,21 @@ std::expected<void, std::string> VulkanDevice::init(const DeviceDesc& desc) {
     }
 
     const Capabilities& caps = physical_device_.capabilities;
-    log::info("Vulkan-Gerät: {} ({}), Vulkan {}, Treiber {}, {:.1f} GiB Grafikspeicher",
+    log::info("Vulkan device: {} ({}), Vulkan {}, driver {}, {:.1f} GiB video memory",
               caps.device_name, to_string(caps.device_type), caps.api_version, caps.driver,
               static_cast<f64>(caps.device_local_bytes) / (1024.0 * 1024.0 * 1024.0));
-    log::info("Optionale Stufen: {}", describe(caps.features));
-    log::info("Transfer-Queue für Uploads im Hintergrund: {}",
+    log::info("Optional features: {}", describe(caps.features));
+    log::info("Transfer queue for background uploads: {}",
               transfer_queue_ != VK_NULL_HANDLE
-                  ? std::format("ja (Familie {})", *physical_device_.transfer_family)
-                  : std::string{"nein"});
-    log::info("Blockkomprimierte Texturen (BC7): {}", caps.bc_compression ? "ja" : "nein");
+                  ? std::format("yes (family {})", *physical_device_.transfer_family)
+                  : std::string{"no"});
+    log::info("Block-compressed textures (BC7): {}", caps.bc_compression ? "yes" : "no");
     log::debug(
-        "Present-Fences (VK_EXT_swapchain_maintenance1): {}, kalibrierte Zeitstempel: {}",
-        with_swapchain && desc.present_fences && physical_device_.swapchain_maintenance1 ? "ja"
-                                                                                         : "nein",
+        "Present fences (VK_EXT_swapchain_maintenance1): {}, calibrated timestamps: {}",
+        with_swapchain && desc.present_fences && physical_device_.swapchain_maintenance1 ? "yes"
+                                                                                         : "no",
         physical_device_.calibrated_timestamps != nullptr ? physical_device_.calibrated_timestamps
-                                                          : "nein");
+                                                          : "no");
     return {};
 }
 
@@ -496,7 +495,7 @@ VulkanDevice::~VulkanDevice() {
     const usize leftover = context_.deletion.size();
     context_.deletion.flush();
     if (leftover > 0) {
-        log::debug("Vulkan: {} Objekte beim Beenden aus der Löschliste freigegeben", leftover);
+        log::debug("Vulkan: {} objects released from the deletion queue on shutdown", leftover);
     }
     uploader_.destroy();
     transfer_uploader_.destroy();
@@ -692,10 +691,10 @@ std::optional<CalibratedTimestamp> VulkanDevice::calibrated_timestamp() {
 
 std::vector<u8> VulkanDevice::read_texture(Texture& texture, ResourceState state) {
     const auto& source = static_cast<const VulkanTexture&>(texture);
-    verify(!is_depth(source.format()), "Tiefenpuffer lassen sich nicht auslesen");
-    verify(has(source.usage(), TextureUsage::TransferSrc), "read_texture() braucht TransferSrc");
-    verify(source.depth() == 0, "read_texture() nur für 2D-Texturen");
-    verify(state != ResourceState::Undefined, "read_texture(): Inhalt ist undefiniert");
+    verify(!is_depth(source.format()), "Depth buffers cannot be read back");
+    verify(has(source.usage(), TextureUsage::TransferSrc), "read_texture() needs TransferSrc");
+    verify(source.depth() == 0, "read_texture() only for 2D textures");
+    verify(state != ResourceState::Undefined, "read_texture(): content is undefined");
     const Extent2D extent = source.extent();
     const VkDeviceSize size =
         VkDeviceSize{extent.width} * extent.height * bytes_per_pixel(source.format());

@@ -37,7 +37,7 @@ def group_of(output):
         return f"{m.group(1)}/{m.group(2)}"
     if re.search(r"(?:^|/)tests/", output):
         return "tests"
-    return "Sonstiges"
+    return "Other"
 
 
 def seconds(ms):
@@ -47,7 +47,7 @@ def seconds(ms):
 def main():
     rows = entries(sys.argv[1])
     if not rows:
-        print("Leeres Log.")
+        print("Empty log.")
         return 0
     wall = max(e for _, e, _ in rows) - min(s for s, _, _ in rows)
     total = sum(e - s for s, e, _ in rows)
@@ -55,14 +55,14 @@ def main():
     for s, e, output in rows:
         groups[group_of(output)] += e - s
 
-    print(f"Bau: {seconds(wall)} Wartezeit, {seconds(total)} Rechenzeit, {len(rows)} Schritte.")
+    print(f"Build: {seconds(wall)} wall time, {seconds(total)} compute time, {len(rows)} steps.")
     print()
-    print("| Teil | Rechenzeit | Anteil |")
+    print("| Part | Compute time | Share |")
     print("| --- | --- | --- |")
     for group, ms in sorted(groups.items(), key=lambda item: -item[1]):
         print(f"| `{group}` | {seconds(ms)} | {100.0 * ms / total:.1f} % |")
     print()
-    print("| Langsamste Schritte | Dauer |")
+    print("| Slowest steps | Duration |")
     print("| --- | --- |")
     for s, e, output in sorted(rows, key=lambda r: r[0] - r[1])[:15]:
         print(f"| `{output}` | {seconds(e - s)} |")

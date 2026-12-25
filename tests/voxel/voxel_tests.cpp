@@ -36,7 +36,7 @@ Vec3 normal(const Vertex& v) {
 
 } // namespace
 
-TEST_CASE("Dichte wird mit 8 Bit quantisiert", "[voxel]") {
+TEST_CASE("Density is quantized to 8 bits", "[voxel]") {
     CHECK(quantize(0.0f) == 0);
     CHECK(quantize(1.0f) == 32);
     CHECK(quantize(-1.0f) == -32);
@@ -49,7 +49,7 @@ TEST_CASE("Dichte wird mit 8 Bit quantisiert", "[voxel]") {
     CHECK(grid.distance(1, 2, 3) < 0.0f);
 }
 
-TEST_CASE("Trilineare Interpolation und Gradient", "[voxel]") {
+TEST_CASE("Trilinear interpolation and gradient", "[voxel]") {
     Grid grid{{8, 8, 8}};
     // Ebene y = 3.5, darunter fest: Abstand 3.5 - y.
     fill(grid, [](Vec3 p) { return 3.5f - p.y; }, [](Vec3) { return Material{1}; });
@@ -63,7 +63,7 @@ TEST_CASE("Trilineare Interpolation und Gradient", "[voxel]") {
     CHECK(grid.distance_at({-5.0f, 0.0f, 0.0f}) == Catch::Approx(3.5f).margin(0.02));
 }
 
-TEST_CASE("Leeres und volles Gitter ergeben kein Netz", "[voxel]") {
+TEST_CASE("Empty and full grids give no mesh", "[voxel]") {
     Mesher mesher;
     Mesh mesh;
     Grid grid{{9, 9, 9}};
@@ -76,7 +76,7 @@ TEST_CASE("Leeres und volles Gitter ergeben kein Netz", "[voxel]") {
     CHECK(mesh.vertices.empty());
 }
 
-TEST_CASE("Surface Nets erzeugen eine geschlossene Kugel", "[voxel]") {
+TEST_CASE("Surface nets create a closed sphere", "[voxel]") {
     const f32 radius = 6.0f;
     const Grid grid = sphere_grid(17, radius);
     Mesher mesher;
@@ -100,7 +100,7 @@ TEST_CASE("Surface Nets erzeugen eine geschlossene Kugel", "[voxel]") {
         CHECK(mesh.dominant(v) == 2);
         CHECK(mesh.weight(v, 2) == 255);
     }
-    INFO("Größter Abstand zur Kugel: " << max_error << " Voxel");
+    INFO("Largest distance to the sphere: " << max_error << " Voxel");
     CHECK(max_error < 0.15f);
 
     // Jedes Dreieck liegt gegen den Uhrzeigersinn von außen gesehen.
@@ -136,7 +136,7 @@ TEST_CASE("Surface Nets erzeugen eine geschlossene Kugel", "[voxel]") {
     CHECK(mesh.local.vertex_offsets == local.vertex_offsets);
 }
 
-TEST_CASE("Der Mesher verwendet seinen Speicher wieder", "[voxel]") {
+TEST_CASE("The mesher reuses its memory", "[voxel]") {
     const Grid grid = sphere_grid(17, 5.0f);
     Mesher mesher;
     Mesh mesh;
@@ -148,7 +148,7 @@ TEST_CASE("Der Mesher verwendet seinen Speicher wieder", "[voxel]") {
     CHECK(mesh.vertices.data() == data);
 }
 
-TEST_CASE("Der Huegel hat Gras an der Oberflaeche und Erde darunter", "[voxel]") {
+TEST_CASE("The hill has grass on the surface and dirt below", "[voxel]") {
     Grid grid{{33, 33, 33}};
     fill_hill(grid);
     CHECK(grid.version() == 1);
@@ -177,11 +177,11 @@ TEST_CASE("Der Huegel hat Gras an der Oberflaeche und Erde darunter", "[voxel]")
                               [&](const Vertex& v) { return mesh.weight(v, 3) > 128; }));
 }
 
-TEST_CASE("Pinsel tragen ab, tragen auf und glaetten", "[voxel]") {
+TEST_CASE("Brushes dig, raise and smooth", "[voxel]") {
     Grid grid = sphere_grid(17, 6.0f);
     const u64 version = grid.version();
 
-    SECTION("Abtragen") {
+    SECTION("Dig") {
         const Box box =
             apply(grid, {.mode = BrushMode::Remove, .center = {8, 14, 8}, .radius = 3.0f});
         CHECK_FALSE(box.empty());
@@ -190,14 +190,14 @@ TEST_CASE("Pinsel tragen ab, tragen auf und glaetten", "[voxel]") {
         CHECK(grid.sample(8, 13, 8).material == air);
         CHECK(grid.distance(8, 8, 8) > 0.0f);
     }
-    SECTION("Auftragen") {
+    SECTION("Raise") {
         apply(grid, {.mode = BrushMode::Add, .center = {8, 15, 8}, .radius = 2.0f, .material = 3});
         CHECK(grid.distance(8, 15, 8) > 0.0f);
         CHECK(grid.sample(8, 15, 8).material == 3);
         // Bestehender Stoff behält sein Material.
         CHECK(grid.sample(8, 8, 8).material == 2);
     }
-    SECTION("Glaetten verkleinert scharfe Kanten") {
+    SECTION("Smoothing reduces sharp edges") {
         Grid cube{{17, 17, 17}};
         fill(
             cube,
@@ -213,7 +213,7 @@ TEST_CASE("Pinsel tragen ab, tragen auf und glaetten", "[voxel]") {
         CHECK(cube.distance(12, 12, 12) < corner_before);
         CHECK(cube.distance(8, 8, 8) == Catch::Approx(4.0f).margin(0.05));
     }
-    SECTION("Pinsel ausserhalb aendert nichts") {
+    SECTION("A brush outside changes nothing") {
         const Box box =
             apply(grid, {.mode = BrushMode::Remove, .center = {100, 100, 100}, .radius = 2.0f});
         CHECK(box.empty());
@@ -221,7 +221,7 @@ TEST_CASE("Pinsel tragen ab, tragen auf und glaetten", "[voxel]") {
     }
 }
 
-TEST_CASE("Strahltest trifft die Oberflaeche", "[voxel]") {
+TEST_CASE("Raycast hits the surface", "[voxel]") {
     const Grid grid = sphere_grid(17, 6.0f);
     const auto hit = raycast(grid, {8.0f, 30.0f, 8.0f}, {0.0f, -1.0f, 0.0f}, 50.0f);
     REQUIRE(hit);

@@ -246,9 +246,9 @@ void warn_unknown(std::string_view context, const std::string& name) {
         first = warned.insert(name).second;
     }
     if (first) {
-        log::warn("{}: Komponente '{}' ist unbekannt und bleibt als JSON erhalten", context, name);
+        log::warn("{}: component '{}' is unknown and is kept as JSON", context, name);
     } else {
-        log::debug("{}: Komponente '{}' ist unbekannt und bleibt als JSON erhalten", context, name);
+        log::debug("{}: component '{}' is unknown and is kept as JSON", context, name);
     }
 }
 
@@ -318,7 +318,7 @@ usize adopt_unknown_components(World& world) {
             const ComponentId component = world.component(*type);
             void* data = world.ensure(entity, component);
             if (auto result = serialize::from_json(member.value, data, *type); !result) {
-                log::warn("Entity {}: Komponente '{}' passt nicht mehr: {}", entity, member.key,
+                log::warn("Entity {}: component '{}' no longer matches: {}", entity, member.key,
                           result.error());
             }
             world.modified(entity, component);
@@ -338,7 +338,7 @@ usize adopt_unknown_components(World& world) {
 Result<void> components_from_json(World& world, u64 entity, const json::Value& components,
                                   std::string_view context) {
     if (components.object() == nullptr) {
-        return std::unexpected(std::format("{}: \"components\" ist kein Objekt", context));
+        return std::unexpected(std::format("{}: \"components\" is not an object", context));
     }
     json::Value unknown{json::Object{}};
     for (const json::Member& member : *components.object()) {
@@ -374,25 +374,25 @@ Result<void> components_from_json(World& world, u64 entity, const json::Value& c
 Result<Prefab> parse_prefab(std::string_view text) {
     auto parsed = json::parse(text);
     if (!parsed) {
-        return std::unexpected(
-            std::format("Prefab ist kein gültiges JSON (Zeile {}, Spalte {}): {}",
-                        parsed.error().line, parsed.error().column, parsed.error().message));
+        return std::unexpected(std::format("Prefab is not valid JSON (line {}, column {}): {}",
+                                           parsed.error().line, parsed.error().column,
+                                           parsed.error().message));
     }
     const json::Value* format = parsed->find("format");
     if (format == nullptr || format->string() == nullptr || *format->string() != prefab_format) {
         return std::unexpected(
-            std::string{"Kein NGine-Prefab (\"format\" fehlt oder passt nicht)"});
+            std::string{"Not an NGine prefab (\"format\" is missing or does not match)"});
     }
     // Version 1 kennt keine verschachtelten Instanzen, liest sich sonst gleich.
     const json::Value* version = parsed->find("version");
     const auto number = version != nullptr ? version->to_i64() : std::nullopt;
     if (!number || *number < 1 || *number > prefab_version) {
-        return std::unexpected(std::format(
-            "Prefab-Version wird nicht unterstützt (erwartet 1 bis {})", prefab_version));
+        return std::unexpected(
+            std::format("Prefab version is not supported (expected 1 to {})", prefab_version));
     }
     const json::Value* entities = parsed->find("entities");
     if (entities == nullptr || entities->array() == nullptr || entities->array()->empty()) {
-        return std::unexpected(std::string{"Prefab ohne Entities"});
+        return std::unexpected(std::string{"Prefab without entities"});
     }
     Prefab prefab;
     std::unordered_map<u64, usize> index;
@@ -401,7 +401,7 @@ Result<Prefab> parse_prefab(std::string_view text) {
         const auto id = id_value != nullptr ? id_value->to_u64() : std::nullopt;
         if (!id || *id == 0 || *id > 0xFFFFFFFFu || index.contains(*id)) {
             return std::unexpected(
-                std::string{"Prefab: Entity ohne gültige oder mit doppelter \"id\""});
+                std::string{"Prefab: entity without a valid \"id\" or with a duplicate one"});
         }
         Prefab::Node node{.id = static_cast<u32>(*id)};
         if (const json::Value* parent = object.find("parent")) {
@@ -409,24 +409,23 @@ Result<Prefab> parse_prefab(std::string_view text) {
             const auto it = parent_id ? index.find(*parent_id) : index.end();
             if (it == index.end()) {
                 return std::unexpected(std::format(
-                    "Prefab, Entity {}: Elternteil fehlt oder steht nach dem Kind", *id));
+                    "Prefab, entity {}: parent is missing or comes after the child", *id));
             }
             if (prefab.nodes[it->second].prefab != 0) {
-                return std::unexpected(std::format(
-                    "Prefab, Entity {}: Elternteil ist eine verschachtelte Instanz", *id));
+                return std::unexpected(
+                    std::format("Prefab, entity {}: parent is a nested instance", *id));
             }
             node.parent = it->second;
         } else if (!prefab.nodes.empty()) {
-            return std::unexpected(std::string{"Prefab hat mehr als eine Wurzel"});
+            return std::unexpected(std::string{"Prefab has more than one root"});
         }
         if (prefab.nodes.empty() && node.parent) {
-            return std::unexpected(
-                std::string{"Die erste Entity eines Prefabs muss die Wurzel sein"});
+            return std::unexpected(std::string{"The first entity of a prefab must be the root"});
         }
         if (const json::Value* components = object.find("components")) {
             if (components->object() == nullptr) {
                 return std::unexpected(
-                    std::format("Prefab, Entity {}: \"components\" ist kein Objekt", *id));
+                    std::format("Prefab, entity {}: \"components\" is not an object", *id));
             }
             node.components = *components;
         }
@@ -434,14 +433,13 @@ Result<Prefab> parse_prefab(std::string_view text) {
             const auto nested_id = nested->to_u64();
             if (!nested_id || *nested_id == 0 || prefab.nodes.empty()) {
                 return std::unexpected(std::format(
-                    "Prefab, Entity {}: \"prefab\" ist keine Kennung oder steht an der Wurzel",
-                    *id));
+                    "Prefab, entity {}: \"prefab\" is not an ID or is at the root", *id));
             }
             node.prefab = *nested_id;
             if (const json::Value* overrides = object.find("overrides")) {
                 if (overrides->array() == nullptr) {
                     return std::unexpected(
-                        std::format("Prefab, Entity {}: \"overrides\" ist kein Array", *id));
+                        std::format("Prefab, entity {}: \"overrides\" is not an array", *id));
                 }
                 node.overrides = *overrides;
             }
@@ -518,8 +516,8 @@ std::vector<PrefabLayoutNode> prefab_layout(const World& world, u64 root,
             for (const auto& [node, member] : instance_nodes(world, entity)) {
                 for (const u64 child : world.children(member)) {
                     if (node_of(world, child) == nullptr) {
-                        log::warn("Prefab: Entity {} unter der verschachtelten Instanz {} kommt "
-                                  "nicht in die Vorlage",
+                        log::warn("Prefab: entity {} below the nested instance {} does not go into "
+                                  "the prefab",
                                   child, entity);
                     }
                 }
@@ -690,9 +688,9 @@ Result<u64> create_nested(World& world, const Prefab::Node& node, const json::Va
         return instance->id();
     }
     if (nested != nullptr) {
-        log::error("Prefab {}: zu tief verschachtelt (enthält es sich selbst?)", node.prefab);
+        log::error("Prefab {}: nested too deeply (does it contain itself?)", node.prefab);
     } else if (prefabs) {
-        log::error("Verschachteltes Prefab {} gibt es nicht", node.prefab);
+        log::error("Nested prefab {} does not exist", node.prefab);
     }
     const u64 entity = world.create().id();
     if (parent != 0) {
@@ -720,7 +718,7 @@ Result<Entity> instantiate_at(World& world, const Prefab& prefab, u64 prefab_id,
         if (root != 0) {
             world.destroy(root);
         }
-        return std::unexpected(std::string{"Prefab ohne Entities"});
+        return std::unexpected(std::string{"Prefab without entities"});
     }
     const auto by_node = overrides_by_node(overrides);
     const std::vector<bool> removed = removed_nodes(prefab, by_node);
@@ -748,7 +746,7 @@ Result<Entity> instantiate_at(World& world, const Prefab& prefab, u64 prefab_id,
             auto made = create_nested(world, node, nested, node_parent, prefabs, depth);
             if (!made) {
                 return fail(
-                    std::format("Prefab {}, Knoten {}: {}", prefab_id, node.id, made.error()));
+                    std::format("Prefab {}, node {}: {}", prefab_id, node.id, made.error()));
             }
             created[i] = *made;
             order.push_back(*made);
@@ -760,7 +758,7 @@ Result<Entity> instantiate_at(World& world, const Prefab& prefab, u64 prefab_id,
         if (node_parent != 0) {
             world.set_parent(entity, node_parent);
         }
-        const std::string context = std::format("Prefab {}, Knoten {}", prefab_id, node.id);
+        const std::string context = std::format("Prefab {}, node {}", prefab_id, node.id);
         if (auto result = components_from_json(world, entity, node.components, context); !result) {
             return fail(result.error());
         }
@@ -839,7 +837,7 @@ usize update_instances(World& world, u64 prefab_id, const Prefab& before, const 
                 if (made) {
                     current[i] = *made;
                 } else {
-                    log::error("Prefab {}, Knoten {}: {}", prefab_id, node.id, made.error());
+                    log::error("Prefab {}, node {}: {}", prefab_id, node.id, made.error());
                 }
                 continue;
             }
@@ -859,7 +857,7 @@ usize update_instances(World& world, u64 prefab_id, const Prefab& before, const 
                 set_value(world, entity, PrefabNode{.node = node.id});
             }
             current[i] = entity;
-            const std::string context = std::format("Prefab {}, Knoten {}", prefab_id, node.id);
+            const std::string context = std::format("Prefab {}, node {}", prefab_id, node.id);
             const json::Value* own = override != nullptr ? override->components
                                                          : static_cast<const json::Value*>(nullptr);
             // Komponenten, die die alte Vorlage hatte und die neue nicht mehr, fallen weg, wenn

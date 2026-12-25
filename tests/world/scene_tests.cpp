@@ -38,12 +38,12 @@ reflect::TypeRegistry make_types() {
 void build_solar_system(world::World& world) {
     world::Entity sun = world.create("Sun");
     world::Entity earth = world.create("Earth");
-    earth.set(Orbit{1.496e11, 0.01f, 0.5f}).set(Planet{"Gestein", true}).set_parent(sun);
+    earth.set(Orbit{1.496e11, 0.01f, 0.5f}).set(Planet{"Rock", true}).set_parent(sun);
     world::Entity moon = world.create("Moon");
     moon.set(Orbit{3.844e8, 0.1f, 1.0f}).set_parent(earth);
     world::Entity mars = world.create("Mars");
-    mars.set(Orbit{2.279e11, 0.008f, 2.0f}).set(Planet{"Gestein", false}).set_parent(sun);
-    world.create("Komet ohne Eltern").set(Orbit{1e12, 0.001f, 0.0f});
+    mars.set(Orbit{2.279e11, 0.008f, 2.0f}).set(Planet{"Rock", false}).set_parent(sun);
+    world.create("Comet without a parent").set(Orbit{1e12, 0.001f, 0.0f});
 }
 
 } // namespace
@@ -83,7 +83,7 @@ TEST_CASE("Scene files are written and read", "[world][scene]") {
     const auto base = std::filesystem::temp_directory_path() / "ngine_scene_tests";
     const std::u8string base_text = base.u8string();
     const std::string dir{base_text.begin(), base_text.end()};
-    const std::string path = filesystem::join(dir, "sonnensystem.scene.json");
+    const std::string path = filesystem::join(dir, "solar-system.scene.json");
     REQUIRE(world::save_scene_file(original, path));
 
     world::World loaded{types};
@@ -99,7 +99,7 @@ TEST_CASE("Scenes keep unknown components and defaults for missing fields", "[wo
     const auto count = world::load_scene(world, R"({
         "format": "ngine.scene", "version": 1,
         "entities": [
-            {"id": 7, "components": {"Name": {"value": "A"}, "Gibt es nicht": {}}},
+            {"id": 7, "components": {"Name": {"value": "A"}, "Does not exist": {}}},
             {"id": 3, "parent": 7, "components": {"Orbit": {"speed": 2}}}
         ]
     })");
@@ -117,7 +117,7 @@ TEST_CASE("Unknown components survive saving and are adopted once the type exist
     const std::string text = R"({
         "format": "ngine.scene", "version": 1,
         "entities": [
-            {"id": 1, "components": {"Name": {"value": "A"}, "Lantern": {"an": true, "farbe": {"x": 1, "y": 0.5, "z": 0}}}}
+            {"id": 1, "components": {"Name": {"value": "A"}, "Lantern": {"on": true, "color": {"x": 1, "y": 0.5, "z": 0}}}}
         ]
     })";
     // Ohne den Typ (z. B. Skript fehlt): Werte bleiben als JSON und kommen beim Speichern zurück.
@@ -127,7 +127,7 @@ TEST_CASE("Unknown components survive saving and are adopted once the type exist
     REQUIRE(world::load_scene(world, text));
     const std::string saved = world::save_scene(world);
     CHECK(saved.find("\"Lantern\": {") != std::string::npos);
-    CHECK(saved.find("\"an\": true") != std::string::npos);
+    CHECK(saved.find("\"on\": true") != std::string::npos);
     CHECK(saved.find("UnknownComponents") == std::string::npos);
     world::World again{types};
     REQUIRE(world::load_scene(again, saved));
@@ -138,7 +138,7 @@ TEST_CASE("Unknown components survive saving and are adopted once the type exist
     const reflect::TypeInfo* vec3 = types.find("Vec3");
     REQUIRE(vec3 != nullptr);
     const std::vector<reflect::TypeRegistry::CompositeField> fields{
-        {.name = "an", .type = &bool_type}, {.name = "farbe", .type = vec3}};
+        {.name = "on", .type = &bool_type}, {.name = "color", .type = vec3}};
     const reflect::TypeInfo& lantern = types.add_composite("Lantern", fields);
     CHECK(world::adopt_unknown_components(world) == 1);
     usize found = 0;
@@ -151,7 +151,7 @@ TEST_CASE("Unknown components survive saving and are adopted once the type exist
     });
     CHECK(found == 1);
     const std::string adopted = world::save_scene(world);
-    CHECK(adopted.find("\"an\": true") != std::string::npos);
+    CHECK(adopted.find("\"on\": true") != std::string::npos);
     CHECK(adopted.find("\"x\": 1.0") != std::string::npos); // jetzt mit Typ geschrieben
 }
 
@@ -188,8 +188,8 @@ TEST_CASE("Failed scene loads leave no empty entities", "[world][scene]") {
 TEST_CASE("Invalid scenes report errors", "[world][scene]") {
     const auto types = make_types();
     world::World world{types};
-    CHECK_FALSE(world::load_scene(world, "kein json"));
-    CHECK_FALSE(world::load_scene(world, R"({"format": "anders", "version": 1, "entities": []})"));
+    CHECK_FALSE(world::load_scene(world, "not json"));
+    CHECK_FALSE(world::load_scene(world, R"({"format": "other", "version": 1, "entities": []})"));
     CHECK_FALSE(
         world::load_scene(world, R"({"format": "ngine.scene", "version": 2, "entities": []})"));
     CHECK_FALSE(world::load_scene(
@@ -199,7 +199,7 @@ TEST_CASE("Invalid scenes report errors", "[world][scene]") {
 
     const auto wrong_value = world::load_scene(world, R"({
         "format": "ngine.scene", "version": 1,
-        "entities": [{"id": 1, "components": {"Orbit": {"radius": "weit"}}}]
+        "entities": [{"id": 1, "components": {"Orbit": {"radius": "far"}}}]
     })");
     REQUIRE_FALSE(wrong_value);
     CHECK(wrong_value.error().find("radius") != std::string::npos);

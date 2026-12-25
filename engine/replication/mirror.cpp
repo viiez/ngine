@@ -152,7 +152,7 @@ struct Mirror::Impl {
                                           data, part, resolve);
                 !result) {
                 return std::unexpected(
-                    std::format("Komponente {}: {}", component.type->name, result.error()));
+                    std::format("Component {}: {}", component.type->name, result.error()));
             }
         }
         world->modified(local_entity, ids[index]);
@@ -301,7 +301,7 @@ Result<bool> Mirror::apply(std::span<const std::byte> payload) {
     u32 tick = 0;
     u32 base_tick = 0;
     if (!reader.read(tick) || !reader.read(base_tick)) {
-        return std::unexpected("Schnappschuss ist unvollständig");
+        return std::unexpected("Snapshot is incomplete");
     }
     if (d.has_tick && !newer(tick, d.last_tick)) {
         ++d.stats.stale;
@@ -324,36 +324,36 @@ Result<bool> Mirror::apply(std::span<const std::byte> payload) {
 
     u64 removed_count = 0;
     if (!read_varint(reader, removed_count) || removed_count > reader.remaining() / 8) {
-        return std::unexpected("Schnappschuss ist unvollständig");
+        return std::unexpected("Snapshot is incomplete");
     }
     std::unordered_set<u64> removed;
     for (u64 i = 0; i < removed_count; ++i) {
         u64 id = 0;
         if (!reader.read(id)) {
-            return std::unexpected("Schnappschuss ist unvollständig");
+            return std::unexpected("Snapshot is incomplete");
         }
         removed.insert(id);
     }
     u64 entry_count = 0;
     if (!read_varint(reader, entry_count) || entry_count > reader.remaining()) {
-        return std::unexpected("Schnappschuss ist unvollständig");
+        return std::unexpected("Snapshot is incomplete");
     }
     View changed;
     changed.reserve(entry_count);
     for (u64 i = 0; i < entry_count; ++i) {
         auto record = read_entry(reader, payload, *d.schema, base_view);
         if (!record) {
-            return std::unexpected(std::format("Schnappschuss {}: {}", tick, record.error()));
+            return std::unexpected(std::format("Snapshot {}: {}", tick, record.error()));
         }
         changed.push_back(std::move(*record));
     }
     if (reader.remaining() != 0) {
-        return std::unexpected("Schnappschuss hat überzählige Bytes");
+        return std::unexpected("Snapshot has extra bytes");
     }
     std::ranges::sort(changed, {}, [](const RecordPtr& record) { return record->id; });
     if (std::ranges::adjacent_find(
             changed, {}, [](const RecordPtr& record) { return record->id; }) != changed.end()) {
-        return std::unexpected(std::format("Schnappschuss {}: Entity doppelt", tick));
+        return std::unexpected(std::format("Snapshot {}: duplicate entity", tick));
     }
 
     // Neuer Stand: Basis ohne Entfernte, Geänderte ersetzen oder kommen hinzu.
@@ -375,8 +375,7 @@ Result<bool> Mirror::apply(std::span<const std::byte> payload) {
     }
 
     if (has_parent_cycle(next)) {
-        return std::unexpected(
-            std::format("Schnappschuss {}: Elternteile bilden einen Zyklus", tick));
+        return std::unexpected(std::format("Snapshot {}: parents form a cycle", tick));
     }
     if (auto result = d.sync(next, tick); !result) {
         return std::unexpected(result.error());

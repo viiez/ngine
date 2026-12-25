@@ -88,7 +88,7 @@ TEST_CASE("Run recorder breaks frames down by section and pass", "[benchmark]") 
     const ngine::profile::SectionId first = ngine::profile::register_section("test.record.a");
     const ngine::profile::SectionId second = ngine::profile::register_section("test.record.b");
     if (first == ngine::profile::overflow_section || second == ngine::profile::overflow_section) {
-        SKIP("Abschnitte voll (der Test für den Überlauf lief im selben Prozess)");
+        SKIP("Sections full (the overflow test ran in the same process)");
     }
     benchmark::RunRecorder recorder{3, true};
     // Frame 0 kennt nur die Abschnitte bis first, spätere Frames auch second.
@@ -101,8 +101,8 @@ TEST_CASE("Run recorder breaks frames down by section and pass", "[benchmark]") 
     recorder.add_frame({}, times);
     // GPU-Zeiten kommen verspätet und nicht für jeden Frame; gleichnamige Pässe zählen zusammen.
     const std::array<benchmark::GpuPass, 3> frame0{
-        {{"schatten", 1.0}, {"szene", 4.0}, {"schatten", 0.5}}};
-    const std::array<benchmark::GpuPass, 2> frame2{{{"szene", 5.0}, {"nachbearbeitung", 2.0}}};
+        {{"shadows", 1.0}, {"scene", 4.0}, {"shadows", 0.5}}};
+    const std::array<benchmark::GpuPass, 2> frame2{{{"scene", 5.0}, {"post-processing", 2.0}}};
     recorder.add_gpu(0, frame0);
     recorder.add_gpu(2, frame2);
     const benchmark::Run run = recorder.finish();
@@ -120,7 +120,7 @@ TEST_CASE("Run recorder breaks frames down by section and pass", "[benchmark]") 
     CHECK(run.cpu.frame(0)[b] == 0.0);
     CHECK(run.cpu.frame(2)[b] == Approx(1.0));
 
-    REQUIRE(run.gpu.names == std::vector<std::string>{"schatten", "szene", "nachbearbeitung"});
+    REQUIRE(run.gpu.names == std::vector<std::string>{"shadows", "scene", "post-processing"});
     CHECK(run.gpu.frame(0)[0] == Approx(1.5));
     CHECK(run.gpu.frame(0)[1] == Approx(4.0));
     CHECK(run.gpu.frame(1)[1] == 0.0);

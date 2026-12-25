@@ -41,9 +41,9 @@ public:
     // keys: mindestens einer, Zeiten streng steigend (verify; parse_scene() prüft vorher mit
     // Meldung).
     explicit CameraPath(std::vector<PathKey> keys) : keys_{std::move(keys)} {
-        verify(!keys_.empty(), "CameraPath ohne Stützpunkte");
+        verify(!keys_.empty(), "CameraPath without control points");
         for (usize i = 1; i < keys_.size(); ++i) {
-            verify(keys_[i].time > keys_[i - 1].time, "CameraPath: Zeiten nicht steigend");
+            verify(keys_[i].time > keys_[i - 1].time, "CameraPath: times not ascending");
         }
     }
 

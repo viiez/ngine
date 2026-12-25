@@ -59,13 +59,13 @@ public:
         }
         auto table = world::load_terrain_materials_file(path_);
         if (!table) {
-            log::warn("Terrain-Materialien: {}", table.error());
+            log::warn("Terrain materials: {}", table.error());
             return false;
         }
         if (*table == table_) {
             return false;
         }
-        log::info("Terrain-Materialien neu geladen ({} Materialien)", table->materials.size());
+        log::info("Terrain materials reloaded ({} materials)", table->materials.size());
         table_ = *std::move(table);
         return true;
     }
@@ -80,11 +80,11 @@ private:
         if (!path_.empty()) {
             auto table = world::load_terrain_materials_file(path_);
             if (table) {
-                log::info("Terrain-Materialien aus {} ({} Materialien)", path_,
+                log::info("Terrain materials from {} ({} materials)", path_,
                           table->materials.size());
                 return *std::move(table);
             }
-            log::warn("Terrain-Materialien: {}; nehme die eingebaute Tabelle", table.error());
+            log::warn("Terrain materials: {}; using the built-in table", table.error());
         }
         return world::standard_terrain_materials();
     }

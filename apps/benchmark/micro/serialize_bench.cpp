@@ -35,23 +35,23 @@ TEST_CASE("Serialize", "[serialize]") {
     const auto value = json::parse(text);
     REQUIRE(value);
 
-    BENCHMARK("JSON lesen, Szene mit 1.000 Entities") {
+    BENCHMARK("Read JSON, scene with 1,000 entities") {
         return json::parse(text);
     };
-    BENCHMARK("JSON schreiben, Szene mit 1.000 Entities") {
+    BENCHMARK("Write JSON, scene with 1,000 entities") {
         return json::write(*value);
     };
-    BENCHMARK("Szene als JSON speichern, 1.000 Entities") {
+    BENCHMARK("Save a scene as JSON, 1,000 entities") {
         return world::save_scene(world);
     };
-    BENCHMARK("Szene aus JSON in eine neue Welt laden, 1.000 Entities") {
+    BENCHMARK("Load a scene from JSON into a new world, 1,000 entities") {
         world::World loaded{types};
         return world::load_scene(loaded, text);
     };
-    BENCHMARK("Szene binär speichern, 1.000 Entities") {
+    BENCHMARK("Save a binary scene, 1,000 entities") {
         return world::save_scene_binary(world);
     };
-    BENCHMARK("Szene binär in eine neue Welt laden, 1.000 Entities") {
+    BENCHMARK("Load a binary scene into a new world, 1,000 entities") {
         world::World loaded{types};
         return world::load_scene_binary(loaded, binary);
     };

@@ -176,7 +176,7 @@ Result<ChunkDelta> ChunkDelta::decode(std::span<const std::byte> bytes) {
         const auto count = skip ? checked_varint(bytes, pos) : std::nullopt;
         if (!count || *count == 0 || index + *skip + *count > chunk_sample_count ||
             pos + *count * 2 > bytes.size()) {
-            return std::unexpected(std::string{"Delta eines Chunks ist beschädigt"});
+            return std::unexpected(std::string{"Delta of a chunk is corrupt"});
         }
         index += *skip + *count;
         pos += *count * 2;
@@ -601,18 +601,18 @@ std::vector<std::pair<RegionCoord, std::vector<std::byte>>> encode_regions(const
 Result<usize> decode_region(RegionCoord region, std::span<const std::byte> bytes, DeltaMap& out) {
     if (bytes.size() < 12 || bytes[0] != std::byte{'N'} || bytes[1] != std::byte{'G'} ||
         bytes[2] != std::byte{'D'} || bytes[3] != std::byte{'R'}) {
-        return std::unexpected(std::string{"Keine Regionen-Datei mit Deltas"});
+        return std::unexpected(std::string{"Not a region file with deltas"});
     }
     usize pos = 4;
     const std::optional<u32> version = read_u32(bytes, pos);
     if (!version || *version != region_version) {
-        return std::unexpected(std::string{"Unbekannte Version der Regionen-Datei"});
+        return std::unexpected(std::string{"Unknown version of the region file"});
     }
     const std::optional<u32> count = read_u32(bytes, pos);
     DeltaMap loaded;
     for (u32 i = 0; count && i < *count; ++i) {
         if (pos + 3 > bytes.size()) {
-            return std::unexpected(std::string{"Regionen-Datei ist abgeschnitten"});
+            return std::unexpected(std::string{"Region file is truncated"});
         }
         const auto lx = static_cast<i32>(bytes[pos]);
         const auto ly = static_cast<i32>(bytes[pos + 1]);
@@ -621,7 +621,7 @@ Result<usize> decode_region(RegionCoord region, std::span<const std::byte> bytes
         const std::optional<u32> size = read_u32(bytes, pos);
         if (lx >= region_chunks || ly >= region_chunks || lz >= region_chunks || !size ||
             pos + *size > bytes.size()) {
-            return std::unexpected(std::string{"Regionen-Datei ist beschädigt"});
+            return std::unexpected(std::string{"Region file is corrupt"});
         }
         auto delta = ChunkDelta::decode(bytes.subspan(pos, *size));
         if (!delta) {
@@ -636,7 +636,7 @@ Result<usize> decode_region(RegionCoord region, std::span<const std::byte> bytes
         }
     }
     if (!count) {
-        return std::unexpected(std::string{"Regionen-Datei ist abgeschnitten"});
+        return std::unexpected(std::string{"Region file is truncated"});
     }
     const usize n = loaded.size();
     for (auto& entry : loaded) {

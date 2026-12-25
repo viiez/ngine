@@ -105,7 +105,7 @@ void RendererCore::finish_skinning(usize slot) {
                                               .usage = rhi::BufferUsage::Storage,
                                               .memory = rhi::MemoryUsage::CpuWrite});
         if (!created) {
-            log::error("Renderer, Puffer der Paletten: {}", created.error());
+            log::error("Renderer, palette buffer: {}", created.error());
             buffer.reset();
             // Ohne Paletten nichts verformen; die Instanzen zeigen dann auf nie geschriebene
             // Bereiche, deshalb lieber gar nicht zeichnen als Unsinn.

@@ -8,8 +8,8 @@
 # (corpus/) und Funde (findings/). Endet mit Fehler, wenn ein Ziel etwas gefunden hat.
 set -euo pipefail
 
-build=${1:?Build-Ordner fehlt}
-seconds=${2:?Sekunden fehlen}
+build=${1:?Build folder is missing}
+seconds=${2:?Seconds are missing}
 work=${3:-$build/fuzz}
 root=$(cd "$(dirname "$0")/../.." && pwd)
 targets=(net serialize assets)
@@ -45,16 +45,16 @@ failed=0
 for i in "${!targets[@]}"; do
     target=${targets[$i]}
     if wait "${pids[$i]}"; then
-        echo "Fuzzing $target: nichts gefunden"
+        echo "Fuzzing $target: nothing found"
         tail -n 12 "$work/$target.log"
     else
-        echo "Fuzzing $target: Fund, siehe $work/findings/"
+        echo "Fuzzing $target: finding, see $work/findings/"
         tail -n 80 "$work/$target.log"
         # Funde auch im Log, falls das Artefakt nicht erreichbar ist: als neue Datei unter
         # tests/fuzz/regression/<ziel>/ ablegen, dann läuft sie mit ctest als Regressionstest.
         for finding in "$work/findings/$target-"*; do
             [ -f "$finding" ] || continue
-            echo "Fund $(basename "$finding") als Base64:"
+            echo "Finding $(basename "$finding") as Base64:"
             base64 -w 0 "$finding"
             echo
         done

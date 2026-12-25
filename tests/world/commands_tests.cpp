@@ -53,7 +53,7 @@ std::vector<std::string> spawn_and_collect(u32 workers) {
     jobs::JobSystem jobs{{.worker_count = workers}};
     world::Schedule schedule{world};
     schedule.add<const Spawner>(
-        "Anlegen",
+        "Create",
         [](world::Commands& commands, world::Entity entity, const Spawner& spawner) {
             for (i32 i = 0; i < spawner.count; ++i) {
                 world::Entity child = commands.create();
@@ -75,10 +75,10 @@ TEST_CASE("Commands create entities with pending handles", "[world][commands]") 
     world::World world{types};
     world::Commands commands{world};
 
-    world::Entity parent = commands.create("Eltern");
+    world::Entity parent = commands.create("Parent");
     world::Entity child = commands.create();
     CHECK(world::Commands::is_pending(parent.id()));
-    commands.set(child, Child{.number = 7, .label = "ein langer Text, der nicht in SSO passt"});
+    commands.set(child, Child{.number = 7, .label = "a long text that does not fit into SSO"});
     commands.set_parent(child, parent);
     CHECK(commands.size() == 4);
     CHECK(world.entity_count() == 0);
@@ -88,7 +88,7 @@ TEST_CASE("Commands create entities with pending handles", "[world][commands]") 
     REQUIRE(world.entity_count() == 2);
     world::Entity real_parent;
     for (const u64 id : world.entity_ids()) {
-        if (world.entity(id).name() == "Eltern") {
+        if (world.entity(id).name() == "Parent") {
             real_parent = world.entity(id);
         }
     }
@@ -98,7 +98,7 @@ TEST_CASE("Commands create entities with pending handles", "[world][commands]") 
     const Child* value = children[0].get<Child>();
     REQUIRE(value != nullptr);
     CHECK(value->number == 7);
-    CHECK(value->label == "ein langer Text, der nicht in SSO passt");
+    CHECK(value->label == "a long text that does not fit into SSO");
 }
 
 TEST_CASE("Commands destroy, remove and skip dead entities", "[world][commands]") {
@@ -131,7 +131,7 @@ TEST_CASE("Commands instantiate prefabs", "[world][commands]") {
     world::World source{types};
     world::Entity root = source.create("Crate");
     root.set(world::Transform{});
-    source.create("Deckel").set_parent(root);
+    source.create("Lid").set_parent(root);
     const world::Prefab prefab = world::make_prefab(source, root.id());
 
     world::World world{types};
@@ -158,7 +158,7 @@ TEST_CASE("Systems change structure through commands", "[world][commands]") {
     }
     jobs::JobSystem jobs{{.worker_count = 3}};
     world::Schedule schedule{world};
-    schedule.add<Lifetime>("Altern",
+    schedule.add<Lifetime>("Aging",
                            [](world::Commands& commands, world::Entity entity, Lifetime& lifetime) {
                                if (lifetime.frames == 0) {
                                    commands.destroy(entity);

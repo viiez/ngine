@@ -50,7 +50,7 @@ SectionId register_section(std::string_view name) {
     }
     if (count >= overflow_section) {
         if (count == overflow_section) {
-            r.names[overflow_section] = "(weitere)";
+            r.names[overflow_section] = "(others)";
             r.count.store(max_sections, std::memory_order_release);
         }
         return overflow_section;

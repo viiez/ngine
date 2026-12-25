@@ -87,7 +87,7 @@ TEST_CASE("Transport connects over localhost and exchanges messages", "[net]") {
 
     // Zuverlässig: alle kommen an, in Reihenfolge.
     for (int i = 0; i < 100; ++i) {
-        REQUIRE(client->send(*connection, bytes(std::format("Nachricht {}", i)),
+        REQUIRE(client->send(*connection, bytes(std::format("Message {}", i)),
                              net::Delivery::Reliable));
     }
     server_events.clear();
@@ -97,7 +97,7 @@ TEST_CASE("Transport connects over localhost and exchanges messages", "[net]") {
     for (const net::Event& e : server_events) {
         if (const auto* message = std::get_if<net::event::Message>(&e)) {
             CHECK(message->connection == on_server);
-            CHECK(text(message->data) == std::format("Nachricht {}", expected++));
+            CHECK(text(message->data) == std::format("Message {}", expected++));
         }
     }
 
@@ -117,7 +117,7 @@ TEST_CASE("Transport connects over localhost and exchanges messages", "[net]") {
     }
 
     // Unzuverlässig: über localhost geht nichts verloren.
-    REQUIRE(server->send(on_server, bytes("schnell"), net::Delivery::Unreliable));
+    REQUIRE(server->send(on_server, bytes("fast"), net::Delivery::Unreliable));
     client_events.clear();
     REQUIRE(pump(*server, server_events, *client, client_events,
                  [&] { return count_events<net::event::Message>(client_events) == 1; }));
@@ -128,7 +128,7 @@ TEST_CASE("Transport connects over localhost and exchanges messages", "[net]") {
     // Trennen: der Server erfährt es, der Client meldet für sich selbst nichts.
     client->disconnect(*connection);
     CHECK(client->connections().empty());
-    CHECK_FALSE(client->send(*connection, bytes("zu spät"), net::Delivery::Reliable));
+    CHECK_FALSE(client->send(*connection, bytes("too late"), net::Delivery::Reliable));
     server_events.clear();
     REQUIRE(pump(*server, server_events, *client, client_events,
                  [&] { return count_events<net::event::Disconnected>(server_events) == 1; }));
@@ -137,7 +137,7 @@ TEST_CASE("Transport connects over localhost and exchanges messages", "[net]") {
 
 TEST_CASE("Transport reports failed connections and bad addresses", "[net]") {
     auto client = make_transport();
-    CHECK_FALSE(client->connect("kein-port"));
+    CHECK_FALSE(client->connect("no-port"));
     CHECK_FALSE(client->connect("127.0.0.1"));
 
     // Ein Server, der gleich wieder schließt: der Port ist dann frei und niemand antwortet.
@@ -201,7 +201,7 @@ TEST_CASE("Transport pairs connect in memory next to a UDP client", "[net]") {
     for (int i = 0; i < 50; ++i) {
         REQUIRE(host->send(*local, bytes(std::format("Host {}", i)), net::Delivery::Reliable));
     }
-    REQUIRE(host->send(*local, bytes("schnell"), net::Delivery::Unreliable));
+    REQUIRE(host->send(*local, bytes("fast"), net::Delivery::Unreliable));
     server_events.clear();
     std::vector<std::string> from_host;
     REQUIRE(pump(*server, server_events, *host, host_events, [&] {
@@ -217,9 +217,9 @@ TEST_CASE("Transport pairs connect in memory next to a UDP client", "[net]") {
     for (int i = 0; i < 50; ++i) {
         CHECK(from_host[static_cast<usize>(i)] == std::format("Host {}", i));
     }
-    CHECK(from_host.back() == "schnell");
+    CHECK(from_host.back() == "fast");
 
-    REQUIRE(server->send(host_on_server, bytes("Antwort"), net::Delivery::Reliable));
+    REQUIRE(server->send(host_on_server, bytes("Reply"), net::Delivery::Reliable));
     host_events.clear();
     REQUIRE(pump(*server, server_events, *host, host_events,
                  [&] { return count_events<net::event::Message>(host_events) == 1; }));
@@ -231,7 +231,7 @@ TEST_CASE("Transport pairs connect in memory next to a UDP client", "[net]") {
     REQUIRE(pump(*server, server_events, *host, host_events,
                  [&] { return count_events<net::event::Disconnected>(server_events) == 1; }));
     CHECK(server->connections().size() == 1);
-    CHECK(remote->send(*udp, bytes("noch da"), net::Delivery::Reliable));
+    CHECK(remote->send(*udp, bytes("still there"), net::Delivery::Reliable));
 
     // Andersherum: Der Server trennt ein neues Paar, der Client merkt es.
     const auto again = host->connect_local(*server);

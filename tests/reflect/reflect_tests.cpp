@@ -64,7 +64,7 @@ TEST_CASE("Structs describe their fields with offsets", "[reflect]") {
     CHECK(position->type == types.find<Vec3>());
     CHECK(position->offset == offset(sample.position));
     CHECK(body.find_field("layer")->offset == offset(sample.layer));
-    CHECK(body.find_field("fehlt") == nullptr);
+    CHECK(body.find_field("missing") == nullptr);
     CHECK(types.get<Vec3>().trivial);
 }
 
@@ -89,13 +89,13 @@ TEST_CASE("Type operations construct, copy, move and destroy", "[reflect]") {
     body.construct(a);
     CHECK(reinterpret_cast<Body*>(a)->label == "Body");
 
-    reinterpret_cast<Body*>(a)->label = "ein langer Text, der nicht in den kleinen Puffer passt";
+    reinterpret_cast<Body*>(a)->label = "a long text that does not fit into the small buffer";
     body.copy_construct(b, a);
     CHECK(reinterpret_cast<Body*>(b)->label == reinterpret_cast<Body*>(a)->label);
 
     body.destroy(b);
     body.move_construct(b, a);
-    CHECK(reinterpret_cast<Body*>(b)->label.starts_with("ein langer"));
+    CHECK(reinterpret_cast<Body*>(b)->label.starts_with("a long text"));
 
     body.destroy(a);
     body.destroy(b);
@@ -124,22 +124,22 @@ struct Lamp {
 TEST_CASE("Enums list their named values", "[reflect]") {
     reflect::TypeRegistry types;
     types.add<Mode>("Mode")
-        .value("Aus", Mode::Off)
-        .value("Langsam", Mode::Slow)
-        .value("Schnell", Mode::Fast);
+        .value("Off", Mode::Off)
+        .value("Slow", Mode::Slow)
+        .value("Fast", Mode::Fast);
     const reflect::TypeInfo& mode = types.get<Mode>();
     CHECK(mode.kind == reflect::Kind::Enum);
     CHECK(mode.size == sizeof(i16));
     REQUIRE(mode.enumerators.size() == 3);
-    CHECK(mode.find_enumerator("Schnell")->value == -1);
-    CHECK(mode.find_enumerator(i64{2})->name == "Langsam");
-    CHECK(mode.find_enumerator("Rückwärts") == nullptr);
+    CHECK(mode.find_enumerator("Fast")->value == -1);
+    CHECK(mode.find_enumerator(i64{2})->name == "Slow");
+    CHECK(mode.find_enumerator("Backward") == nullptr);
 }
 
 TEST_CASE("Fields carry ranges and editor hints", "[reflect]") {
     reflect::TypeRegistry types;
     types.add<Vec3>("Vec3").field("x", &Vec3::x).field("y", &Vec3::y).field("z", &Vec3::z);
-    types.add<Mode>("Mode").value("Aus", Mode::Off);
+    types.add<Mode>("Mode").value("Off", Mode::Off);
     types.add<Lamp>("Lamp")
         .field("brightness", &Lamp::brightness)
         .range(0.0, 100.0, 0.5)

@@ -51,7 +51,7 @@ export audio::Sound generated_hum(u32 rate, f64 seconds = 2.0) {
 export int run_audio_bench(u32 voices, u64 frames, bool use_device) {
     audio::AudioEngine engine{
         {.mode = use_device ? audio::DeviceMode::Automatic : audio::DeviceMode::Null}};
-    log::info("Audio-Messung: {} Quellen, {} Bilder, Gerät {}", voices, frames,
+    log::info("Audio measurement: {} sources, {} frames, device {}", voices, frames,
               engine.device().name());
     // Leise, damit viele Quellen auf dem echten Gerät nicht dröhnen.
     engine.set_bus_volume(audio::AudioBus::Master, 0.2f);
@@ -79,7 +79,7 @@ export int run_audio_bench(u32 voices, u64 frames, bool use_device) {
         // Goldener Winkel: gleichmäßig verteilt, Abstände von 2 bis gut 60 m.
         const f64 angle = static_cast<f64>(i) * 2.399963;
         const f64 radius = 2.0 + 2.7 * std::sqrt(static_cast<f64>(i));
-        world::Entity entity = world.create(std::format("Quelle {}", i + 1));
+        world::Entity entity = world.create(std::format("Source {}", i + 1));
         entity
             .set(world::Transform{
                 .position = {std::cos(angle) * radius, 1.0, std::sin(angle) * radius}})
@@ -119,19 +119,19 @@ export int run_audio_bench(u32 voices, u64 frames, bool use_device) {
 
     const audio::AudioStats stats = engine.stats();
     const audio::AudioSystemStats system_stats = system.stats();
-    log::info("AudioSystem pro Bild: Median {:.3f} ms, 99 % {:.3f} ms, höchstens {:.3f} ms",
+    log::info("AudioSystem per frame: median {:.3f} ms, 99 % {:.3f} ms, at most {:.3f} ms",
               profile::percentile(update_ms, 0.5), profile::percentile(update_ms, 0.99),
               profile::percentile(update_ms, 1.0));
-    log::info("Mixer: {} Stimmen ({} hörbar, {} virtuell), Block zuletzt {:.3f} ms, höchstens "
-              "{:.3f} ms, Last {:.0f} %, {} Leerläufe, {} verworfene Befehle",
+    log::info("Mixer: {} voices ({} audible, {} virtual), last block {:.3f} ms, at most {:.3f} ms, "
+              "load {:.0f} %, {} underruns, {} discarded commands",
               stats.mixer.active, stats.mixer.audible, stats.mixer.virtual_voices,
               stats.mixer.last_block_ms, stats.mixer.max_block_ms, stats.mixer.load * 100.0,
               stats.mixer.underruns, stats.mixer.dropped_commands);
-    log::info("Quellen: {} in der Welt, {} spielen", system_stats.sources, system_stats.playing);
+    log::info("Sources: {} in the world, {} playing", system_stats.sources, system_stats.playing);
     const bool ok = system_stats.playing == std::min<usize>(voices, audio::max_voices) &&
                     stats.mixer.underruns == 0;
     if (!ok) {
-        log::error("Audio-Messung: nicht alle Quellen spielen oder Leerläufe");
+        log::error("Audio measurement: not all sources are playing or there are underruns");
     }
     system.stop_all();
     return ok ? 0 : 1;

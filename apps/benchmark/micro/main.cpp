@@ -49,7 +49,7 @@ public:
     }
 
     void benchmarkFailed(Catch::StringRef error) override {
-        log::error("Messung fehlgeschlagen in \"{}\": {}", group_, std::string{error});
+        log::error("Measurement failed in \"{}\": {}", group_, std::string{error});
     }
 
 private:
@@ -72,9 +72,8 @@ int main(int argc, char* argv[]) {
     std::string json_path;
     std::string markdown_path;
     session.cli(
-        session.cli() |
-        Catch::Clara::Opt(json_path, "datei")["--json"]("Bericht als JSON schreiben") |
-        Catch::Clara::Opt(markdown_path, "datei")["--markdown"]("Bericht als Markdown schreiben"));
+        session.cli() | Catch::Clara::Opt(json_path, "file")["--json"]("Write the report as JSON") |
+        Catch::Clara::Opt(markdown_path, "file")["--markdown"]("Write the report as Markdown"));
     if (const int code = session.applyCommandLine(argc, argv); code != 0) {
         return code;
     }

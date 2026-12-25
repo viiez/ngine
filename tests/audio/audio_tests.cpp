@@ -397,17 +397,17 @@ TEST_CASE("Sound sets parse and write", "[audio]") {
     const auto parsed = audio::parse_sound_set(audio::write_sound_set(set));
     REQUIRE(parsed);
     CHECK(*parsed == set);
-    CHECK_FALSE(audio::parse_sound_set(R"({"format":"falsch","sounds":[]})"));
+    CHECK_FALSE(audio::parse_sound_set(R"({"format":"wrong","sounds":[]})"));
     CHECK_FALSE(audio::parse_sound_set(R"({"format":"ngine.soundset","sounds":[0]})"));
 }
 
 TEST_CASE("Sound files decode in memory or as a stream", "[audio]") {
     if (!audio::audio_backend_available()) {
-        SKIP("ohne Audio gebaut");
+        SKIP("built without audio");
     }
     const auto dir = temp_dir();
-    const auto short_path = dir / "kurz.wav";
-    const auto long_path = dir / "lang.wav";
+    const auto short_path = dir / "short.wav";
+    const auto long_path = dir / "long.wav";
     write_wav(short_path, sine(22050, 0.5, 440.0f, 2));
     write_wav(long_path, sine(8000, audio::stream_threshold_seconds + 1.0));
 
@@ -425,16 +425,16 @@ TEST_CASE("Sound files decode in memory or as a stream", "[audio]") {
     CHECK(long_sound->info.sample_rate == 8000);
     CHECK(long_sound->info.frames == 8000 * 6);
 
-    CHECK_FALSE(audio::load_sound_file((dir / "fehlt.wav").string()));
-    std::ofstream{dir / "kaputt.wav"} << "kein Klang";
-    CHECK_FALSE(audio::load_sound_file((dir / "kaputt.wav").string()));
+    CHECK_FALSE(audio::load_sound_file((dir / "missing.wav").string()));
+    std::ofstream{dir / "broken.wav"} << "not a sound";
+    CHECK_FALSE(audio::load_sound_file((dir / "broken.wav").string()));
 }
 
 TEST_CASE("Streams play without losing frames", "[audio]") {
     if (!audio::audio_backend_available()) {
-        SKIP("ohne Audio gebaut");
+        SKIP("built without audio");
     }
-    const auto path = temp_dir() / "strom.wav";
+    const auto path = temp_dir() / "stream.wav";
     write_wav(path, sine(48000, 1.0));
     audio::Sound sound;
     sound.stream_path = path.string();
@@ -469,15 +469,15 @@ TEST_CASE("Audio system places sources relative to the listener", "[audio]") {
 
     asset::ResourceManager resources;
     audio::register_loaders(resources);
-    const u64 id = asset::generated_id("test-ton");
+    const u64 id = asset::generated_id("test-tone");
     resources.add<audio::Sound>(id, memory_sound(sine(48000, 1.0)));
 
     audio::AudioEngine engine{manual()};
     audio::AudioSystem system{engine, resources};
 
-    world::Entity listener = world.create("Hörer");
+    world::Entity listener = world.create("Listener");
     listener.set(world::Transform{}).set(audio::AudioListener{});
-    world::Entity source = world.create("Quelle");
+    world::Entity source = world.create("Source");
     source.set(world::Transform{.position = {4.0, 0.0, 0.0}})
         .set(audio::AudioSource{.sound = id, .loop = true, .max_distance = 100.0f});
 
@@ -547,7 +547,7 @@ TEST_CASE("Looping sources restart with a reloaded sound", "[audio]") {
     audio::register_types(types);
     world::World world{types};
     asset::ResourceManager resources;
-    const u64 id = asset::generated_id("summen");
+    const u64 id = asset::generated_id("hum");
     resources.add<audio::Sound>(id, memory_sound(sine(48000, 1.0, 440.0f, 1, 0.5f)));
     audio::AudioEngine engine{manual()};
     audio::AudioSystem system{engine, resources};
@@ -658,14 +658,14 @@ TEST_CASE("Sounds without a voice for 30 seconds are released", "[audio]") {
     world::World world{types};
     asset::ResourceManager resources;
     audio::register_loaders(resources);
-    const u64 shot = asset::generated_id("klick");
-    const u64 loop = asset::generated_id("summen");
+    const u64 shot = asset::generated_id("click");
+    const u64 loop = asset::generated_id("hum");
     resources.add<audio::Sound>(shot, memory_sound(sine(48000, 0.05)));
     resources.add<audio::Sound>(loop, memory_sound(sine(48000, 0.5)));
     audio::AudioEngine engine{manual()};
     audio::AudioSystem system{engine, resources};
     system.set_fallback_listener(math::Affine{});
-    world::Entity hum = world.create("Summen");
+    world::Entity hum = world.create("Hum");
     hum.set(audio::AudioSource{.sound = loop, .loop = true, .spatial = false});
     system.update(world, 1.0 / 60.0);
     CHECK(system.play_at(shot, std::nullopt));

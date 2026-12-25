@@ -189,7 +189,7 @@ struct LoadEntry {
 };
 
 std::string entity_error(i64 file_id, std::string_view message) {
-    return std::format("Szene, Entity {}: {}", file_id, message);
+    return std::format("Scene, entity {}: {}", file_id, message);
 }
 
 // Legt die Einträge an. read_binary liest Komponenten aus dem Binärformat (nur dort gesetzt).
@@ -224,13 +224,14 @@ Result<usize> create_entries(World& world, std::span<const LoadEntry> entries,
     std::unordered_map<i64, Created> created;
     for (const LoadEntry& entry : entries) {
         if (created.contains(entry.id)) {
-            return fail(std::string{"Szene: Entity ohne gültige oder mit doppelter \"id\""});
+            return fail(
+                std::string{"Scene: entity without a valid \"id\" or with a duplicate one"});
         }
         u64 parent = 0;
         if (entry.parent) {
             const auto it = created.find(*entry.parent);
             if (it == created.end()) {
-                return fail(entity_error(entry.id, "Elternteil fehlt oder steht nach dem Kind"));
+                return fail(entity_error(entry.id, "Parent is missing or comes after the child"));
             }
             parent = it->second.entity;
             if (entry.parent_node != 0) {
@@ -239,8 +240,8 @@ Result<usize> create_entries(World& world, std::span<const LoadEntry> entries,
                 if (node != it->second.nodes.end()) {
                     parent = node->second;
                 } else {
-                    log::warn("Szene, Entity {}: Knoten {} der Instanz fehlt, sie hängt an deren "
-                              "Root",
+                    log::warn("Scene, entity {}: node {} of the instance is missing, the entity is "
+                              "attached to its root",
                               entry.id, entry.parent_node);
                 }
             }
@@ -264,7 +265,7 @@ Result<usize> create_entries(World& world, std::span<const LoadEntry> entries,
             }
             // Vorlage fehlt: nur die Wurzel mit der Kennung und den Überschreibungen als Text,
             // damit Speichern nichts verliert.
-            log::error("Szene, Entity {}: Prefab {} gibt es nicht", entry.id, entry.prefab);
+            log::error("Scene, entity {}: prefab {} does not exist", entry.id, entry.prefab);
             const u64 entity = fresh[next++];
             if (parent != 0) {
                 world.set_parent(entity, parent);
@@ -285,7 +286,7 @@ Result<usize> create_entries(World& world, std::span<const LoadEntry> entries,
         }
         if (entry.components != nullptr) {
             if (auto result = components_from_json(world, entity, *entry.components,
-                                                   std::format("Szene, Entity {}", entry.id));
+                                                   std::format("Scene, entity {}", entry.id));
                 !result) {
                 return fail(result.error());
             }
@@ -355,7 +356,7 @@ std::string save_scene(const World& world, const PrefabLookup& prefabs) {
 Result<usize> load_scene(World& world, std::string_view text, const PrefabLookup& prefabs) {
     auto parsed = json::parse(text);
     if (!parsed) {
-        return std::unexpected(std::format("Szene ist kein gültiges JSON (Zeile {}, Spalte {}): {}",
+        return std::unexpected(std::format("Scene is not valid JSON (line {}, column {}): {}",
                                            parsed.error().line, parsed.error().column,
                                            parsed.error().message));
     }
@@ -363,16 +364,16 @@ Result<usize> load_scene(World& world, std::string_view text, const PrefabLookup
     const json::Value* format = scene.find("format");
     if (format == nullptr || format->string() == nullptr || *format->string() != scene_format) {
         return std::unexpected(
-            std::string{"Keine NGine-Szene (\"format\" fehlt oder passt nicht)"});
+            std::string{"Not an NGine scene (\"format\" is missing or does not match)"});
     }
     const json::Value* version = scene.find("version");
     if (version == nullptr || version->to_i64() != scene_version) {
         return std::unexpected(
-            std::format("Szenenversion wird nicht unterstützt (erwartet {})", scene_version));
+            std::format("Scene version is not supported (expected {})", scene_version));
     }
     const json::Value* entities = scene.find("entities");
     if (entities == nullptr || entities->array() == nullptr) {
-        return std::unexpected(std::string{"Szene ohne \"entities\"-Array"});
+        return std::unexpected(std::string{"Scene without an \"entities\" array"});
     }
 
     static const json::Value no_components{json::Object{}};
@@ -383,7 +384,7 @@ Result<usize> load_scene(World& world, std::string_view text, const PrefabLookup
         const auto file_id = id_value != nullptr ? id_value->to_i64() : std::nullopt;
         if (!file_id) {
             return std::unexpected(
-                std::string{"Szene: Entity ohne gültige oder mit doppelter \"id\""});
+                std::string{"Scene: entity without a valid \"id\" or with a duplicate one"});
         }
         LoadEntry entry{.id = *file_id};
         if (const json::Value* parent = object.find("parent")) {
@@ -395,7 +396,7 @@ Result<usize> load_scene(World& world, std::string_view text, const PrefabLookup
         if (const json::Value* prefab = object.find("prefab")) {
             entry.prefab = prefab->to_u64().value_or(0);
             if (entry.prefab == 0) {
-                return std::unexpected(entity_error(*file_id, "\"prefab\" ist keine Kennung"));
+                return std::unexpected(entity_error(*file_id, "\"prefab\" is not an ID"));
             }
             entry.overrides = object.find("overrides");
         } else {
@@ -485,13 +486,13 @@ Result<usize> load_scene_binary(World& world, std::span<const std::byte> data,
     u32 magic = 0;
     u32 version = 0;
     if (!reader.read(magic) || magic != binary_magic) {
-        return std::unexpected(std::string{"Keine binäre NGine-Szene"});
+        return std::unexpected(std::string{"Not a binary NGine scene"});
     }
     if (!reader.read(version) || version != static_cast<u32>(scene_version)) {
         return std::unexpected(
-            std::format("Szenenversion wird nicht unterstützt (erwartet {})", scene_version));
+            std::format("Scene version is not supported (expected {})", scene_version));
     }
-    const auto broken = [] { return std::string{"Binäre Szene ist abgeschnitten oder kaputt"}; };
+    const auto broken = [] { return std::string{"Binary scene is truncated or broken"}; };
     u32 type_count = 0;
     if (!reader.read(type_count) || type_count > reader.remaining()) {
         return std::unexpected(broken());
@@ -505,14 +506,13 @@ Result<usize> load_scene_binary(World& world, std::span<const std::byte> data,
         }
         const reflect::TypeInfo* type = world.types().find(name);
         if (type == nullptr || type->kind != reflect::Kind::Struct) {
-            log::warn("Binäre Szene: Komponente '{}' ist unbekannt und wird übersprungen", name);
+            log::warn("Binary scene: component '{}' is unknown and is skipped", name);
             continue;
         }
         if (layout_hash(*type) != hash) {
-            return std::unexpected(
-                std::format("Binäre Szene passt nicht zu diesem Build (Aufbau von '{}' geändert); "
-                            "aus der JSON-Szene neu speichern",
-                            name));
+            return std::unexpected(std::format("Binary scene does not match this build (layout of "
+                                               "'{}' changed); save it again from the JSON scene",
+                                               name));
         }
         types[i] = type;
     }
@@ -637,9 +637,9 @@ Result<usize> load_scene_file(World& world, std::string_view path, const PrefabL
     // Deltas der Terrains aus ihren Ordnern neben der Szene (R3.4). Fehlen sie oder sind sie
     // beschädigt, lädt die Szene trotzdem, nur ohne die Änderungen.
     if (auto deltas = load_terrain_deltas(world, path); !deltas) {
-        log::error("Deltas des Terrains: {}", deltas.error());
+        log::error("Terrain deltas: {}", deltas.error());
     } else if (*deltas > 0) {
-        log::info("Deltas des Terrains geladen: {} Chunks", *deltas);
+        log::info("Terrain deltas loaded: {} chunks", *deltas);
     }
     return loaded;
 }

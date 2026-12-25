@@ -106,7 +106,7 @@ private:
         }
         auto model = asset::load_gltf(info->file);
         if (!model) {
-            log::warn("Physik: Modell {} lässt sich nicht lesen: {}", info->path, model.error());
+            log::warn("Physics: cannot read model {}: {}", info->path, model.error());
             failed_[id] = true;
             return nullptr;
         }
@@ -476,7 +476,7 @@ export world::Entity spawn_player(world::World& world, DVec3 position, const wor
             player->set(transform);
             return *player;
         } else {
-            log::warn("Spielfigur: {}", player.error());
+            log::warn("Player character: {}", player.error());
         }
     }
     return add_player(world, position);

@@ -120,7 +120,7 @@ private:
             }
         });
         if (!terrain || !box) {
-            log::warn("Spur: kein Terrain oder keine lose Kiste zum Graben");
+            log::warn("Track: no terrain or no loose crate for digging");
             return;
         }
         const math::DVec3 at = box.get<world::Transform>()->position;
@@ -186,10 +186,10 @@ export int run_playground_headless(u64 frames, math::DVec3 origin, u32 extra_bod
     if (player) {
         track.emplace(game, player);
     } else {
-        log::warn("Spielplatz: keine Spielfigur in der Szene");
+        log::warn("Playground: no player character in the scene");
     }
-    log::info("Spielplatz: {}, Steuerung {}", info.from_scene ? "aus der Szene" : "aus Code",
-              player && game.scripted_player(player) ? "aus C# (PlayerController.cs)" : "in C++");
+    log::info("Playground: {}, control {}", info.from_scene ? "from the scene" : "from code",
+              player && game.scripted_player(player) ? "from C# (PlayerController.cs)" : "in C++");
     u64 landed = 0;
     u64 steps = 0;
     events::EventBus& bus = game.events();
@@ -241,48 +241,47 @@ export int run_playground_headless(u64 frames, math::DVec3 origin, u32 extra_bod
     }
     const std::chrono::duration<f64, std::milli> elapsed = std::chrono::steady_clock::now() - start;
     const physics::StepStats& stats = physics.stats();
-    log::info(
-        "Spielplatz: {} feste Schritte ({:.2f} s simuliert) in {:.0f} ms mit {} Worker-Threads",
-        simulation.time().tick, simulation.time().elapsed, elapsed.count(),
-        game.jobs().worker_count());
-    log::info("Physik: {} Körper, am Ende {} wach; Schritt Median {:.2f} ms, 99. Perzentil {:.2f} "
-              "ms (Abgleich Median {:.2f} ms, Rückschrieb Median {:.2f} ms); update_transforms "
-              "Median {:.2f} ms, 99. Perzentil {:.2f} ms",
+    log::info("Playground: {} fixed steps ({:.2f} s simulated) in {:.0f} ms with {} worker threads",
+              simulation.time().tick, simulation.time().elapsed, elapsed.count(),
+              game.jobs().worker_count());
+    log::info("Physics: {} bodies, {} awake at the end; step median {:.2f} ms, 99th percentile "
+              "{:.2f} ms (sync median {:.2f} ms, write-back median {:.2f} ms); update_transforms "
+              "median {:.2f} ms, 99th percentile {:.2f} ms",
               physics.body_count(), stats.active_bodies, step.percentile(0.5),
               step.percentile(0.99), sync.percentile(0.5), write_back.percentile(0.5),
               transforms.percentile(0.5), transforms.percentile(0.99));
-    log::info("Terrain-Kollision: {} Formen ({:.1f} MiB), {} eingefroren", stats.terrain_chunks,
+    log::info("Terrain collision: {} shapes ({:.1f} MiB), {} frozen", stats.terrain_chunks,
               static_cast<f64>(stats.terrain_bytes) / (1024.0 * 1024.0), stats.frozen_bodies);
     const f64 per_figure =
         stats.characters > 0 ? figures.percentile(0.5) / static_cast<f64>(stats.characters) : 0.0;
-    log::info("Figuren: {}; Zeit Median {:.2f} ms, 99. Perzentil {:.2f} ms, pro Figur {:.3f} ms; "
-              "{} Landungen, {} Schritte, {} Mal gegraben",
+    log::info("Characters: {}; time median {:.2f} ms, 99th percentile {:.2f} ms, {:.3f} ms per "
+              "character; {} landings, {} footsteps, dug {} times",
               stats.characters, figures.percentile(0.5), figures.percentile(0.99), per_figure,
               landed, steps, track ? track->dug() : 0);
     if (player) {
         const math::DVec3 at = player.get<world::Transform>()->position - info.spawn;
         const auto* motion = player.get<physics::CharacterMotion>();
-        log::info("Spielfigur: {:.2f} m vom Start ({:.2f}, {:.2f}, {:.2f}), {}", math::length(at),
-                  at.x, at.y, at.z,
+        log::info("Player character: {:.2f} m from the start ({:.2f}, {:.2f}, {:.2f}), {}",
+                  math::length(at), at.x, at.y, at.z,
                   motion != nullptr && motion->ground == physics::GroundState::Ground
-                      ? "auf dem Boden"
-                      : "nicht auf dem Boden");
+                      ? "on the ground"
+                      : "not on the ground");
     }
     if (audio_system) {
         const audio::AudioStats audio_stats = audio_engine->stats();
-        log::info("Audio: {} Quellen spielen, bis zu {} Einmal-Klänge gleichzeitig, {} Stimmen im "
-                  "Mixer, {} Leerläufe",
+        log::info("Audio: {} sources playing, up to {} one-shot sounds at once, {} voices in the "
+                  "mixer, {} underruns",
                   audio_system->stats().playing, one_shots, audio_stats.voices,
                   audio_stats.mixer.underruns);
         audio_system->stop_all();
         game.bind_audio(nullptr, nullptr);
     }
     const animation::AnimationStats& animation_stats = animation.stats();
-    log::info("Animation: {} Animatoren, {} mit Automat, {} mit Pose, {} Ereignisse, zuletzt "
-              "{:.3f} ms pro Bild",
+    log::info("Animation: {} animators, {} with a graph, {} with a pose, {} events, last {:.3f} ms "
+              "per frame",
               animation_stats.animators, animation_stats.running, animation_stats.posed,
               animation_events, animation_stats.update_ms);
-    log::info("Prüfsumme der Lagen: {:016x}", physics::checksum(world));
+    log::info("Checksum of the poses: {:016x}", physics::checksum(world));
     return 0;
 }
 
@@ -467,7 +466,7 @@ export int save_playground(const std::string& path, const asset::AssetDatabase* 
         if (auto loaded = world::load_prefab_file(info->file)) {
             prefab = *std::move(loaded);
         } else {
-            log::warn("Spielfigur: {}", loaded.error());
+            log::warn("Player character: {}", loaded.error());
         }
     }
     const u64 prefab_id = info != nullptr ? info->id : 0;
@@ -484,10 +483,10 @@ export int save_playground(const std::string& path, const asset::AssetDatabase* 
                 transform.position = layout.lantern;
                 placed->set(transform);
             } else {
-                log::warn("Laterne: {}", placed.error());
+                log::warn("Lantern: {}", placed.error());
             }
         } else {
-            log::warn("Laterne: {}", loaded.error());
+            log::warn("Lantern: {}", loaded.error());
         }
     }
     // Drei Figuren auf der Ebene (R4.6, prefabs/walker.prefab mit Stroll.cs): eine
@@ -509,7 +508,7 @@ export int save_playground(const std::string& path, const asset::AssetDatabase* 
             for (const Walk& walk : walks) {
                 auto placed = world::instantiate(world, *walker, walker_info->id);
                 if (!placed) {
-                    log::warn("Spaziergänger: {}", placed.error());
+                    log::warn("Walkers: {}", placed.error());
                     break;
                 }
                 world::Transform transform = *placed->get<world::Transform>();
@@ -523,7 +522,7 @@ export int save_playground(const std::string& path, const asset::AssetDatabase* 
                 }
             }
         } else {
-            log::warn("Spaziergänger: {}", loaded.error());
+            log::warn("Walkers: {}", loaded.error());
         }
     }
     const LoadedPrefab campfire = load_prefab(database, "prefabs/campfire.prefab");
@@ -544,11 +543,11 @@ export int save_playground(const std::string& path, const asset::AssetDatabase* 
         return lantern && lantern_info != nullptr && id == lantern_info->id ? &*lantern : nullptr;
     };
     if (auto saved = world::save_scene_file(world, path, lookup); !saved) {
-        log::error("Spielplatz: {}", saved.error());
+        log::error("Playground: {}", saved.error());
         return 1;
     }
-    log::info("Spielplatz gespeichert: {} (Figur {})", path,
-              prefab ? "aus dem Prefab" : "aus Code");
+    log::info("Playground saved: {} (character {})", path,
+              prefab ? "from the prefab" : "from code");
     return 0;
 }
 

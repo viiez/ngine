@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Trend der Messungen ohne GPU über die Nächte (R7.2): Server und Mikrobenchmarks.
+"""Trend of the measurements without a GPU über die Nächte (R7.2): Server und Mikrobenchmarks.
 
     python3 tools/benchmark/trend.py <history.jsonl> --server <bericht.json> --micro <bericht.json>
                                      [--commit <sha>] [--time <ISO 8601>] [--save]
@@ -57,11 +57,11 @@ def server_values(report: dict) -> dict[str, float]:
     values = {}
     for server in report["stress"]:
         for stage in server["stages"]:
-            name = f"{server['name']}, {stage['load']:.0f} Spieler"
+            name = f"{server['name']}, {stage['load']:.0f} players"
             for metric in SERVER_METRICS:
                 values[f"{name}: {metric}"] = stage["metrics"][metric]["value"]
             rates = [run["net"]["to_player_bytes_per_second"] / 1024 for run in stage["runs"]]
-            values[f"{name}: KiB/s je Spieler"] = statistics.median(rates)
+            values[f"{name}: KiB/s per player"] = statistics.median(rates)
     return values
 
 
@@ -90,10 +90,10 @@ def compare(history: list[dict], cpu: str, values: dict[str, float]) -> list[Row
 
 
 def markdown(rows: list[Row], cpu: str, runs: int) -> str:
-    lines = ["### Trend ohne GPU", "",
-             f"{cpu}, Vergleich mit dem Median der letzten {min(runs, WINDOW)} Läufe auf diesem "
-             f"CPU-Modell (ab {MINIMUM}); Hinweis über {THRESHOLD:.0%}.", "",
-             "| Messung | Wert | Median | Änderung |", "| --- | ---: | ---: | ---: |"]
+    lines = ["### Trend without GPU", "",
+             f"{cpu}, compared with the median of the last {min(runs, WINDOW)} runs on this "
+             f"CPU model (from {MINIMUM} up); warning above {THRESHOLD:.0%}.", "",
+             "| Measurement | Value | Median | Change |", "| --- | ---: | ---: | ---: |"]
     for row in rows:
         median = f"{row.median:.3g}" if row.median is not None else "–"
         change = f"{row.change:+.0%}" if row.change is not None else "–"
@@ -103,11 +103,11 @@ def markdown(rows: list[Row], cpu: str, runs: int) -> str:
 
 
 def main(arguments: list[str]) -> int:
-    parser = argparse.ArgumentParser(description="Trend der Messungen ohne GPU")
+    parser = argparse.ArgumentParser(description="Trend of the measurements without a GPU")
     parser.add_argument("history", type=Path)
     parser.add_argument("--server", type=Path, required=True)
     parser.add_argument("--micro", type=Path, required=True)
-    parser.add_argument("--commit", default="unbekannt")
+    parser.add_argument("--commit", default="unknown")
     parser.add_argument("--time", default=None)
     parser.add_argument("--save", action="store_true")
     options = parser.parse_args(arguments)
@@ -122,7 +122,7 @@ def main(arguments: list[str]) -> int:
     for row in rows:
         if row.slower:
             # Nach stderr: stdout ist die Tabelle für die Zusammenfassung des Laufs.
-            print(f"::warning title=Trend::{row.name}: {row.value:.3g} statt {row.median:.3g} "
+            print(f"::warning title=Trend::{row.name}: {row.value:.3g} instead of {row.median:.3g} "
                   f"({row.change:+.0%})", file=sys.stderr)
     if options.save:
         time = options.time or datetime.now(timezone.utc).isoformat(timespec="seconds")

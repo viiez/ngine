@@ -23,7 +23,7 @@ using namespace ngine;
 
 export int run_script_demo(u64 frames, const std::string& dotnet_dir) {
     if (dotnet_dir.empty()) {
-        log::error("Die Sandbox wurde ohne .NET-SDK gebaut (NGINE_WITH_DOTNET=OFF)");
+        log::error("The sandbox was built without the .NET SDK (NGINE_WITH_DOTNET=OFF)");
         return 1;
     }
     const auto start = std::chrono::steady_clock::now();
@@ -33,7 +33,7 @@ export int run_script_demo(u64 frames, const std::string& dotnet_dir) {
         return 1;
     }
     const auto started = std::chrono::steady_clock::now();
-    log::info(".NET gestartet in {:.1f} ms",
+    log::info(".NET started in {:.1f} ms",
               std::chrono::duration<f64, std::milli>(started - start).count());
 
     const std::string assembly = dotnet_dir + "/Sandbox.Scripts.dll";
@@ -46,7 +46,7 @@ export int run_script_demo(u64 frames, const std::string& dotnet_dir) {
             return 1;
         }
         log::info(
-            "{} Skript(e) geladen in {:.1f} ms", *count,
+            "{} script(s) loaded in {:.1f} ms", *count,
             std::chrono::duration<f64, std::milli>(std::chrono::steady_clock::now() - load_start)
                 .count());
         if (auto result = (*runtime)->start(); !result) {
@@ -66,21 +66,21 @@ export int run_script_demo(u64 frames, const std::string& dotnet_dir) {
                             .count();
             profile::frame_mark();
         }
-        log::info("Update der Skripte für {} Positionen: im Mittel {:.3f} ms pro Frame",
+        log::info("Update of the scripts for {} positions: {:.3f} ms per frame on average",
                   positions.size(), total_ms / static_cast<f64>(frames == 0 ? 1 : frames));
-        log::info("Position 0 nach {} Frames: ({:.3f}, {:.3f}, {:.3f})", frames, positions[0].x,
+        log::info("Position 0 after {} frames: ({:.3f}, {:.3f}, {:.3f})", frames, positions[0].x,
                   positions[0].y, positions[0].z);
 
         // Entladen wie vor einem Hot Reload; die zweite Runde lädt dieselbe Assembly neu.
         const auto unloaded = (*runtime)->unload_scripts();
         if (!unloaded || !*unloaded) {
-            log::error("Die Skripte wurden nicht freigegeben");
+            log::error("The scripts were not released");
             return 1;
         }
     }
 
     constexpr u32 calls = 1'000'000;
-    log::info("Ein Aufruf C++ -> C# kostet {:.1f} ns, C# -> C++ {:.1f} ns",
+    log::info("One call C++ -> C# costs {:.1f} ns, C# -> C++ {:.1f} ns",
               (*runtime)->measure_calls_to_managed(calls),
               (*runtime)->measure_calls_to_native(calls));
     return 0;
@@ -90,7 +90,7 @@ export int run_script_demo(u64 frames, const std::string& dotnet_dir) {
 // Bilder lang Update aller Skripte. Meldet Median und 99. Perzentil pro Bild und pro Skript.
 export int run_script_benchmark(u32 count, u64 frames, const std::string& dotnet_dir) {
     if (dotnet_dir.empty()) {
-        log::error("Die Sandbox wurde ohne .NET-SDK gebaut (NGINE_WITH_DOTNET=OFF)");
+        log::error("The sandbox was built without the .NET SDK (NGINE_WITH_DOTNET=OFF)");
         return 1;
     }
     auto runtime = script::ScriptRuntime::create({.assembly_dir = dotnet_dir});
@@ -108,7 +108,7 @@ export int run_script_benchmark(u32 count, u64 frames, const std::string& dotnet
     }
     const reflect::TypeInfo* spinner = types.find("Spinner");
     if (spinner == nullptr) {
-        log::error("Sandbox.Scripts.dll hat kein Skript Spinner");
+        log::error("Sandbox.Scripts.dll has no script Spinner");
         return 1;
     }
     world::World world{types};
@@ -138,8 +138,8 @@ export int run_script_benchmark(u32 count, u64 frames, const std::string& dotnet
     }
     std::ranges::sort(times);
     const auto at = [&](f64 p) { return profile::percentile_of_sorted(times, p); };
-    log::info("Skripte: {} Spinner, erstes Bild (mit Start) {:.2f} ms; Update pro Bild Median "
-              "{:.3f} ms, 99. Perzentil {:.3f} ms, pro Skript {:.0f} ns",
+    log::info("Scripts: {} Spinner, first frame (with Start) {:.2f} ms; update per frame median "
+              "{:.3f} ms, 99th percentile {:.3f} ms, per script {:.0f} ns",
               count, first_ms, at(0.5), at(0.99),
               count > 0 ? at(0.5) * 1.0e6 / static_cast<f64>(count) : 0.0);
     rt.bind_world(nullptr);

@@ -108,7 +108,7 @@ TEST_CASE("Prefab files are parsed and written", "[world][prefab]") {
     REQUIRE(again);
     CHECK(world::write_prefab(*again) == text);
 
-    CHECK_FALSE(world::parse_prefab("kein json"));
+    CHECK_FALSE(world::parse_prefab("not json"));
     CHECK_FALSE(world::parse_prefab(R"({"format":"ngine.scene","version":1,"entities":[]})"));
     CHECK_FALSE(world::parse_prefab(R"({"format":"ngine.prefab","version":1,"entities":[]})"));
     // Zwei Wurzeln.
@@ -123,7 +123,7 @@ TEST_CASE("Prefab instances get nodes, values and overrides", "[world][prefab]")
     const auto types = make_types();
     world::World world{types};
     const world::Prefab prefab = lantern();
-    json::Value overrides = *json::parse(R"([{"node":3,"components":{"Lamp":{"color":"kalt"}}}])");
+    json::Value overrides = *json::parse(R"([{"node":3,"components":{"Lamp":{"color":"cold"}}}])");
     auto root = world::instantiate(world, prefab, lantern_id, &overrides);
     REQUIRE(root);
     CHECK(world.entity_count() == 3);
@@ -135,7 +135,7 @@ TEST_CASE("Prefab instances get nodes, values and overrides", "[world][prefab]")
     const Lamp* lamp = world.entity(bulb).get<Lamp>();
     REQUIRE(lamp != nullptr);
     CHECK(lamp->intensity == 6.0f);
-    CHECK(lamp->color == "kalt");
+    CHECK(lamp->color == "cold");
     CHECK(world::instance_root(world, bulb) == root->id());
     CHECK(world::instance_root(world, world.create().id()) == 0);
 
@@ -164,11 +164,11 @@ TEST_CASE("Changed prefabs update all instances and keep overrides", "[world][pr
     moved.position = {10.0, 0.0, 4.0};
     second->set(moved);
     const u64 second_bulb = node_entity(world, second->id(), 3);
-    world.entity(second_bulb).get_mut<Lamp>()->color = "kalt";
+    world.entity(second_bulb).get_mut<Lamp>()->color = "cold";
     world.entity(second_bulb).set(Tag{7});
     // Ein Kind, das nicht zur Vorlage gehört, hängt unter dem Pfahl.
     const u64 second_pole = node_entity(world, second->id(), 2);
-    const u64 extra = world.create("Schild").id();
+    const u64 extra = world.create("Sign").id();
     world.set_parent(extra, second_pole);
 
     // Neue Vorlage: heller, roter Standard, ein neuer Knoten (Sockel), Pfahl bleibt.
@@ -176,7 +176,7 @@ TEST_CASE("Changed prefabs update all instances and keep overrides", "[world][pr
     after.nodes[2].components["Lamp"]["intensity"] = 9.0;
     after.nodes[2].components["Lamp"]["color"] = "rot";
     world::Prefab::Node base{.id = 4, .parent = 0, .components = {}};
-    base.components["Name"]["value"] = "Sockel";
+    base.components["Name"]["value"] = "Base";
     after.nodes.push_back(base);
 
     CHECK(world::update_instances(world, lantern_id, before, after) == 2);
@@ -190,13 +190,13 @@ TEST_CASE("Changed prefabs update all instances and keep overrides", "[world][pr
     CHECK(node_entity(world, second->id(), 3) == second_bulb);
     const Lamp* second_lamp = world.entity(second_bulb).get<Lamp>();
     CHECK(second_lamp->intensity == 9.0f);
-    CHECK(second_lamp->color == "kalt");
+    CHECK(second_lamp->color == "cold");
     CHECK(world.entity(second_bulb).get<Tag>()->value == 7);
     CHECK(second->get<world::Transform>()->position.x == 10.0);
     CHECK(world.parent(extra) == second_pole);
     const u64 second_base = node_entity(world, second->id(), 4);
     REQUIRE(second_base != 0);
-    CHECK(world.entity(second_base).name() == "Sockel");
+    CHECK(world.entity(second_base).name() == "Base");
     CHECK(world.parent(second_base) == second->id());
 
     // Der Pfahl fällt weg: mit allem, was darunter hängt.
@@ -218,7 +218,7 @@ TEST_CASE("Changed prefabs update all instances and keep overrides", "[world][pr
     CHECK(world::update_instances(world, lantern_id, without_pole, no_lamp) == 2);
     CHECK(world.entity(node_entity(world, first->id(), 3)).get<Lamp>() == nullptr);
     REQUIRE(world.entity(second_bulb).get<Lamp>() != nullptr);
-    CHECK(world.entity(second_bulb).get<Lamp>()->color == "kalt");
+    CHECK(world.entity(second_bulb).get<Lamp>()->color == "cold");
 }
 
 TEST_CASE("Unpacked instances keep their entities without prefab links", "[world][prefab]") {
@@ -241,7 +241,7 @@ TEST_CASE("Prefabs made from a subtree start at the origin", "[world][prefab]") 
     world::World world{types};
     world::Entity root = world.create("Crate");
     root.set(world::Transform{.position = {5.0, 1.0, -2.0}});
-    world::Entity child = world.create("Deckel");
+    world::Entity child = world.create("Lid");
     child.set(world::Transform{.position = {0.0, 1.0, 0.0}}).set(Tag{3}).set_parent(root);
     const world::Prefab prefab = world::make_prefab(world, root.id());
     REQUIRE(prefab.nodes.size() == 2);
@@ -267,16 +267,16 @@ TEST_CASE("Scenes store prefab instances as id and overrides", "[world][prefab][
     world::Transform moved = *root->get<world::Transform>();
     moved.position = {3.0, 0.0, 1.0};
     root->set(moved);
-    original.entity(node_entity(original, root->id(), 3)).get_mut<Lamp>()->color = "kalt";
+    original.entity(node_entity(original, root->id(), 3)).get_mut<Lamp>()->color = "cold";
     // Eine eigene Entity unter der Leuchte und eine ohne Bezug.
     original.set_parent(original.create("Spark").id(), node_entity(original, root->id(), 3));
-    original.create("Baum").set(Tag{1});
+    original.create("tree").set(Tag{1});
 
     const std::string text = world::save_scene(original, lookup);
     // Die Knoten der Vorlage stehen nicht einzeln in der Datei.
     CHECK(text.find("\"prefab\"") != std::string::npos);
     CHECK(text.find("Post") == std::string::npos);
-    CHECK(text.find("kalt") != std::string::npos);
+    CHECK(text.find("cold") != std::string::npos);
 
     world::World loaded{types};
     auto count = world::load_scene(loaded, text, lookup);
@@ -292,7 +292,7 @@ TEST_CASE("Scenes store prefab instances as id and overrides", "[world][prefab][
     CHECK(without.entity_count() == 3);
     const std::string kept = world::save_scene(without);
     CHECK(kept.find("\"prefab\"") != std::string::npos);
-    CHECK(kept.find("kalt") != std::string::npos);
+    CHECK(kept.find("cold") != std::string::npos);
     world::World restored{types};
     REQUIRE(world::load_scene(restored, kept, lookup));
     CHECK(restored.entity_count() == 5);
@@ -310,7 +310,7 @@ TEST_CASE("Binary scenes round trip and reject foreign data", "[world][scene]") 
     world::World original{types};
     world::Entity a = original.create("A");
     a.set(world::Transform{.position = {1.0, 2.0, 3.0}})
-        .set(Lamp{.intensity = 2.0f, .range = 3.0f, .color = "grün"});
+        .set(Lamp{.intensity = 2.0f, .range = 3.0f, .color = "green"});
     original.create("B").set(Tag{-5}).set_parent(a);
     const std::string text = world::save_scene(original);
 
@@ -330,7 +330,7 @@ TEST_CASE("Binary scenes round trip and reject foreign data", "[world][scene]") 
 
     // Dateien: Endung bestimmt das Format beim Schreiben, der Inhalt beim Lesen.
     const TempDir dir;
-    const std::string binary_path = dir.file("szene.nscene");
+    const std::string binary_path = dir.file("scene.nscene");
     REQUIRE(world::save_scene_file(original, binary_path));
     auto bytes = filesystem::read_file(binary_path);
     REQUIRE(bytes);
@@ -349,7 +349,7 @@ TEST_CASE("Prefab files load from disk", "[world][prefab]") {
     auto prefab = world::load_prefab_file(path);
     REQUIRE(prefab);
     CHECK(prefab->nodes.size() == 3);
-    CHECK_FALSE(world::load_prefab_file(dir.file("fehlt.prefab")));
+    CHECK_FALSE(world::load_prefab_file(dir.file("missing.prefab")));
 }
 
 TEST_CASE("Instances remove template nodes and components for good", "[world][prefab][scene]") {
@@ -385,7 +385,7 @@ TEST_CASE("Instances remove template nodes and components for good", "[world][pr
     world::Prefab after = prefab;
     after.nodes[2].components["Lamp"]["intensity"] = 9.0;
     world::Prefab::Node base{.id = 4, .parent = 0, .components = {}};
-    base.components["Name"]["value"] = "Sockel";
+    base.components["Name"]["value"] = "Base";
     after.nodes.push_back(base);
     CHECK(world::update_instances(original, lantern_id, prefab, after) == 2);
     CHECK(node_entity(original, root->id(), 2) == 0);
@@ -408,7 +408,7 @@ TEST_CASE("Prefabs nest instances of other prefabs", "[world][prefab][scene]") {
 
     // Straße: Wurzel mit zwei Laternen, die zweite leuchtet kalt.
     world::World world{types};
-    world::Entity street = world.create("Straße");
+    world::Entity street = world.create("Street");
     street.set(world::Transform{});
     auto left = world::instantiate(world, lamp_post, lantern_id, nullptr, street.id());
     auto right = world::instantiate(world, lamp_post, lantern_id, nullptr, street.id());
@@ -417,7 +417,7 @@ TEST_CASE("Prefabs nest instances of other prefabs", "[world][prefab][scene]") {
     world::Transform moved = *right->get<world::Transform>();
     moved.position = {8.0, 0.0, 0.0};
     right->set(moved);
-    world.entity(node_entity(world, right->id(), 3)).get_mut<Lamp>()->color = "kalt";
+    world.entity(node_entity(world, right->id(), 3)).get_mut<Lamp>()->color = "cold";
 
     made.push_back(world::make_prefab(world, street.id(), lookup));
     const world::Prefab& prefab = made.back();
@@ -425,7 +425,7 @@ TEST_CASE("Prefabs nest instances of other prefabs", "[world][prefab][scene]") {
     CHECK(prefab.nodes[1].prefab == lantern_id);
     CHECK(prefab.nodes[1].overrides.array()->empty());
     CHECK(prefab.nodes[2].prefab == lantern_id);
-    CHECK(json::write(prefab.nodes[2].overrides).find("kalt") != std::string::npos);
+    CHECK(json::write(prefab.nodes[2].overrides).find("cold") != std::string::npos);
     // Datei mit Version 2, liest sich gleich zurück.
     const std::string file = world::write_prefab(prefab);
     CHECK(file.find("\"version\": 2") != std::string::npos);
@@ -445,7 +445,7 @@ TEST_CASE("Prefabs nest instances of other prefabs", "[world][prefab][scene]") {
     REQUIRE(nested.size() == 2);
     const u64 second = nested[1].second;
     CHECK(other.entity(second).get<world::PrefabInstance>()->nested == nested[1].first);
-    CHECK(other.entity(node_entity(other, second, 3)).get<Lamp>()->color == "kalt");
+    CHECK(other.entity(node_entity(other, second, 3)).get<Lamp>()->color == "cold");
     CHECK(other.entity(second).get<world::Transform>()->position.x == 8.0);
     CHECK(world::prefab_overrides(other, instance->id(), prefab, lookup).array()->empty());
 

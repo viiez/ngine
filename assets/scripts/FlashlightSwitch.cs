@@ -25,7 +25,7 @@ public class FlashlightSwitch : Script
         }
         ref SpotLight spot = ref lamp.Get<SpotLight>();
         spot.Active = !spot.Active;
-        Log.Info($"{Entity.Name}: Taschenlampe {(spot.Active ? "an" : "aus")}");
+        Log.Info($"{Entity.Name}: flashlight {(spot.Active ? "on" : "off")}");
         if (Click != 0)
         {
             Audio.Play(Click, Read<Transform>().Position, AudioBus.Effects, 0.6f);

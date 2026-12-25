@@ -107,7 +107,7 @@ void add_texture_loader(asset::ResourceManager& resources, Renderer& renderer,
                     ++loads_cooked;
                     return from_cooked(*cooked, target, Srgb);
                 }
-                log::warn("Textur kochen: {}", cooked.error());
+                log::warn("Cook texture: {}", cooked.error());
             }
             // 3. Aus der Bilddatei, Mip-Stufen auf der CPU.
             auto image = asset::load_image(context.path);

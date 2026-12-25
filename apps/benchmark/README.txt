@@ -1,49 +1,49 @@
 NGine Benchmark
 ===============
 
-Misst die Engine NGine: Szenen und Stresstests mit der Grafikkarte, einen Server mit simulierten
-Spielern und einzelne Funktionen der CPU. Der Ordner ist vollständig: Entpacken genügt, es wird
-nichts installiert und nichts ins Internet geschickt.
+Measures the NGine engine: scenes and stress tests with the graphics card, a server with simulated
+players and single CPU functions. The folder is complete: unpacking is enough, nothing is installed
+and nothing is sent to the internet.
 
-Voraussetzungen
----------------
+Requirements
+------------
 
-Windows 10 oder 11 (64 Bit) oder Linux ab Ubuntu 24.04. Für Szenen und Stresstests eine
-Grafikkarte mit Vulkan 1.3 und aktuellem Treiber; Mesh Shader und Raytracing nutzt der Benchmark,
-wenn es sie gibt. Server und CPU-Funktionen brauchen keine Grafikkarte.
+Windows 10 or 11 (64 bit) or Linux from Ubuntu 24.04. For scenes and stress tests a graphics card
+with Vulkan 1.3 and a current driver; the benchmark uses mesh shaders and raytracing if they are
+available. The server and the CPU functions need no graphics card.
 
-Starten
+Running
 -------
 
-In einem Terminal in diesem Ordner, unter Windows mit „.\ngine_benchmark.exe“, unter Linux mit
-„./ngine_benchmark“:
+In a terminal in this folder, on Windows with ".\ngine_benchmark.exe", on Linux with
+"./ngine_benchmark":
 
-  ngine_benchmark                          alle Szenen in 1080p High, dauert einige Minuten
-  ngine_benchmark --list                   Vorgaben, Szenen, Stresstests und Server zeigen
-  ngine_benchmark --preset "1440p Ultra"   andere Vorgabe
-  ngine_benchmark --stress all             Lasten in Stufen steigern statt der Szenen
-  ngine_benchmark --server all             Server mit simulierten Spielern, ohne Grafikkarte
-  ngine_benchmark --help                   alle Schalter
-  ngine_bench                              einzelne Funktionen der CPU
+  ngine_benchmark                          all scenes in 1080p High, takes a few minutes
+  ngine_benchmark --list                   show presets, scenes, stress tests and servers
+  ngine_benchmark --preset "1440p Ultra"   another preset
+  ngine_benchmark --stress all             raise loads in stages instead of the scenes
+  ngine_benchmark --server all             server with simulated players, without a graphics card
+  ngine_benchmark --help                   all options
+  ngine_bench                              single CPU functions
 
-Der Bericht steht danach im Terminal und als benchmark.json im selben Ordner; mit --out <datei.json>
-und --markdown <datei.md> landet er woanders und zusätzlich als lesbare Tabelle. Zwei Berichte
-vergleicht
+The report is printed to the terminal and saved as benchmark.json in the same folder; --out
+<file.json> and --markdown <file.md> put it elsewhere and add a readable table. To compare two
+reports:
 
-  ngine_benchmark --compare vorher.json nachher.json
+  ngine_benchmark --compare before.json after.json
 
-Unter Windows misst measure_reference.ps1 alles nacheinander und packt die Berichte in eine ZIP-Datei,
-knapp zwei Stunden ohne Eingaben:
+On Windows measure_reference.ps1 measures everything in a row and packs the reports into a ZIP file,
+just under two hours without any input:
 
   powershell -ExecutionPolicy Bypass -File .\measure_reference.ps1
 
-Für vergleichbare Werte: Netzbetrieb, andere Programme schließen, Treiber und Einstellungen der
-Grafikkarte zwischen den Messungen nicht ändern.
+For comparable values: run on mains power, close other programs, and do not change the driver or the
+settings of the graphics card between measurements.
 
-Anpassen
---------
+Customizing
+-----------
 
-Vorgaben, Szenen und Stresstests sind Textdateien unter assets/benchmark/. Neue oder geänderte
-Dateien gelten beim nächsten Start.
+Presets, scenes and stress tests are text files under assets/benchmark/. New or changed files apply
+at the next start.
 
-Die Lizenzen der verwendeten Bibliotheken stehen im Ordner licenses.
+The licenses of the libraries in use are in the folder licenses.

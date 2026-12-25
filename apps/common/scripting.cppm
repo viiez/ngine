@@ -20,13 +20,13 @@ using namespace ngine;
 export std::unique_ptr<script::ScriptRuntime> start_script_runtime() {
     const auto exe = filesystem::executable_dir();
     if (!exe) {
-        log::warn("Skripte: {}", exe.error());
+        log::warn("Scripts: {}", exe.error());
         return nullptr;
     }
     auto created =
         script::ScriptRuntime::create({.assembly_dir = filesystem::join(*exe, "dotnet")});
     if (!created) {
-        log::warn("Skripte: .NET startet nicht ({}); es laufen keine Skripte", created.error());
+        log::warn("Scripts: .NET does not start ({}); no scripts are running", created.error());
         return nullptr;
     }
     return *std::move(created);

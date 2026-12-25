@@ -108,7 +108,7 @@ sequenceDiagram
 - Die Sandbox mit `--client` ist ein Client mit Fenster (`ModelScene::create_client()`): leere
   Welt, die der Spiegel füllt, Automaten folgen den replizierten Parametern
   (`AnimatorParameters`, `ParameterSync::Follow`), Kamera und Blick rechnet der Client selbst.
-  F3 zeigt das Fenster „Netzwerk“. `--bots n` startet n Clients ohne Fenster in einem Prozess.
+  F3 zeigt das Fenster „Network“. `--bots n` startet n Clients ohne Fenster in einem Prozess.
 
 ## Verlauf
 

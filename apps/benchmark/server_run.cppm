@@ -116,8 +116,7 @@ public:
         const auto deadline = Clock::now() + join_timeout;
         while (!std::ranges::all_of(bots_, [](const auto& bot) { return bot->ready(); })) {
             if (Clock::now() > deadline) {
-                return std::unexpected(
-                    std::format("Nicht alle {} Spieler bekamen eine Figur", count));
+                return std::unexpected(std::format("Not all {} players got a character", count));
             }
             if (auto ticked = tick(); !ticked) {
                 return std::unexpected(ticked.error());
@@ -196,7 +195,7 @@ private:
     [[nodiscard]] std::expected<Tick, std::string> tick() {
         for (usize i = 0; i < bots_.size(); ++i) {
             if (auto result = bots_[i]->frame(); !result) {
-                return std::unexpected(std::format("Spieler {}: {}", i + 1, result.error()));
+                return std::unexpected(std::format("Player {}: {}", i + 1, result.error()));
             }
         }
         Tick tick;
@@ -252,7 +251,7 @@ run_server(std::string_view name, const ServerDesc& desc, const ServerRunConfig&
     const u32 ticks = ticks_of(desc.stress.seconds);
     for (usize stage = 0; stage < desc.stress.stages.size(); ++stage) {
         const auto players = static_cast<u32>(desc.stress.stages[stage]);
-        log::info("Benchmark: {} mit {} Spielern", name, players);
+        log::info("Benchmark: {} with {} players", name, players);
         if (auto joined = bench.add_players(players); !joined) {
             return std::unexpected(joined.error());
         }

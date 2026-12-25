@@ -64,7 +64,7 @@ benchmark::StressResult measured_lights() {
           std::pair{10.0, 200.0}, std::pair{10.0, 200.0}}) {
         measured.runs.push_back(run_of(ms, reached));
     }
-    return benchmark::split_stages(std::move(measured), "Lichter", lights(), 2);
+    return benchmark::split_stages(std::move(measured), "Lights", lights(), 2);
 }
 
 } // namespace
@@ -87,11 +87,12 @@ TEST_CASE("Benchmark stress test parses its load", "[benchmark]") {
     CHECK(*again == *desc);
 
     CHECK(error_of(R"({"stages": [1]})").find("kind") != std::string::npos);
-    CHECK(error_of(R"({"kind": "wasser", "stages": [1]})").find("lights") != std::string::npos);
+    CHECK(error_of(R"({"kind": "water", "stages": [1]})").find("lights") != std::string::npos);
     CHECK(error_of(R"({"kind": "lights", "stages": []})").find("stages") != std::string::npos);
-    CHECK(error_of(R"({"kind": "lights", "stages": [2, 2]})").find("steigen") != std::string::npos);
-    CHECK(error_of(R"({"kind": "lights", "stages": [-1]})").find("steigen") != std::string::npos);
-    CHECK(error_of(R"({"kind": "lights", "stages": [1], "sekunden": 3})").find("sekunden") !=
+    CHECK(error_of(R"({"kind": "lights", "stages": [2, 2]})").find("increase") !=
+          std::string::npos);
+    CHECK(error_of(R"({"kind": "lights", "stages": [-1]})").find("increase") != std::string::npos);
+    CHECK(error_of(R"({"kind": "lights", "stages": [1], "secs": 3})").find("secs") !=
           std::string::npos);
     CHECK(error_of(R"({"kind": "lights", "stages": [1], "seconds": 0})").find("seconds") !=
           std::string::npos);
@@ -172,7 +173,7 @@ TEST_CASE("Benchmark report keeps stress tests and compares them by stage", "[be
         REQUIRE(loaded);
         REQUIRE(loaded->stress.size() == 1);
         const benchmark::StressResult& stress = loaded->stress[0];
-        CHECK(stress.title == "Lichter");
+        CHECK(stress.title == "Lights");
         CHECK(stress.desc == lights());
         REQUIRE(stress.stages.size() == 3);
         CHECK(stress.stages[2].load == 200.0);
@@ -190,13 +191,13 @@ TEST_CASE("Benchmark report keeps stress tests and compares them by stage", "[be
     }
 
     const std::string text = benchmark::to_markdown(report);
-    CHECK(text.find("## Stresstest: Lichter (lights)") != std::string::npos);
-    CHECK(text.find("8 ms im Median reichen bis rund 150 Lichter. Ziel: 1024 Lichter.") !=
+    CHECK(text.find("## Stress test: Lights (lights)") != std::string::npos);
+    CHECK(text.find("8 ms in the median is enough for about 150 lights. Target: 1024 lights.") !=
           std::string::npos);
     CHECK(text.find("| 200 | 200 | 10.00 | 10.00 | 10.00 | 5.00 | 9.00 | Forward 8.00 |") !=
           std::string::npos);
     // Ohne Szenen gibt es keine Punktzahl.
-    CHECK(text.find("Punktzahl") == std::string::npos);
+    CHECK(text.find("Score") == std::string::npos);
 
     benchmark::Report slower = report;
     for (benchmark::Run& run : slower.stress[0].stages[1].result.runs) {
@@ -223,9 +224,9 @@ TEST_CASE("Benchmark tests that follow the clock are judged by their longest fra
     const benchmark::StressDesc desc{
         .kind = benchmark::StressKind::Flight, .stages = {25, 50, 100}, .budget_ms = 40.0};
     const std::string text = benchmark::to_markdown(
-        benchmark::split_stages(std::move(measured), "Flug", desc, 1), benchmark::Rules{});
-    CHECK(text.find("40 ms im längsten Frame reichen bis rund 75 m/s.") != std::string::npos);
-    CHECK(text.find("Terrain hinkt nach (m)") != std::string::npos);
+        benchmark::split_stages(std::move(measured), "Flight", desc, 1), benchmark::Rules{});
+    CHECK(text.find("40 ms in the longest frame is enough for about 75 m/s.") != std::string::npos);
+    CHECK(text.find("terrain lag (m)") != std::string::npos);
     CHECK(text.find(" 1.5 |") != std::string::npos);
 }
 

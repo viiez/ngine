@@ -117,7 +117,7 @@ public:
     void draw(edit::SceneDocument& document, edit::Selection& selection) {
         const edit::EntityId entity = selection.current();
         if (entity == 0 || !document.exists(entity)) {
-            ui::text_disabled("Keine Entity ausgewählt");
+            ui::text_disabled("No entity selected");
             return;
         }
         ui::text_disabled(std::format("Entity {}", entity));
@@ -128,8 +128,8 @@ public:
         for (const edit::ComponentRows& component : edit::inspect(document, entity)) {
             ui::push_id(component.type->name);
             const bool open = ui::collapsing_header(component.type->name);
-            if (!component.read_only && ui::begin_popup_context_item("Komponente")) {
-                if (ui::menu_item("Entfernen")) {
+            if (!component.read_only && ui::begin_popup_context_item("component")) {
+                if (ui::menu_item("Remove")) {
                     run(document, edit::remove_component(entity, component.type->id));
                 }
                 ui::end_popup();
@@ -141,7 +141,7 @@ public:
                 }
                 ui::end_disabled();
                 if (component.read_only) {
-                    ui::text_disabled("Laufzeitkomponente, wird nicht gespeichert");
+                    ui::text_disabled("Runtime component, is not saved");
                 }
             }
             ui::pop_id();
@@ -149,10 +149,10 @@ public:
         ui::pop_id();
 
         ui::separator();
-        if (ui::button("Komponente hinzufügen")) {
-            ui::open_popup("Hinzufügen");
+        if (ui::button("Add component")) {
+            ui::open_popup("Add");
         }
-        if (ui::begin_popup("Hinzufügen")) {
+        if (ui::begin_popup("Add")) {
             for (const reflect::TypeInfo* type : edit::addable_components(document, entity)) {
                 if (ui::selectable(type->name)) {
                     run(document, edit::add_component(entity, type->id));
@@ -223,7 +223,7 @@ private:
         }
         case edit::Widget::Enum: draw_enum(document, entity, row, value); break;
         case edit::Widget::Unsupported:
-            ui::text_disabled(std::format("{} ({}, nicht bearbeitbar)", row.label,
+            ui::text_disabled(std::format("{} ({}, not editable)", row.label,
                                           row.type != nullptr ? row.type->name : "?"));
             break;
         }

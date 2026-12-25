@@ -16,7 +16,7 @@ import ngine.core;
 namespace ngine::audio {
 
 namespace {
-constexpr std::string_view disabled = "ohne Audio gebaut (NGINE_WITH_AUDIO=OFF)";
+constexpr std::string_view disabled = "built without audio (NGINE_WITH_AUDIO=OFF)";
 }
 
 bool audio_backend_available() noexcept {

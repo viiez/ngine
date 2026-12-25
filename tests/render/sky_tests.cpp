@@ -83,7 +83,7 @@ TEST_CASE("Sun rises in the east, stands south at noon and sets in the west", "[
 TEST_CASE("Moon stands roughly opposite the sun", "[render][sky]") {
     for (const f64 hours : {0.0, 6.0, 12.0, 18.0}) {
         const TimeOfDay time{.hours = hours};
-        INFO(hours << " Uhr");
+        INFO(hours << " h");
         CHECK(math::dot(sun_direction(time), moon_direction(time)) < -0.7f);
         CHECK(math::length(moon_direction(time)) == Approx(1.0f).margin(1e-5f));
     }
@@ -118,7 +118,7 @@ TEST_CASE("Time of day is parsed from text", "[render][sky]") {
     CHECK(parse_time_of_day("0:15") == 0.25);
     CHECK_FALSE(parse_time_of_day("25"));
     CHECK_FALSE(parse_time_of_day("7:75"));
-    CHECK_FALSE(parse_time_of_day("abends"));
+    CHECK_FALSE(parse_time_of_day("in the evening"));
     CHECK_FALSE(parse_time_of_day(""));
 }
 
@@ -173,7 +173,7 @@ TEST_CASE("Sun and moon never shine together and fade without jumps", "[render][
     CHECK(sun_seen);
     CHECK(moon_seen);
     // Kein Sprung: höchstens 2 % der hellsten Sonne in 30 Sekunden.
-    INFO("Größter Schritt " << largest_step << " bei Höchstwert " << sun_peak);
+    INFO("Largest step " << largest_step << " at maximum " << sun_peak);
     CHECK(largest_step < sun_peak * 0.02f);
     // Mittags ist die Sonne an und fast so hell wie über der Luft, nachts nur der Mond.
     const SkyLights noon = sky_lights(TimeOfDay{.hours = 12.0}, air);
@@ -260,7 +260,7 @@ TEST_CASE("Closed-form fog optical depth matches a numeric integral", "[render][
             sum += fog_density(air, 12.0, path.height + path.dir_y * t);
         }
         const auto numeric = static_cast<f32>(sum * path.length / steps);
-        INFO("Höhe " << path.height << ", Steigung " << path.dir_y);
+        INFO("Height " << path.height << ", slope " << path.dir_y);
         CHECK(fog_optical_depth(air, 12.0, path.height, path.dir_y, path.length) ==
               Approx(numeric).epsilon(0.01));
     }

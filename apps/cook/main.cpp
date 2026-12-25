@@ -48,7 +48,7 @@ Options parse_options(std::span<char*> args) {
         } else if (arg == "--raw") {
             options.settings.textures.basis = false;
         } else {
-            log::warn("Unbekannte Option: {}", arg);
+            log::warn("Unknown option: {}", arg);
         }
     }
     return options;
@@ -60,7 +60,7 @@ int main(int argc, char** argv) {
     const Options options = parse_options(std::span{argv, static_cast<std::size_t>(argc)});
     const auto root = options.assets ? options.assets : app::find_upwards("assets");
     if (!root) {
-        log::fatal("Kein Asset-Ordner gefunden (Option --assets <ordner>)");
+        log::fatal("No asset folder found (option --assets <folder>)");
         return 1;
     }
     auto database = asset::AssetDatabase::open(*root);
@@ -70,14 +70,14 @@ int main(int argc, char** argv) {
     }
     const asset::AssetCache cache{options.cache ? *options.cache
                                                 : asset::default_cache_dir(database->root())};
-    log::info("Koche {} nach {}", database->root(), cache.directory());
+    log::info("Cooking {} to {}", database->root(), cache.directory());
     const cook::CookReport report =
         cook::cook_all(*database, cache, options.settings, options.force);
     for (const std::string& error : report.errors) {
         log::error("{}", error);
     }
-    log::info("{} gekocht, {} schon aktuell, {} fehlgeschlagen in {:.2f} s", report.cooked,
-              report.current, report.failed, report.seconds);
+    log::info("{} cooked, {} already current, {} failed in {:.2f} s", report.cooked, report.current,
+              report.failed, report.seconds);
     log::flush();
     return report.failed == 0 ? 0 : 1;
 }

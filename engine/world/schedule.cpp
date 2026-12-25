@@ -121,7 +121,7 @@ Schedule::~Schedule() = default;
 
 void Schedule::add_system(std::string_view name, SystemOptions options,
                           std::unique_ptr<detail::System> system) {
-    verify(!world_->running_systems(), "add() während run()");
+    verify(!world_->running_systems(), "add() during run()");
     Impl::Entry entry{
         .name = std::string{name},
         .options = options,
@@ -146,7 +146,7 @@ void Schedule::add_system(std::string_view name, SystemOptions options,
             entry.waits_for.push_back(i);
         }
     }
-    verify(found_after, "Schedule::add(): after nennt kein früheres System derselben Phase");
+    verify(found_after, "Schedule::add(): after names no earlier system of the same phase");
     const auto phase = static_cast<usize>(options.phase);
     impl_->phases[phase].systems.push_back(impl_->entries.size());
     impl_->phases[phase].graph.reset();
@@ -155,7 +155,7 @@ void Schedule::add_system(std::string_view name, SystemOptions options,
 
 void Schedule::run(jobs::JobSystem& jobs, Phase phase) {
     NGINE_PROFILE_ZONE("Schedule");
-    verify(!world_->running_systems(), "Schedule::run() läuft schon");
+    verify(!world_->running_systems(), "Schedule::run() is already running");
     Impl::PhaseGraph& graph = impl_->phases[static_cast<usize>(phase)];
     if (graph.systems.empty()) {
         return;

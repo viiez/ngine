@@ -387,7 +387,7 @@ make_workload(SceneWorld& scene, const StressDesc& desc, const CameraPath& path,
     };
     const world::Entity terrain = scene.terrain();
     const auto needs_terrain = [] {
-        return std::unexpected(std::string{"Der Stresstest braucht ein Terrain in der Szene"});
+        return std::unexpected(std::string{"The stress test needs a terrain in the scene"});
     };
     switch (desc.kind) {
     case StressKind::Objects:
@@ -407,7 +407,7 @@ make_workload(SceneWorld& scene, const StressDesc& desc, const CameraPath& path,
         const asset::AssetInfo* graph =
             database != nullptr ? database->find_path("characters/player.animgraph") : nullptr;
         if (model == nullptr || graph == nullptr) {
-            return std::unexpected("Puppe oder Automat fehlen im Asset-Ordner");
+            return std::unexpected("Mannequin or animation graph is missing in the asset folder");
         }
         animation::register_loaders(scene.resources(), cache);
         animation::register_graph_loader(scene.resources());
@@ -415,7 +415,7 @@ make_workload(SceneWorld& scene, const StressDesc& desc, const CameraPath& path,
     }
     case StressKind::Plants:
         if (!terrain || !terrain.has<world::Vegetation>()) {
-            return std::unexpected("Der Stresstest braucht ein Terrain mit Vegetation");
+            return std::unexpected("The stress test needs a terrain with vegetation");
         }
         return std::make_unique<Plants>(scene);
     case StressKind::View:
@@ -429,9 +429,9 @@ make_workload(SceneWorld& scene, const StressDesc& desc, const CameraPath& path,
         }
         return std::make_unique<Digging>(scene, center);
     case StressKind::Flight: return std::make_unique<Flight>(path);
-    case StressKind::Players: return std::unexpected("Spieler misst benchmark.server_run");
+    case StressKind::Players: return std::unexpected("players is measured by benchmark.server_run");
     }
-    return std::unexpected("unbekannter Stresstest");
+    return std::unexpected("unknown stress test");
 }
 
 } // namespace benchmark

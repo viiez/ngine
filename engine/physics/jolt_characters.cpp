@@ -102,7 +102,7 @@ bool PhysicsWorld::Impl::create_character(u64 entity, const CharacterController&
     record.crouching =
         character_shape(controller.radius, std::min(controller.crouch_height, controller.height));
     if (record.standing == nullptr || record.crouching == nullptr) {
-        warn_once(entity, "Spielfigur ohne gültige Form");
+        warn_once(entity, "Character without a valid shape");
         return false;
     }
     JPH::Ref<JPH::CharacterVirtualSettings> character_settings =

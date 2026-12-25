@@ -70,14 +70,14 @@ Result<void> check_welcome(std::span<const std::byte> payload, const Schema& sch
     u64 hash = 0;
     u16 count = 0;
     if (!reader.read(version)) {
-        return std::unexpected("Willkommensnachricht ist unvollständig");
+        return std::unexpected("Welcome message is incomplete");
     }
     if (version != protocol_version) {
-        return std::unexpected(std::format("Der Server spricht Protokoll {}, der Client {}",
-                                           version, protocol_version));
+        return std::unexpected(
+            std::format("The server speaks protocol {}, the client {}", version, protocol_version));
     }
     if (!reader.read(hash) || !reader.read(count)) {
-        return std::unexpected("Willkommensnachricht ist unvollständig");
+        return std::unexpected("Welcome message is incomplete");
     }
     if (hash == schema.hash()) {
         return {};
@@ -86,23 +86,23 @@ Result<void> check_welcome(std::span<const std::byte> payload, const Schema& sch
     std::string name;
     for (u16 i = 0; i < count; ++i) {
         if (!reader.read_string(name)) {
-            return std::unexpected("Willkommensnachricht ist unvollständig");
+            return std::unexpected("Welcome message is incomplete");
         }
         if (i >= schema.size()) {
-            return std::unexpected(
-                std::format("Der Server repliziert {} Komponenten, der Client {}; zuerst fehlt {}",
-                            count, schema.size(), name));
+            return std::unexpected(std::format(
+                "The server replicates {} components, the client {}; the first one missing is {}",
+                count, schema.size(), name));
         }
         if (name != schema.component(i).type->name) {
-            return std::unexpected(std::format("Komponente {} auf dem Server, {} auf dem Client",
-                                               name, schema.component(i).type->name));
+            return std::unexpected(std::format("Component {} on the server, {} on the client", name,
+                                               schema.component(i).type->name));
         }
     }
     if (count != schema.size()) {
-        return std::unexpected(std::format("Der Server repliziert {} Komponenten, der Client {}",
+        return std::unexpected(std::format("The server replicates {} components, the client {}",
                                            count, schema.size()));
     }
-    return std::unexpected("Gleiche Komponenten, aber andere Felder auf Server und Client");
+    return std::unexpected("Same components but different fields on server and client");
 }
 
 std::vector<std::byte> encode_ack(u32 tick) {

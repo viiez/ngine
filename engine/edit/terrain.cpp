@@ -29,7 +29,7 @@ public:
     [[nodiscard]] Result<void> apply(SceneDocument& document) override {
         const u64 entity = document.entity_of(terrain_);
         if (entity == 0) {
-            return std::unexpected(std::string{"Das Terrain gibt es nicht mehr"});
+            return std::unexpected(std::string{"The terrain no longer exists"});
         }
         world::restore_terrain(document.world().entity(entity), edit_.changes, true);
         return {};
@@ -68,13 +68,13 @@ private:
 
 std::string brush_label(voxel::BrushMode mode) {
     switch (mode) {
-    case voxel::BrushMode::Add: return "Auftragen";
-    case voxel::BrushMode::Remove: return "Abtragen";
-    case voxel::BrushMode::Smooth: return "Glätten";
-    case voxel::BrushMode::Flatten: return "Ebnen";
-    case voxel::BrushMode::Paint: return "Bemalen";
+    case voxel::BrushMode::Add: return "Raise";
+    case voxel::BrushMode::Remove: return "Dig";
+    case voxel::BrushMode::Smooth: return "Smooth";
+    case voxel::BrushMode::Flatten: return "Flatten";
+    case voxel::BrushMode::Paint: return "Paint";
     }
-    return "Terrain ändern";
+    return "Change terrain";
 }
 
 std::unique_ptr<Command> terrain_edit(EntityId terrain, voxel::TerrainEdit edit,
@@ -103,11 +103,11 @@ voxel::Brush TerrainBrushTool::brush(world::Entity terrain, math::DVec3 hit, f32
 Result<bool> TerrainBrushTool::stroke(SceneDocument& document, EntityId terrain, math::DVec3 hit,
                                       f32 dt) {
     if (document.read_only()) {
-        return std::unexpected(std::string{"Während des Spielens lässt sich nichts ändern"});
+        return std::unexpected(std::string{"Nothing can be changed while playing"});
     }
     const u64 entity = document.entity_of(terrain);
     if (entity == 0 || !document.world().entity(entity).has<world::Terrain>()) {
-        return std::unexpected(std::string{"Kein Terrain ausgewählt"});
+        return std::unexpected(std::string{"No terrain selected"});
     }
     const world::Entity target = document.world().entity(entity);
     const bool continues = stroking_ && terrain_ == terrain;

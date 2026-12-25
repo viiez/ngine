@@ -15,14 +15,14 @@ TEST_CASE("Jobs", "[jobs]") {
     jobs::JobSystem jobs;
     std::atomic<u64> ran{0};
 
-    BENCHMARK("Ein Job, starten und warten") {
+    BENCHMARK("One job, start and wait") {
         jobs::Counter counter;
         jobs.run([&ran] { ran.fetch_add(1, std::memory_order_relaxed); }, &counter);
         jobs.wait(counter);
     };
 
     constexpr usize count = 4096;
-    BENCHMARK("parallel_for mit 4.096 leeren Teilen") {
+    BENCHMARK("parallel_for with 4,096 empty parts") {
         jobs.parallel_for(count, 1, [&ran](usize begin, usize end) {
             ran.fetch_add(end - begin, std::memory_order_relaxed);
         });
@@ -41,7 +41,7 @@ TEST_CASE("Jobs", "[jobs]") {
             }
         }
     }
-    BENCHMARK("TaskGraph mit 100 Aufgaben in 10 Stufen") {
+    BENCHMARK("TaskGraph with 100 tasks in 10 levels") {
         graph.run_and_wait(jobs);
     };
 

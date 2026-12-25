@@ -147,7 +147,7 @@ void RendererCore::finish_impostor(detail::PlantKindGpu& kind, const world::Vege
     }
     const auto fail = [&](std::string_view error) {
         if (!error.empty()) {
-            log::error("Renderer, Impostor „{}“: {}", desc.name, error);
+            log::error("Renderer, impostor '{}': {}", desc.name, error);
         }
         kind.impostor_failed = true;
         kind.impostor_bake.reset();
@@ -243,7 +243,7 @@ void RendererCore::collect_impostor_chunk(u64 block, u64 version, const detail::
                                                  .usage = rhi::BufferUsage::Storage,
                                                  .memory = rhi::MemoryUsage::CpuWrite});
             if (!buffer) {
-                log::error("Renderer, Puffer der Impostors: {}", buffer.error());
+                log::error("Renderer, impostor buffer: {}", buffer.error());
                 chunk.count = 0;
                 return;
             }

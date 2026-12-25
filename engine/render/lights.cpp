@@ -35,7 +35,7 @@ LightList collect_lights(world::World& world, math::DVec3 origin, f64 time) {
     const auto push = [&](const GpuLight& light) {
         if (list.lights.size() >= max_lights) {
             if (!warned) {
-                log::warn("Mehr als {} Lichter; die übrigen bleiben dunkel", max_lights);
+                log::warn("More than {} lights; the rest stay dark", max_lights);
                 warned = true;
             }
             return false;

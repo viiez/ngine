@@ -2,7 +2,7 @@
 
 import ngine.core;
 
-TEST_CASE("Zahlentypen haben die erwartete Breite", "[core][types]") {
+TEST_CASE("Number types have the expected width", "[core][types]") {
     STATIC_REQUIRE(sizeof(ngine::u8) == 1);
     STATIC_REQUIRE(sizeof(ngine::u16) == 2);
     STATIC_REQUIRE(sizeof(ngine::u32) == 4);
@@ -15,7 +15,7 @@ TEST_CASE("Zahlentypen haben die erwartete Breite", "[core][types]") {
     STATIC_REQUIRE(sizeof(ngine::f64) == 8);
 }
 
-TEST_CASE("Engine-Version kommt aus CMake", "[core][version]") {
+TEST_CASE("Engine version comes from CMake", "[core][version]") {
     STATIC_REQUIRE(ngine::engine_name == "NGine");
     STATIC_REQUIRE(ngine::engine_version.major == 0);
     STATIC_REQUIRE(ngine::engine_version.minor >= 1);

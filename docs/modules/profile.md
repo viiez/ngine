@@ -12,7 +12,7 @@ den Benchmark (TOOL-09): CPU-Zeit je Abschnitt und die Statistik der Bildzeiten.
   statische `SourceLocation` an und erzeugen eine `Zone`. `NGINE_PROFILE_SECTION(name)` misst die
   CPU-Zeit eines Abschnitts, `NGINE_PROFILE_SYSTEM(name)` setzt Zone und Abschnitt zugleich.
 - `:sections` (R7.2): benannte Abschnitte (`register_section()`, höchstens `max_sections` = 256,
-  danach alle in `overflow_section` „(weitere)“), Messung an und aus (`set_sections_enabled()`,
+  danach alle in `overflow_section` „(others)“), Messung an und aus (`set_sections_enabled()`,
   Vorgabe aus), `SectionScope` misst bis zum Ende des Blocks. Die Zeiten summieren sich über alle
   Threads; `take_section_times()` liest Zeit und Aufrufe je Abschnitt und setzt sie zurück, einmal
   je Frame. Gesetzt an jedem ECS-System (unter seinem Namen, in `Schedule`), an Physik
@@ -46,7 +46,7 @@ den Benchmark (TOOL-09): CPU-Zeit je Abschnitt und die Statistik der Bildzeiten.
 
 **Tests:** `tests/profile/` (11 Testfälle, `[profile]`): Aufrufe laufen mit und ohne Tracy;
 Statistik der Bildzeiten gegen Hand-Werte; Abschnitte zählen je Frame, über Threads und nur
-eingeschaltet, mit Überlauf in „(weitere)“. Seit R7.2 auch unter ThreadSanitizer.
+eingeschaltet, mit Überlauf in „(others)“. Seit R7.2 auch unter ThreadSanitizer.
 
 ## Verlauf
 

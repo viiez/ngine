@@ -37,9 +37,9 @@ std::unique_ptr<ngine::rhi::Device> make_device() {
         {.application_name = "NGine Tests", .enable_validation = true});
     if (!device) {
         if (gpu_required()) {
-            FAIL("Kein nutzbares Vulkan-Gerät: " + device.error());
+            FAIL("No usable Vulkan device: " + device.error());
         }
-        SKIP("Kein nutzbares Vulkan-Gerät: " + device.error());
+        SKIP("No usable Vulkan device: " + device.error());
     }
     return std::move(*device);
 }
@@ -79,14 +79,14 @@ TEST_CASE("Editor UI draws a window with text and an image on the GPU", "[editor
         for (int frame = 0; frame < 2; ++frame) {
             context.begin_frame(static_cast<f32>(size), static_cast<f32>(size), 1.0f / 60.0f);
             ui::begin_window("GPU");
-            ui::text("Hallo");
+            ui::text("Hello");
             ui::image(ui::texture_id(**red), {32.0f, 32.0f});
             image_at = ui::item_min();
             ui::end_window();
             const ui::UiDrawData& data = context.end_frame();
 
             render::RenderGraph graph;
-            const auto output = graph.import_texture("Ziel", **target, ResourceState::Undefined,
+            const auto output = graph.import_texture("Target", **target, ResourceState::Undefined,
                                                      ResourceState::TransferSrc);
             (*renderer)->add_pass(graph, data, output, {}, rhi::Color{0.0f, 0.0f, 0.0f, 1.0f});
             device->execute([&](rhi::CommandList& commands) { graph.execute(commands, pool); });
@@ -102,7 +102,7 @@ TEST_CASE("Editor UI draws a window with text and an image on the GPU", "[editor
     };
     // Mitte des Bildes: rot (sRGB-Rundreise ändert 0 und 1 nicht).
     const auto center = pixel(static_cast<u32>(image_at.x) + 16, static_cast<u32>(image_at.y) + 16);
-    INFO("Bild bei " << image_at.x << ", " << image_at.y);
+    INFO("Image at " << image_at.x << ", " << image_at.y);
     CHECK(center[0] >= 250);
     CHECK(center[1] <= 5);
     CHECK(center[2] <= 5);

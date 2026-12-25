@@ -69,7 +69,7 @@ void MaterialStore::remove(u32 index) {
 }
 
 void MaterialStore::set(u32 index, const Material& material) {
-    verify(index < materials_.size(), "MaterialStore::set: ungültiger Index");
+    verify(index < materials_.size(), "MaterialStore::set: invalid index");
     materials_[index] = material;
     dirty_ = true;
 }
@@ -77,7 +77,7 @@ void MaterialStore::set(u32 index, const Material& material) {
 rhi::Result<u32> MaterialStore::add_texture(const asset::Image& image, bool srgb, bool mipmaps) {
     if (image.width == 0 || image.height == 0 ||
         image.pixels.size() != usize{image.width} * image.height * 4) {
-        return std::unexpected("Bild ohne gültige RGBA8-Daten");
+        return std::unexpected("Image without valid RGBA8 data");
     }
     const rhi::Extent2D extent{image.width, image.height};
     auto texture = device_->create_texture({
@@ -100,7 +100,7 @@ rhi::Result<u32> MaterialStore::add_texture_async(rhi::Extent2D extent, rhi::For
                                                   rhi::UploadTicket& ticket) {
     if (extent.width == 0 || extent.height == 0 || levels == 0 ||
         chain.size() != rhi::mip_chain_size(extent, levels, format)) {
-        return std::unexpected("Mip-Kette passt nicht zur Textur");
+        return std::unexpected("Mip chain does not match the texture");
     }
     auto texture = device_->create_texture({
         .extent = extent,
@@ -167,7 +167,7 @@ void MaterialStore::flush() {
 }
 
 u64 MaterialStore::address() const {
-    verify(buffer_ != nullptr, "MaterialStore::address() vor flush()");
+    verify(buffer_ != nullptr, "MaterialStore::address() before flush()");
     return buffer_->device_address();
 }
 
@@ -197,7 +197,7 @@ rhi::Result<u32> MeshStore::add(std::span<const SubmeshData> submeshes, rhi::Upl
         const auto first = static_cast<u32>(indices.size());
         for (const u32 index : submesh.indices) {
             if (index >= submesh.vertices.size()) {
-                return std::unexpected("MeshStore: Index außerhalb der Eckpunkte");
+                return std::unexpected("MeshStore: index outside the vertices");
             }
         }
         std::vector<u32> local(submesh.indices.begin(), submesh.indices.end());

@@ -6,8 +6,8 @@ namespace Tests.Scripts;
 // Meldet sich beim Start über das Log der Engine.
 public class Greeter : IScript
 {
-    public void Start() => Log.Info("Hallo aus C#");
-    public void Stop() => Log.Info("Tschüss aus C#");
+    public void Start() => Log.Info("Hello from C#");
+    public void Stop() => Log.Info("Goodbye from C#");
 }
 
 // Hebt jede Position pro Sekunde um eine Einheit an und verschiebt sie um ihren Index nach x.
@@ -41,32 +41,32 @@ public static class WorldTests
             row.Item1.Position.X += 1.0;
             ++count;
         }
-        Log.Info($"WorldTests: {count} Entities verschoben");
+        Log.Info($"WorldTests: moved {count} entities");
     }
 
     // Liest und schreibt über Entity, legt eine neue Entity mit Komponenten an.
     public static void EditOne()
     {
-        Entity first = World.Find("Erste");
+        Entity first = World.Find("First");
         if (!first.Alive)
         {
-            throw new System.InvalidOperationException("Erste fehlt");
+            throw new System.InvalidOperationException("First is missing");
         }
         ref Transform transform = ref first.Get<Transform>();
         transform.Scale = new Vec3(2, 2, 2);
         if (first.Has<RigidBody>())
         {
-            throw new System.InvalidOperationException("Erste hat keinen RigidBody");
+            throw new System.InvalidOperationException("First must not have a RigidBody");
         }
         first.Set(new RigidBody { Mass = 5.0f });
-        Log.Info($"WorldTests: Name {first.Name}, Position {first.Read<Transform>().Position}");
+        Log.Info($"WorldTests: name {first.Name}, position {first.Read<Transform>().Position}");
 
-        Entity created = World.Create("AusCSharp");
+        Entity created = World.Create("FromCSharp");
         created.Set(new Transform { Position = new DVec3(7, 8, 9), Rotation = Quat.Identity, Scale = new Vec3(1, 1, 1) });
         created.Parent = first;
         if (created.Alive)
         {
-            throw new System.InvalidOperationException("Neue Entities leben erst nach den Skripten");
+            throw new System.InvalidOperationException("New entities only live after the scripts");
         }
     }
 
@@ -80,7 +80,7 @@ public static class WorldTests
         }
     }
 
-    public static void Throws() => throw new System.InvalidOperationException("Absichtlich");
+    public static void Throws() => throw new System.InvalidOperationException("On purpose");
 }
 
 // Skript-Komponente (R4.4): bewegt ihre Entity und zählt ihre Aufrufe in einem öffentlichen Feld.
@@ -108,7 +108,7 @@ public class Spinner : Script
 
     public override void Update() => Calls += 1000;
 
-    public override void Stop() => Log.Info($"Spinner {Label} stoppt nach {Calls} Aufrufen ({privateState})");
+    public override void Stop() => Log.Info($"Spinner {Label} stops after {Calls} calls ({privateState})");
 }
 
 // Legt beim Start Entities an (über den Befehlspuffer).
@@ -120,7 +120,7 @@ public class Spawner : Script
     {
         for (int i = 0; i < Count; ++i)
         {
-            World.Create("Gespawnt").Set(new Transform());
+            World.Create("Spawned").Set(new Transform());
         }
     }
 
@@ -139,11 +139,11 @@ public static class GameTests
 {
     public static void CheckInput()
     {
-        if (!Input.Down("jump") || !Input.Pressed("jump") || Input.Down("Gibt es nicht"))
+        if (!Input.Down("jump") || !Input.Pressed("jump") || Input.Down("Does not exist"))
         {
-            throw new System.InvalidOperationException("Sprung fehlt");
+            throw new System.InvalidOperationException("Jump is missing");
         }
-        Log.Info(string.Create(CultureInfo.InvariantCulture, $"GameTests: Bewegung {Input.Value("move").X}"));
+        Log.Info(string.Create(CultureInfo.InvariantCulture, $"GameTests: move {Input.Value("move").X}"));
     }
 
     public static void CheckPhysics()
@@ -151,7 +151,7 @@ public static class GameTests
         RayHit? hit = Physics.Raycast(new DVec3(0, 1, 0), new Vec3(0, 0, -1), 100.0f);
         if (hit is not RayHit h)
         {
-            throw new System.InvalidOperationException("Kein Treffer");
+            throw new System.InvalidOperationException("No hit");
         }
         RayHit? none = Physics.Raycast(new DVec3(0, 1, 0), new Vec3(0, 0, -1), 100.0f,
                                        new QueryFilter { Ignore = h.Entity });
@@ -159,7 +159,7 @@ public static class GameTests
                                          new Vec3(0, 0, -1), 100.0f);
         Entity[] touched = Physics.Overlap(QueryShape.Box(new Vec3(1, 1, 1)), new DVec3(0, 1, -5), Quat.Identity);
         Log.Info(string.Create(CultureInfo.InvariantCulture,
-            $"GameTests: Treffer {h.Entity.Name} bei {h.Distance:F2}, ohne {none.HasValue}, Kugel {cast?.Distance:F2}, Overlap {touched.Length}"));
+            $"GameTests: hit {h.Entity.Name} at {h.Distance:F2}, without {none.HasValue}, sphere {cast?.Distance:F2}, overlap {touched.Length}"));
     }
 
     // Klang 4242 geortet und ohne Ortung, Effekte leiser, Schritte auf Material 1 (R4.5).
@@ -169,7 +169,7 @@ public static class GameTests
         bool flat = Audio.Play(4242UL, AudioBus.Music, 0.5f);
         Audio.SetBusVolume(AudioBus.Effects, 0.25f);
         Log.Info(string.Create(CultureInfo.InvariantCulture,
-            $"GameTests: Klang {spatial} {flat}, Effekte {Audio.GetBusVolume(AudioBus.Effects):F2}, Schritte {Terrains.FootstepSound(1)}"));
+            $"GameTests: sound {spatial} {flat}, effects {Audio.GetBusVolume(AudioBus.Effects):F2}, footsteps {Terrains.FootstepSound(1)}"));
     }
 }
 
@@ -190,25 +190,25 @@ public class Bumper : Script
 }
 
 // Steuert den Animator seines Kindes (R4.6): setzt Tempo, liest den Zustand und zählt Fußereignisse.
-public class Taenzer : Script
+public class Walker : Script
 {
-    public float Wunsch = 2.0f;
-    public int Ereignisse;
-    public int Gehen;
-    public int Unbekannt;
+    public float DesiredSpeed = 2.0f;
+    public int Events;
+    public int Walking;
+    public int Unknown;
 
     public override void Update()
     {
-        Entity.SetAnimFloat("Speed", Wunsch);
-        Unbekannt = Entity.SetAnimFloat("Gibt es nicht", 1.0f) ? 1 : 0;
-        Gehen = Entity.GetAnimState() == "Walk" ? 1 : 0;
+        Entity.SetAnimFloat("Speed", DesiredSpeed);
+        Unknown = Entity.SetAnimFloat("Does not exist", 1.0f) ? 1 : 0;
+        Walking = Entity.GetAnimState() == "Walk" ? 1 : 0;
     }
 
     public override void OnAnimEvent(string name, Entity animator)
     {
         if (name == "Foot" && animator.Has<Animator>())
         {
-            Ereignisse += 1;
+            Events += 1;
         }
     }
 }

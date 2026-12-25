@@ -27,7 +27,7 @@ public readonly unsafe struct Entity : IEquatable<Entity>
         if (!T.Trivial)
         {
             throw new InvalidOperationException(
-                $"{T.TypeName} enthält Texte und lässt sich nur lesen (Read) oder setzen (Set)");
+                $"{T.TypeName} contains texts and can only be read (Read) or set (Set)");
         }
         void* data = Api->Get(Id, ComponentType<T>.Index, 1);
         if (data == null)
@@ -76,12 +76,12 @@ public readonly unsafe struct Entity : IEquatable<Entity>
     }
 
     // Zerstört die Entity nach den Skripten.
-    public void Destroy() => Check(Api->Destroy(Id), "zerstören");
+    public void Destroy() => Check(Api->Destroy(Id), "destroy");
 
     public Entity Parent
     {
         get => new(Api->Parent(Id));
-        set => Check(Api->SetParent(Id, value.Id), "umhängen");
+        set => Check(Api->SetParent(Id, value.Id), "reparent");
     }
 
     public Entity[] Children
@@ -140,20 +140,20 @@ public readonly unsafe struct Entity : IEquatable<Entity>
             var api = Host.Api;
             if (api == null)
             {
-                throw new InvalidOperationException("Die Engine ist nicht bereit");
+                throw new InvalidOperationException("The engine is not ready");
             }
             return &api->World;
         }
     }
 
     private InvalidOperationException Missing<T>() where T : unmanaged, IComponent =>
-        new($"{this} hat keine Komponente {T.TypeName} (oder lebt nicht)");
+        new($"{this} has no component {T.TypeName} (or is not alive)");
 
     private void Check(int result, string what)
     {
         if (result != 0)
         {
-            throw new InvalidOperationException($"{this} lässt sich nicht {what} (lebt nicht?)");
+            throw new InvalidOperationException($"Cannot {what} {this} (not alive?)");
         }
     }
 }

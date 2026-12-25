@@ -228,7 +228,7 @@ TEST_CASE("Contacts and triggers arrive as events in order", "[physics]") {
     const auto types = make_types();
     world::World world{types};
     world::Entity floor = add_floor(world, {});
-    world::Entity sensor = world.create("Ausloeser");
+    world::Entity sensor = world.create("Trigger");
     sensor.set(world::Transform{.position = {0.0, 2.0, 0.0}})
         .set(physics::RigidBody{.motion = physics::MotionType::Static})
         .set(physics::Collider{.shape = physics::ShapeType::Box, .sensor = true});
@@ -242,18 +242,17 @@ TEST_CASE("Contacts and triggers arrive as events in order", "[physics]") {
     auto began = bus.subscribe<physics::ContactBegan>([&](const physics::ContactBegan& event) {
         CHECK(event.a < event.b);
         CHECK(event.normal.y > 0.9f); // von a (Boden) nach b (Kugel)
-        log.push_back(event.a == floor.id() && event.b == ball.id() ? "beruehrt" : "falsch");
+        log.push_back(event.a == floor.id() && event.b == ball.id() ? "touched" : "wrong");
     });
     auto entered =
         bus.subscribe<physics::TriggerEntered>([&](const physics::TriggerEntered& event) {
-            log.push_back(event.sensor == sensor.id() && event.other == ball.id() ? "rein"
-                                                                                  : "falsch");
+            log.push_back(event.sensor == sensor.id() && event.other == ball.id() ? "in" : "wrong");
         });
     auto left = bus.subscribe<physics::TriggerLeft>([&](const physics::TriggerLeft& event) {
-        log.push_back(event.sensor == sensor.id() && event.other == ball.id() ? "raus" : "falsch");
+        log.push_back(event.sensor == sensor.id() && event.other == ball.id() ? "out" : "wrong");
     });
     auto ended = bus.subscribe<physics::ContactEnded>(
-        [&](const physics::ContactEnded&) { log.push_back("los"); });
+        [&](const physics::ContactEnded&) { log.push_back("go"); });
 
     jobs::JobSystem jobs{{.worker_count = 2}};
     world::Simulation simulation{world, jobs};
@@ -263,12 +262,12 @@ TEST_CASE("Contacts and triggers arrive as events in order", "[physics]") {
     for (i32 i = 0; i < 180; ++i) {
         simulation.advance(1.0 / 60.0);
     }
-    CHECK(log == std::vector<std::string>{"rein", "raus", "beruehrt"});
+    CHECK(log == std::vector<std::string>{"in", "out", "touched"});
 
     // Die Kugel verschwindet: Der Kontakt endet mit ihr.
     ball.destroy();
     simulation.advance(1.0 / 60.0);
-    CHECK(log.back() == "los");
+    CHECK(log.back() == "go");
     CHECK(physics.body_count() == 2);
 }
 
@@ -333,7 +332,7 @@ TEST_CASE("Kinematic bodies follow their transform and push others", "[physics]"
     jobs::JobSystem jobs{{.worker_count = 1}};
     world::Simulation simulation{world, jobs};
     simulation.add<const physics::RigidBody, world::Transform>(
-        "Schieben",
+        "Slide",
         [&world](const physics::RigidBody& body, world::Transform& transform) {
             if (body.motion == physics::MotionType::Kinematic) {
                 transform.position.x += 2.0 * world.time().delta;
@@ -407,7 +406,7 @@ TEST_CASE("Dynamic child writes back its local transform", "[physics]") {
     const auto types = make_types();
     world::World world{types};
     add_floor(world, {});
-    world::Entity parent = world.create("Gruppe");
+    world::Entity parent = world.create("Group");
     parent.set(world::Transform{.position = {5.0, 0.0, 0.0}});
     world::Entity child = world.create("Crate");
     child.set(world::Transform{.position = {0.0, 3.0, 0.0}})
@@ -940,7 +939,7 @@ TEST_CASE("Tree trunks collide in the terrain shapes of level 0", "[physics]") {
     // Ein Baum alle 6 m, Stamm 0,3 m dick und 3 m hoch; die Ebene liegt unter der Höhe des
     // Sands.
     world::VegetationTable table;
-    table.kinds.push_back({.name = "Baum",
+    table.kinds.push_back({.name = "tree",
                            .shape = world::PlantShape::Broadleaf,
                            .spacing = 6.0f,
                            .density = 1.0f,

@@ -16,7 +16,7 @@ void* load_library(const std::string& path, std::string& error) {
     void* library = dlopen(path.c_str(), RTLD_NOW | RTLD_LOCAL);
     if (library == nullptr) {
         const char* message = dlerror();
-        error = message != nullptr ? message : "dlopen fehlgeschlagen";
+        error = message != nullptr ? message : "dlopen failed";
     }
     return library;
 }

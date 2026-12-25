@@ -152,11 +152,11 @@ bool RendererCore::write_driven(usize slot, std::span<const GpuView> views, bool
         !ensure_buffer(*device, b.groups, group_bytes, storage, rhi::MemoryUsage::CpuWrite,
                        "Groups") ||
         !ensure_buffer(*device, b.views, sizeof(GpuView) * views.size(), storage,
-                       rhi::MemoryUsage::CpuWrite, "Sichten") ||
+                       rhi::MemoryUsage::CpuWrite, "Views") ||
         !ensure_buffer(*device, b.counters, counter_bytes, indirect, rhi::MemoryUsage::Gpu,
                        "Counters") ||
         !ensure_buffer(*device, b.readback, detail::stat_bytes, storage, rhi::MemoryUsage::CpuRead,
-                       "Statistik")) {
+                       "Statistics")) {
         instance_table.invalidate(static_cast<u32>(slot));
         b.groups_structure.reset();
         return false;

@@ -42,7 +42,7 @@ def main():
                 entry[kind][0] += file["summary"][kind]["covered"]
                 entry[kind][1] += file["summary"][kind]["count"]
 
-    print("| Modul | Zeilen | Abgedeckt | Funktionen abgedeckt |")
+    print("| Module | Lines | Covered | Functions covered |")
     print("| --- | --- | --- | --- |")
     total = {"lines": [0, 0], "functions": [0, 0]}
     for module in sorted(modules):
@@ -55,7 +55,7 @@ def main():
             f"| {percent(*entry['functions'])} |"
         )
     print(
-        f"| **Gesamt** | {total['lines'][1]} | {percent(*total['lines'])} "
+        f"| **Total** | {total['lines'][1]} | {percent(*total['lines'])} "
         f"| {percent(*total['functions'])} |"
     )
     return 0

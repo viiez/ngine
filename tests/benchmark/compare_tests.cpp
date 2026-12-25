@@ -64,10 +64,10 @@ TEST_CASE("Benchmark comparison of identical reports reports no change", "[bench
 
 TEST_CASE("Benchmark comparison finds a known change", "[benchmark]") {
     benchmark::Report base;
-    base.scenes = {scene("valley", {10.0, 10.1, 9.9}), scene("nur-vorher", {5.0})};
+    base.scenes = {scene("valley", {10.0, 10.1, 9.9}), scene("only-before", {5.0})};
     benchmark::Report current;
     // Tal 25 % langsamer; die Streuung der Läufe ist klein dagegen.
-    current.scenes = {scene("valley", {12.5, 12.6, 12.4}), scene("nur-nachher", {5.0})};
+    current.scenes = {scene("valley", {12.5, 12.6, 12.4}), scene("only-after", {5.0})};
     const auto comparison = benchmark::compare(base, current, current.rules);
 
     const auto& fps = find(comparison, "valley", benchmark::Metric::AverageFps);
@@ -79,7 +79,7 @@ TEST_CASE("Benchmark comparison finds a known change", "[benchmark]") {
     // Punktzahl nur über gemeinsame Szenen.
     CHECK(comparison.base_score == Approx(1000.0));
     CHECK(comparison.current_score == Approx(800.0));
-    CHECK(comparison.unmatched_scenes == std::vector<std::string>{"nur-nachher", "nur-vorher"});
+    CHECK(comparison.unmatched_scenes == std::vector<std::string>{"only-after", "only-before"});
 
     // Mit 30 % Schwelle zählt die Änderung nicht mehr.
     benchmark::Rules loose = current.rules;
@@ -87,8 +87,8 @@ TEST_CASE("Benchmark comparison finds a known change", "[benchmark]") {
     CHECK(benchmark::compare(base, current, loose).count(benchmark::Change::Worse) == 0);
 
     const std::string text = benchmark::to_markdown(comparison);
-    CHECK(text.find("Punktzahl 1000 → 800") != std::string::npos);
+    CHECK(text.find("Score 1000 → 800") != std::string::npos);
     CHECK(text.find("| valley | fps | 100.00 | 80.00 | -20.0 % |") != std::string::npos);
-    CHECK(text.find("**schlechter**") != std::string::npos);
-    CHECK(text.find("Nur in einem der Berichte: nur-nachher nur-vorher") != std::string::npos);
+    CHECK(text.find("**worse**") != std::string::npos);
+    CHECK(text.find("Only in one of the reports: only-after only-before") != std::string::npos);
 }

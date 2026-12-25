@@ -113,7 +113,7 @@ bool RendererCore::ensure_history(rhi::Extent2D extent) {
              .format = hdr_format,
              .usage = rhi::TextureUsage::Sampled | rhi::TextureUsage::Storage});
         if (!created) {
-            log::error("Renderer, Verlauf der TAA: {}", created.error());
+            log::error("Renderer, TAA history: {}", created.error());
             history = {};
             history_extent = {};
             return false;
@@ -135,7 +135,7 @@ bool RendererCore::ensure_exposure() {
                                        .usage = rhi::BufferUsage::Storage,
                                        .memory = rhi::MemoryUsage::Gpu});
     if (!state || !bins) {
-        log::error("Renderer, Puffer der Belichtung: {}", !state ? state.error() : bins.error());
+        log::error("Renderer, exposure buffer: {}", !state ? state.error() : bins.error());
         return false;
     }
     exposure_state = *std::move(state);
@@ -160,7 +160,7 @@ void RendererCore::ensure_lut(const PostProcess& post) {
              .format = rhi::Format::RGBA16Float,
              .usage = rhi::TextureUsage::Sampled | rhi::TextureUsage::TransferDst});
         if (!created) {
-            log::error("Renderer, Farbtabelle: {}", created.error());
+            log::error("Renderer, color table: {}", created.error());
             return;
         }
         lut = *std::move(created);

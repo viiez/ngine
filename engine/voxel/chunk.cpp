@@ -209,8 +209,8 @@ Span axis_span(i32 d) noexcept {
 
 void gather(const ChunkStore& store, ChunkCoord coord, Grid& out) {
     verify(out.size() == Extent3{padded_samples, padded_samples, padded_samples},
-           "voxel::gather: Gitter muss padded_samples³ groß sein");
-    verify(coord.level == 0, "voxel::gather: nur Stufe 0");
+           "voxel::gather: grid must have the size padded_samples³");
+    verify(coord.level == 0, "voxel::gather: only level 0");
     std::span<Sample> target = out.samples();
     for (i32 dz = -1; dz <= 1; ++dz) {
         const Span sz = axis_span(dz);

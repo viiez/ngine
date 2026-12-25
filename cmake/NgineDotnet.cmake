@@ -4,15 +4,15 @@
 # eine ausführbare Datei, die sie dort relativ zu sich sucht.
 
 if(NGINE_WITH_DOTNET)
-    find_program(NGINE_DOTNET dotnet DOC ".NET-SDK")
+    find_program(NGINE_DOTNET dotnet DOC ".NET SDK")
     if(NOT NGINE_DOTNET)
-        message(WARNING "NGine: dotnet nicht gefunden, C#-Scripting wird ohne Assemblies gebaut. "
-            "Unter Ubuntu 24.04: sudo apt install dotnet-sdk-10.0")
-        set(NGINE_WITH_DOTNET OFF CACHE BOOL "C#-Scripting mit dem .NET-SDK bauen" FORCE)
+        message(WARNING "NGine: dotnet not found, building C# scripting without assemblies. "
+            "On Ubuntu 24.04: sudo apt install dotnet-sdk-10.0")
+        set(NGINE_WITH_DOTNET OFF CACHE BOOL "Build C# scripting with the .NET SDK" FORCE)
     endif()
 endif()
 
-set(NGINE_DOTNET_DIR "${CMAKE_BINARY_DIR}/dotnet" CACHE INTERNAL "Ausgabeordner der C#-Assemblies")
+set(NGINE_DOTNET_DIR "${CMAKE_BINARY_DIR}/dotnet" CACHE INTERNAL "Output folder of the C# assemblies")
 
 # ngine_add_dotnet_project(<target> PROJECT <csproj> SOURCES <datei.cs>... [DEPENDS <target>...]
 #                         [GENERATED <datei>...] [PROPERTIES <Name=Wert>...])
@@ -61,6 +61,6 @@ function(ngine_copy_dotnet_assemblies target)
     endif()
     add_custom_command(TARGET ${target} POST_BUILD
         COMMAND "${CMAKE_COMMAND}" -E copy_directory "${NGINE_DOTNET_DIR}" "$<TARGET_FILE_DIR:${target}>/dotnet"
-        COMMENT ".NET-Assemblies neben ${target}"
+        COMMENT ".NET assemblies next to ${target}"
         VERBATIM)
 endfunction()

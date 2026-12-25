@@ -120,7 +120,7 @@ std::optional<u32> RendererCore::plant_set(const world::VegetationTable& table) 
             {.vertices = model.crown.vertices, .indices = model.crown.indices, .material = crown});
         auto mesh = meshes.add(parts);
         if (!mesh) {
-            log::error("Renderer, Pflanze „{}“: {}", kind.name, mesh.error());
+            log::error("Renderer, plant '{}': {}", kind.name, mesh.error());
             set.kinds.emplace_back();
             continue;
         }

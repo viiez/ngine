@@ -49,8 +49,8 @@ Transform mix(const Transform& from, const Transform& to, f32 alpha) noexcept {
 
 Simulation::Simulation(World& world, jobs::JobSystem& jobs, SimulationOptions options)
     : world_{&world}, jobs_{&jobs}, options_{options}, schedule_{world}, interpolated_{world} {
-    verify(options_.fixed_step > 0.0, "Simulation: fester Schritt muss positiv sein");
-    verify(options_.max_steps > 0, "Simulation: mindestens ein fester Schritt pro Bild");
+    verify(options_.fixed_step > 0.0, "Simulation: fixed step must be positive");
+    verify(options_.max_steps > 0, "Simulation: at least one fixed step per frame");
     Time time = world.time();
     time.fixed_delta = static_cast<f32>(options_.fixed_step);
     world.set_time(time);

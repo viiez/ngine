@@ -47,7 +47,7 @@ TEST_CASE("Entities", "[world]") {
     }
 
     // TD-09: Komponente über ihren C++-Typ suchen.
-    BENCHMARK("Entity::get<T>(), zweimal für 1.000 Entities") {
+    BENCHMARK("Entity::get<T>(), twice for 1,000 entities") {
         f32 sum = 0.0f;
         for (u32 i = 0; i < some; ++i) {
             sum += entities[i].get<Position>()->x + entities[i].get<Velocity>()->y;
@@ -56,14 +56,14 @@ TEST_CASE("Entities", "[world]") {
     };
 
     const auto query = world.query<const Velocity, Position>();
-    BENCHMARK("Query::each(), 2 Komponenten von 100.000 Entities") {
+    BENCHMARK("Query::each(), 2 components of 100,000 entities") {
         query.each([](const Velocity& velocity, Position& position) {
             position.x += velocity.x * 0.01f;
             position.y += velocity.y * 0.01f;
         });
     };
 
-    BENCHMARK("1.000 Entities mit 2 Komponenten anlegen und löschen") {
+    BENCHMARK("Create and destroy 1,000 entities with 2 components") {
         std::vector<world::Entity> made;
         made.reserve(some);
         for (u32 i = 0; i < some; ++i) {
@@ -98,7 +98,7 @@ TEST_CASE("Transforms", "[world]") {
     }
     REQUIRE(world::update_transforms(world) == transform_count);
 
-    BENCHMARK("100.000 Transforms in Ruhe") {
+    BENCHMARK("100,000 transforms at rest") {
         return world::update_transforms(world);
     };
 
@@ -110,10 +110,10 @@ TEST_CASE("Transforms", "[world]") {
         return world::update_transforms(world);
     };
     // Die Erkennung arbeitet je Chunk (TD-15), deshalb kostet ein Prozent mehr als ein Hundertstel.
-    BENCHMARK("100.000 Transforms, 1 % der Gruppen bewegt") {
+    BENCHMARK("100,000 transforms, 1 % of the groups moved") {
         return move(root_count / 100);
     };
-    BENCHMARK("100.000 Transforms, alle bewegt") {
+    BENCHMARK("100,000 transforms, all moved") {
         return move(root_count);
     };
     REQUIRE(move(root_count) == transform_count);

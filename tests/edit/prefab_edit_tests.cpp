@@ -43,7 +43,7 @@ struct Fixture {
 edit::EntityId build_lamp(Fixture& f) {
     world::Entity lamp = f.world.create("Lamp");
     lamp.set(world::Transform{.position = {2.0, 0.0, 0.0}}).set(Glow{3.0f});
-    f.world.create("Schirm").set(world::Transform{}).set_parent(lamp);
+    f.world.create("Shade").set(world::Transform{}).set_parent(lamp);
     return f.document.id_of(lamp.id());
 }
 
@@ -116,7 +116,7 @@ TEST_CASE("Prefab snapshots insert new instances with document ids", "[edit][pre
     CHECK(snapshot->nodes[1].parent == root);
     CHECK_FALSE(f.document.exists(root));
 
-    REQUIRE(f.document.execute(edit::insert_entities(*std::move(snapshot), "Prefab einfügen")));
+    REQUIRE(f.document.execute(edit::insert_entities(*std::move(snapshot), "Insert prefab")));
     CHECK(f.world.entity_count() == 4);
     world::Entity inserted = f.entity(root);
     REQUIRE(inserted.get<world::PrefabInstance>() != nullptr);
@@ -156,7 +156,7 @@ TEST_CASE("Linking a subtree with instances nests them and unpacking keeps them"
     // Die Lampe wird zuerst selbst ein Prefab, dann hängt eine Instanz davon unter einem Tisch.
     const edit::EntityId lamp = build_lamp(f);
     const world::Prefab lamp_prefab = world::make_prefab(f.world, f.document.entity_of(lamp));
-    world::Entity table = f.world.create("Tisch");
+    world::Entity table = f.world.create("Table");
     table.set(world::Transform{});
     auto placed = world::instantiate(f.world, lamp_prefab, prefab_id, nullptr, table.id());
     REQUIRE(placed);

@@ -20,9 +20,9 @@ AudioEngine::AudioEngine(const AudioOptions& options)
         auto device = AudioDevice::open_system(*mixer_, options.device);
         if (device) {
             device_ = std::move(*device);
-            log::info("Audio: {} mit {} Hz", device_->name(), device_->sample_rate());
+            log::info("Audio: {} at {} Hz", device_->name(), device_->sample_rate());
         } else {
-            log::warn("Audio: kein Gerät ({}), weiter mit dem Null-Gerät", device.error());
+            log::warn("Audio: no device ({}), continuing with the null device", device.error());
         }
     }
     if (!device_) {

@@ -59,7 +59,7 @@ void append_quoted(std::wstring& line, const std::wstring& argument) {
 }
 
 std::string last_error() {
-    return std::format("Fehler {}", GetLastError());
+    return std::format("error {}", GetLastError());
 }
 
 } // namespace
@@ -73,7 +73,7 @@ std::expected<ProcessResult, std::string> run_process(std::string_view program,
     HANDLE read_end = nullptr;
     HANDLE write_end = nullptr;
     if (CreatePipe(&read_end, &write_end, &security, 0) == FALSE) {
-        return std::unexpected(std::format("Pipe für {} fehlt: {}", program, last_error()));
+        return std::unexpected(std::format("Pipe for {} is missing: {}", program, last_error()));
     }
     SetHandleInformation(read_end, HANDLE_FLAG_INHERIT, 0);
     HANDLE input = CreateFileW(L"NUL", GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, &security,
@@ -104,7 +104,7 @@ std::expected<ProcessResult, std::string> run_process(std::string_view program,
     if (created == FALSE) {
         const std::string error = last_error();
         CloseHandle(read_end);
-        return std::unexpected(std::format("{} lässt sich nicht starten: {}", program, error));
+        return std::unexpected(std::format("Cannot start {}: {}", program, error));
     }
 
     ProcessResult result;

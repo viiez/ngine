@@ -59,11 +59,11 @@ void apply_conditions() {
 
 void debug_output(ESteamNetworkingSocketsDebugOutputType type, const char* message) {
     if (type <= k_ESteamNetworkingSocketsDebugOutputType_Error) {
-        log::error("Netzwerk: {}", message);
+        log::error("Network: {}", message);
     } else if (type <= k_ESteamNetworkingSocketsDebugOutputType_Warning) {
-        log::warn("Netzwerk: {}", message);
+        log::warn("Network: {}", message);
     } else {
-        log::debug("Netzwerk: {}", message);
+        log::debug("Network: {}", message);
     }
 }
 
@@ -75,7 +75,7 @@ Result<void> acquire_library() {
     SteamNetworkingErrMsg error{};
     if (!GameNetworkingSockets_Init(nullptr, error)) {
         library_users = 0;
-        return std::unexpected(std::format("GameNetworkingSockets startet nicht: {}", error));
+        return std::unexpected(std::format("GameNetworkingSockets does not start: {}", error));
     }
     ISteamNetworkingUtils* utils = SteamNetworkingUtils();
     utils->SetDebugOutputFunction(k_ESteamNetworkingSocketsDebugOutputType_Warning, debug_output);
@@ -115,7 +115,7 @@ struct Transport::Impl {
             return;
         }
         for (const HSteamNetConnection connection : open) {
-            sockets->CloseConnection(connection, 0, "Transport beendet", false);
+            sockets->CloseConnection(connection, 0, "Transport closed", false);
         }
         if (listen_socket != k_HSteamListenSocket_Invalid) {
             sockets->CloseListenSocket(listen_socket);
@@ -134,7 +134,7 @@ struct Transport::Impl {
             if (info.m_info.m_hListenSocket != k_HSteamListenSocket_Invalid &&
                 info.m_info.m_hListenSocket == listen_socket) {
                 if (sockets->AcceptConnection(connection) != k_EResultOK) {
-                    sockets->CloseConnection(connection, 0, "Annehmen fehlgeschlagen", false);
+                    sockets->CloseConnection(connection, 0, "Accept failed", false);
                     return;
                 }
                 sockets->SetConnectionPollGroup(connection, poll_group);
@@ -202,7 +202,7 @@ void Transport::simulate(const NetworkConditions& wanted) {
         apply_conditions();
     }
     if (wanted.lag_ms > 0 || wanted.loss_percent > 0.0f) {
-        log::info("Netz simuliert: {} ms mehr Rundlaufzeit, {:.1f} % Verlust je Richtung",
+        log::info("Simulated network: {} ms extra round trip time, {:.1f} % loss per direction",
                   wanted.lag_ms, wanted.loss_percent);
     }
 }
@@ -213,14 +213,14 @@ NetworkConditions Transport::simulated() {
 }
 
 Transport::Transport(std::unique_ptr<Impl> impl) : impl_{std::move(impl)} {
-    verify(impl_ != nullptr, "Transport nur über create() erzeugen");
+    verify(impl_ != nullptr, "Create a transport only through create()");
 }
 
 Transport::~Transport() = default;
 
 Result<u16> Transport::listen(u16 port, ListenOn on) {
     if (impl_->listen_socket != k_HSteamListenSocket_Invalid) {
-        return std::unexpected("Der Transport lauscht schon");
+        return std::unexpected("The transport is already listening");
     }
     const auto options = connection_options(impl_.get());
     auto try_port = [&](u16 candidate) {
@@ -249,9 +249,9 @@ Result<u16> Transport::listen(u16 port, ListenOn on) {
         }
     }
     if (!bound) {
-        return std::unexpected(std::format("Port {} lässt sich nicht öffnen", port));
+        return std::unexpected(std::format("Cannot open port {}", port));
     }
-    log::info("Server lauscht auf Port {}", port);
+    log::info("Server is listening on port {}", port);
     return port;
 }
 
@@ -259,14 +259,13 @@ Result<ConnectionId> Transport::connect(std::string_view address) {
     SteamNetworkingIPAddr target{};
     const std::string text{address};
     if (!target.ParseString(text.c_str()) || target.m_port == 0) {
-        return std::unexpected(
-            std::format("Ungültige Adresse: {} (erwartet adresse:port)", address));
+        return std::unexpected(std::format("Invalid address: {} (expected address:port)", address));
     }
     const auto options = connection_options(impl_.get());
     const HSteamNetConnection connection = impl_->sockets->ConnectByIPAddress(
         target, static_cast<int>(options.size()), options.data());
     if (connection == k_HSteamNetConnection_Invalid) {
-        return std::unexpected(std::format("Verbindung zu {} lässt sich nicht aufbauen", address));
+        return std::unexpected(std::format("Cannot establish connection to {}", address));
     }
     impl_->sockets->SetConnectionPollGroup(connection, impl_->poll_group);
     impl_->open.insert(connection);
@@ -275,12 +274,12 @@ Result<ConnectionId> Transport::connect(std::string_view address) {
 
 Result<ConnectionId> Transport::connect_local(Transport& server, bool loopback) {
     if (&server == this) {
-        return std::unexpected("Ein Transport kann sich nicht mit sich selbst verbinden");
+        return std::unexpected("A transport cannot connect to itself");
     }
     HSteamNetConnection own = k_HSteamNetConnection_Invalid;
     HSteamNetConnection other = k_HSteamNetConnection_Invalid;
     if (!impl_->sockets->CreateSocketPair(&own, &other, loopback, nullptr, nullptr)) {
-        return std::unexpected("Verbindung im Speicher lässt sich nicht anlegen");
+        return std::unexpected("Cannot create in-memory connection");
     }
     ISteamNetworkingUtils* utils = SteamNetworkingUtils();
     // Paare entstehen ohne Optionen; Benutzerdaten und Rückruf kommen nachträglich, damit eine
@@ -321,7 +320,7 @@ void Transport::disconnect(ConnectionId connection) {
     const bool was_connected = impl_->connected.erase(connection) > 0;
     if (was_open || was_connected) {
         // Mit Nachlauf: Zuverlässige Nachrichten, die noch unterwegs sind, kommen noch an.
-        impl_->sockets->CloseConnection(connection, 0, "Verbindung beendet", true);
+        impl_->sockets->CloseConnection(connection, 0, "Connection closed", true);
     }
 }
 

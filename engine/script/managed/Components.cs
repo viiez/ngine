@@ -32,7 +32,7 @@ internal static unsafe class ComponentType<T> where T : unmanaged, IComponent
             if (index < 0)
             {
                 throw new InvalidOperationException(
-                    $"Die Komponente {T.TypeName} kennt die Welt nicht (oder es ist keine Welt gebunden)");
+                    $"The world does not know the component {T.TypeName} (or no world is bound)");
             }
             return index;
         }

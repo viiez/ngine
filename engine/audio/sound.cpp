@@ -48,22 +48,21 @@ Result<Sound> load_sound_file(std::string_view path) {
 Result<SoundSet> parse_sound_set(std::string_view text) {
     auto root = json::parse(text);
     if (!root) {
-        return std::unexpected(
-            std::format("Zeile {}: {}", root.error().line, root.error().message));
+        return std::unexpected(std::format("Line {}: {}", root.error().line, root.error().message));
     }
     const json::Value* format = root->find("format");
     if (format == nullptr || format->string() == nullptr || *format->string() != sound_set_format) {
-        return std::unexpected(std::format("Kein Format \"{}\"", sound_set_format));
+        return std::unexpected(std::format("Not the format \"{}\"", sound_set_format));
     }
     const json::Value* list = root->find("sounds");
     if (list == nullptr || list->array() == nullptr) {
-        return std::unexpected(std::string{"Schlüssel \"sounds\" mit einer Liste fehlt"});
+        return std::unexpected(std::string{"Key \"sounds\" with a list is missing"});
     }
     SoundSet set;
     for (const json::Value& entry : *list->array()) {
         const auto id = entry.to_u64();
         if (!id || *id == 0) {
-            return std::unexpected(std::string{"\"sounds\" enthält keine Asset-Kennung"});
+            return std::unexpected(std::string{"\"sounds\" contains no asset ID"});
         }
         set.sounds.push_back(*id);
     }

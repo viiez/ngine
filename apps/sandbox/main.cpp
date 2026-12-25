@@ -40,7 +40,7 @@ int main(int argc, char** argv) {
         sandbox::parse_options(std::span{argv, static_cast<std::size_t>(argc)});
 
     const auto version = ngine::engine_version;
-    ngine::log::info("{} {}.{}.{} startet", ngine::engine_name, version.major, version.minor,
+    ngine::log::info("{} {}.{}.{} starting", ngine::engine_name, version.major, version.minor,
                      version.patch);
 
     if (options.net_sim) {
@@ -130,12 +130,12 @@ int main(int argc, char** argv) {
 #if NGINE_WITH_WINDOW
         exit_code = sandbox::run_windowed(options);
 #else
-        ngine::log::error("Diese Sandbox wurde ohne Fenster gebaut (NGINE_WITH_WINDOW=OFF)");
+        ngine::log::error("This sandbox was built without a window (NGINE_WITH_WINDOW=OFF)");
         exit_code = 1;
 #endif
     }
 
-    ngine::log::info("Beendet");
+    ngine::log::info("Finished");
     ngine::log::flush();
     return exit_code;
 }

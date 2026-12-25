@@ -195,7 +195,7 @@ struct World::Impl {
 
 World::World(const reflect::TypeRegistry& types) : impl_{std::make_unique<Impl>()}, types_{&types} {
     verify(types.find<Name>() != nullptr,
-           "world::register_types() muss vor dem ersten World-Objekt laufen");
+           "world::register_types() must run before the first World object");
     install_flecs_os_api();
     // Nur der Kern von flecs: ohne Pipeline, Systeme, Zeitgeber und REST-Schnittstelle. Systeme
     // plant die Engine selbst auf dem Job-System (ADR 0019).
@@ -218,8 +218,9 @@ World::~World() {
 }
 
 void World::check_structural_change() const {
-    verify(!running_systems_,
-           "Änderung über die Welt, während Systeme laufen: Systeme ändern nur ihre Komponenten");
+    verify(
+        !running_systems_,
+        "Change through the world while systems are running: systems only change their components");
 }
 
 Entity World::create() {
@@ -272,8 +273,9 @@ ComponentId World::component(const reflect::TypeInfo& type) {
     if (type.index < impl_->by_index.size() && impl_->by_index[type.index] != 0) {
         return impl_->by_index[type.index];
     }
-    verify(types_->find_id(type.id) == &type, "Komponente stammt nicht aus der Registry der Welt");
-    verify(type.kind == reflect::Kind::Struct, "Komponenten müssen Structs sein");
+    verify(types_->find_id(type.id) == &type,
+           "Component does not come from the registry of the world");
+    verify(type.kind == reflect::Kind::Struct, "Components must be structs");
     check_structural_change();
 
     ecs_component_desc_t desc{};
@@ -283,7 +285,7 @@ ComponentId World::component(const reflect::TypeInfo& type) {
     desc.type.alignment = static_cast<ecs_size_t>(type.alignment);
     desc.type.name = type.name.c_str();
     const ecs_entity_t component = ecs_component_init(impl_->world, &desc);
-    verify(component != 0, "flecs konnte die Komponente nicht anlegen");
+    verify(component != 0, "flecs could not create the component");
 
     // Triviale Typen kopiert flecs selbst mit memcpy; die übrigen brauchen ihre Konstruktoren.
     ecs_type_hooks_t hooks{};
@@ -317,15 +319,15 @@ bool World::alive(u64 entity) const noexcept {
 
 void World::destroy(u64 entity) {
     check_structural_change();
-    verify(alive(entity), "destroy() auf einer Entity, die nicht lebt");
+    verify(alive(entity), "destroy() on an entity that is not alive");
     ecs_delete(impl_->world, entity);
 }
 
 void* World::ensure(u64 entity, ComponentId component) {
     check_structural_change();
-    verify(alive(entity), "Komponente an einer Entity, die nicht lebt");
+    verify(alive(entity), "Component on an entity that is not alive");
     const reflect::TypeInfo* type = component_type(component);
-    verify(type != nullptr, "Unbekannte Komponente");
+    verify(type != nullptr, "Unknown component");
     return ecs_ensure_id(impl_->world, entity, component, type->size);
 }
 
@@ -335,48 +337,48 @@ void World::modified(u64 entity, ComponentId component) {
 }
 
 const void* World::get(u64 entity, ComponentId component) const {
-    verify(alive(entity), "Komponente an einer Entity, die nicht lebt");
+    verify(alive(entity), "Component on an entity that is not alive");
     return ecs_get_id(impl_->world, entity, component);
 }
 
 void* World::get_mut(u64 entity, ComponentId component) {
-    verify(alive(entity), "Komponente an einer Entity, die nicht lebt");
+    verify(alive(entity), "Component on an entity that is not alive");
     return ecs_get_mut_id(impl_->world, entity, component);
 }
 
 bool World::has(u64 entity, ComponentId component) const {
-    verify(alive(entity), "Komponente an einer Entity, die nicht lebt");
+    verify(alive(entity), "Component on an entity that is not alive");
     return ecs_has_id(impl_->world, entity, component);
 }
 
 void World::remove(u64 entity, ComponentId component) {
     check_structural_change();
-    verify(alive(entity), "Komponente an einer Entity, die nicht lebt");
+    verify(alive(entity), "Component on an entity that is not alive");
     ecs_remove_id(impl_->world, entity, component);
 }
 
 void World::set_parent(u64 child, u64 parent) {
     check_structural_change();
-    verify(alive(child), "set_parent() auf einer Entity, die nicht lebt");
+    verify(alive(child), "set_parent() on an entity that is not alive");
     if (parent == 0) {
         ecs_remove_pair(impl_->world, child, EcsChildOf, EcsWildcard);
         return;
     }
-    verify(alive(parent), "Elternteil lebt nicht");
+    verify(alive(parent), "Parent is not alive");
     for (u64 ancestor = parent; ancestor != 0; ancestor = this->parent(ancestor)) {
-        verify(ancestor != child, "set_parent() würde einen Zyklus bilden");
+        verify(ancestor != child, "set_parent() would create a cycle");
     }
     // ChildOf ist exklusiv: Ein neues Elternteil ersetzt das alte.
     ecs_add_pair(impl_->world, child, EcsChildOf, parent);
 }
 
 u64 World::parent(u64 entity) const {
-    verify(alive(entity), "parent() auf einer Entity, die nicht lebt");
+    verify(alive(entity), "parent() on an entity that is not alive");
     return ecs_get_target(impl_->world, entity, EcsChildOf, 0);
 }
 
 std::vector<u64> World::children(u64 entity) const {
-    verify(alive(entity), "children() auf einer Entity, die nicht lebt");
+    verify(alive(entity), "children() on an entity that is not alive");
     std::vector<u64> ids;
     ecs_iter_t it = ecs_children(impl_->world, entity);
     while (ecs_children_next(&it)) {
@@ -407,7 +409,7 @@ ecs_query_t* make_hierarchy_query(ecs_world_t* world, ComponentId own, Component
         desc.flags |= EcsQueryDetectChanges;
     }
     ecs_query_t* query = ecs_query_init(world, &desc);
-    verify(query != nullptr, "Abfrage für die Hierarchie lässt sich nicht anlegen");
+    verify(query != nullptr, "Cannot create query for the hierarchy");
     return query;
 }
 
@@ -490,7 +492,7 @@ void World::require(ComponentId component, ComponentId required) {
 }
 
 void World::for_each_component(u64 entity, ComponentVisitor visitor) const {
-    verify(alive(entity), "for_each_component() auf einer Entity, die nicht lebt");
+    verify(alive(entity), "for_each_component() on an entity that is not alive");
     const ecs_type_t* type = ecs_get_type(impl_->world, entity);
     if (type == nullptr) {
         return;
@@ -520,7 +522,7 @@ void Entity::destroy() {
 }
 
 Entity& Entity::set_parent(Entity parent) {
-    verify(!parent || parent.world_ == world_, "Elternteil aus einer anderen Welt");
+    verify(!parent || parent.world_ == world_, "Parent from another world");
     world_->set_parent(id_, parent.id_);
     return *this;
 }
@@ -549,7 +551,7 @@ namespace detail {
 
 QueryBase::QueryBase(World& world, std::span<const Term> terms)
     : world_{&world}, terms_{terms.begin(), terms.end()} {
-    verify(!terms.empty() && terms.size() <= max_query_terms, "Ungültige Zahl von Komponenten");
+    verify(!terms.empty() && terms.size() <= max_query_terms, "Invalid number of components");
     ecs_query_desc_t desc{};
     for (usize i = 0; i < terms.size(); ++i) {
         desc.terms[i].id = terms[i].component;
@@ -558,7 +560,7 @@ QueryBase::QueryBase(World& world, std::span<const Term> terms)
     // Mit Cache: flecs merkt sich die passenden Tabellen und aktualisiert sie bei Änderungen.
     desc.cache_kind = EcsQueryCacheAuto;
     query_ = ecs_query_init(world.impl_->world, &desc);
-    verify(query_ != nullptr, "flecs konnte die Abfrage nicht anlegen");
+    verify(query_ != nullptr, "flecs could not create the query");
 }
 
 QueryBase::~QueryBase() {

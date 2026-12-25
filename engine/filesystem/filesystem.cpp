@@ -43,17 +43,17 @@ Result<Container> read_into(std::string_view path) {
     if (!file) {
         std::error_code ec;
         const bool found = fs::exists(native, ec);
-        return std::unexpected(found ? std::format("Datei '{}' lässt sich nicht öffnen", path)
-                                     : std::format("Datei '{}' gibt es nicht", path));
+        return std::unexpected(found ? std::format("Cannot open file '{}'", path)
+                                     : std::format("File '{}' does not exist", path));
     }
     const std::streamoff size = file.tellg();
     if (size < 0) {
-        return std::unexpected(std::format("Größe von '{}' unbekannt", path));
+        return std::unexpected(std::format("Size of '{}' unknown", path));
     }
     Container data(static_cast<usize>(size), typename Container::value_type{});
     file.seekg(0);
     if (size > 0 && !file.read(reinterpret_cast<char*>(data.data()), size)) {
-        return std::unexpected(std::format("Datei '{}' lässt sich nicht lesen", path));
+        return std::unexpected(std::format("Cannot read file '{}'", path));
     }
     return data;
 }
@@ -85,7 +85,7 @@ Result<void> write_file(std::string_view path, std::span<const std::byte> data) 
     if (target.has_parent_path()) {
         fs::create_directories(target.parent_path(), ec);
         if (ec) {
-            return std::unexpected(error_text("Ordner für", path, ec));
+            return std::unexpected(error_text("Folder for", path, ec));
         }
     }
 
@@ -94,8 +94,7 @@ Result<void> write_file(std::string_view path, std::span<const std::byte> data) 
     {
         std::ofstream file{temporary, std::ios::binary | std::ios::trunc};
         if (!file) {
-            return std::unexpected(
-                std::format("Datei '{}' lässt sich nicht anlegen", path_to_utf8(temporary)));
+            return std::unexpected(std::format("Cannot create file '{}'", path_to_utf8(temporary)));
         }
         file.write(reinterpret_cast<const char*>(data.data()),
                    static_cast<std::streamsize>(data.size()));
@@ -103,7 +102,7 @@ Result<void> write_file(std::string_view path, std::span<const std::byte> data) 
         if (!file) {
             file.close();
             fs::remove(temporary, ec);
-            return std::unexpected(std::format("Schreiben nach '{}' fehlgeschlagen", path));
+            return std::unexpected(std::format("Writing to '{}' failed", path));
         }
     }
 
@@ -112,7 +111,7 @@ Result<void> write_file(std::string_view path, std::span<const std::byte> data) 
     if (ec) {
         std::error_code ignored;
         fs::remove(temporary, ignored);
-        return std::unexpected(error_text("Umbenennen nach", path, ec));
+        return std::unexpected(error_text("Rename to", path, ec));
     }
     return {};
 }
@@ -144,7 +143,7 @@ Result<void> create_directories(std::string_view path) {
     std::error_code ec;
     fs::create_directories(to_path(path), ec);
     if (ec) {
-        return std::unexpected(error_text("Ordner", path, ec));
+        return std::unexpected(error_text("Folder", path, ec));
     }
     return {};
 }
@@ -153,7 +152,7 @@ Result<void> remove(std::string_view path) {
     std::error_code ec;
     fs::remove_all(to_path(path), ec);
     if (ec) {
-        return std::unexpected(error_text("Löschen von", path, ec));
+        return std::unexpected(error_text("Deletion of", path, ec));
     }
     return {};
 }
@@ -162,7 +161,7 @@ Result<void> rename(std::string_view from, std::string_view to) {
     std::error_code ec;
     fs::rename(to_path(from), to_path(to), ec);
     if (ec) {
-        return std::unexpected(error_text("Umbenennen von", from, ec));
+        return std::unexpected(error_text("Rename of", from, ec));
     }
     return {};
 }
@@ -232,7 +231,7 @@ Result<std::vector<FileEntry>> list_directory(std::string_view path, bool recurs
     const fs::path root = to_path(path);
     std::error_code ec;
     if (!fs::is_directory(root, ec)) {
-        return std::unexpected(std::format("Ordner '{}' gibt es nicht", path));
+        return std::unexpected(std::format("Folder '{}' does not exist", path));
     }
     std::vector<FileEntry> entries;
     const auto add = [&](const fs::directory_entry& entry) {
@@ -268,7 +267,7 @@ Result<std::vector<FileEntry>> list_directory(std::string_view path, bool recurs
         }
     }
     if (ec) {
-        return std::unexpected(error_text("Ordner", path, ec));
+        return std::unexpected(error_text("Folder", path, ec));
     }
     std::ranges::sort(entries, {}, &FileEntry::path);
     return entries;
@@ -311,7 +310,7 @@ Result<std::string> user_data_dir(std::string_view application) {
     std::error_code ec;
     fs::create_directories(directory, ec);
     if (ec) {
-        return std::unexpected(error_text("Benutzerordner", path_to_utf8(directory), ec));
+        return std::unexpected(error_text("User folder", path_to_utf8(directory), ec));
     }
     return path_to_utf8(directory);
 }

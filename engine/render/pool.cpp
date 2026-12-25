@@ -41,7 +41,7 @@ rhi::Texture& TexturePool::acquire(const rhi::TextureDesc& desc, rhi::ResourceSt
     }
     if (found == nullptr) {
         auto texture = device_->create_texture(desc);
-        verify(texture.has_value(), "Transiente Textur lässt sich nicht erzeugen");
+        verify(texture.has_value(), "Cannot create transient texture");
         entries_.push_back({.texture = *std::move(texture), .desc = desc});
         found = &entries_.back();
     }

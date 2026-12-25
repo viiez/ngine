@@ -61,7 +61,7 @@ asset::CookedModel sample_model() {
     };
     primitive.indices = {0, 1, 2};
     primitive.material = 0;
-    model.meshes.push_back({.name = "Dreieck", .primitives = {primitive}});
+    model.meshes.push_back({.name = "Triangle", .primitives = {primitive}});
     asset::Material material;
     material.name = "Rot";
     material.base_color = {1.0f, 0.0f, 0.0f, 1.0f};
@@ -83,9 +83,9 @@ asset::CookedModel sample_model() {
                            .levels = 1,
                            .data = std::vector<std::byte>(16, std::byte{7})};
     cooked.textures.push_back(
-        {.image = 0, .srgb = true, .ktx2 = bytes("ktx2-daten"), .bc7 = std::move(bc7)});
+        {.image = 0, .srgb = true, .ktx2 = bytes("ktx2-data"), .bc7 = std::move(bc7)});
     cooked.sources.push_back(
-        {.path = "/quelle/modell.gltf", .size = 12, .modified = 34, .hash = 56});
+        {.path = "/source/model.gltf", .size = 12, .modified = 34, .hash = 56});
     return cooked;
 }
 
@@ -98,7 +98,7 @@ TEST_CASE("Cooked models round trip through the binary format", "[asset]") {
     REQUIRE(read);
     const asset::Model& model = read->model;
     REQUIRE(model.meshes.size() == 1);
-    CHECK(model.meshes[0].name == "Dreieck");
+    CHECK(model.meshes[0].name == "Triangle");
     REQUIRE(model.meshes[0].primitives.size() == 1);
     const asset::Primitive& primitive = model.meshes[0].primitives[0];
     REQUIRE(primitive.vertices.size() == 3);
@@ -121,7 +121,7 @@ TEST_CASE("Cooked models round trip through the binary format", "[asset]") {
     CHECK(model.roots == std::vector<u32>{0});
     REQUIRE(read->textures.size() == 1);
     CHECK(read->textures[0].srgb);
-    CHECK(read->textures[0].ktx2 == bytes("ktx2-daten"));
+    CHECK(read->textures[0].ktx2 == bytes("ktx2-data"));
     const asset::TextureData& bc7 = read->textures[0].bc7;
     CHECK(bc7.format == asset::TextureFormat::BC7);
     CHECK(bc7.srgb);
@@ -158,12 +158,12 @@ TEST_CASE("Damaged cooked models are rejected", "[asset]") {
 
 TEST_CASE("Source stamps notice changed files", "[asset]") {
     const TempDir dir;
-    const std::string file = dir.file("quelle.txt");
-    REQUIRE(filesystem::write_text(file, "erster Stand"));
+    const std::string file = dir.file("source.txt");
+    REQUIRE(filesystem::write_text(file, "first state"));
     auto stamp = asset::stamp_file(file);
     REQUIRE(stamp);
-    CHECK(stamp->size == 12);
-    CHECK(stamp->hash == asset::content_hash(bytes("erster Stand")));
+    CHECK(stamp->size == 11);
+    CHECK(stamp->hash == asset::content_hash(bytes("first state")));
     std::vector<asset::SourceStamp> stamps{*stamp};
     CHECK(asset::stamps_current(stamps));
 
@@ -176,7 +176,7 @@ TEST_CASE("Source stamps notice changed files", "[asset]") {
     CHECK(touched[0].modified == stamp->modified);
 
     // Inhalt anders.
-    REQUIRE(filesystem::write_text(file, "zweiter Stand"));
+    REQUIRE(filesystem::write_text(file, "second state"));
     CHECK_FALSE(asset::stamps_current(stamps));
     // Datei weg.
     REQUIRE(filesystem::remove(file));
@@ -185,7 +185,7 @@ TEST_CASE("Source stamps notice changed files", "[asset]") {
 
 TEST_CASE("Asset cache returns cooked models only while sources are unchanged", "[asset]") {
     const TempDir dir;
-    const std::string source = dir.file("assets/modell.gltf");
+    const std::string source = dir.file("assets/model.gltf");
     REQUIRE(filesystem::write_text(source, "{}"));
     const asset::AssetCache cache{dir.file("assets/.cache")};
     CHECK(cache.enabled());
@@ -208,7 +208,7 @@ TEST_CASE("Asset cache returns cooked models only while sources are unchanged", 
     auto loaded = cache.load_model(id);
     REQUIRE(loaded);
     REQUIRE(loaded->has_value());
-    CHECK((*loaded)->model.meshes[0].name == "Dreieck");
+    CHECK((*loaded)->model.meshes[0].name == "Triangle");
 
     // Quelle geändert: Der Eintrag gilt nicht mehr.
     REQUIRE(filesystem::write_text(source, "{ }"));
@@ -218,7 +218,7 @@ TEST_CASE("Asset cache returns cooked models only while sources are unchanged", 
     CHECK_FALSE(stale->has_value());
 
     // Kaputte Datei oder andere Version: gilt wie veraltet, Kochen ersetzt sie.
-    REQUIRE(filesystem::write_text(cache.model_path(id), "kaputt"));
+    REQUIRE(filesystem::write_text(cache.model_path(id), "broken"));
     auto broken = cache.load_model(id);
     REQUIRE(broken);
     CHECK_FALSE(broken->has_value());
@@ -228,13 +228,13 @@ TEST_CASE("Asset cache returns cooked models only while sources are unchanged", 
 
 TEST_CASE("Asset folders keep their cooked files when they move", "[asset]") {
     const TempDir dir;
-    const std::string source = dir.file("alt/assets/models/crate.gltf");
-    const std::string outside = dir.file("anderswo/holz.png");
+    const std::string source = dir.file("old/assets/models/crate.gltf");
+    const std::string outside = dir.file("elsewhere/wood.png");
     REQUIRE(filesystem::write_text(source, "{}"));
-    REQUIRE(filesystem::write_text(outside, "bild"));
+    REQUIRE(filesystem::write_text(outside, "image"));
     constexpr asset::AssetId id = 7;
     {
-        const asset::AssetCache cache{asset::default_cache_dir(dir.file("alt/assets"))};
+        const asset::AssetCache cache{asset::default_cache_dir(dir.file("old/assets"))};
         asset::CookedModel model = sample_model();
         const auto inside_stamp = asset::stamp_file(source);
         const auto outside_stamp = asset::stamp_file(outside);
@@ -244,9 +244,9 @@ TEST_CASE("Asset folders keep their cooked files when they move", "[asset]") {
         REQUIRE(cache.store_model(id, model));
         REQUIRE(cache.store_texture(id, true, {.texture = {}, .sources = {*inside_stamp}}));
     }
-    std::filesystem::rename(dir.file("alt"), dir.file("neu"));
+    std::filesystem::rename(dir.file("old"), dir.file("new"));
 
-    const asset::AssetCache cache{asset::default_cache_dir(dir.file("neu/assets"))};
+    const asset::AssetCache cache{asset::default_cache_dir(dir.file("new/assets"))};
     CHECK(cache.model_current(id));
     const auto loaded = cache.load_model(id);
     REQUIRE(loaded);
@@ -254,19 +254,19 @@ TEST_CASE("Asset folders keep their cooked files when they move", "[asset]") {
     // Nach dem Laden wieder absolut, am neuen Ort; Quellen außerhalb bleiben, wo sie waren.
     REQUIRE((*loaded)->sources.size() == 2);
     CHECK((*loaded)->sources[0].path ==
-          filesystem::normalize(dir.file("neu/assets/models/crate.gltf")));
+          filesystem::normalize(dir.file("new/assets/models/crate.gltf")));
     CHECK((*loaded)->sources[1].path == filesystem::normalize(outside));
     const auto texture = cache.load_texture(id, true);
     REQUIRE(texture);
     CHECK(texture->has_value());
 
     // Auch am neuen Ort zählt der Inhalt.
-    REQUIRE(filesystem::write_text(dir.file("neu/assets/models/crate.gltf"), "{ }"));
+    REQUIRE(filesystem::write_text(dir.file("new/assets/models/crate.gltf"), "{ }"));
     CHECK_FALSE(cache.model_current(id));
 }
 
 TEST_CASE("Textures from images contain all mip levels", "[asset]") {
-    asset::Image image{.name = "bild", .width = 4, .height = 2, .pixels = {}};
+    asset::Image image{.name = "image", .width = 4, .height = 2, .pixels = {}};
     image.pixels.resize(4 * 2 * 4, std::byte{200});
     const asset::TextureData full = asset::texture_from_image(image, true, true);
     CHECK(full.format == asset::TextureFormat::RGBA8);
@@ -279,5 +279,5 @@ TEST_CASE("Textures from images contain all mip levels", "[asset]") {
     CHECK(single.data.size() == 32);
     // BC7: Blöcke aus 4x4 Pixeln zu 16 Bytes, auch für kleine Stufen.
     CHECK(asset::texture_size(asset::TextureFormat::BC7, 8, 8, 4) == (4 + 1 + 1 + 1) * 16);
-    CHECK_FALSE(asset::decode_ktx2(bytes("keine ktx2-datei"), asset::TextureFormat::RGBA8));
+    CHECK_FALSE(asset::decode_ktx2(bytes("not a ktx2 file"), asset::TextureFormat::RGBA8));
 }

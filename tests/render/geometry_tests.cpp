@@ -83,9 +83,9 @@ TEST_CASE("Renderer draws terrain chunks from shared geometry buffers", "[render
         rhi::vulkan::create_device({.application_name = "NGine Tests", .enable_validation = true});
     if (!created) {
         if (gpu_required()) {
-            FAIL("Kein nutzbares Vulkan-Gerät: " + created.error());
+            FAIL("No usable Vulkan device: " + created.error());
         }
-        SKIP("Kein nutzbares Vulkan-Gerät: " + created.error());
+        SKIP("No usable Vulkan device: " + created.error());
     }
     const std::unique_ptr<rhi::Device> device = *std::move(created);
     constexpr u32 size = 64;
@@ -125,7 +125,7 @@ TEST_CASE("Renderer draws terrain chunks from shared geometry buffers", "[render
         world::update_terrains(world, jobs);
         world::update_transforms(world);
         render::RenderGraph graph;
-        const auto output = graph.import_texture("Ziel", **target, rhi::ResourceState::Undefined,
+        const auto output = graph.import_texture("Target", **target, rhi::ResourceState::Undefined,
                                                  rhi::ResourceState::TransferSrc);
         r.add_passes(graph, world, output);
         device->execute([&](rhi::CommandList& commands) { graph.execute(commands, pool); });

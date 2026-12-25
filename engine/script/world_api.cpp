@@ -134,8 +134,8 @@ void check_client_write(i32 type) {
     if (info == nullptr || !info->replicated || !c.warned.insert(info->index).second) {
         return;
     }
-    log::warn("Client-Skript schreibt {} (repliziert): Der Server bestimmt den Wert, sein nächster "
-              "Stand überschreibt ihn",
+    log::warn("Client script writes {} (replicated): the server owns the value, its next state "
+              "overwrites it",
               info->name);
 }
 
@@ -349,7 +349,8 @@ WorldApi make_world_api() {
 void bind_script_world(world::World* world) {
     Context& c = context();
     if (c.commands && !c.commands->empty()) {
-        log::warn("Skripte: {} Befehle verworfen, weil die Welt wechselt", c.commands->size());
+        log::warn("Scripts: {} commands discarded because the world is changing",
+                  c.commands->size());
     }
     c.queries.clear();
     c.components.clear();

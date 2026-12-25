@@ -102,7 +102,7 @@ void Commands::push_remove(Entity entity, const reflect::TypeInfo& type) {
 
 void* Commands::allocate(usize size, usize alignment) {
     verify(alignment <= alignof(std::max_align_t),
-           "Befehlspuffer: Ausrichtung der Komponente zu groß");
+           "Command buffer: alignment of the component too large");
     size = std::max<usize>(size, 1);
     while (true) {
         if (block_ < blocks_.size()) {
@@ -136,7 +136,7 @@ u64 Commands::resolve(u64 id) const noexcept {
 }
 
 void Commands::apply() {
-    verify(!world_->running_systems(), "Commands::apply() während Systeme laufen");
+    verify(!world_->running_systems(), "Commands::apply() while systems are running");
     created_.assign(pending_count_, 0);
     World& world = *world_;
     for (Record& record : records_) {
@@ -153,7 +153,7 @@ void Commands::apply() {
             if (instance) {
                 created_[record.entity & ~pending_bit] = instance->id();
             } else {
-                log::warn("Befehlspuffer: Vorlage lässt sich nicht anlegen: {}", instance.error());
+                log::warn("Command buffer: cannot create prototype: {}", instance.error());
             }
             break;
         }

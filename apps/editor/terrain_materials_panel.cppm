@@ -26,7 +26,7 @@ namespace editor {
 using namespace ngine;
 namespace ui = editor_ui;
 
-export constexpr const char* terrain_materials_window = "Terrain-Materialien";
+export constexpr const char* terrain_materials_window = "Terrain materials";
 
 export class TerrainMaterialsPanel {
 public:
@@ -50,7 +50,7 @@ public:
                 }
                 ui::pop_id();
             }
-            if (ui::button("Hinzufügen") && table.materials.size() < world::max_terrain_materials) {
+            if (ui::button("Add") && table.materials.size() < world::max_terrain_materials) {
                 world::TerrainMaterial material;
                 material.name = std::format("Material {}", table.materials.size());
                 table.materials.push_back(std::move(material));
@@ -61,7 +61,7 @@ public:
             // Nur das letzte, damit die Nummern der anderen bleiben.
             ui::begin_disabled(table.materials.size() <= 1 ||
                                selected_ != table.materials.size() - 1);
-            if (ui::button("Letztes entfernen")) {
+            if (ui::button("Remove last")) {
                 table.materials.pop_back();
                 selected_ = table.materials.size() - 1;
                 changed = true;
@@ -69,18 +69,18 @@ public:
             ui::end_disabled();
             ui::same_line();
             ui::begin_disabled(library.path().empty());
-            if (ui::button("Speichern")) {
+            if (ui::button("Save")) {
                 if (auto saved = world::save_terrain_materials_file(table, library.path())) {
-                    log::info("Terrain-Materialien gespeichert: {}", library.path());
+                    log::info("Terrain materials saved: {}", library.path());
                     dirty_ = false;
                 } else {
-                    log::error("Terrain-Materialien: {}", saved.error());
+                    log::error("Terrain materials: {}", saved.error());
                 }
             }
             ui::end_disabled();
             if (dirty_) {
                 ui::same_line();
-                ui::text_disabled("(geändert)");
+                ui::text_disabled("(changed)");
             }
             ui::separator();
             if (selected_ > 0 && selected_ < table.materials.size()) {
@@ -100,23 +100,23 @@ private:
                               const asset::AssetDatabase* database) {
         bool changed = false;
         changed = ui::input_text("Name", material.name) || changed;
-        changed = ui::color_edit("Farbe", &material.color.x, 3) || changed;
+        changed = ui::color_edit("Color", &material.color.x, 3) || changed;
         const auto number = [&](const char* label, f32& value, f64 min, f64 max, f32 speed) {
             changed =
                 ui::drag_scalars(label, ui::DataType::F32, &value, 1, speed, &min, &max, "%.2f") ||
                 changed;
         };
         number("Roughness", material.roughness, 0.0, 1.0, 0.01f);
-        number("Maßstab (m)", material.scale, 0.1, 100.0, 0.05f);
-        number("Normalen", material.normal_scale, 0.0, 4.0, 0.01f);
-        changed = asset_field("Grundfarbe", material.albedo, database,
-                              {asset::AssetType::Texture}) ||
-                  changed;
-        changed = asset_field("Normalen-Textur", material.normal, database,
-                              {asset::AssetType::Texture}) ||
-                  changed;
-        number("Reibung", material.friction, 0.0, 2.0, 0.01f);
-        number("Rückprall", material.restitution, 0.0, 1.0, 0.01f);
+        number("Scale (m)", material.scale, 0.1, 100.0, 0.05f);
+        number("Normals", material.normal_scale, 0.0, 4.0, 0.01f);
+        changed =
+            asset_field("Base color", material.albedo, database, {asset::AssetType::Texture}) ||
+            changed;
+        changed =
+            asset_field("Normal texture", material.normal, database, {asset::AssetType::Texture}) ||
+            changed;
+        number("Friction", material.friction, 0.0, 2.0, 0.01f);
+        number("Restitution", material.restitution, 0.0, 1.0, 0.01f);
         changed = asset_field("Footsteps", material.footstep_sounds, database,
                               {asset::AssetType::Sound, asset::AssetType::SoundSet}) ||
                   changed;
@@ -133,8 +133,8 @@ private:
         ui::push_id(label);
         ui::selectable(std::format("{}: {}", label,
                                    info != nullptr ? info->path
-                                   : id != 0       ? std::format("{} (fehlt)", id)
-                                                   : std::string{"keine"}));
+                                   : id != 0       ? std::format("{} (missing)", id)
+                                                   : std::string{"none"}));
         if (const auto dropped = ui::drop_target(asset_payload)) {
             const asset::AssetInfo* target =
                 database != nullptr ? database->find(*dropped) : nullptr;

@@ -110,7 +110,7 @@ void serve_two_players() {
     REQUIRE(local.net->figure() != 0);
     REQUIRE(remote.net->figure() != 0);
     CHECK(host.session().players().player_count() == 2);
-    CHECK(local.net->address() == "Speicher");
+    CHECK(local.net->address() == "memory");
 
     // Jeder sieht beide Figuren.
     const u64 local_figure = local.net->figure_on_server();
@@ -121,8 +121,8 @@ void serve_two_players() {
 
     // Wie Net.Broadcast, Net.Send und Audio.Play eines Skripts auf dem Server.
     app::ServerSession& session = host.session();
-    session.send_event(local_figure, 0, "alle", 1.0f);
-    session.send_event(remote_figure, remote_figure, "privat", 2.0f);
+    session.send_event(local_figure, 0, "everyone", 1.0f);
+    session.send_event(remote_figure, remote_figure, "private", 2.0f);
     session.send_sound(42, math::DVec3{0.0, 11.0, 0.0}, audio::AudioBus::Effects, 1.0f, 1.0f);
     session.send_sound(43, math::DVec3{5000.0, 11.0, 0.0}, audio::AudioBus::Effects, 1.0f, 1.0f);
     CHECK(session.net_stats().events == 3);

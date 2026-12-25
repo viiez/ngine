@@ -196,7 +196,7 @@ std::vector<std::byte> SnapshotEncoder::encode(u32 client) {
     NGINE_PROFILE_ZONE("replication::SnapshotEncoder::encode");
     Impl& d = *impl_;
     const auto found = d.clients.find(client);
-    verify(found != d.clients.end(), "Schnappschuss für einen unbekannten Client");
+    verify(found != d.clients.end(), "Snapshot for an unknown client");
     EncoderClient& state = found->second;
     const EncoderSettings& settings = d.settings;
 

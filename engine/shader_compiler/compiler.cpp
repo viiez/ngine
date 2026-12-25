@@ -62,7 +62,7 @@ Result<std::unique_ptr<Compiler>> Compiler::create() {
     NGINE_PROFILE_ZONE("shader_compiler::create");
     auto impl = std::make_unique<Impl>();
     if (SLANG_FAILED(slang::createGlobalSession(impl->global.writeRef()))) {
-        return std::unexpected(std::string{"Slang lässt sich nicht starten"});
+        return std::unexpected(std::string{"Cannot start Slang"});
     }
     return std::unique_ptr<Compiler>{new Compiler{std::move(impl)}};
 }
@@ -99,7 +99,7 @@ Result<std::vector<u32>> Compiler::compile(std::string_view path, std::string_vi
     // geänderten Dateien gelesen werden.
     Slang::ComPtr<slang::ISession> session;
     if (SLANG_FAILED(impl_->global->createSession(session_desc, session.writeRef()))) {
-        return std::unexpected(std::string{"Slang-Sitzung lässt sich nicht anlegen"});
+        return std::unexpected(std::string{"Cannot create Slang session"});
     }
     Slang::ComPtr<slang::IBlob> messages;
     const std::string module_name = std::filesystem::path{file}.stem().string();
@@ -112,7 +112,7 @@ Result<std::vector<u32>> Compiler::compile(std::string_view path, std::string_vi
     if (SLANG_FAILED(module->findAndCheckEntryPoint(entry_name.c_str(), to_slang(stage),
                                                     entry_point.writeRef(), messages.writeRef()))) {
         const std::string text = diagnostics(messages);
-        return std::unexpected(text.empty() ? std::format("Einstiegspunkt '{}' fehlt", entry_name)
+        return std::unexpected(text.empty() ? std::format("Entry point '{}' is missing", entry_name)
                                             : text);
     }
     slang::IComponentType* parts[] = {module, entry_point};
@@ -134,7 +134,7 @@ Result<std::vector<u32>> Compiler::compile(std::string_view path, std::string_vi
         log::warn("Slang: {}", warnings);
     }
     if (code->getBufferSize() % sizeof(u32) != 0) {
-        return std::unexpected(std::string{"Slang lieferte kein gültiges SPIR-V"});
+        return std::unexpected(std::string{"Slang returned no valid SPIR-V"});
     }
     std::vector<u32> words(code->getBufferSize() / sizeof(u32));
     std::memcpy(words.data(), code->getBufferPointer(), code->getBufferSize());

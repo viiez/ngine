@@ -82,14 +82,17 @@ export [[nodiscard]] json::Value to_json(const MicroReport& report) {
 }
 
 export [[nodiscard]] std::string to_markdown(const MicroReport& report) {
-    std::string text =
-        std::format("# Mikrobenchmarks\n\n| | |\n| --- | --- |\n| Engine | {} |\n{}\n"
-                    "| Gruppe | Messung | Mittel | 95 % | Streuung |\n"
-                    "| --- | --- | ---: | ---: | ---: |\n",
-                    report.engine_version, system_rows(report.system));
+    std::string text = std::format("# Microbenchmarks\n\n"
+                                   "| | |\n"
+                                   "| --- | --- |\n"
+                                   "| Engine | {} |\n"
+                                   "{}\n"
+                                   "| Group | Measurement | Mean | 95 % | Spread |\n"
+                                   "| --- | --- | ---: | ---: | ---: |\n",
+                                   report.engine_version, system_rows(report.system));
     for (const MicroResult& result : report.results) {
         text +=
-            std::format("| {} | {} | {} | {} bis {} | {:.1f} % |\n", result.group, result.name,
+            std::format("| {} | {} | {} | {} to {} | {:.1f} % |\n", result.group, result.name,
                         duration_text(result.mean_ns), duration_text(result.low_ns),
                         duration_text(result.high_ns),
                         result.mean_ns > 0.0 ? result.deviation_ns / result.mean_ns * 100.0 : 0.0);

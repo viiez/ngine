@@ -59,7 +59,7 @@ struct PlantScene {
                                                    .disabled_features = {.mesh_shader = baseline}});
         if (!created) {
             if (gpu_required()) {
-                FAIL("Kein nutzbares Vulkan-Gerät: " + created.error());
+                FAIL("No usable Vulkan device: " + created.error());
             }
             return std::nullopt;
         }
@@ -88,7 +88,7 @@ struct PlantScene {
         world::update_transforms(world);
         render::TexturePool pool{*device};
         render::RenderGraph graph;
-        const auto output = graph.import_texture("Ziel", *target, rhi::ResourceState::Undefined,
+        const auto output = graph.import_texture("Target", *target, rhi::ResourceState::Undefined,
                                                  rhi::ResourceState::TransferSrc);
         renderer->add_passes(graph, world, output);
         device->execute([&](rhi::CommandList& commands) { graph.execute(commands, pool); });
@@ -149,7 +149,7 @@ TEST_CASE("Trees, bushes and grass are drawn and the wind moves them", "[render]
     const bool baseline = GENERATE(false, true);
     auto scene = PlantScene::create(baseline);
     if (!scene) {
-        SKIP("Kein nutzbares Vulkan-Gerät");
+        SKIP("No usable Vulkan device");
     }
     const auto types = make_types();
     world::World world{types};
@@ -205,7 +205,7 @@ TEST_CASE("Plants have their materials in the first frame that shows them", "[re
     const bool baseline = GENERATE(false, true);
     auto scene = PlantScene::create(baseline);
     if (!scene) {
-        SKIP("Kein nutzbares Vulkan-Gerät");
+        SKIP("No usable Vulkan device");
     }
     const auto types = make_types();
     world::World world{types};
@@ -230,7 +230,7 @@ TEST_CASE("Plants have their materials in the first frame that shows them", "[re
     const usize first = red_pixels(scene->render(world));
     REQUIRE(r.stats().plants > 10);
     const usize second = red_pixels(scene->render(world));
-    INFO("Rote Bildpunkte: " << first << " im ersten, " << second << " im zweiten Frame");
+    INFO("Red pixels: " << first << " in the first, " << second << " in the second frame");
     CHECK(second > 50);
     CHECK(first * 10 > second * 9);
     CHECK(scene->device->validation_errors() == 0);
@@ -239,7 +239,7 @@ TEST_CASE("Plants have their materials in the first frame that shows them", "[re
 TEST_CASE("Plants fade out in the distance and follow the quality level", "[render][gpu]") {
     auto scene = PlantScene::create(false);
     if (!scene) {
-        SKIP("Kein nutzbares Vulkan-Gerät");
+        SKIP("No usable Vulkan device");
     }
     const auto types = make_types();
     world::World world{types};
@@ -275,9 +275,9 @@ TEST_CASE("Plants stay with the shown terrain mesh until the new one is uploaded
     auto created = rhi::vulkan::create_device({.application_name = "NGine Tests"});
     if (!created) {
         if (gpu_required()) {
-            FAIL("Kein nutzbares Vulkan-Gerät: " + created.error());
+            FAIL("No usable Vulkan device: " + created.error());
         }
-        SKIP("Kein nutzbares Vulkan-Gerät");
+        SKIP("No usable Vulkan device");
     }
     const auto types = make_types();
     world::World world{types};

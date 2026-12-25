@@ -193,7 +193,7 @@ flowchart LR
 
 - **Vorgaben** (`assets/benchmark/presets.json`): 720p Low, 1080p High (Vorgabe), 1440p
   Ultra, 4K und 8K Upscaled (halbe Auflösung der Szene, hochskaliert). `--width`, `--height`,
-  `--quality` und `--scene-scale` ändern eine Vorgabe; der Bericht nennt sie dann „Eigene“.
+  `--quality` und `--scene-scale` ändern eine Vorgabe; der Bericht nennt sie dann „Custom“.
 - **Szene** (`ngine.benchmark-scene`, Version 1): Titel, `heights` (`ground`: Höhen der Kamera
   über dem Boden des Generators, `absolute`: Weltkoordinaten), `world` (eine Szene im Format
   `ngine.scene` mit Terrain, Himmel und Lichtern, aber ohne Kamera), `edits` (Kugeln oder Stollen

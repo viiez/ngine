@@ -66,7 +66,7 @@ public:
                                                   .disabled_features = {.mesh_shader = baseline}});
         if (!device) {
             if (gpu_required()) {
-                FAIL("Kein nutzbares Vulkan-Gerät: " + device.error());
+                FAIL("No usable Vulkan device: " + device.error());
             }
             return nullptr;
         }
@@ -132,7 +132,7 @@ public:
     std::vector<u8> draw() {
         world::update_transforms(world);
         render::RenderGraph graph;
-        const auto output = graph.import_texture("Ziel", *target, rhi::ResourceState::Undefined,
+        const auto output = graph.import_texture("Target", *target, rhi::ResourceState::Undefined,
                                                  rhi::ResourceState::TransferSrc);
         renderer->add_passes(graph, world, output);
         device->execute([&](rhi::CommandList& commands) { graph.execute(commands, pool); });
@@ -178,10 +178,10 @@ f32 pixels_per_meter(f32 distance) {
 
 TEST_CASE("Motion vectors follow moving meshes and the camera", "[render][gpu]") {
     const bool baseline = GENERATE(false, true);
-    INFO("Rückfallpfad " << baseline);
+    INFO("Fallback path " << baseline);
     auto scene = Scene::create(baseline);
     if (!scene) {
-        SKIP("Kein nutzbares Vulkan-Gerät");
+        SKIP("No usable Vulkan device");
     }
     render::Renderer& r = *scene->renderer;
     const asset::AssetRef box =
@@ -209,7 +209,7 @@ TEST_CASE("Motion vectors follow moving meshes and the camera", "[render][gpu]")
     entity.set(world::Transform{.position = {step, 0.0, 0.0}});
     const auto moving = scene->draw();
     const Rgb center = pixel(moving, 34, 32);
-    INFO("Kiste bewegt: " << center.r << ", " << center.g << " erwartet " << moved);
+    INFO("Crate moved: " << center.r << ", " << center.g << " expects " << moved);
     CHECK(std::abs(center.r - moved) <= 3);
     CHECK(std::abs(center.g - 128) <= 2);
     // Der Himmel steht still (seine Bewegung folgt in der TAA aus den Matrizen).
@@ -220,7 +220,7 @@ TEST_CASE("Motion vectors follow moving meshes and the camera", "[render][gpu]")
     camera.set(world::Transform{.position = {-step, 0.0, 4.0}});
     const auto panning = scene->draw();
     const Rgb panned = pixel(panning, 36, 32);
-    INFO("Kamera bewegt: " << panned.r << ", " << panned.g << " erwartet " << moved);
+    INFO("Camera moved: " << panned.r << ", " << panned.g << " expects " << moved);
     CHECK(std::abs(panned.r - moved) <= 3);
     CHECK(std::abs(panned.g - 128) <= 2);
 
@@ -233,7 +233,7 @@ TEST_CASE("Motion vectors follow moving meshes and the camera", "[render][gpu]")
 TEST_CASE("TAA smooths a diagonal edge without flicker", "[render][gpu]") {
     auto scene = Scene::create(false);
     if (!scene) {
-        SKIP("Kein nutzbares Vulkan-Gerät");
+        SKIP("No usable Vulkan device");
     }
     render::Renderer& r = *scene->renderer;
     // Dunkler Himmel, heller Quader, um 30° gedreht: schräge Kanten.
@@ -241,7 +241,7 @@ TEST_CASE("TAA smooths a diagonal edge without flicker", "[render][gpu]") {
     const asset::AssetRef box = scene->add_mesh(
         asset::make_box({0.8f, 0.8f, 0.1f}),
         {.base_color = {0.0f, 0.0f, 0.0f, 1.0f}, .emissive = {0.8f, 0.8f, 0.8f}}, "test.slab");
-    scene->world.create("Platte")
+    scene->world.create("Slab")
         .set(world::Transform{.rotation = math::angle_axis(math::radians(30.0f), {0, 0, 1})})
         .set(render::MeshRenderer{.mesh = box});
     scene->add_camera(4.0, std::nullopt);
@@ -271,7 +271,8 @@ TEST_CASE("TAA smooths a diagonal edge without flicker", "[render][gpu]") {
         previous = std::move(smooth);
         smooth = scene->draw();
     }
-    INFO("Zwischenwerte ohne TAA " << partial(aliased) << ", mit TAA " << partial(smooth));
+    INFO("Intermediate values without TAA " << partial(aliased) << ", with TAA "
+                                            << partial(smooth));
     CHECK(partial(smooth) > partial(aliased) * 2);
     // Kein Flackern: Von Frame zu Frame ändert sich ein Kantenpixel nur wenig.
     int largest = 0;
@@ -279,7 +280,7 @@ TEST_CASE("TAA smooths a diagonal edge without flicker", "[render][gpu]") {
         largest = std::max(largest,
                            std::abs(static_cast<int>(smooth[i]) - static_cast<int>(previous[i])));
     }
-    INFO("Größte Änderung zwischen zwei Frames " << largest);
+    INFO("Largest change between two frames " << largest);
     CHECK(largest <= 48);
     // Die Fläche bleibt so hell wie ohne TAA.
     CHECK(std::abs(brightness(smooth, 32, 32, 2) - brightness(aliased, 32, 32, 2)) < 4.0f);
@@ -289,7 +290,7 @@ TEST_CASE("TAA smooths a diagonal edge without flicker", "[render][gpu]") {
 TEST_CASE("Bloom spreads light around an emissive sphere", "[render][gpu]") {
     auto scene = Scene::create(false);
     if (!scene) {
-        SKIP("Kein nutzbares Vulkan-Gerät");
+        SKIP("No usable Vulkan device");
     }
     render::Renderer& r = *scene->renderer;
     r.lighting = {.sky_color = {0.0f, 0.0f, 0.0f}, .ground_color = {0.0f, 0.0f, 0.0f}};
@@ -309,7 +310,7 @@ TEST_CASE("Bloom spreads light around an emissive sphere", "[render][gpu]") {
     CHECK(brightness(plain, 32, 32) > 200.0f);
     const f32 dark = brightness(plain, 40, 32);
     const f32 glow = brightness(glowing, 40, 32);
-    INFO("Neben der Kugel ohne Bloom " << dark << ", mit Bloom " << glow);
+    INFO("Next to the ball without bloom " << dark << ", with bloom " << glow);
     CHECK(dark < 5.0f);
     CHECK(glow > dark + 10.0f);
     // Der Schein nimmt nach außen ab.
@@ -320,14 +321,14 @@ TEST_CASE("Bloom spreads light around an emissive sphere", "[render][gpu]") {
 TEST_CASE("Auto exposure lights a pit but keeps the night dark", "[render][gpu]") {
     auto scene = Scene::create(false);
     if (!scene) {
-        SKIP("Kein nutzbares Vulkan-Gerät");
+        SKIP("No usable Vulkan device");
     }
     render::Renderer& r = *scene->renderer;
     r.temporal_aa = false;
     r.lighting = {.sky_color = {0.01f, 0.01f, 0.01f}, .ground_color = {0.01f, 0.01f, 0.01f}};
     const asset::AssetRef wall =
         scene->add_mesh(asset::make_box({3.0f, 3.0f, 0.1f}), {.roughness = 1.0f}, "test.wall");
-    scene->world.create("Wand").set(world::Transform{}).set(render::MeshRenderer{.mesh = wall});
+    scene->world.create("Wall").set(world::Transform{}).set(render::MeshRenderer{.mesh = wall});
     world::Entity camera = scene->add_camera(4.0, render::PostProcess{.auto_exposure = false});
     world::Entity sun = scene->add_sun(0.05f);
 
@@ -336,7 +337,7 @@ TEST_CASE("Auto exposure lights a pit but keeps the night dark", "[render][gpu]"
     // Mit ihr wird es heller, höchstens um +2 EV (Faktor 4 vor dem Tone Mapping).
     camera.get_mut<render::PostProcess>()->auto_exposure = true;
     const f32 adapted = brightness(scene->draw(), 32, 32, 3);
-    INFO("Wand fest " << fixed << ", angepasst " << adapted);
+    INFO("Wall fixed " << fixed << ", adapted " << adapted);
     CHECK(adapted > fixed * 1.5f);
     // Mit einer Grenze von 0 EV (Nacht) bleibt sie so dunkel wie ohne.
     camera.get_mut<render::PostProcess>()->exposure_max = 0.0f;
@@ -346,7 +347,7 @@ TEST_CASE("Auto exposure lights a pit but keeps the night dark", "[render][gpu]"
         scene->draw();
     }
     const f32 night = brightness(scene->draw(), 32, 32, 3);
-    INFO("Nacht " << night);
+    INFO("Night " << night);
     CHECK(night <= fixed + 2.0f);
 
     // Helle Sonne: Die Belichtung sinkt, Schritt für Schritt (Zeitkonstante).
@@ -362,8 +363,7 @@ TEST_CASE("Auto exposure lights a pit but keeps the night dark", "[render][gpu]"
         scene->draw();
     }
     const f32 settled = brightness(scene->draw(), 32, 32, 3);
-    INFO("Dunkel angepasst " << dark_adapted << ", geblendet " << dazzled << ", eingewöhnt "
-                             << settled);
+    INFO("Dark adapted " << dark_adapted << ", dazzled " << dazzled << ", settled " << settled);
     CHECK(dazzled > dark_adapted);
     CHECK(settled < dazzled - 5.0f);
     CHECK(scene->device->validation_errors() == 0);
@@ -372,7 +372,7 @@ TEST_CASE("Auto exposure lights a pit but keeps the night dark", "[render][gpu]"
 TEST_CASE("Color grading of the camera desaturates the image", "[render][gpu]") {
     auto scene = Scene::create(false);
     if (!scene) {
-        SKIP("Kein nutzbares Vulkan-Gerät");
+        SKIP("No usable Vulkan device");
     }
     render::Renderer& r = *scene->renderer;
     r.temporal_aa = false;
@@ -384,11 +384,11 @@ TEST_CASE("Color grading of the camera desaturates the image", "[render][gpu]") 
     scene->add_sun(3.0f);
 
     const Rgb red = pixel(scene->draw(), 32, 32);
-    INFO("Ohne Korrektur " << red.r << ", " << red.g << ", " << red.b);
+    INFO("Without grading " << red.r << ", " << red.g << ", " << red.b);
     CHECK(red.r > red.g + 60);
     camera.get_mut<render::PostProcess>()->saturation = 0.0f;
     const Rgb gray = pixel(scene->draw(), 32, 32);
-    INFO("Grau " << gray.r << ", " << gray.g << ", " << gray.b);
+    INFO("Gray " << gray.r << ", " << gray.g << ", " << gray.b);
     CHECK(std::abs(gray.r - gray.g) <= 3);
     CHECK(std::abs(gray.g - gray.b) <= 3);
     CHECK(gray.r > 20);

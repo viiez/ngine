@@ -86,7 +86,7 @@ TEST_CASE("Generated chunks have a fixed checksum on every platform", "[voxel]")
     const auto coords = block(4, 3, 4);
     voxel::generate_chunks(jobs, store, coords, generator);
     const u64 sum = voxel::checksum(store);
-    UNSCOPED_INFO("Pruefsumme: " << std::hex << sum);
+    UNSCOPED_INFO("Checksum: " << std::hex << sum);
     CHECK(sum == 0xfdbe419ab6ba3388ull);
 
     // Ohne Worker (alles in einem Thread) dieselbe Summe.

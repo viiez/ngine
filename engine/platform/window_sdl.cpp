@@ -76,8 +76,7 @@ struct Window::Impl {
 
 std::expected<Window, std::string> Window::create(const WindowDesc& desc) {
     if (!SDL_InitSubSystem(SDL_INIT_VIDEO)) {
-        return std::unexpected(
-            std::format("SDL-Video lässt sich nicht starten: {}", SDL_GetError()));
+        return std::unexpected(std::format("Cannot start SDL video: {}", SDL_GetError()));
     }
 
     auto impl = std::make_unique<Impl>();
@@ -89,17 +88,16 @@ std::expected<Window, std::string> Window::create(const WindowDesc& desc) {
     impl->window = SDL_CreateWindow(desc.title.c_str(), static_cast<int>(desc.width),
                                     static_cast<int>(desc.height), flags);
     if (impl->window == nullptr) {
-        return std::unexpected(
-            std::format("Fenster lässt sich nicht erzeugen: {}", SDL_GetError()));
+        return std::unexpected(std::format("Cannot create window: {}", SDL_GetError()));
     }
 
-    log::info("Fenster geöffnet: {}x{}, Video-Treiber {}", desc.width, desc.height,
+    log::info("Window opened: {}x{}, video driver {}", desc.width, desc.height,
               SDL_GetCurrentVideoDriver());
 
     // Gamepads (PLAT-02). Schon angesteckte meldet SDL beim ersten poll_events() als hinzugefügt.
     impl->gamepad_subsystem = SDL_InitSubSystem(SDL_INIT_GAMEPAD);
     if (!impl->gamepad_subsystem) {
-        log::warn("Gamepads nicht verfügbar: {}", SDL_GetError());
+        log::warn("Gamepads not available: {}", SDL_GetError());
     }
     return Window{std::move(impl)};
 }
@@ -281,7 +279,7 @@ std::vector<Event> Window::poll_events() {
             }
             SDL_Gamepad* gamepad = SDL_OpenGamepad(id);
             if (gamepad == nullptr) {
-                log::warn("Gamepad lässt sich nicht öffnen: {}", SDL_GetError());
+                log::warn("Cannot open gamepad: {}", SDL_GetError());
                 break;
             }
             impl_->gamepads.emplace(id, gamepad);
@@ -335,7 +333,7 @@ bool Window::minimized() const {
 
 void Window::set_relative_mouse(bool enabled) {
     if (!SDL_SetWindowRelativeMouseMode(impl_->window, enabled)) {
-        log::warn("Relativer Mausmodus nicht verfügbar: {}", SDL_GetError());
+        log::warn("Relative mouse mode not available: {}", SDL_GetError());
     }
 }
 
@@ -365,13 +363,13 @@ void Window::set_text_input(bool enabled) {
     const bool done =
         enabled ? SDL_StartTextInput(impl_->window) : SDL_StopTextInput(impl_->window);
     if (!done) {
-        log::warn("Texteingabe lässt sich nicht umschalten: {}", SDL_GetError());
+        log::warn("Cannot toggle text input: {}", SDL_GetError());
     }
 }
 
 void Window::set_title(const std::string& title) {
     if (!SDL_SetWindowTitle(impl_->window, title.c_str())) {
-        log::warn("Fenstertitel lässt sich nicht setzen: {}", SDL_GetError());
+        log::warn("Cannot set window title: {}", SDL_GetError());
     }
 }
 
@@ -387,7 +385,7 @@ std::string Window::clipboard_text() const {
 
 void Window::set_clipboard_text(const std::string& text) {
     if (!SDL_SetClipboardText(text.c_str())) {
-        log::warn("Zwischenablage lässt sich nicht setzen: {}", SDL_GetError());
+        log::warn("Cannot set clipboard: {}", SDL_GetError());
     }
 }
 
@@ -413,11 +411,11 @@ std::vector<const char*> Window::vulkan_instance_extensions() const {
 }
 
 u64 Window::create_vulkan_surface(void* vk_instance) const {
-    static_assert(sizeof(VkSurfaceKHR) == sizeof(u64), "Nur 64-Bit-Plattformen werden unterstützt");
+    static_assert(sizeof(VkSurfaceKHR) == sizeof(u64), "Only 64-bit platforms are supported");
     VkSurfaceKHR surface{};
     if (!SDL_Vulkan_CreateSurface(impl_->window, static_cast<VkInstance>(vk_instance), nullptr,
                                   &surface)) {
-        log::error("Vulkan-Surface lässt sich nicht erzeugen: {}", SDL_GetError());
+        log::error("Cannot create Vulkan surface: {}", SDL_GetError());
         return 0;
     }
     return std::bit_cast<u64>(surface);

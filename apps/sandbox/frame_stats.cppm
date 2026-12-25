@@ -17,9 +17,9 @@ using ngine::memory::Category;
 
 // Tracy verlangt Plot-Namen, die statisch leben. Reihenfolge wie in memory::Category.
 constexpr std::array<const char*, ngine::memory::category_count> plot_names{
-    "Speicher Allgemein (Bytes)", "Speicher Rendering (Bytes)", "Speicher Welt (Bytes)",
-    "Speicher Jobs (Bytes)",      "Speicher Scripting (Bytes)", "Speicher Netzwerk (Bytes)",
-    "Speicher Audio (Bytes)",     "Speicher Werkzeuge (Bytes)",
+    "Memory general (bytes)", "Memory rendering (bytes)", "Memory world (bytes)",
+    "Memory jobs (bytes)",    "Memory scripting (bytes)", "Memory network (bytes)",
+    "Memory audio (bytes)",   "Memory tools (bytes)",
 };
 static_assert(static_cast<ngine::usize>(Category::Tools) + 1 == plot_names.size());
 

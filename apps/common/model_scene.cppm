@@ -391,7 +391,7 @@ public:
         const asset::AssetInfo* graph =
             database_ != nullptr ? database_->find_path("characters/player.animgraph") : nullptr;
         if (model == nullptr || graph == nullptr) {
-            log::warn("Animation: Puppe oder Automat fehlen im Asset-Ordner");
+            log::warn("Animation: mannequin or animation graph is missing in the asset folder");
             return;
         }
         DVec3 base = view_position_;
@@ -413,7 +413,7 @@ public:
             animation_.set_float(id, "Speed", 7.0f * phase);
             animation_.set_bool(id, "OnGround", true);
         }
-        log::info("Animation: {} Puppen aufgestellt", count);
+        log::info("Animation: placed {} mannequins", count);
     }
 
     // Nacht zum Prüfen der Lichter (--night, R6.3) in Szenen ohne Himmel (TimeOfDay und
@@ -456,7 +456,7 @@ public:
         const u32 room = render::max_lights > existing ? render::max_lights - existing : 0u;
         const u32 placed = std::min(count, room);
         app::add_light_field(world_, base, placed);
-        log::info("Lichter: {} Punktlichter aufgestellt, mit denen der Szene {}", placed,
+        log::info("Lights: placed {} point lights, {} including those of the scene", placed,
                   placed + existing);
     }
 
@@ -514,7 +514,7 @@ public:
         const auto hit =
             physics_.raycast(view_position_, forward, 200.0f, {.ignore = active_player().id()});
         if (!hit) {
-            return "nichts";
+            return "nothing";
         }
         const world::Entity entity = world_.entity(hit->entity);
         const std::string_view name = entity.name();
@@ -527,30 +527,31 @@ public:
         aimed_target_ = aimed_at();
         const physics::StepStats& step = physics_.stats();
         const world::SimulationStats& loop = simulation_.stats();
-        return std::format(
-            "Physik: Ziel {}; {} Körper ({} wach, {} Kontakte), Schritt {:.2f} ms (Abgleich "
-            "{:.2f}, Jolt {:.2f}, Rückschrieb {:.2f}); feste Schritte {:.2f} ms, "
-            "update_transforms {:.2f} ms für {} Entities",
-            aimed_target_, step.bodies, step.active_bodies, step.contacts,
-            step.sync_ms + step.update_ms + step.write_back_ms, step.sync_ms, step.update_ms,
-            step.write_back_ms, loop.fixed_ms, loop.transforms_ms, loop.transforms);
+        return std::format("Physics: target {}; {} bodies ({} awake, {} contacts), step {:.2f} ms "
+                           "(sync {:.2f}, Jolt {:.2f}, write-back {:.2f}); fixed steps {:.2f} ms, "
+                           "update_transforms {:.2f} ms for {} entities",
+                           aimed_target_, step.bodies, step.active_bodies, step.contacts,
+                           step.sync_ms + step.update_ms + step.write_back_ms, step.sync_ms,
+                           step.update_ms, step.write_back_ms, loop.fixed_ms, loop.transforms_ms,
+                           loop.transforms);
     }
     // Terrain-Kollision und Spielfigur (R4.3) als Text für die Anzeige.
     [[nodiscard]] std::string character_stats() {
         const physics::StepStats& step = physics_.stats();
         std::string text = std::format(
-            "Terrain-Kollision: {} Formen ({} im Bau, {} neu, {:.1f} ms Bau, {:.1f} MiB), {} "
-            "eingefroren; {} Figuren in {:.2f} ms",
+            "Terrain collision: {} shapes ({} building, {} new, {:.1f} ms build, {:.1f} MiB), {} "
+            "frozen; {} characters in {:.2f} ms",
             step.terrain_chunks, step.terrain_building, step.terrain_built, step.terrain_build_ms,
             static_cast<f64>(step.terrain_bytes) / (1024.0 * 1024.0), step.frozen_bodies,
             step.characters, step.characters_ms);
         if (const world::Entity player = active_player()) {
             if (const auto* motion = player.get<physics::CharacterMotion>()) {
-                constexpr const char* states[] = {"in der Luft", "auf dem Boden", "am Steilhang"};
-                text += std::format("; Figur {}, Material {}, {:.1f} m/s{}",
+                constexpr const char* states[] = {"in the air", "on the ground",
+                                                  "on a steep slope"};
+                text += std::format("; character {}, material {}, {:.1f} m/s{}",
                                     states[static_cast<u32>(motion->ground)],
                                     motion->ground_material, math::length(motion->velocity),
-                                    motion->crouched ? ", geduckt" : "");
+                                    motion->crouched ? ", crouched" : "");
             }
         }
         return text;
@@ -673,71 +674,71 @@ public:
 
     [[nodiscard]] std::string stats() const {
         const render::RenderStats& stats = renderer_->stats();
-        std::string text = std::format(
-            "{} Netze, {} Dreiecke, Draw-Aufrufe {} vorwärts und {} Schatten, {} Lichter, {} "
-            "Meshes, {} Materialien, {} Debug-Linien; {} Instanzen ({} geändert, {} geschrieben); "
-            "GPU ({}): {} von {} Meshlets mit {} Dreiecken gezeichnet, aussortiert {} Stumpf, {} "
-            "Rückseiten, {} verdeckt",
-            stats.draws, stats.triangles, stats.forward_draws, stats.shadow_draws, stats.lights,
-            renderer_->meshes().count(), renderer_->materials().count(), stats.debug_lines,
-            stats.instances, stats.instances_changed, stats.instance_writes,
-            stats.mesh_shaders ? "Mesh Shader" : "indirekt", stats.meshlets_drawn, stats.meshlets,
-            stats.triangles_drawn, stats.culled_frustum, stats.culled_backface,
-            stats.culled_occluded);
+        std::string text =
+            std::format("{} meshes, {} triangles, draw calls {} forward and {} shadows, {} lights, "
+                        "{} mesh assets, {} materials, {} debug lines; {} instances ({} changed, "
+                        "{} written); GPU ({}): {} of {} meshlets with {} triangles drawn, culled "
+                        "{} frustum, {} back faces, {} occluded",
+                        stats.draws, stats.triangles, stats.forward_draws, stats.shadow_draws,
+                        stats.lights, renderer_->meshes().count(), renderer_->materials().count(),
+                        stats.debug_lines, stats.instances, stats.instances_changed,
+                        stats.instance_writes, stats.mesh_shaders ? "Mesh Shader" : "indirect",
+                        stats.meshlets_drawn, stats.meshlets, stats.triangles_drawn,
+                        stats.culled_frustum, stats.culled_backface, stats.culled_occluded);
         // Zellen des Nebels (R6.4), damit Messungen sie ohne Editor nennen.
         if (stats.fog_cells > 0) {
-            text += std::format("; Nebel: {} Zellen", stats.fog_cells);
+            text += std::format("; fog: {} cells", stats.fog_cells);
         }
         // Pflanzen und Halme (R6.5).
         if (stats.plants > 0 || stats.grass_blades > 0) {
-            text += std::format("; Pflanzen: {} ({} mit Schatten), Gras: {} Chunks, {} Plätze",
+            text += std::format("; plants: {} ({} with shadows), grass: {} chunks, {} slots",
                                 stats.plants, stats.plant_shadows, stats.grass_chunks,
                                 stats.grass_blades);
         }
         // Raytracing und Probes (R6.6).
         if (stats.ray_tracing) {
-            text += std::format("; Raytracing: {} Instanzen in der TLAS ({} mit alter BLAS), {} "
-                                "BLAS, {} gebaut, {} wartend, Probes {} ({} aktualisiert)",
+            text += std::format("; raytracing: {} instances in the TLAS ({} with an old BLAS), {} "
+                                "BLAS, {} built, {} waiting, probes {} ({} updated)",
                                 stats.ray_instances, stats.ray_stale, stats.blas_count,
                                 stats.blas_builds, stats.blas_pending, stats.probes,
                                 stats.probes_updated);
         }
         // Ruhiges Bild und Auflösung (R6.7).
         if (stats.denoised) {
-            text += "; entrauscht";
+            text += "; denoised";
         }
         if (stats.impostor_plants > 0) {
-            text += std::format("; Impostors: {} Pflanzen auf {} Chunks", stats.impostor_plants,
+            text += std::format("; impostors: {} plants on {} chunks", stats.impostor_plants,
                                 stats.impostor_chunks);
         }
         if (stats.impostor_baking > 0) {
-            text += std::format("; {} Atlanten der Impostors im Bau", stats.impostor_baking);
+            text += std::format("; {} impostor atlases building", stats.impostor_baking);
         }
         if (stats.resolution_scale < 1.0f) {
-            text += std::format("; Szene in {} × {} ({:.0f} %)", stats.scene_width,
+            text += std::format("; scene at {} × {} ({:.0f} %)", stats.scene_width,
                                 stats.scene_height, stats.resolution_scale * 100.0f);
         }
         // Feuer, Spuren und Kamera (R6.8).
         if (stats.emitters > 0 || stats.emitters_skipped > 0) {
-            text += std::format("; Partikel: {} Emitter mit {} Plätzen", stats.emitters,
+            text += std::format("; particles: {} emitters with {} slots", stats.emitters,
                                 stats.particle_slots);
             if (stats.emitters_skipped > 0) {
-                text += std::format(" ({} ohne Platz)", stats.emitters_skipped);
+                text += std::format(" ({} without a slot)", stats.emitters_skipped);
             }
         }
         if (stats.decals > 0) {
-            text += std::format("; {} Decals", stats.decals);
+            text += std::format("; {} decals", stats.decals);
             if (stats.decals_skipped > 0) {
-                text += std::format(" ({} weggelassen)", stats.decals_skipped);
+                text += std::format(" ({} dropped)", stats.decals_skipped);
             }
         }
         if (stats.masked_lights > 0) {
-            text += std::format("; {} Lichter mit Maske", stats.masked_lights);
+            text += std::format("; {} lights with a mask", stats.masked_lights);
         }
         if (stats.depth_of_field || stats.motion_blur || stats.lens_flare) {
-            text += std::format("; Kamera:{}{}{}", stats.depth_of_field ? " Tiefenschärfe" : "",
-                                stats.motion_blur ? " Bewegungsunschärfe" : "",
-                                stats.lens_flare ? " Linsenreflexe" : "");
+            text += std::format("; camera:{}{}{}", stats.depth_of_field ? " depth of field" : "",
+                                stats.motion_blur ? " motion blur" : "",
+                                stats.lens_flare ? " lens flare" : "");
         }
         return text;
     }
@@ -761,12 +762,12 @@ private:
         // Modell des Spielplatzes (Kisten, Kugeln, Figur) gibt es immer, damit der Editor dessen
         // Szene und das Prefab der Spielfigur öffnen kann.
         if (auto added = add_generated(playground_id, playground_model()); !added) {
-            log::warn("Modell des Spielplatzes: {}", added.error());
+            log::warn("Model of the playground: {}", added.error());
         }
         // Ebenso das Modell der Standardszene: Prefabs wie die Laterne nehmen ihre Netze daraus,
         // auch im Spielplatz ohne Standardszene.
         if (auto added = add_generated(default_scene_id, default_model()); !added) {
-            log::warn("Modell der Standardszene: {}", added.error());
+            log::warn("Model of the default scene: {}", added.error());
         }
         player_enabled_ = mode_ == SceneMode::Game;
         if (mode_ == SceneMode::Game) {
@@ -788,9 +789,9 @@ private:
         }
         const asset::AssetId id = asset::generated_id("file:" + filesystem::normalize(path));
         static_cast<void>(resources_.add(id, *std::move(uploaded)));
-        world::Entity root = render::spawn_model(world_, *model, id, "Modell");
+        world::Entity root = render::spawn_model(world_, *model, id, "Model");
         root.set(world::Transform{.position = origin_});
-        log::info("Modell geladen: {} ({} Meshes, {} Materialien, {} Bilder)", path,
+        log::info("Model loaded: {} ({} meshes, {} materials, {} images)", path,
                   model->meshes.size(), model->materials.size(), model->images.size());
         return {};
     }
@@ -902,7 +903,7 @@ private:
         if (bounds) {
             if (auto result = add_ground(std::max(radius * 6.0f, 10.0f), bounds->first.y);
                 !result) {
-                log::warn("Boden: {}", result.error());
+                log::warn("Ground: {}", result.error());
             }
         }
         renderer_->shadows.distance = std::max(radius * 8.0f, 20.0f);

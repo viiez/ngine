@@ -148,7 +148,7 @@ void invoke_row(F& function, World& world, const Chunk& chunk, u32 row,
         function(Entity{world, chunk.entities[row]}, static_cast<Ts*>(chunk.columns[I])[row]...);
     } else {
         static_assert(std::is_invocable_v<F&, Ts&...>,
-                      "Die Funktion muss (Entity, Komponenten&...) oder (Komponenten&...) nehmen");
+                      "The function must take (Entity, Components&...) or (Components&...)");
         function(static_cast<Ts*>(chunk.columns[I])[row]...);
     }
 }
@@ -166,7 +166,7 @@ template <typename... Ts>
 class Query {
 public:
     static_assert(sizeof...(Ts) > 0 && sizeof...(Ts) <= max_query_terms,
-                  "Eine Abfrage braucht 1 bis max_query_terms Komponenten");
+                  "A query needs 1 to max_query_terms components");
 
     explicit Query(World& world) : base_{world, detail::make_terms<Ts...>(world)} {}
 

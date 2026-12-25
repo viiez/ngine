@@ -94,15 +94,15 @@ struct KindInfo {
 };
 
 constexpr std::array kinds{
-    KindInfo{StressKind::Objects, "objects", "Objekte", "Instanzen", false, false},
-    KindInfo{StressKind::Lights, "lights", "Lichter", "Lichter im Bild", false, false},
-    KindInfo{StressKind::Plants, "plants", "× Dichte", "Pflanzen im Bild", true, false},
-    KindInfo{StressKind::View, "view", "m Sicht", "Chunks im Bild", false, false},
-    KindInfo{StressKind::Bodies, "bodies", "Körper", "bewegte Körper", false, false},
-    KindInfo{StressKind::Figures, "figures", "Figuren", "verformte Netze", false, false},
-    KindInfo{StressKind::Digging, "digging", "Eingriffe/s", "Eingriffe", false, true},
-    KindInfo{StressKind::Flight, "flight", "m/s", "Chunks im Bild", false, true},
-    KindInfo{StressKind::Players, "players", "Spieler", "in Bewegung", false, true},
+    KindInfo{StressKind::Objects, "objects", "objects", "instances", false, false},
+    KindInfo{StressKind::Lights, "lights", "lights", "lights in the image", false, false},
+    KindInfo{StressKind::Plants, "plants", "× density", "plants in the image", true, false},
+    KindInfo{StressKind::View, "view", "m view", "chunks in the image", false, false},
+    KindInfo{StressKind::Bodies, "bodies", "bodies", "moving bodies", false, false},
+    KindInfo{StressKind::Figures, "figures", "figures", "deformed meshes", false, false},
+    KindInfo{StressKind::Digging, "digging", "edits/s", "edits", false, true},
+    KindInfo{StressKind::Flight, "flight", "m/s", "chunks in the image", false, true},
+    KindInfo{StressKind::Players, "players", "players", "in motion", false, true},
 };
 
 const KindInfo& info_of(StressKind kind) {
@@ -149,7 +149,7 @@ export inline constexpr usize max_stages = 16;
 export [[nodiscard]] std::expected<StressDesc, std::string> parse_stress(const json::Value& value) {
     const json::Object* object = value.object();
     if (object == nullptr) {
-        return std::unexpected("stress: ein JSON-Objekt erwartet");
+        return std::unexpected("stress: expected a JSON object");
     }
     StressDesc desc;
     bool has_kind = false;
@@ -163,7 +163,7 @@ export [[nodiscard]] std::expected<StressDesc, std::string> parse_stress(const j
                     names += names.empty() ? "" : ", ";
                     names += info.name;
                 }
-                return std::unexpected("stress: kind muss eins sein von " + names);
+                return std::unexpected("stress: kind must be one of " + names);
             }
             desc.kind = *kind;
             has_kind = true;
@@ -171,13 +171,13 @@ export [[nodiscard]] std::expected<StressDesc, std::string> parse_stress(const j
             const json::Array* stages = member.value.array();
             if (stages == nullptr || stages->empty() || stages->size() > max_stages) {
                 return std::unexpected(
-                    std::format("stress: stages braucht 1 bis {} Zahlen", max_stages));
+                    std::format("stress: stages needs 1 to {} numbers", max_stages));
             }
             for (const json::Value& stage : *stages) {
                 const auto load = stage.to_f64();
                 const f64 previous = desc.stages.empty() ? -1.0 : desc.stages.back();
                 if (!load || !std::isfinite(*load) || *load < 0.0 || *load <= previous) {
-                    return std::unexpected("stress: stages muss ab 0 steigen");
+                    return std::unexpected("stress: stages must increase from 0");
                 }
                 desc.stages.push_back(*load);
             }
@@ -196,18 +196,18 @@ export [[nodiscard]] std::expected<StressDesc, std::string> parse_stress(const j
             };
             const auto field = std::ranges::find(fields, member.key, &Field::key);
             if (field == fields.end()) {
-                return std::unexpected("stress: unbekanntes Feld " + member.key);
+                return std::unexpected("stress: unknown field " + member.key);
             }
             const auto number = member.value.to_f64();
             if (!number || !(*number >= field->min && *number <= field->max)) {
-                return std::unexpected(std::format("stress: {} muss eine Zahl von {} bis {} sein",
+                return std::unexpected(std::format("stress: {} must be a number from {} to {}",
                                                    field->key, field->min, field->max));
             }
             desc.*(field->target) = *number;
         }
     }
     if (!has_kind || desc.stages.empty()) {
-        return std::unexpected("stress: kind und stages fehlen");
+        return std::unexpected("stress: kind and stages are missing");
     }
     return desc;
 }
@@ -258,7 +258,7 @@ export struct BudgetLoad {
 };
 export [[nodiscard]] BudgetLoad load_within_budget(std::span<const f64> loads,
                                                    std::span<const f64> cost_ms, f64 budget_ms) {
-    verify(loads.size() == cost_ms.size(), "load_within_budget: je Last ein Wert");
+    verify(loads.size() == cost_ms.size(), "load_within_budget: one value per load");
     for (usize i = 0; i < loads.size(); ++i) {
         if (cost_ms[i] <= budget_ms) {
             continue;

@@ -25,7 +25,7 @@ std::expected<std::string, std::string> platform_user_data_dir() {
         SHGetKnownFolderPath(FOLDERID_RoamingAppData, KF_FLAG_CREATE, nullptr, &folder);
     if (FAILED(result)) {
         CoTaskMemFree(folder);
-        return std::unexpected(std::string{"AppData-Ordner nicht gefunden"});
+        return std::unexpected(std::string{"AppData folder not found"});
     }
     const std::u8string utf8 = std::filesystem::path{folder}.u8string();
     CoTaskMemFree(folder);
@@ -39,7 +39,7 @@ std::expected<std::string, std::string> platform_executable_path() {
         const DWORD length =
             GetModuleFileNameW(nullptr, buffer.data(), static_cast<DWORD>(buffer.size()));
         if (length == 0) {
-            return std::unexpected(std::string{"Pfad der Anwendung unbekannt"});
+            return std::unexpected(std::string{"Path of the application unknown"});
         }
         if (length < buffer.size()) {
             const std::u8string utf8 =

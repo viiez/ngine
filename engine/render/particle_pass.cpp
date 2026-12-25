@@ -89,10 +89,10 @@ bool RendererCore::ensure_particles(u32 budget) {
                                .usage = rhi::BufferUsage::Storage | rhi::BufferUsage::Index,
                                .memory = rhi::MemoryUsage::CpuWrite});
     if (!particles || !sort || !command || !indices) {
-        log::error("Renderer, Puffer der Partikel: {}", !particles ? particles.error()
-                                                        : !sort    ? sort.error()
-                                                        : !command ? command.error()
-                                                                   : indices.error());
+        log::error("Renderer, particle buffer: {}", !particles ? particles.error()
+                                                    : !sort    ? sort.error()
+                                                    : !command ? command.error()
+                                                               : indices.error());
         return false;
     }
     // Zwei Dreiecke je Partikel: Ecken 4p bis 4p + 3, der Vertex-Shader liest p und die Ecke.
@@ -174,7 +174,7 @@ detail::ParticleFrame RendererCore::prepare_particles(world::World& world, const
                                    .usage = rhi::BufferUsage::Storage,
                                    .memory = rhi::MemoryUsage::CpuWrite});
         if (!created) {
-            log::error("Renderer, Puffer der Emitter: {}", created.error());
+            log::error("Renderer, emitter buffer: {}", created.error());
             forget();
             return result;
         }

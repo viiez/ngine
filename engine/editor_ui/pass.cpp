@@ -137,7 +137,7 @@ UiRenderer::~UiRenderer() = default;
 
 TextureId UiRenderer::create_texture(u32 width, u32 height, std::span<const u8> rgba) {
     if (rgba.size() != usize{width} * height * 4) {
-        log::error("Editor-UI: Textur {}x{} mit {} Bytes", width, height, rgba.size());
+        log::error("Editor UI: texture {}x{} with {} bytes", width, height, rgba.size());
         return no_texture;
     }
     auto texture = impl_->device->create_texture(
@@ -145,7 +145,7 @@ TextureId UiRenderer::create_texture(u32 width, u32 height, std::span<const u8> 
          .format = rhi::Format::RGBA8Unorm,
          .usage = rhi::TextureUsage::Sampled | rhi::TextureUsage::TransferDst});
     if (!texture) {
-        log::error("Editor-UI, Textur: {}", texture.error());
+        log::error("Editor UI, texture: {}", texture.error());
         return no_texture;
     }
     // Danach ist sie im Zustand ShaderRead und bleibt es.
@@ -167,7 +167,7 @@ void UiRenderer::add_pass(render::RenderGraph& graph, const UiDrawData& draw_dat
     NGINE_PROFILE_ZONE("UiRenderer::add_pass");
     Impl& r = *impl_;
     verify(graph.texture_desc(target).format == r.target_format,
-           "UiRenderer::add_pass: Ziel hat nicht das Format aus create()");
+           "UiRenderer::add_pass: target does not have the format from create()");
     const usize slot = r.next_frame;
     r.next_frame = (r.next_frame + 1) % r.frames.size();
     FrameBuffers& frame = r.frames[slot];
@@ -183,7 +183,7 @@ void UiRenderer::add_pass(render::RenderGraph& graph, const UiDrawData& draw_dat
         auto index_buffer = r.reserve(frame.indices, indices.size_bytes(),
                                       rhi::BufferUsage::Storage | rhi::BufferUsage::Index);
         if (!vertex_buffer || !index_buffer) {
-            log::error("Editor-UI, Puffer: {}",
+            log::error("Editor UI, buffer: {}",
                        vertex_buffer ? index_buffer.error() : vertex_buffer.error());
         } else {
             frame.vertices->write(0, std::as_bytes(vertices));

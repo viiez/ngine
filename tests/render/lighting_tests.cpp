@@ -95,7 +95,7 @@ TEST_CASE("Cascades cover their slice of the view frustum", "[render]") {
     const f32 tan_x = tan_y * view.aspect;
     f32 start = view.near_plane;
     for (const render::Cascade& cascade : cascades) {
-        INFO("Kaskade bis " << cascade.split_far);
+        INFO("Cascade up to " << cascade.split_far);
         CHECK(cascade.blend_start < cascade.split_far);
         CHECK(cascade.texel_size == Approx(2.0f * cascade.radius / 1024.0f));
         for (const f32 depth : {start, cascade.split_far}) {
@@ -146,7 +146,7 @@ TEST_CASE("Cascades snap to whole texels as the camera moves", "[render]") {
     // Ein fester Punkt der Welt liegt in beiden Frames auf demselben Texelgitter.
     const DVec3 point = start + DVec3{1.0, 0.0, -6.0};
     for (u32 i = 0; i < render::cascade_count; ++i) {
-        INFO("Kaskade " << i);
+        INFO("Cascade " << i);
         CHECK(first[i].radius == second[i].radius);
         const auto t1 = shadow_texel(first[i], math::to_f32(point - a.position), resolution);
         const auto t2 = shadow_texel(second[i], math::to_f32(point - b.position), resolution);
@@ -168,7 +168,7 @@ TEST_CASE("Lights are collected relative to the camera", "[render]") {
     world.create("Moon")
         .set(world::Transform{.rotation = math::look_rotation({1, 0, 0}, {0, 1, 0})})
         .set(render::DirectionalLight{.intensity = 0.1f});
-    world.create("Aus").set(world::Transform{}).set(render::PointLight{.active = false});
+    world.create("Off").set(world::Transform{}).set(render::PointLight{.active = false});
     world.create("Lamp")
         .set(world::Transform{.position = camera + DVec3{1.0, 2.0, 3.0}})
         .set(render::PointLight{.color = {0.0f, 1.0f, 0.0f}, .intensity = 5.0f, .range = 8.0f});
@@ -305,7 +305,7 @@ struct Scene {
                                                    .disabled_features = {.mesh_shader = baseline}});
         if (!created) {
             if (gpu_required()) {
-                FAIL("Kein nutzbares Vulkan-Gerät: " + created.error());
+                FAIL("No usable Vulkan device: " + created.error());
             }
             return std::nullopt;
         }
@@ -349,7 +349,7 @@ struct Scene {
         world::update_transforms(world);
         render::TexturePool pool{*device};
         render::RenderGraph graph;
-        const auto output = graph.import_texture("Ziel", *target, rhi::ResourceState::Undefined,
+        const auto output = graph.import_texture("Target", *target, rhi::ResourceState::Undefined,
                                                  rhi::ResourceState::TransferSrc);
         renderer->add_passes(graph, world, output);
         device->execute([&](rhi::CommandList& commands) { graph.execute(commands, pool); });
@@ -384,7 +384,7 @@ world::Entity look_at(world::World& world, DVec3 eye, DVec3 target) {
 TEST_CASE("Renderer casts sun shadows onto the ground", "[render][gpu]") {
     auto scene = Scene::create();
     if (!scene) {
-        SKIP("Kein nutzbares Vulkan-Gerät");
+        SKIP("No usable Vulkan device");
     }
     const asset::AssetRef ground =
         scene->mesh(asset::make_box({10.0f, 0.1f, 10.0f}),
@@ -399,7 +399,7 @@ TEST_CASE("Renderer casts sun shadows onto the ground", "[render][gpu]") {
     world.create("Ground")
         .set(world::Transform{.position = origin + DVec3{0.0, -0.1, 0.0}})
         .set(render::MeshRenderer{.mesh = ground});
-    world.create("Würfel")
+    world.create("Cube")
         .set(world::Transform{.position = origin + DVec3{0.0, 1.5, 0.0}})
         .set(render::MeshRenderer{.mesh = cube});
     // Sonne genau von oben: Der Schatten liegt unter dem Würfel.
@@ -411,7 +411,7 @@ TEST_CASE("Renderer casts sun shadows onto the ground", "[render][gpu]") {
     const auto pixels = scene->render(world);
     const int shadow = red_at(pixels, world, origin + DVec3{0.0, 0.0, 0.2});
     const int lit = red_at(pixels, world, origin + DVec3{2.0, 0.0, 0.5});
-    INFO("Schatten " << shadow << ", Licht " << lit);
+    INFO("Shadow " << shadow << ", light " << lit);
     CHECK(lit > 150);
     CHECK(shadow < 60);
     CHECK(scene->renderer->stats().shadow_draws >= 2);
@@ -431,7 +431,7 @@ TEST_CASE("Renderer casts shadows of transparent meshes with their alpha mask", 
     const bool baseline = GENERATE(false, true);
     auto scene = Scene::create(baseline);
     if (!scene) {
-        SKIP("Kein nutzbares Vulkan-Gerät");
+        SKIP("No usable Vulkan device");
     }
     const asset::AssetRef ground =
         scene->mesh(asset::make_box({10.0f, 0.1f, 10.0f}),
@@ -451,10 +451,10 @@ TEST_CASE("Renderer casts shadows of transparent meshes with their alpha mask", 
     world.create("Ground")
         .set(world::Transform{.position = origin + DVec3{0.0, -0.1, 0.0}})
         .set(render::MeshRenderer{.mesh = ground});
-    world.create("Dicht")
+    world.create("Dense")
         .set(world::Transform{.position = origin + DVec3{-1.5, 1.5, 0.0}})
         .set(render::MeshRenderer{.mesh = dense});
-    world.create("Schwach")
+    world.create("Faint")
         .set(world::Transform{.position = origin + DVec3{1.5, 1.5, 0.0}})
         .set(render::MeshRenderer{.mesh = faint});
     world.create("Sun")
@@ -466,7 +466,7 @@ TEST_CASE("Renderer casts shadows of transparent meshes with their alpha mask", 
     const int under_dense = red_at(pixels, world, origin + DVec3{-1.5, 0.0, 0.2});
     const int under_faint = red_at(pixels, world, origin + DVec3{1.5, 0.0, 0.2});
     const int lit = red_at(pixels, world, origin + DVec3{0.0, 0.0, 2.5});
-    INFO("unter dicht " << under_dense << ", unter schwach " << under_faint << ", Licht " << lit);
+    INFO("below dense " << under_dense << ", below faint " << under_faint << ", light " << lit);
     CHECK(lit > 150);
     CHECK(under_dense < 60);
     CHECK(under_faint > 150);
@@ -476,7 +476,7 @@ TEST_CASE("Renderer casts shadows of transparent meshes with their alpha mask", 
 TEST_CASE("Renderer lights the ground with a point light", "[render][gpu]") {
     auto scene = Scene::create();
     if (!scene) {
-        SKIP("Kein nutzbares Vulkan-Gerät");
+        SKIP("No usable Vulkan device");
     }
     const asset::AssetRef ground =
         scene->mesh(asset::make_box({10.0f, 0.1f, 10.0f}),
@@ -497,7 +497,7 @@ TEST_CASE("Renderer lights the ground with a point light", "[render][gpu]") {
     const auto pixels = scene->render(world);
     const int center = red_at(pixels, world, {0.0, 0.0, 0.0});
     const int edge = red_at(pixels, world, {2.8, 0.0, 2.8});
-    INFO("Mitte " << center << ", Rand " << edge);
+    INFO("Center " << center << ", Rand " << edge);
     CHECK(center > 150);
     // Außerhalb der Reichweite dunkel.
     CHECK(edge < 10);
@@ -508,7 +508,7 @@ TEST_CASE("Renderer lights the ground with a point light", "[render][gpu]") {
 TEST_CASE("Renderer draws debug lines with depth test", "[render][gpu]") {
     auto scene = Scene::create();
     if (!scene) {
-        SKIP("Kein nutzbares Vulkan-Gerät");
+        SKIP("No usable Vulkan device");
     }
     const auto types = make_types();
     world::World world{types};
@@ -527,7 +527,7 @@ TEST_CASE("Renderer draws debug lines with depth test", "[render][gpu]") {
     CHECK(debug.lines().empty());
     const int on_line = red_at(pixels, world, origin + DVec3{1.0, 0.0, -5.0});
     const int off_line = red_at(pixels, world, origin + DVec3{1.0, 1.0, -5.0});
-    INFO("Linie " << on_line << ", daneben " << off_line);
+    INFO("Line " << on_line << ", beside it " << off_line);
     CHECK(on_line > 150);
     CHECK(off_line < 20);
 
@@ -541,14 +541,14 @@ TEST_CASE("Renderer draws debug lines with depth test", "[render][gpu]") {
 TEST_CASE("Renderer draws on-top debug lines through surfaces", "[render][gpu]") {
     auto scene = Scene::create();
     if (!scene) {
-        SKIP("Kein nutzbares Vulkan-Gerät");
+        SKIP("No usable Vulkan device");
     }
     const asset::AssetRef wall =
         scene->mesh(asset::make_box({10.0f, 10.0f, 0.1f}),
                     {.base_color = {0.0f, 0.0f, 0.0f, 1.0f}, .roughness = 1.0f});
     const auto types = make_types();
     world::World world{types};
-    world.create("Wand")
+    world.create("Wall")
         .set(world::Transform{.position = {0.0, 0.0, -3.0}})
         .set(render::MeshRenderer{.mesh = wall});
     world.create("Camera")
@@ -564,7 +564,7 @@ TEST_CASE("Renderer draws on-top debug lines through surfaces", "[render][gpu]")
     CHECK(scene->renderer->stats().debug_lines == 2);
     const int hidden = red_at(pixels, world, {1.0, 1.0, -5.0});
     const int on_top = red_at(pixels, world, {1.0, -1.0, -5.0});
-    INFO("verdeckt " << hidden << ", über allem " << on_top);
+    INFO("occluded " << hidden << ", on top " << on_top);
     CHECK(hidden < 20);
     CHECK(on_top > 150);
     CHECK(scene->device->validation_errors() == 0);
@@ -588,7 +588,7 @@ TEST_CASE("Clustered lights shade like a loop over all lights", "[render][gpu]")
     const bool baseline = GENERATE(false, true);
     auto scene = Scene::create(baseline);
     if (!scene) {
-        SKIP("Kein nutzbares Vulkan-Gerät");
+        SKIP("No usable Vulkan device");
     }
     steady_image(*scene->renderer);
     const asset::AssetRef ground =
@@ -605,7 +605,7 @@ TEST_CASE("Clustered lights shade like a loop over all lights", "[render][gpu]")
     for (int z = 0; z < 8; ++z) {
         for (int x = 0; x < 12; ++x) {
             const f32 hue = static_cast<f32>(count++ % 7) / 7.0f;
-            world.create("Licht")
+            world.create("Light")
                 .set(world::Transform{.position =
                                           origin + DVec3{-8.25 + 1.5 * x, 0.4, -9.0 + 1.5 * z}})
                 .set(render::PointLight{.color = {0.5f + 0.5f * hue, 1.0f - hue, 0.3f + hue * 0.5f},
@@ -642,7 +642,7 @@ TEST_CASE("Clustered lights shade like a loop over all lights", "[render][gpu]")
             ++lit;
         }
     }
-    INFO("größte Abweichung " << largest << ", helle Kanäle " << lit);
+    INFO("largest deviation " << largest << ", bright channels " << lit);
     CHECK(largest <= 2);
     // Die Lichter sind auch wirklich zu sehen.
     CHECK(lit > all.size() / 10);
@@ -660,7 +660,7 @@ TEST_CASE("Spot light casts a shadow from the atlas", "[render][gpu]") {
     const bool baseline = GENERATE(false, true);
     auto scene = Scene::create(baseline);
     if (!scene) {
-        SKIP("Kein nutzbares Vulkan-Gerät");
+        SKIP("No usable Vulkan device");
     }
     steady_image(*scene->renderer);
     const asset::AssetRef ground =
@@ -693,7 +693,7 @@ TEST_CASE("Spot light casts a shadow from the atlas", "[render][gpu]") {
     const auto pixels = scene->render(world);
     const int shadow = red_at(pixels, world, origin + DVec3{0.0, 0.0, 0.2});
     const int lit = red_at(pixels, world, origin + DVec3{1.6, 0.0, 0.8});
-    INFO("Schatten " << shadow << ", Licht " << lit);
+    INFO("Shadow " << shadow << ", light " << lit);
     CHECK(lit > 100);
     CHECK(shadow < 40);
     CHECK(scene->renderer->stats().shadow_spots == 1);
@@ -713,7 +713,7 @@ TEST_CASE("Terrain casts shadows into the atlas of spot lights", "[render][gpu]"
     const bool baseline = GENERATE(false, true);
     auto scene = Scene::create(baseline);
     if (!scene) {
-        SKIP("Kein nutzbares Vulkan-Gerät");
+        SKIP("No usable Vulkan device");
     }
     steady_image(*scene->renderer);
     scene->renderer->global_illumination = false;
@@ -728,7 +728,7 @@ TEST_CASE("Terrain casts shadows into the atlas of spot lights", "[render][gpu]"
         .size_x = 2, .size_y = 1, .size_z = 2, .shape = world::TerrainShape::Flat, .ground = 4.0f});
     (void)world::update_terrains(world, jobs, {});
     const DVec3 center{12.0, 0.0, 12.0};
-    world.create("Wand")
+    world.create("Wall")
         .set(world::Transform{.position = center + DVec3{0.0, 6.0, -2.0}})
         .set(render::MeshRenderer{.mesh = plate});
     // Die Lampe steckt 2 m tief im Boden vor der Wand und zielt auf ihre Mitte.
@@ -754,7 +754,7 @@ TEST_CASE("Terrain casts shadows into the atlas of spot lights", "[render][gpu]"
     scene->renderer->local_shadows.enabled = false;
     const auto unshadowed = scene->render(world);
     const int through = red_at(unshadowed, world, aim);
-    INFO("Wand mit Schatten " << wall << ", ohne " << through);
+    INFO("Wall with shadow " << wall << ", without " << through);
     CHECK(through > 100);
     CHECK(wall < 30);
     CHECK(scene->device->validation_errors() == 0);
@@ -764,7 +764,7 @@ TEST_CASE("Point light casts shadows but not of its own bulb", "[render][gpu]") 
     const bool baseline = GENERATE(false, true);
     auto scene = Scene::create(baseline);
     if (!scene) {
-        SKIP("Kein nutzbares Vulkan-Gerät");
+        SKIP("No usable Vulkan device");
     }
     steady_image(*scene->renderer);
     const render::Material grey{.base_color = {0.8f, 0.8f, 0.8f, 1.0f}, .roughness = 0.9f};
@@ -784,7 +784,7 @@ TEST_CASE("Point light casts shadows but not of its own bulb", "[render][gpu]") 
         .set(world::Transform{.position = origin + DVec3{0.0, 3.0, 0.0}})
         .set(render::PointLight{.intensity = 40.0f, .range = 10.0f, .cast_shadows = true});
     // Glas der Laterne um das Licht: wirft keinen Schatten, sonst bliebe alles dunkel.
-    world::Entity bulb = world.create("Glas")
+    world::Entity bulb = world.create("Glass")
                              .set(world::Transform{.position = origin + DVec3{0.0, 3.0, 0.0}})
                              .set(render::MeshRenderer{.mesh = glass, .cast_shadows = false});
     look_at(world, origin + DVec3{0.0, 3.0, 6.0}, origin);
@@ -792,7 +792,7 @@ TEST_CASE("Point light casts shadows but not of its own bulb", "[render][gpu]") 
     const auto pixels = scene->render(world);
     const int shadow = red_at(pixels, world, origin + DVec3{0.0, 0.0, 0.2});
     const int lit = red_at(pixels, world, origin + DVec3{2.0, 0.0, 0.5});
-    INFO("Schatten " << shadow << ", Licht " << lit);
+    INFO("Shadow " << shadow << ", light " << lit);
     CHECK(lit > 100);
     CHECK(shadow < 40);
     CHECK(scene->renderer->stats().shadow_points == 1);

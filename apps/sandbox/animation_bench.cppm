@@ -90,7 +90,7 @@ Run measure(asset::ResourceManager& resources, jobs::JobSystem* jobs, u64 graph,
 export int run_animation_bench(u32 count, u64 frames) {
     const auto root = app::find_upwards("assets", "characters/player.animgraph");
     if (!root) {
-        log::error("Animation: kein Asset-Ordner mit characters/player.animgraph");
+        log::error("Animation: no asset folder with characters/player.animgraph");
         return 1;
     }
     auto database = asset::AssetDatabase::open(*root);
@@ -101,22 +101,22 @@ export int run_animation_bench(u32 count, u64 frames) {
     const asset::AssetInfo* graph = database->find_path("characters/player.animgraph");
     const asset::AssetInfo* model = database->find_path("characters/mannequin.gltf");
     if (graph == nullptr || model == nullptr) {
-        log::error("Animation: Puppe oder Automat fehlen");
+        log::error("Animation: mannequin or animation graph is missing");
         return 1;
     }
     jobs::JobSystem jobs;
     asset::ResourceManager resources{&*database, &jobs};
     animation::register_loaders(resources);
     animation::register_graph_loader(resources);
-    log::info("Animations-Messung: {} Figuren, {} Bilder, {} Worker-Threads", count, frames,
+    log::info("Animation measurement: {} characters, {} frames, {} worker threads", count, frames,
               jobs.worker_count());
     const Run serial = measure(resources, nullptr, graph->id, model->id, count, frames);
     const Run parallel = measure(resources, &jobs, graph->id, model->id, count, frames);
-    log::info("AnimationSystem im Hauptthread: Median {:.3f} ms, 99 % {:.3f} ms, {} Posen",
+    log::info("AnimationSystem on the main thread: median {:.3f} ms, 99 % {:.3f} ms, {} poses",
               serial.median, serial.p99, serial.posed);
-    log::info("AnimationSystem in Jobs: Median {:.3f} ms, 99 % {:.3f} ms, {} Posen",
+    log::info("AnimationSystem in jobs: median {:.3f} ms, 99 % {:.3f} ms, {} poses",
               parallel.median, parallel.p99, parallel.posed);
-    log::info("Paletten: {:.1f} KiB für {} Figuren ({} Bytes je Figur)",
+    log::info("Palettes: {:.1f} KiB for {} characters ({} bytes per character)",
               static_cast<f64>(parallel.palette_bytes) / 1024.0, count,
               count > 0 ? parallel.palette_bytes / count : 0);
     return serial.posed == count && parallel.posed == count ? 0 : 1;

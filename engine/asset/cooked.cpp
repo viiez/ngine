@@ -348,44 +348,44 @@ Result<void> validate(const CookedModel& cooked) {
     for (const Mesh& mesh : model.meshes) {
         for (const Primitive& primitive : mesh.primitives) {
             if (primitive.material && *primitive.material >= model.materials.size()) {
-                return std::unexpected(std::string{"Material eines Teilnetzes fehlt"});
+                return std::unexpected(std::string{"Submesh material is missing"});
             }
             for (const u32 index : primitive.indices) {
                 if (index >= primitive.vertices.size()) {
-                    return std::unexpected(std::string{"Index außerhalb der Eckpunkte"});
+                    return std::unexpected(std::string{"Index outside the vertices"});
                 }
             }
             if (!primitive.meshlets.empty() &&
                 !meshlet::valid(primitive.meshlets, primitive.indices)) {
-                return std::unexpected(std::string{"Meshlets passen nicht zu den Indizes"});
+                return std::unexpected(std::string{"Meshlets do not match the indices"});
             }
             if (!primitive.skin.empty()) {
                 if (!mesh.skin || *mesh.skin >= model.skins.size() ||
                     primitive.skin.size() != primitive.vertices.size()) {
-                    return std::unexpected(std::string{"Gewichte passen nicht zum Netz"});
+                    return std::unexpected(std::string{"Weights do not match the mesh"});
                 }
                 const usize joints = model.skins[*mesh.skin].joints.size();
                 for (const SkinVertex& vertex : primitive.skin) {
                     for (const u16 joint : vertex.joints) {
                         if (joint >= joints) {
-                            return std::unexpected(std::string{"Gelenk außerhalb des Skins"});
+                            return std::unexpected(std::string{"Joint outside the skin"});
                         }
                     }
                 }
             }
         }
         if (mesh.skin && *mesh.skin >= model.skins.size()) {
-            return std::unexpected(std::string{"Skin eines Netzes fehlt"});
+            return std::unexpected(std::string{"Skin of a mesh is missing"});
         }
     }
     for (const Skin& skin : model.skins) {
         if (skin.joints.empty() || skin.joints.size() > max_joints ||
             skin.inverse_bind.size() != skin.joints.size()) {
-            return std::unexpected(std::string{"Skin hat falsch viele Gelenke"});
+            return std::unexpected(std::string{"Skin has the wrong number of joints"});
         }
         for (const u32 joint : skin.joints) {
             if (joint >= model.nodes.size()) {
-                return std::unexpected(std::string{"Gelenk eines Skins fehlt"});
+                return std::unexpected(std::string{"Joint of a skin is missing"});
             }
         }
     }
@@ -394,7 +394,7 @@ Result<void> validate(const CookedModel& cooked) {
             const usize width = channel.path == AnimationPath::Rotation ? 4 : 3;
             if (channel.node >= model.nodes.size() || channel.times.empty() ||
                 channel.values.size() != channel.times.size() * width) {
-                return std::unexpected(std::string{"Spur eines Clips ist kaputt"});
+                return std::unexpected(std::string{"Clip track is broken"});
             }
         }
     }
@@ -403,42 +403,42 @@ Result<void> validate(const CookedModel& cooked) {
              {&material.base_color_texture, &material.metallic_roughness_texture,
               &material.normal_texture, &material.occlusion_texture, &material.emissive_texture}) {
             if (*texture && **texture >= model.textures.size()) {
-                return std::unexpected(std::string{"Textur eines Materials fehlt"});
+                return std::unexpected(std::string{"Texture of a material is missing"});
             }
         }
     }
     for (const Texture& texture : model.textures) {
         if (texture.image >= model.images.size()) {
-            return std::unexpected(std::string{"Bild einer Textur fehlt"});
+            return std::unexpected(std::string{"Image of a texture is missing"});
         }
     }
     for (const Node& node : model.nodes) {
         if ((node.mesh && *node.mesh >= model.meshes.size()) ||
             (node.skin && *node.skin >= model.skins.size()) ||
             (node.parent && *node.parent >= model.nodes.size())) {
-            return std::unexpected(std::string{"Knoten verweist ins Leere"});
+            return std::unexpected(std::string{"Node points to nothing"});
         }
         for (const u32 child : node.children) {
             if (child >= model.nodes.size()) {
-                return std::unexpected(std::string{"Kindknoten fehlt"});
+                return std::unexpected(std::string{"Child node is missing"});
             }
         }
     }
     for (const u32 root : model.roots) {
         if (root >= model.nodes.size()) {
-            return std::unexpected(std::string{"Wurzelknoten fehlt"});
+            return std::unexpected(std::string{"Root node is missing"});
         }
     }
     for (const CookedTexture& texture : cooked.textures) {
         if (texture.image >= model.images.size()) {
-            return std::unexpected(std::string{"Gekochte Textur ohne Bild"});
+            return std::unexpected(std::string{"Cooked texture without an image"});
         }
         const TextureData& bc7 = texture.bc7;
         if (!bc7.data.empty() &&
             (bc7.width == 0 || bc7.height == 0 || bc7.levels == 0 || bc7.levels > 32 ||
              bc7.data.size() !=
                  texture_size(TextureFormat::BC7, bc7.width, bc7.height, bc7.levels))) {
-            return std::unexpected(std::string{"BC7-Fassung einer Textur hat die falsche Größe"});
+            return std::unexpected(std::string{"BC7 version of a texture has the wrong size"});
         }
     }
     return {};
@@ -484,7 +484,7 @@ u64 content_hash(std::span<const std::byte> data) noexcept {
 Result<SourceStamp> stamp_file(std::string_view path) {
     const auto status = filesystem::status(path);
     if (!status) {
-        return std::unexpected(std::format("Datei '{}' gibt es nicht", path));
+        return std::unexpected(std::format("File '{}' does not exist", path));
     }
     auto bytes = filesystem::read_file(path);
     if (!bytes) {
@@ -543,10 +543,11 @@ Result<CookedModel> read_cooked_model(std::span<const std::byte> data, std::stri
     NGINE_PROFILE_ZONE("asset::read_cooked_model");
     Input in{data};
     if (in.get<u32>() != cooked_magic) {
-        return std::unexpected(std::string{"keine gekochte Modelldatei"});
+        return std::unexpected(std::string{"not a cooked model file"});
     }
     if (const u32 version = in.get<u32>(); version != cooked_model_version) {
-        return std::unexpected(std::format("Version {} statt {}", version, cooked_model_version));
+        return std::unexpected(
+            std::format("version {} instead of {}", version, cooked_model_version));
     }
     CookedModel cooked;
     cooked.sources = read_stamps(in, base);
@@ -564,10 +565,10 @@ Result<CookedModel> read_cooked_model(std::span<const std::byte> data, std::stri
         texture.bc7.data = in.blob();
     }
     if (!in.ok() || in.remaining() != 0) {
-        return std::unexpected(std::string{"gekochte Modelldatei ist abgeschnitten oder kaputt"});
+        return std::unexpected(std::string{"cooked model file is truncated or broken"});
     }
     if (auto valid = validate(cooked); !valid) {
-        return std::unexpected("gekochte Modelldatei: " + valid.error());
+        return std::unexpected("cooked model file: " + valid.error());
     }
     return cooked;
 }
@@ -592,10 +593,11 @@ Result<CookedImage> read_cooked_image(std::span<const std::byte> data, std::stri
     NGINE_PROFILE_ZONE("asset::read_cooked_image");
     Input in{data};
     if (in.get<u32>() != cooked_image_magic) {
-        return std::unexpected(std::string{"keine gekochte Texturdatei"});
+        return std::unexpected(std::string{"not a cooked texture file"});
     }
     if (const u32 version = in.get<u32>(); version != cooked_image_version) {
-        return std::unexpected(std::format("Version {} statt {}", version, cooked_image_version));
+        return std::unexpected(
+            std::format("version {} instead of {}", version, cooked_image_version));
     }
     CookedImage cooked;
     cooked.sources = read_stamps(in, base);
@@ -609,12 +611,12 @@ Result<CookedImage> read_cooked_image(std::span<const std::byte> data, std::stri
     texture.bc7.levels = in.get<u32>();
     texture.bc7.data = in.blob();
     if (!in.ok() || in.remaining() != 0) {
-        return std::unexpected(std::string{"gekochte Texturdatei ist abgeschnitten oder kaputt"});
+        return std::unexpected(std::string{"cooked texture file is truncated or broken"});
     }
     if (!texture.bc7.data.empty() &&
         texture.bc7.data.size() != texture_size(TextureFormat::BC7, texture.bc7.width,
                                                 texture.bc7.height, texture.bc7.levels)) {
-        return std::unexpected(std::string{"gekochte Texturdatei: BC7 hat die falsche Größe"});
+        return std::unexpected(std::string{"cooked texture file: BC7 has the wrong size"});
     }
     return cooked;
 }
@@ -657,7 +659,7 @@ Result<std::optional<CookedModel>> AssetCache::load_model(AssetId id) const {
         // Nur Änderungszeiten anders (z. B. nach git checkout): Stempel erneuern, damit das
         // nächste Laden nicht wieder liest und rechnet.
         if (auto stored = store_model(id, *cooked); !stored) {
-            log::debug("Cache {}: Stempel nicht erneuert: {}", path, stored.error());
+            log::debug("Cache {}: stamp not renewed: {}", path, stored.error());
         }
     }
     return std::optional<CookedModel>{*std::move(cooked)};
@@ -682,7 +684,7 @@ bool AssetCache::model_current(AssetId id) const {
 
 Result<void> AssetCache::store_model(AssetId id, const CookedModel& model) const {
     if (!enabled()) {
-        return std::unexpected(std::string{"kein Cache-Ordner"});
+        return std::unexpected(std::string{"no cache folder"});
     }
     // write_file() schreibt über eine temporäre Datei und legt Ordner an.
     return filesystem::write_file(model_path(id), write_cooked_model(model, source_base()));
@@ -716,7 +718,7 @@ Result<std::optional<CookedImage>> AssetCache::load_texture(AssetId id, bool srg
     }
     if (refreshed) {
         if (auto stored = store_texture(id, srgb, *cooked); !stored) {
-            log::debug("Cache {}: Stempel nicht erneuert: {}", path, stored.error());
+            log::debug("Cache {}: stamp not renewed: {}", path, stored.error());
         }
     }
     return std::optional<CookedImage>{*std::move(cooked)};
@@ -724,7 +726,7 @@ Result<std::optional<CookedImage>> AssetCache::load_texture(AssetId id, bool srg
 
 Result<void> AssetCache::store_texture(AssetId id, bool srgb, const CookedImage& image) const {
     if (!enabled()) {
-        return std::unexpected(std::string{"kein Cache-Ordner"});
+        return std::unexpected(std::string{"no cache folder"});
     }
     return filesystem::write_file(texture_path(id, srgb), write_cooked_image(image, source_base()));
 }

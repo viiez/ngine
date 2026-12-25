@@ -39,11 +39,11 @@ TEST_CASE("Schedule orders systems only when they conflict", "[world][schedule]"
     world::World world{types};
     world::Schedule schedule{world};
 
-    schedule.add<const Velocity, Position>("Bewegen", [](const Velocity&, Position&) {});
-    schedule.add<const Position>("Lesen A", [](const Position&) {});
-    schedule.add<const Position>("Lesen B", [](const Position&) {});
-    schedule.add<Health>("Heilen", [](Health&) {});
-    schedule.add<Velocity>("Bremsen", [](Velocity&) {});
+    schedule.add<const Velocity, Position>("Move", [](const Velocity&, Position&) {});
+    schedule.add<const Position>("Read A", [](const Position&) {});
+    schedule.add<const Position>("Read B", [](const Position&) {});
+    schedule.add<Health>("Heal", [](Health&) {});
+    schedule.add<Velocity>("Brake", [](Velocity&) {});
 
     CHECK(schedule.waits_for(1, 0)); // liest Position, die Bewegen schreibt
     CHECK(schedule.waits_for(2, 0));
@@ -68,11 +68,11 @@ TEST_CASE("Schedule runs systems in dependency order", "[world][schedule]") {
     jobs::JobSystem jobs{{.worker_count = 3}};
     world::Schedule schedule{world};
     schedule.add<const Velocity, Position>(
-        "Bewegen", [](const Velocity& v, Position& p) { p.x += v.x; }, {.grain = 64});
+        "Move", [](const Velocity& v, Position& p) { p.x += v.x; }, {.grain = 64});
     // Muss nach Bewegen laufen und sieht deshalb schon die neue Position.
     schedule.add<const Position, Velocity>(
-        "Bremsen", [](const Position& p, Velocity& v) { v.x = p.x >= 1.0f ? 0.5f : 99.0f; });
-    schedule.add<Health>("Heilen", [](Health& h) { h.value += 1; }, {.grain = 16});
+        "Brake", [](const Position& p, Velocity& v) { v.x = p.x >= 1.0f ? 0.5f : 99.0f; });
+    schedule.add<Health>("Heal", [](Health& h) { h.value += 1; }, {.grain = 16});
 
     for (int frame = 0; frame < 3; ++frame) {
         schedule.run(jobs);
@@ -126,7 +126,7 @@ TEST_CASE("Schedule works without worker threads", "[world][schedule]") {
     }
     jobs::JobSystem jobs{{.worker_count = 0}};
     world::Schedule schedule{world};
-    schedule.add<Position>("Zählen", [](Position& p) { p.x += 1.0f; }, {.grain = 8});
+    schedule.add<Position>("Count", [](Position& p) { p.x += 1.0f; }, {.grain = 8});
     schedule.run(jobs);
     world.each<const Position>([](const Position& p) { CHECK(p.x == 1.0f); });
 }

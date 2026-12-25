@@ -194,7 +194,7 @@ void add_lanterns(world::World& world, DVec3 origin, asset::AssetId id, PrefabLi
     for (u32 i = 0; i < 4; ++i) {
         auto lantern = world::instantiate(world, *prefab, id);
         if (!lantern) {
-            log::warn("Laterne: {}", lantern.error());
+            log::warn("Lantern: {}", lantern.error());
             return;
         }
         world::Transform transform = *lantern->get<world::Transform>();
@@ -305,7 +305,7 @@ void build_default_world(world::World& world, DVec3 origin, const DefaultSceneAs
                           .bob_speed = 0.9f,
                           .phase = static_cast<f32>(i) / static_cast<f32>(light_count) * 2.0f *
                                    math::pi};
-        world.create(std::format("Licht {}", i))
+        world.create(std::format("Light {}", i))
             .set(world::Transform{.position = orbit_position(orbit)})
             .set(orbit)
             .set(world::Interpolated{})

@@ -36,16 +36,16 @@ Counters& counters_of(Category category) noexcept {
 
 std::string_view to_string(Category category) noexcept {
     switch (category) {
-    case Category::General: return "Allgemein";
+    case Category::General: return "General";
     case Category::Rendering: return "Rendering";
-    case Category::World: return "Welt";
+    case Category::World: return "World";
     case Category::Jobs: return "Jobs";
     case Category::Scripting: return "Scripting";
-    case Category::Network: return "Netzwerk";
+    case Category::Network: return "Network";
     case Category::Audio: return "Audio";
-    case Category::Tools: return "Werkzeuge";
+    case Category::Tools: return "Tools";
     }
-    return "unbekannt";
+    return "unknown";
 }
 
 void set_budget(Category category, usize bytes) noexcept {
@@ -77,7 +77,7 @@ void record_allocation(Category category, usize bytes) noexcept {
     const usize budget = c.budget.load(std::memory_order_relaxed);
     if (budget != 0 && current > budget &&
         !c.over_budget.exchange(true, std::memory_order_relaxed)) {
-        log::warn("Speicherbudget {} überschritten: {} von {} Bytes", to_string(category), current,
+        log::warn("Memory budget {} exceeded: {} of {} bytes", to_string(category), current,
                   budget);
     }
 }

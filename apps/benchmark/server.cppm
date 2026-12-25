@@ -47,7 +47,7 @@ export inline constexpr f64 max_players = 1024.0;
 export [[nodiscard]] std::expected<ServerDesc, std::string> parse_server(const json::Value& value) {
     const json::Object* object = value.object();
     if (object == nullptr) {
-        return std::unexpected("Server: ein JSON-Objekt erwartet");
+        return std::unexpected("Server: expected a JSON object");
     }
     ServerDesc desc;
     bool has_format = false;
@@ -71,24 +71,24 @@ export [[nodiscard]] std::expected<ServerDesc, std::string> parse_server(const j
             desc.stress = *std::move(parsed);
             has_stress = true;
         } else {
-            return std::unexpected("Server: Feld unbekannt oder kein Text: " + member.key);
+            return std::unexpected("Server: unknown field or not a text: " + member.key);
         }
     }
     if (!has_format || !has_version) {
-        return std::unexpected(std::format("Server: format {} und version {} erwartet",
+        return std::unexpected(std::format("Server: format {} and version {} expected",
                                            server_file_format, server_file_version));
     }
     if (desc.scene.empty() || !has_stress) {
-        return std::unexpected("Server: scene und stress fehlen");
+        return std::unexpected("Server: scene and stress are missing");
     }
     if (desc.stress.kind != StressKind::Players) {
-        return std::unexpected("Server: kind muss players sein");
+        return std::unexpected("Server: kind must be players");
     }
     for (const f64 players : desc.stress.stages) {
         if (players < 1.0 || players > max_players ||
             players != static_cast<f64>(static_cast<u32>(players))) {
             return std::unexpected(
-                std::format("Server: stages braucht ganze Zahlen von 1 bis {:.0f}", max_players));
+                std::format("Server: stages needs integers from 1 to {:.0f}", max_players));
         }
     }
     return desc;

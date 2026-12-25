@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Tests für compare_images.py, ohne Bilder der Engine (CI, Schritt „Werkzeuge testen“)."""
+"""Tests für compare_images.py, ohne Bilder der Engine (CI, Schritt „Test tools“)."""
 
 import subprocess
 import sys
@@ -42,7 +42,7 @@ class CompareImagesTest(unittest.TestCase):
         self.assertEqual(code, 1, out)
         # Die beiden letzten Pixel füllen die untere Hälfte des Felds unten rechts.
         self.assertEqual([int(field) for field in out.splitlines()[-1].split()], [0] * 15 + [500])
-        self.assertIn("33 bis 255: 0.35%", out)
+        self.assertIn("33 to 255: 0.35%", out)
 
     def test_slight_difference_counts_separately(self) -> None:
         pixels = bytes([100] * WIDTH * HEIGHT * 3)

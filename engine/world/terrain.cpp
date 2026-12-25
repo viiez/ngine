@@ -515,7 +515,7 @@ std::string scene_stem(std::string_view scene_path) {
     if (const usize dot = name.rfind('.'); dot != std::string::npos && dot > 0) {
         name.resize(dot);
     }
-    return name.empty() ? std::string{"szene"} : name;
+    return name.empty() ? std::string{"scene"} : name;
 }
 
 } // namespace
@@ -556,7 +556,7 @@ Result<void> save_terrain_deltas(const World& world, std::string_view scene_path
         const usize count = entry.data != nullptr ? entry.data->deltas.size() : 0;
         if (entry.terrain->deltas.empty()) {
             if (count > 0) {
-                log::warn("Terrain ohne Ordner für Deltas: {} geänderte Chunks nicht gespeichert",
+                log::warn("Terrain without a folder for deltas: {} changed chunks not saved",
                           count);
             }
             continue;
@@ -592,8 +592,8 @@ Result<void> save_terrain_deltas(const World& world, std::string_view scene_path
                 }
             }
         }
-        log::info("Deltas des Terrains gespeichert: {} Chunks in {} Regionen, {:.1f} KiB ({})",
-                  count, written.size(), static_cast<f64>(bytes) / 1024.0, folder);
+        log::info("Terrain deltas saved: {} chunks in {} regions, {:.1f} KiB ({})", count,
+                  written.size(), static_cast<f64>(bytes) / 1024.0, folder);
     }
     return {};
 }

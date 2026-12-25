@@ -169,7 +169,7 @@ std::string child_path(std::string_view path, std::string_view field) {
 }
 
 Result<void> mismatch(std::string_view path, const TypeInfo& type, std::string_view expected) {
-    return std::unexpected(std::format("'{}' ({}): {} erwartet", path.empty() ? type.name : path,
+    return std::unexpected(std::format("'{}' ({}): expected {}", path.empty() ? type.name : path,
                                        type.name, expected));
 }
 
@@ -179,7 +179,7 @@ Result<void> read_json(const json::Value& value, void* object, const TypeInfo& t
     case Kind::Bool: {
         const auto flag = value.to_bool();
         if (!flag) {
-            return mismatch(path, type, "true oder false");
+            return mismatch(path, type, "true or false");
         }
         store(object, *flag);
         return {};
@@ -187,14 +187,14 @@ Result<void> read_json(const json::Value& value, void* object, const TypeInfo& t
     case Kind::Int: {
         const auto number = value.to_i64();
         if (!number || !store_int(object, type.size, *number)) {
-            return mismatch(path, type, "ganze Zahl im Wertebereich");
+            return mismatch(path, type, "an integer in range");
         }
         return {};
     }
     case Kind::UInt: {
         const auto number = value.to_u64();
         if (!number || !store_uint(object, type.size, *number)) {
-            return mismatch(path, type, "nicht negative ganze Zahl im Wertebereich");
+            return mismatch(path, type, "a non-negative integer in range");
         }
         return {};
     }
@@ -206,7 +206,7 @@ Result<void> read_json(const json::Value& value, void* object, const TypeInfo& t
         }
         const auto number = value.to_f64();
         if (!number) {
-            return mismatch(path, type, "Zahl");
+            return mismatch(path, type, "a number");
         }
         store_float(object, type.size, *number);
         return {};
@@ -224,19 +224,19 @@ Result<void> read_json(const json::Value& value, void* object, const TypeInfo& t
         if (const std::string* text = value.string()) {
             const reflect::Enumerator* enumerator = type.find_enumerator(*text);
             if (enumerator == nullptr || !store_int(object, type.size, enumerator->value)) {
-                return mismatch(path, type, "einer der Namen des Enums");
+                return mismatch(path, type, "one of the names of the enum");
             }
             return {};
         }
         const auto number = value.to_i64();
         if (!number || !store_int(object, type.size, *number)) {
-            return mismatch(path, type, "Name oder Zahl des Enums");
+            return mismatch(path, type, "name or number of the enum");
         }
         return {};
     }
     case Kind::Struct: {
         if (value.object() == nullptr) {
-            return mismatch(path, type, "Objekt");
+            return mismatch(path, type, "an object");
         }
         for (const reflect::Field& field : type.fields) {
             const json::Value* member = value.find(field.name);
@@ -252,11 +252,11 @@ Result<void> read_json(const json::Value& value, void* object, const TypeInfo& t
         return {};
     }
     }
-    return std::unexpected(std::string{"Unbekannte Typart"});
+    return std::unexpected(std::string{"Unknown kind of type"});
 }
 
 Result<void> truncated(const TypeInfo& type) {
-    return std::unexpected(std::format("Binärdaten zu kurz oder ungültig bei '{}'", type.name));
+    return std::unexpected(std::format("Binary data too short or invalid at '{}'", type.name));
 }
 
 } // namespace

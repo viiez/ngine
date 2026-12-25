@@ -60,7 +60,7 @@ public:
             return std::unexpected(result.error());
         }
         client->address_ = target;
-        log::info("Verbinde zu {}", target);
+        log::info("Connecting to {}", target);
         return client;
     }
 
@@ -77,7 +77,7 @@ public:
         if (auto result = client->client_.connect_local(server); !result) {
             return std::unexpected(result.error());
         }
-        client->address_ = "Speicher";
+        client->address_ = "memory";
         return client;
     }
 
@@ -112,7 +112,7 @@ public:
             if (kind == replication::GameMessage::Possess) {
                 if (auto possessed = replication::decode_possess(message.data)) {
                     figure_ = *possessed;
-                    log::info("Client: steuere Figur {} des Servers", figure_);
+                    log::info("Client: controlling character {} of the server", figure_);
                 }
             } else if (kind == replication::GameMessage::Owner) {
                 if (auto owner = replication::decode_owner(message.data)) {
@@ -282,10 +282,10 @@ public:
     [[nodiscard]] std::string report() const {
         const replication::ClientStats stats = client_.stats();
         return std::format(
-            "Netz: Ping {} ms, Verlust {}, {} Schnappschüsse/s mit {:.1f} KB/s (zuletzt {} B, "
-            "höchstens {} B), empfangen {:.1f} KB/s, gesendet {:.1f} KB/s; {} Entities, Puffer "
-            "{:.1f} Ticks, {} interpoliert, {} ohne Basis, {} zu spät; Ereignisse {} ({} "
-            "zugestellt, {} verworfen), Klänge {}; Terrain {:.1f} KB{}",
+            "Network: ping {} ms, loss {}, {} snapshots/s with {:.1f} KB/s (last {} B, at most {} "
+            "B), received {:.1f} KB/s, sent {:.1f} KB/s; {} entities, buffer {:.1f} ticks, {} "
+            "interpolated, {} without baseline, {} late; events {} ({} delivered, {} discarded), "
+            "sounds {}; terrain {:.1f} KB{}",
             stats.ping_ms,
             stats.loss >= 0.0f ? std::format("{:.1f} %", stats.loss * 100.0f) : std::string{"?"},
             stats.snapshots_per_second, static_cast<f64>(stats.snapshot_bytes_per_second) / 1024.0,
@@ -295,13 +295,13 @@ public:
             stats.mirror.missing_base, stats.mirror.stale, event_stats_.received,
             event_stats_.delivered, event_stats_.dropped, event_stats_.sounds,
             static_cast<f64>(terrain_bytes()) / 1024.0,
-            apply_terrain_ ? std::format(" in {} Chunks, Umgebung {}, Pinsel {} offen, {} "
-                                         "bestätigt, {} abweichend, {} verfallen",
-                                         terrain_.stats().chunks,
-                                         terrain_.complete() ? "vollständig" : "fehlt",
-                                         terrain_.stats().predicted, terrain_.stats().confirmed,
-                                         terrain_.stats().mismatched, terrain_.stats().expired)
-                           : std::string{});
+            apply_terrain_
+                ? std::format(" in {} chunks, surroundings {}, brushes {} pending, {} confirmed, "
+                              "{} differing, {} expired",
+                              terrain_.stats().chunks, terrain_.complete() ? "complete" : "missing",
+                              terrain_.stats().predicted, terrain_.stats().confirmed,
+                              terrain_.stats().mismatched, terrain_.stats().expired)
+                : std::string{});
     }
 
 private:

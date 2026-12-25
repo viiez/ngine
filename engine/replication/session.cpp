@@ -76,19 +76,19 @@ void Server::poll(std::vector<Received>& received) {
                            encoder_.add_client(connected.connection);
                            const auto welcome = encode_welcome(*schema_);
                            transport_->send(connected.connection, welcome, net::Delivery::Reliable);
-                           log::info("Client {} verbunden", connected.connection);
+                           log::info("Client {} connected", connected.connection);
                        },
                        [&](net::event::Disconnected& disconnected) {
                            std::erase(clients_, disconnected.connection);
                            encoder_.remove_client(disconnected.connection);
-                           log::info("Client {} getrennt: {}", disconnected.connection,
+                           log::info("Client {} disconnected: {}", disconnected.connection,
                                      disconnected.reason);
                        },
                        [&](net::event::Message& message) {
                            MessageKind kind{};
                            std::span<const std::byte> payload;
                            if (!split(message.data, kind, payload)) {
-                               log::warn("Leere Nachricht von Client {}", message.connection);
+                               log::warn("Empty message from client {}", message.connection);
                            } else if (kind == MessageKind::Application) {
                                received.push_back(
                                    {message.connection, {payload.begin(), payload.end()}});
@@ -97,7 +97,7 @@ void Server::poll(std::vector<Received>& received) {
                                    encoder_.acknowledge(message.connection, *tick);
                                }
                            } else {
-                               log::warn("Unbekannte Nachricht von Client {}", message.connection);
+                               log::warn("Unknown message from client {}", message.connection);
                            }
                        },
                    },
@@ -153,10 +153,10 @@ Result<void> Client::poll(std::vector<Received>& received) {
     for (net::Event& e : events_) {
         std::visit(Overloaded{
                        [&](net::event::Connected& /*connected*/) {
-                           log::info("Mit dem Server verbunden, warte auf Begrüßung");
+                           log::info("Connected to the server, waiting for the welcome");
                        },
                        [&](net::event::Disconnected& disconnected) {
-                           log::info("Vom Server getrennt: {}", disconnected.reason);
+                           log::info("Disconnected from the server: {}", disconnected.reason);
                            state_ = ClientState::Disconnected;
                            mirror_.clear();
                        },
@@ -179,15 +179,15 @@ Result<void> Client::handle(std::span<const std::byte> message, std::vector<Rece
     MessageKind kind{};
     std::span<const std::byte> payload;
     if (!split(message, kind, payload)) {
-        return std::unexpected("Leere Nachricht vom Server");
+        return std::unexpected("Empty message from the server");
     }
     switch (kind) {
     case MessageKind::Welcome:
         if (auto check = check_welcome(payload, *schema_); !check) {
-            return std::unexpected(std::format("Server passt nicht: {}", check.error()));
+            return std::unexpected(std::format("Server does not match: {}", check.error()));
         }
         state_ = ClientState::Ready;
-        log::info("Vom Server begrüßt, {} Komponenten werden repliziert", schema_->size());
+        log::info("Welcomed by the server, {} components are replicated", schema_->size());
         return {};
     case MessageKind::Snapshot: {
         // Schnappschüsse, die vor der Begrüßung ankommen (unzuverlässig, können überholen),
@@ -220,7 +220,7 @@ Result<void> Client::handle(std::span<const std::byte> message, std::vector<Rece
     case MessageKind::Ack: break;
     }
     return std::unexpected(
-        std::format("Unbekannte Nachricht vom Server (Art {})", static_cast<u32>(kind)));
+        std::format("Unknown message from the server (kind {})", static_cast<u32>(kind)));
 }
 
 bool Client::send(std::span<const std::byte> data, net::Delivery delivery) {

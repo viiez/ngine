@@ -30,9 +30,9 @@ namespace ui = editor_ui;
 
 // Namen der Fenster, zugleich ihre Kennung für das Andocken.
 export constexpr std::string_view viewport_window = "Viewport";
-export constexpr std::string_view console_window = "Konsole";
-export constexpr std::string_view stats_window = "Statistik";
-export constexpr std::string_view tree_window = "Szene";
+export constexpr std::string_view console_window = "Console";
+export constexpr std::string_view stats_window = "Statistics";
+export constexpr std::string_view tree_window = "Scene";
 export constexpr std::string_view inspector_window = "Inspector";
 export constexpr std::string_view assets_window = "Assets";
 
@@ -68,7 +68,7 @@ export ui::DockLayout default_layout() {
 // Dateiname für Titel und Meldungen.
 export std::string file_label(const edit::SceneDocument& document) {
     if (document.path().empty()) {
-        return "Unbenannt";
+        return "Untitled";
     }
     const std::string& path = document.path();
     const auto slash = path.find_last_of("/\\");
@@ -105,7 +105,7 @@ public:
         if (scripts != nullptr) {
             scripts->set_active(true);
         }
-        log::info("Spielen");
+        log::info("Play");
     }
     // Spielen als Listen-Server (R5.5): Szene, Aktionen und Optionen für den Server.
     app::ModelScene* scene = nullptr;
@@ -126,7 +126,7 @@ public:
         }
         auto started = ListenPlay::start(*scene, document, *actions, listen_desc);
         if (!started) {
-            log::error("Spielen als Listen-Server: {}", started.error());
+            log::error("Play as listen server: {}", started.error());
             (void)document.end_play();
             return;
         }
@@ -136,7 +136,7 @@ public:
         if (scripts != nullptr) {
             scripts->set_active(true);
         }
-        log::info("Spielen als Listen-Server");
+        log::info("Play as listen server");
     }
     [[nodiscard]] bool hosting() const noexcept {
         return listen != nullptr;
@@ -158,7 +158,7 @@ public:
             return;
         }
         paused = false;
-        log::info("Gestoppt, Welt wiederhergestellt");
+        log::info("Stopped, world restored");
     }
     void toggle(edit::SceneDocument& document, edit::Gizmo& gizmo) {
         if (document.playing()) {
@@ -200,58 +200,56 @@ public:
             return;
         }
         edit::SceneDocument& document = targets.document;
-        if (ui::begin_menu("Datei")) {
+        if (ui::begin_menu("File")) {
             const bool editable = !document.playing();
-            if (ui::menu_item("Neu", "Strg+N", nullptr, editable)) {
+            if (ui::menu_item("New", "Ctrl+N", nullptr, editable)) {
                 request(targets, Pending::New);
             }
-            if (ui::menu_item("Öffnen …", "Strg+O", nullptr, editable)) {
+            if (ui::menu_item("Open …", "Ctrl+O", nullptr, editable)) {
                 request(targets, Pending::Open);
             }
-            if (ui::menu_item("Speichern", "Strg+S", nullptr, editable)) {
+            if (ui::menu_item("Save", "Ctrl+S", nullptr, editable)) {
                 save(document);
             }
-            if (ui::menu_item("Speichern unter …", {}, nullptr, editable)) {
+            if (ui::menu_item("Save as …", {}, nullptr, editable)) {
                 open_path_dialog(PathDialog::SaveAs);
             }
             ui::separator();
-            if (ui::menu_item("Beenden", "Alt+F4")) {
+            if (ui::menu_item("Quit", "Alt+F4")) {
                 request(targets, Pending::Quit);
             }
             ui::end_menu();
         }
-        if (ui::begin_menu("Bearbeiten")) {
+        if (ui::begin_menu("Edit")) {
             const edit::CommandStack& history = document.history();
             const bool editable = !document.read_only();
-            const std::string undo_label = history.can_undo()
-                                               ? "Rückgängig: " + history.undo_label()
-                                               : std::string{"Rückgängig"};
-            const std::string redo_label = history.can_redo()
-                                               ? "Wiederholen: " + history.redo_label()
-                                               : std::string{"Wiederholen"};
-            if (ui::menu_item(undo_label, "Strg+Z", nullptr, editable && history.can_undo())) {
+            const std::string undo_label =
+                history.can_undo() ? "Undo: " + history.undo_label() : std::string{"Undo"};
+            const std::string redo_label =
+                history.can_redo() ? "Redo: " + history.redo_label() : std::string{"Redo"};
+            if (ui::menu_item(undo_label, "Ctrl+Z", nullptr, editable && history.can_undo())) {
                 undo(document);
             }
-            if (ui::menu_item(redo_label, "Strg+Y", nullptr, editable && history.can_redo())) {
+            if (ui::menu_item(redo_label, "Ctrl+Y", nullptr, editable && history.can_redo())) {
                 redo(document);
             }
             ui::separator();
-            if (ui::menu_item("Neue Entity", {}, nullptr, editable)) {
+            if (ui::menu_item("New entity", {}, nullptr, editable)) {
                 targets.tree.create(document, targets.selection, 0);
             }
-            if (targets.new_terrain && ui::menu_item("Neues Terrain", {}, nullptr, editable)) {
+            if (targets.new_terrain && ui::menu_item("New terrain", {}, nullptr, editable)) {
                 targets.new_terrain();
             }
             const bool selected = targets.selection.current() != 0;
-            if (ui::menu_item("Umbenennen", "F2", nullptr, editable && selected)) {
+            if (ui::menu_item("Rename", "F2", nullptr, editable && selected)) {
                 targets.tree.start_rename(document, targets.selection.current());
             }
-            if (ui::menu_item("Löschen", "Entf", nullptr, editable && selected)) {
+            if (ui::menu_item("Delete", "Del", nullptr, editable && selected)) {
                 delete_selected(targets);
             }
             ui::end_menu();
         }
-        if (ui::begin_menu("Werkzeug")) {
+        if (ui::begin_menu("Tool")) {
             edit::Gizmo& gizmo = targets.gizmo;
             const auto mode_item = [&](std::string_view label, std::string_view key,
                                        edit::GizmoMode mode) {
@@ -260,38 +258,38 @@ public:
                     gizmo.mode = mode;
                 }
             };
-            mode_item("Verschieben", "W", edit::GizmoMode::Translate);
-            mode_item("Drehen", "E", edit::GizmoMode::Rotate);
-            mode_item("Skalieren", "R", edit::GizmoMode::Scale);
+            mode_item("Move", "W", edit::GizmoMode::Translate);
+            mode_item("Rotate", "E", edit::GizmoMode::Rotate);
+            mode_item("Scale", "R", edit::GizmoMode::Scale);
             ui::separator();
             bool local = gizmo.space == edit::GizmoSpace::Local;
-            if (ui::menu_item("Lokale Achsen", {}, &local)) {
+            if (ui::menu_item("Local axes", {}, &local)) {
                 gizmo.space = local ? edit::GizmoSpace::Local : edit::GizmoSpace::World;
             }
-            ui::menu_item("Raster", "Strg beim Ziehen", &gizmo.snap.enabled);
+            ui::menu_item("Raster", "Ctrl while dragging", &gizmo.snap.enabled);
             if (targets.terrain_brush != nullptr) {
                 ui::separator();
                 // Ohne ausgewähltes Terrain sagt der Eintrag, was fehlt.
-                ui::menu_item(targets.terrain_selected ? "Terrain-Pinsel"
-                                                       : "Terrain-Pinsel (erst Terrain auswählen)",
+                ui::menu_item(targets.terrain_selected ? "Terrain brush"
+                                                       : "Terrain brush (select a terrain first)",
                               {}, targets.terrain_brush,
                               targets.terrain_selected && !document.playing());
             }
             ui::end_menu();
         }
-        if (ui::begin_menu("Spiel")) {
+        if (ui::begin_menu("Game")) {
             const bool playing = document.playing();
-            if (ui::menu_item(playing ? "Stoppen" : "Spielen", "F5")) {
+            if (ui::menu_item(playing ? "Stop" : "Play", "F5")) {
                 targets.play.toggle(document, targets.gizmo);
             }
-            if (ui::menu_item("Spielen als Listen-Server", {}, nullptr,
+            if (ui::menu_item("Play as listen server", {}, nullptr,
                               !playing && targets.play.scene != nullptr)) {
                 targets.play.start_hosted(document, targets.gizmo);
             }
-            ui::menu_item("Welt des Servers zeigen", {}, &targets.play.show_server,
+            ui::menu_item("Show the server world", {}, &targets.play.show_server,
                           targets.play.hosting());
             ui::menu_item("Pause", {}, &targets.play.paused, playing);
-            if (ui::menu_item("Einzelschritt", {}, nullptr, playing)) {
+            if (ui::menu_item("Single step", {}, nullptr, playing)) {
                 targets.play.request_step();
             }
             ui::end_menu();
@@ -299,7 +297,7 @@ public:
         if (targets.extra_menus) {
             targets.extra_menus();
         }
-        if (ui::begin_menu("Ansicht")) {
+        if (ui::begin_menu("View")) {
             Panels& panels = targets.panels;
             ui::menu_item(viewport_window, {}, &panels.viewport);
             ui::menu_item(tree_window, {}, &panels.tree);
@@ -307,13 +305,13 @@ public:
             ui::menu_item(console_window, {}, &panels.console);
             ui::menu_item(stats_window, {}, &panels.stats);
             ui::menu_item(assets_window, {}, &panels.assets);
-            ui::menu_item("Terrain-Materialien", {}, &panels.terrain_materials);
+            ui::menu_item("Terrain materials", {}, &panels.terrain_materials);
             ui::menu_item("Scripts", {}, &panels.scripts);
             ui::menu_item("Audio", {}, &panels.audio);
             ui::menu_item("Animation", {}, &panels.animation);
             ui::menu_item("Rendering", {}, &panels.rendering);
             ui::separator();
-            if (ui::menu_item("Layout zurücksetzen")) {
+            if (ui::menu_item("Reset layout")) {
                 panels = {};
                 ui::reset_layout();
             }
@@ -337,12 +335,12 @@ public:
             if (!ui::begin_popup_modal(name)) {
                 continue;
             }
-            ui::text("Pfad der Szene (.json als Text, .nscene binär):");
+            ui::text("Path of the scene (.json as text, .nscene binary):");
             ui::set_next_item_width(420.0f);
-            const bool entered = ui::input_text("##Pfad", path_input_, true);
+            const bool entered = ui::input_text("##path", path_input_, true);
             const bool confirmed = ui::button("OK") || entered;
             ui::same_line();
-            if (ui::button("Abbrechen") || ui::is_key_pressed(ui::Key::Escape)) {
+            if (ui::button("Cancel") || ui::is_key_pressed(ui::Key::Escape)) {
                 path_dialog_ = PathDialog::None;
                 ui::close_current_popup();
             } else if (confirmed && !path_input_.empty()) {
@@ -362,15 +360,15 @@ public:
             open_confirm_ = false;
         }
         if (ui::begin_popup_modal(confirm_title)) {
-            ui::text(std::format("{} hat ungespeicherte Änderungen.", file_label(document)));
-            if (ui::button("Verwerfen")) {
+            ui::text(std::format("{} has unsaved changes.", file_label(document)));
+            if (ui::button("Discard")) {
                 const Pending action = pending_;
                 pending_ = Pending::None;
                 ui::close_current_popup();
                 run(targets, action);
             }
             ui::same_line();
-            if (ui::button("Abbrechen") || ui::is_key_pressed(ui::Key::Escape)) {
+            if (ui::button("Cancel") || ui::is_key_pressed(ui::Key::Escape)) {
                 pending_ = Pending::None;
                 ui::close_current_popup();
             }
@@ -414,14 +412,14 @@ public:
 
     void open(edit::SceneDocument& document, const std::string& path) {
         if (auto opened = document.open(path); opened) {
-            log::info("Szene geöffnet: {} ({} Entities)", path, *opened);
+            log::info("Scene opened: {} ({} entities)", path, *opened);
         } else {
             log::error("{}", opened.error());
         }
     }
     void save_to(edit::SceneDocument& document, const std::string& path) {
         if (auto result = document.save(path); result) {
-            log::info("Szene gespeichert: {}", path);
+            log::info("Scene saved: {}", path);
         } else {
             log::error("{}", result.error());
         }
@@ -442,9 +440,9 @@ private:
     enum class Pending : u8 { None, New, Open, Quit };
     enum class PathDialog : u8 { None, Open, SaveAs };
 
-    static constexpr std::string_view open_title = "Szene öffnen";
-    static constexpr std::string_view save_title = "Szene speichern unter";
-    static constexpr std::string_view confirm_title = "Ungespeicherte Änderungen";
+    static constexpr std::string_view open_title = "Open scene";
+    static constexpr std::string_view save_title = "Save scene as";
+    static constexpr std::string_view confirm_title = "Unsaved changes";
 
     void open_path_dialog(PathDialog kind) {
         path_dialog_ = kind;
@@ -461,12 +459,12 @@ private:
 
     static void undo(edit::SceneDocument& document) {
         if (!document.undo()) {
-            log::debug("Nichts rückgängig zu machen");
+            log::debug("Nothing to undo");
         }
     }
     static void redo(edit::SceneDocument& document) {
         if (!document.redo()) {
-            log::debug("Nichts zu wiederholen");
+            log::debug("Nothing to redo");
         }
     }
 

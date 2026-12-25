@@ -182,7 +182,7 @@ TEST_CASE("Snapshots mirror replicated entities into another world", "[replicati
     Link link;
     world::Entity player = link.server.create("Player");
     player.set(Position{1.0f, 2.0f}).set(Health{80, 5}).set(Secret{7});
-    world::Entity tree = link.server.create("Baum");
+    world::Entity tree = link.server.create("tree");
     tree.set(Position{5.0f, 0.0f});
     // Ohne replizierte Komponente bleibt eine Entity auf dem Server.
     world::Entity hidden = link.server.create();
@@ -347,8 +347,8 @@ TEST_CASE("Mirror rejects parent cycles and duplicate entities", "[replication]"
 
 TEST_CASE("Transform codec keeps millimetres and small angles", "[replication]") {
     Link link;
-    world::Entity near = link.server.create("Nah");
-    world::Entity far = link.server.create("Fern");
+    world::Entity near = link.server.create("Near");
+    world::Entity far = link.server.create("Far");
     world::Transform a = at(12.3456, -0.0004, 63.9996);
     a.rotation = math::angle_axis(2.0f, math::normalize(math::Vec3{1.0f, 2.0f, 3.0f}));
     a.scale = {1.5f, 2.0f, 0.25f};
@@ -379,14 +379,14 @@ TEST_CASE("Transform codec keeps millimetres and small angles", "[replication]")
 TEST_CASE("Relevance limits entities to the area around the focus", "[replication]") {
     Link link;
     link.encoder.set_focus(1, math::DVec3{0.0, 0.0, 0.0});
-    world::Entity close = link.server.create("Nah");
+    world::Entity close = link.server.create("Near");
     close.set(at(10.0));
     world::Entity distant = link.server.create("Medium");
     distant.set(at(100.0));
-    world::Entity outside = link.server.create("Weit weg");
+    world::Entity outside = link.server.create("Far away");
     outside.set(at(500.0));
     // Ohne Lage für alle relevant.
-    world::Entity global = link.server.create("Wetter");
+    world::Entity global = link.server.create("Weather");
     global.set(Health{3});
     for (int i = 0; i < 3; ++i) {
         link.step();
@@ -462,13 +462,13 @@ TEST_CASE("Entity references are translated to client ids", "[replication]") {
     // Ein Eintrag pro Schnappschuss: Der Verweis kommt vor seinem Ziel an.
     settings.budget = 1;
     Link link{settings};
-    world::Entity hunter = link.server.create("Jäger");
-    world::Entity prey = link.server.create("Beute");
+    world::Entity hunter = link.server.create("Hunter");
+    world::Entity prey = link.server.create("Prey");
     hunter.set(Follow{prey.id()});
     REQUIRE(hunter.id() < prey.id());
     // Eigene Entities des Clients verschieben seine Kennungen gegenüber denen des Servers.
-    (void)link.client.create("Versatz");
-    (void)link.client.create("Versatz");
+    (void)link.client.create("Offset");
+    (void)link.client.create("Offset");
 
     link.step();
     CHECK(link.on_client(hunter).alive());
@@ -484,7 +484,7 @@ TEST_CASE("Entity references are translated to client ids", "[replication]") {
 TEST_CASE("Parents follow the server hierarchy", "[replication]") {
     Link link;
     world::Entity child = link.server.create("Kind");
-    world::Entity parent = link.server.create("Eltern");
+    world::Entity parent = link.server.create("Parent");
     child.set(at(1.0));
     parent.set(at(5.0));
     child.set_parent(parent);
@@ -526,7 +526,7 @@ TEST_CASE("Mirror bridges sparse and lost updates of moving entities", "[replica
     // Entity nicht stehen bleiben und dann springen (R5.3, Abnahme).
     Link link;
     link.encoder.set_focus(1, math::DVec3{0.0, 0.0, 0.0});
-    world::Entity distant = link.server.create("Fern");
+    world::Entity distant = link.server.create("Far");
     // Von 60 m bis 140 m: immer über 40 m und innerhalb der Relevanz (150 m).
     distant.set(at(60.0));
     link.step();
@@ -547,7 +547,7 @@ TEST_CASE("Mirror bridges sparse and lost updates of moving entities", "[replica
         }
     }
     for (usize i = 1; i < seen.size(); ++i) {
-        INFO("Bild " << i << ": " << seen[i - 1] << " -> " << seen[i]);
+        INFO("Image " << i << ": " << seen[i - 1] << " -> " << seen[i]);
         CHECK(seen[i] >= seen[i - 1]);
         CHECK(seen[i] - seen[i - 1] < 2.0);
     }
@@ -725,7 +725,7 @@ TEST_CASE("Client heals to the server world despite lag and loss", "[replication
         if (frame % 10 == 0) {
             boxes.front().destroy();
             boxes.erase(boxes.begin());
-            boxes.push_back(server_world.create(std::format("Neu {}", frame)));
+            boxes.push_back(server_world.create(std::format("New {}", frame)));
             boxes.back().set(at(0.0)).set(Health{frame});
         }
         world::update_transforms(server_world);
@@ -814,7 +814,7 @@ TEST_CASE("Commands survive encoding and reject a different map", "[replication]
 
     // Andere Belegung (Aktion hinzugefügt): abgelehnt.
     input::ActionMap other = map;
-    REQUIRE(other.add({.name = "tanzen"}).has_value());
+    REQUIRE(other.add({.name = "dance"}).has_value());
     CHECK(other.hash() != map.hash());
     CHECK_FALSE(replication::decode_commands(message, other.hash()).has_value());
     // Abgeschnitten oder mit überzähligem Byte: abgelehnt.
@@ -1043,7 +1043,7 @@ TEST_CASE("Possess names the figure of a client", "[replication]") {
 
 TEST_CASE("Events and sounds survive encoding and reject broken messages", "[replication]") {
     const replication::NetEvent event{
-        .tick = 77, .entity = 0x1122334455667788ULL, .value = 2.5f, .name = "Licht"};
+        .tick = 77, .entity = 0x1122334455667788ULL, .value = 2.5f, .name = "Light"};
     const auto message = replication::encode_event(event);
     CHECK(replication::game_message(message) == replication::GameMessage::Event);
     const auto decoded = replication::decode_event(message);
@@ -1051,7 +1051,7 @@ TEST_CASE("Events and sounds survive encoding and reject broken messages", "[rep
     CHECK(decoded->tick == 77);
     CHECK(decoded->entity == event.entity);
     CHECK(decoded->value == 2.5f);
-    CHECK(decoded->name == "Licht");
+    CHECK(decoded->name == "Light");
     CHECK_FALSE(replication::decode_event(std::span{message.data(), message.size() - 1}));
     // Lange Namen werden gekürzt.
     const auto long_name = replication::encode_event({.name = std::string(200, 'x')});
@@ -1087,11 +1087,11 @@ TEST_CASE("Events and sounds survive encoding and reject broken messages", "[rep
 TEST_CASE("Encoder answers relevance like the snapshot", "[replication]") {
     Link link;
     link.encoder.set_focus(1, math::DVec3{0.0, 0.0, 0.0});
-    world::Entity close = link.server.create("Nah");
+    world::Entity close = link.server.create("Near");
     close.set(at(10.0));
-    world::Entity outside = link.server.create("Weit weg");
+    world::Entity outside = link.server.create("Far away");
     outside.set(at(500.0));
-    world::Entity global = link.server.create("Wetter");
+    world::Entity global = link.server.create("Weather");
     global.set(Health{3});
     link.step();
     CHECK(link.encoder.relevant(1, close.id()));

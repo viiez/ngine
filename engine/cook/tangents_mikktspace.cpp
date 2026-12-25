@@ -114,7 +114,7 @@ void generate_tangents(asset::Primitive& primitive) {
     context.m_pInterface = &callbacks;
     context.m_pUserData = &corners;
     if (genTangSpaceDefault(&context) == 0) {
-        log::warn("MikkTSpace: Tangenten ließen sich nicht berechnen, die alten bleiben");
+        log::warn("MikkTSpace: cannot compute tangents, keeping the old ones");
         return;
     }
 

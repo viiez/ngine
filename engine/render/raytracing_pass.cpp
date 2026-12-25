@@ -229,7 +229,7 @@ detail::RayFrame RendererCore::prepare_rays(const Renderer& renderer, bool activ
                                  .triangles = input,
                                  .preference = rhi::BuildPreference::FastTrace});
         } else {
-            log::error("Renderer, leere BLAS: {}", !buffer ? buffer.error() : structure.error());
+            log::error("Renderer, empty BLAS: {}", !buffer ? buffer.error() : structure.error());
             active = false;
         }
     }

@@ -239,7 +239,7 @@ public static unsafe class Physics
             var api = Host.Api;
             if (api == null)
             {
-                throw new InvalidOperationException("Die Engine ist nicht bereit");
+                throw new InvalidOperationException("The engine is not ready");
             }
             return &api->Game;
         }

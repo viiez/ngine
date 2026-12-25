@@ -28,8 +28,8 @@ public:
         }
         if (ui::begin_window(scripts_window, &open)) {
             if (scripts == nullptr) {
-                ui::text_wrapped("Keine Skripte: .NET fehlt oder assets/scripts/Scripts.csproj "
-                                 "gibt es nicht (siehe Konsole).");
+                ui::text_wrapped("No scripts: .NET is missing or assets/scripts/Scripts.csproj "
+                                 "does not exist (see the console).");
             } else {
                 draw_status(*scripts);
             }
@@ -41,23 +41,23 @@ private:
     static void draw_status(script::ScriptSystem& scripts) {
         const script::ScriptStatus& status = scripts.status();
         if (status.building) {
-            ui::text("Baut ...");
+            ui::text("Building ...");
         } else if (status.last_build) {
             const script::BuildResult& build = *status.last_build;
             if (build.ok) {
                 ui::text_colored({.r = 0.4f, .g = 0.9f, .b = 0.4f},
-                                 std::format("Gebaut in {:.1f} s", build.seconds));
+                                 std::format("Built in {:.1f} s", build.seconds));
             } else if (build.sdk_missing) {
                 ui::text_colored({.r = 1.0f, .g = 0.8f, .b = 0.3f},
-                                 ".NET-SDK fehlt, es läuft die zuletzt gebaute Assembly");
+                                 ".NET SDK is missing, running the last built assembly");
             } else {
                 ui::text_colored({.r = 1.0f, .g = 0.4f, .b = 0.4f},
-                                 "Bau gescheitert, die bisherigen Skripte laufen weiter");
+                                 "Build failed, the current scripts keep running");
             }
         }
         ui::same_line();
         ui::begin_disabled(status.building);
-        if (ui::button("Neu bauen")) {
+        if (ui::button("Rebuild")) {
             scripts.rebuild();
         }
         ui::end_disabled();
@@ -85,15 +85,15 @@ private:
 
         ui::separator();
         if (status.assembly.empty()) {
-            ui::text_disabled("Keine Skripte geladen");
+            ui::text_disabled("No scripts loaded");
             return;
         }
-        ui::text(std::format("{} Klasse(n) aus {} (geladen: {}.)", status.classes.size(),
+        ui::text(std::format("{} class(es) from {} (load #{})", status.classes.size(),
                              filesystem::file_name(status.assembly), status.generation));
         for (const std::string& name : status.classes) {
             ui::text(std::format("  {}", name));
         }
-        ui::text_disabled(scripts.active() ? "Laufen (Spielmodus)" : "Laufen beim Spielen");
+        ui::text_disabled(scripts.active() ? "Running (play mode)" : "Run while playing");
     }
 };
 

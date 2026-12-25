@@ -60,7 +60,7 @@ vkcube
 NGine braucht Vulkan 1.3 ([ADR 0017](adr/0017-platform-baseline-feature-tiers.md)); das liefert Mesa
 24 oder neuer auf Intel-Grafik ab Gen9 (z. B. UHD 620) und auf AMD-GPUs. Mesh Shader und Raytracing
 sind optional: Fehlen sie, wie bei der Intel-Grafik des Notebooks, läuft die Engine ohne sie. Im Log
-steht beim Start, welche Stufen aktiv sind („Optionale Stufen: …“).
+steht beim Start, welche Stufen aktiv sind („Optional features: …“).
 
 Neben der echten GPU zeigt `vulkaninfo` oft „llvmpipe“, den Software-Renderer aus
 `mesa-vulkan-drivers`. Die Engine nimmt ihn nur, wenn keine echte GPU passt. `vkcube` öffnet ein
@@ -321,7 +321,7 @@ build/linux-clang-asan/tests/fuzz/ngine_fuzz_net build/linux-clang-asan/fuzz/fin
 
 # clang-tidy (Regeln in .clang-tidy) auf einem fertigen Build, alles oder nur eine Liste von Dateien
 # (große Dateien brauchen bis 8 GB; es laufen nur so viele zugleich, wie in den Speicher passen;
-# „ohne … geprüft“ heißt, dass clang-tidy in dieser Prüfung abstürzt, TD-106)
+# „checked without …“ heißt, dass clang-tidy in dieser Prüfung abstürzt, TD-106)
 tools/analysis/clang_tidy.sh build/linux-clang-asan
 # Wie im PR: nur die geänderten Dateien, Funde in geänderten Zeilen brechen
 git diff --name-only origin/main > /tmp/geaendert.txt
@@ -354,12 +354,12 @@ Ziel von A2 ist ein Fenster mit einem farbigen Dreieck auf beiden Rechnern ohne 
 
 1. **Tests:** `ctest` meldet alle Tests als bestanden. Die beiden Vulkan-Tests laufen auf der echten GPU.
 2. **Sandbox (Debug):** Ein Fenster „NGine Sandbox“ mit dunkelblauem Hintergrund und einem Dreieck mit
-   Farbverlauf (Spitze oben). Im Log stehen GPU-Name, Vulkan-Version und „Vulkan Validation Layers
-   aktiv“.
+   Farbverlauf (Spitze oben). Im Log stehen GPU-Name, Vulkan-Version und „Vulkan validation layers
+   active“.
 3. **Fenstergröße ändern und maximieren:** Das Dreieck skaliert mit, ohne Flackern oder Fehler im Log.
 4. **Minimieren und wiederherstellen:** Kein Absturz, kein Dauerfeuer von Meldungen.
-5. **Beenden:** `Esc` oder Fenster schließen. Am Ende stehen „Beendet“ und keine Zeile „Die Validation
-   Layers haben … Fehler gemeldet“. Der Exit-Code ist 0 (`echo $?` bzw. `echo %ERRORLEVEL%`).
+5. **Beenden:** `Esc` oder Fenster schließen. Am Ende stehen „Finished“ und keine Zeile „The validation
+   layers reported … errors“. Der Exit-Code ist 0 (`echo $?` bzw. `echo %ERRORLEVEL%`).
 6. **Ohne VSync:** `ngine_sandbox --no-vsync --frames 2000` läuft deutlich schneller durch.
 7. **Ohne Fenster:** `ngine_sandbox --headless` startet und beendet sich sofort.
 8. **Release:** Dasselbe mit dem Preset `linux-clang-release` bzw. `windows-msvc-release`.
@@ -380,7 +380,7 @@ Bei Problemen hilft die komplette Konsolenausgabe von Konfigurieren, Bauen oder 
    Die Demo rechnet zuerst nur auf dem Hauptthread; die Worker erscheinen erst in der zweiten Hälfte
    des Laufs. Zu sehen sind
    „Main thread“ und „Worker 1“ bis „Worker n“ mit den Zonen „Job“, „Generate density“ und
-   „Find surface“, die Frames und der Plot „Frame-Speicher (Bytes)“. Auch die Sandbox mit
+   „Find surface“, die Frames und der Plot „Frame memory (bytes)“. Auch die Sandbox mit
    Fenster setzt Frame-Marken.
 4. **Ohne Tracy bauen:** `-DNGINE_WITH_TRACY=OFF` beim Konfigurieren; danach läuft alles wie vorher.
 
@@ -390,18 +390,18 @@ Bei Problemen hilft die komplette Konsolenausgabe von Konfigurieren, Bauen oder 
    `[filesystem]` und `[world]`.
 2. **Szenen-Demo:** `ngine_sandbox --scene-demo` baut ein Sonnensystem mit gut 2000 Entities
    (Planeten, Monde, Asteroiden als Kinder), lässt zwei Systeme 120 Frames lang parallel laufen,
-   speichert die Szene und lädt sie in eine neue Welt. Am Ende steht „Szene geladen: … gleich dem
-   Original“. Die Datei liegt unter `~/.local/share/NGine/sandbox.scene.json` bzw.
+   speichert die Szene und lädt sie in eine neue Welt. Am Ende steht „Scene loaded: … equal to the
+   original“. Die Datei liegt unter `~/.local/share/NGine/sandbox.scene.json` bzw.
    `%APPDATA%\NGine\sandbox.scene.json`; mit `--scene <pfad>` an einer anderen Stelle. Ein Blick
    hinein zeigt das Format.
 3. **Tracy:** `ngine_sandbox --scene-demo --frames 2000` und im Profiler verbinden. Zu sehen sind
-   die Zonen „Schedule“ und „System“ auf mehreren Threads und die Plots „Speicher Welt (Bytes)“ usw.
+   die Zonen „Schedule“ und „System“ auf mehreren Threads und die Plots „Memory world (bytes)“ usw.
    für jede Kategorie, auch bei `--jobs-demo` und der Sandbox mit Fenster.
 
 ## D1 testen: Voxel-Terrain
 
 1. **Tests:** `ctest` meldet alle Tests als bestanden, auch `[voxel]` und den neuen GPU-Test
-   „Vulkan zeichnet indiziert mit Tiefe, Puffern und Push Constants“.
+   „Vulkan draws indexed with depth, buffers and push constants“.
 2. **Graben** (bis R7.2 die Voxel-Demo der Sandbox): `ngine_sandbox --playground`. Die rechte
    Maustaste gräbt; unter dem Gras kommt braune Erde zum Vorschein.
 3. **Ohne optionale Stufen:** `ngine_sandbox --playground --baseline` gräbt genauso.
@@ -413,7 +413,7 @@ Bei Problemen hilft die komplette Konsolenausgabe von Konfigurieren, Bauen oder 
 1. **Tests:** `ctest` meldet auch die `[script]`-Tests als bestanden. Fehlt .NET, werden sie
    übersprungen; dann `dotnet --version` prüfen.
 2. **Skript-Demo:** `ngine_sandbox --script-demo` startet .NET (Pfad zu hostfxr steht im Log), lädt
-   `Sandbox.Scripts.dll` und zeigt „Hallo aus C#: Orbit startet“ in derselben Konsole wie die
+   `Sandbox.Scripts.dll` und zeigt „Hello from C#: Orbit starts“ in derselben Konsole wie die
    C++-Ausgaben. Danach entlädt sie die Skripte, lädt sie neu und meldet die Kosten eines Aufrufs
    in beide Richtungen.
 3. **Eigenes Skript (optional):** In `apps/sandbox/scripts/Orbit.cs` die Logzeile in `Start()`
@@ -424,7 +424,7 @@ Bei Problemen hilft die komplette Konsolenausgabe von Konfigurieren, Bauen oder 
 1. **Tests:** `ctest` meldet die `[net]`- und `[replication]`-Tests als bestanden. Sie nutzen nur
    localhost.
 2. **Demo in einem Prozess:** `ngine_sandbox --net-demo` startet Server und Client, lässt sie drei
-   Sekunden laufen und meldet am Ende „Server und Client stimmen überein“, dazu die Größe eines
+   Sekunden laufen und meldet am Ende „Server and client match“, dazu die Größe eines
    Schnappschusses.
 3. **Zwei Prozesse:** In einem Terminal `ngine_sandbox --server`, in einem zweiten
    `ngine_sandbox --client 127.0.0.1`. Der Client meldet jede Sekunde, wie viele Entities er
@@ -438,16 +438,16 @@ Bei Problemen hilft die komplette Konsolenausgabe von Konfigurieren, Bauen oder 
 
 1. **Tests:** `ctest` meldet auch `[input]`, `[commands]` und `[simulation]` als bestanden.
 2. **Ohne Fenster:** `ngine_sandbox --headless --frames 600` rechnet die Welt der Szenen-Demo über
-   die Spielschleife und meldet am Ende „600 feste Schritte (10.00 s simuliert)“.
+   die Spielschleife und meldet am Ende „600 fixed steps (10.00 s simulated)“.
 3. **Gleich schnell bei jeder Bildrate:** `ngine_sandbox` einmal mit VSync (60 oder 144 Hz) und einmal
    mit `--no-vsync` starten. Die acht Lichter kreisen gleich schnell und gleiten ohne Ruckeln.
 4. **Gamepad:** Ein Gamepad anstecken (Xbox, PlayStation oder ein anderes, das SDL3 kennt); im Log
-   steht „Gamepad angesteckt: …“. Linker Stick fliegt, rechter dreht, Schultertasten hoch und
+   steht „Gamepad connected: …“. Linker Stick fliegt, rechter dreht, Schultertasten hoch und
    runter, rechter Trigger schneller. Tastatur und Maus fliegen wie bisher.
 5. **Belegung im laufenden Betrieb:** `assets/input/default.input` ändern, z. B. bei `move` den
-   Eintrag `Key.W` durch `Key.Up` ersetzen, und speichern. Im Log steht „Eingabe: Belegung neu
-   geladen“, die Pfeiltaste fliegt sofort vorwärts.
-6. **Editor:** Spielen (F5), „Pause“ ankreuzen, „Schritt“ drücken: Die Lichter rücken genau einen
+   Eintrag `Key.W` durch `Key.Up` ersetzen, und speichern. Im Log steht „Input: bindings
+   reloaded“, die Pfeiltaste fliegt sofort vorwärts.
+6. **Editor:** Spielen (F5), „Pause“ ankreuzen, „Step“ drücken: Die Lichter rücken genau einen
    Schritt weiter. Stoppen stellt die Welt wieder her.
 7. **Kürzel der Pinsel:** Im Editor ein Terrain einfügen und auswählen, ins Bild klicken. B schaltet
    den Pinsel um, 1 bis 5 wählen den Modus, `[` und `]` (auf der deutschen Tastatur Ü und +)
@@ -468,18 +468,18 @@ Die Sandbox mit `--client` öffnet ein Fenster und zeigt die Welt des Servers.
    der Server rechnet; Maus und WASD steuern die eigene Figur (in R5.2 noch um die Latenz
    verzögert). Die Maus bleibt gefangen. Die linke Maustaste wirft Kugeln, die der Server anlegt
    und alle Clients sehen. Graben (rechte Maustaste) ignoriert der Server bis R5.4, weil die
-   Löcher sonst bei keinem Client ankämen. F3 öffnet das Fenster „Netzwerk“ mit Ping, Verlust,
+   Löcher sonst bei keinem Client ankämen. F3 öffnet das Fenster „Network“ mit Ping, Verlust,
    Datenraten und dem Puffer der Interpolation (um 3 Ticks).
 4. **Zwei Clients:** Einen zweiten Client starten. Beide sehen die Figur des anderen flüssig laufen
    und die Kisten fallen.
 5. **Schlechtes Netz:** Einen Client mit `--net-sim 150 5` starten. Fremde Figuren und Kisten
-   bleiben flüssig; im Fenster „Netzwerk“ steigen Ping und Verlust, „ohne Basis“ zählt hin und
+   bleiben flüssig; im Fenster „Network“ steigen Ping und Verlust, „Without baseline“ zählt hin und
    wieder hoch.
 6. **Bots:** `ngine_sandbox --bots 8 --client 127.0.0.1 --frames 1800`. Am Ende meldet das Log
-   „Bots: 8 Clients, Schnappschüsse im Mittel … KB/s“; der Wert bleibt unter dem Budget von
+   „Bots: 8 clients, snapshots … KB/s on average“; der Wert bleibt unter dem Budget von
    64 KB/s pro Client, und der Server meldet seine Zeit pro Bild.
 7. **Ohne Fenster:** `ngine_sandbox --client 127.0.0.1 --headless --frames 600` verhält sich wie
-   der Client aus R5.1 und schreibt alle drei Sekunden eine Zeile „Netz: …“ ins Log.
+   der Client aus R5.1 und schreibt alle drei Sekunden eine Zeile „Network: …“ ins Log.
 
 ## R5.1 testen: Server mit Spielwelt
 
@@ -494,21 +494,21 @@ für Skripte braucht es das .NET-SDK wie in R4.4.
 2. **Server und `--headless` rechnen gleich:** Nacheinander
    `ngine_sandbox --headless --playground --frames 600` und
    `ngine_sandbox --server --scene scenes/playground.json --track --frames 600` starten. Beide
-   melden am Ende dieselbe „Prüfsumme der Lagen“ (im Container `bcc711a5673b8211`). `--track` lässt die
+   melden am Ende dieselbe „Checksum of the poses“ (im Container `bcc711a5673b8211`). `--track` lässt die
    Figur der Szene dieselbe Spur laufen wie `--headless` und rechnet ohne Warten.
 3. **Server mit Spielwelt:** In einem Terminal `ngine_sandbox --server --scene scenes/playground.json`.
    Das Log meldet die Szene und nach dem ersten Bild (es wartet auf Terrain und Kollision)
-   „Server bereit auf Port 27020 … Skripte laufen“, danach alle fünf Sekunden Entities, Körper,
+   „Server ready on port 27020 … scripts running“, danach alle fünf Sekunden Entities, Körper,
    Figuren und die Rechenzeit eines Bildes.
 4. **Client steuert eine Figur:** In einem zweiten Terminal `ngine_sandbox --client 127.0.0.1
-   --frames 600`. Der Server meldet „Client … steuert Spielfigur“, der Client „steuere Figur …“.
+   --frames 600`. Der Server meldet „Client … controls Player“, der Client „controlling character …“.
    Der Client schickt dieselbe Spur wie `--headless` (laufen, springen, graben) und meldet am
    Ende, wie weit seine Figur auf dem Server gelaufen ist (mehr als 1 m, sonst Fehler).
 5. **Zweiter Client:** Während der erste läuft, einen zweiten starten. Der Server legt eine neue
-   Figur aus `prefabs/player.prefab` an („Client … steuert Spieler …“); wenn der zweite Client
-   endet, meldet der Server „hat das Spiel verlassen“, und die Figur verschwindet.
-6. **Alles kochen:** Im Editor „Assets > Alles kochen“: Das Log nennt neben den Modellen auch die
-   Texturen des Terrains („Gekocht: terrain/… (sRGB)“), beim zweiten Mal sind alle aktuell.
+   Figur aus `prefabs/player.prefab` an („Client … controls Player …“); wenn der zweite Client
+   endet, meldet der Server „left the game“, und die Figur verschwindet.
+6. **Alles kochen:** Im Editor „Assets > Cook all“: Das Log nennt neben den Modellen auch die
+   Texturen des Terrains („Cooked: terrain/… (sRGB)“), beim zweiten Mal sind alle aktuell.
 
 ## R6.8 testen: Feuer, Spuren und Kamera
 
@@ -516,7 +516,7 @@ Am besten im Release-Build (`cmake --preset windows-msvc-release` bzw. `linux-cl
 dem Spielplatz brennen ein Lagerfeuer (auf der Plattform zwischen Rampe und Kistenstapel) und zwei
 Fackeln, Blut klebt an der Seite der untersten Kiste des Stapels und tropft zum Feuer, Fußspuren
 führen von der Plattform auf das Terrain, ein Zeichen ist neben der Rampe in die Plattform geritzt. Die
-Zeile „Szene: …“ nennt Partikel (Emitter und Plätze), Decals und Lichter mit Maske.
+Zeile „Scene: …“ nennt Partikel (Emitter und Plätze), Decals und Lichter mit Maske.
 
 1. **Feuer in der Nacht (Abnahme):** `ngine_sandbox --playground --night --fog 0.03`. Zum
    Lagerfeuer laufen: Flammen züngeln, Funken steigen auf und verglühen, Rauch zieht mit dem Wind
@@ -556,15 +556,15 @@ Zeile „Szene: …“ nennt Partikel (Emitter und Plätze), Decals und Lichter 
    --frames 3000`, dann mit `--danger 1 --lens-flare 1`, mit `--no-particles --no-decals
    --no-light-masks` und mit `--quality low`. Bitte die Summe aus der Kopfzeile, die Zeilen
    „Particles (Simulation)“, „Particles“, „Depth of Field“, „Motion Blur“, „Lens Flare“,
-   „Forward“, „Light Binning“ und „Tone Mapping“ und die letzte Zeile „Szene: …“ in den
+   „Forward“, „Light Binning“ und „Tone Mapping“ und die letzte Zeile „Scene: …“ in den
    Thread.
-9. **Editor:** Im Fenster „Rendering“ (Menü „Ansicht“) der Abschnitt „Feuer, Spuren und Kamera“:
+9. **Editor:** Im Fenster „Rendering“ (Menü „View“) der Abschnitt „Fire, traces and camera“:
    Partikel, Budget, weiches Ausblenden, Decals, Lichtmasken, Kameraeffekte und ihre Proben lassen
    sich ändern; unten stehen die Kosten der Pässe. Im Inspector an „Flames“ (Lagerfeuer) Rate,
    Farbe und Größe ziehen. Für die Kameraeffekte braucht es eine Testkamera, der Spielplatz enthält
    keine (die Sandbox legt ihre beim Start an, die des Editors gehört nicht zur Szene): Rechtsklick
-   auf die freie Fläche im Fenster „Szene“, „Neue Entity“, dann im Inspector über „Komponente
-   hinzufügen“ `Camera` und `PostProcess` (und `Transform`, falls es fehlt). Der Editor übernimmt die
+   auf die freie Fläche im Fenster „Scene“, „New entity“, dann im Inspector über „Add
+   component“ `Camera` und `PostProcess` (und `Transform`, falls es fehlt). Der Editor übernimmt die
    Effekte der ersten aktiven Kamera der Szene, nicht ihren Blickwinkel; die Felder von `PostProcess`
    ziehen. Die Szene danach nicht speichern: Die CI vergleicht `scenes/playground.json` mit dem Code.
 
@@ -575,7 +575,7 @@ Ein Denoiser filtert Verdeckung und indirektes Licht (`--no-denoise` zeigt den W
 Stufen Niedrig und Mittel rechnen die Szene mit 67 % bzw. 85 % der Fenstergröße und das TAA skaliert
 hoch (`--resolution 0.5` setzt den Faktor, `--dynamic-resolution 33.3` lässt ihn einem Ziel von
 33,3 ms folgen), und ferne Bäume und Büsche sind Impostors (`--no-impostors` zum Vergleich). Die
-Zeile „Szene: …“ nennt „entrauscht“, die Größe der Szene und die Impostors.
+Zeile „Scene: …“ nennt „denoised“, die Größe der Szene und die Impostors.
 
 1. **Indirektes Licht (Abnahme):** `ngine_sandbox --playground --time 16 --show-indirect`. Zur
    Rampe laufen und auf ihre Schattenseite schauen: Die Fläche ist glatt und steht still, auch beim
@@ -587,35 +587,35 @@ Zeile „Szene: …“ nennt „entrauscht“, die Größe der Szene und die Imp
    die Schlieren aus R6.6. Bitte je ein Bildschirmfoto mit und ohne in den Thread.
 3. **Intel-UHD (Abnahme):** Auf dem Notebook
    `ngine_sandbox --playground --quality low --size 1280 720 --no-vsync --frames 3000`, dann
-   dasselbe mit `--dynamic-resolution 33.3`. Bitte die Kopfzeile „GPU im Mittel über … Frames“ und
-   die letzte Zeile „Szene: …“ (Größe der Szene) in den Thread. Abnahme: 30 Bilder pro Sekunde
+   dasselbe mit `--dynamic-resolution 33.3`. Bitte die Kopfzeile „GPU average over … frames“ und
+   die letzte Zeile „Scene: …“ (Größe der Szene) in den Thread. Abnahme: 30 Bilder pro Sekunde
    (GPU unter 33 ms), mit dynamischer Auflösung auch, wenn die feste Stufe es nicht schafft.
 4. **Wald bis zum Horizont (Abnahme):** `ngine_benchmark --scenes valley` (bis R7.2 der Flug der
    Voxel-Demo). Abnahme: kein Einbruch auf dem Flug, der Wald reicht bis zur Weite der Pflanzen.
    Beim Hinsehen: Bäume ab 90 m (Hoch) sind Impostors; der Wechsel ist beim Fliegen kaum zu sehen,
    kein Springen und kein Flackern. Vergleich ohne Impostors: `ngine_sandbox --playground
-   --no-impostors`. Die Atlanten entstehen in den ersten Sekunden im Hintergrund („Atlanten der
-   Impostors im Bau“ in der Zeile „Szene: …“), bis dahin sind die Pflanzen Netze.
+   --no-impostors`. Die Atlanten entstehen in den ersten Sekunden im Hintergrund („impostor
+   atlases building“ in der Zeile „Scene: …“), bis dahin sind die Pflanzen Netze.
 5. **Kosten je Pass (Abnahme):** Läufe mit je 3 000 Frames auf dem Spielplatz, Figur still:
    `ngine_sandbox --playground --no-vsync --size 1920 1080 --frames 3000`, dann mit
    `--no-denoise`, mit `--resolution 0.67` und mit `--quality low`. Bitte die Summe aus der
    Kopfzeile und die Zeilen „Denoise (Motion)“, „Denoise (History)“, „Denoise
    (Filter)“, „Occlusion …“, „TAA“, „Impostors“ und „Forward“ in den Thread.
-6. **Editor:** Im Fenster „Rendering“ (Menü „Ansicht“) der Abschnitt „Ruhiges Bild und
-   Auflösung“: Denoiser, Stufen, Länge des Verlaufs, Auflösung, dynamische Auflösung mit Ziel und
+6. **Editor:** Im Fenster „Rendering“ (Menü „View“) der Abschnitt „Stable image and
+   resolution“: Denoiser, Stufen, Länge des Verlaufs, Auflösung, dynamische Auflösung mit Ziel und
    Untergrenze, Impostors und ihre Entfernung lassen sich ändern; unten stehen die Kosten der Pässe.
    Ein Klick in den Viewport wählt auch mit kleinerer Auflösung das richtige Objekt.
 
 ## R6.6 testen: Raytracing und globale Beleuchtung
 
 Am besten im Release-Build (`cmake --preset windows-msvc-release` bzw. `linux-clang-release`).
-Raytracing braucht eine GPU mit der Stufe „Raytracing“; beim Start steht im Log „Optionale Stufen:
+Raytracing braucht eine GPU mit der Stufe „Raytracing“; beim Start steht im Log „Optional features:
 Mesh Shader, Raytracing“. Dann gibt es weiche Schatten der Sonne, Verdeckung per Strahl und
 indirektes Licht aus Probes um die Kamera. `--no-raytracing` zeigt den Rückfall mit Mesh Shadern,
 `--baseline` den ohne beide Stufen; `--no-soft-shadows`, `--no-ao` und `--no-gi` schalten einzeln
 ab, `--show-indirect` zeigt nur das diffuse Umgebungslicht (Probes bzw. Himmel),
-`--show-occlusion` nur die Verdeckung. Die Zeile „Szene: …“ nennt Instanzen der TLAS, BLAS,
-Bauten, wartende Aufträge und Probes, am Ende jedes Laufs steht „GPU im Mittel über … Frames“.
+`--show-occlusion` nur die Verdeckung. Die Zeile „Scene: …“ nennt Instanzen der TLAS, BLAS,
+Bauten, wartende Aufträge und Probes, am Ende jedes Laufs steht „GPU average over … frames“.
 
 1. **Messung (Abnahme):** Läufe mit je 3 000 Frames auf dem Spielplatz, Figur nicht bewegen:
    - mit Raytracing: `ngine_sandbox --playground --no-vsync --size 1920 1080 --frames 3000`
@@ -625,7 +625,7 @@ Bauten, wartende Aufträge und Probes, am Ende jedes Laufs steht „GPU im Mitte
    Aus den Berichten bitte die Summe aus der Kopfzeile und die Zeilen „Structures (Raytracing)“,
    „Probes (Rays)“, „Probes (Update)“, „Occlusion (Rays)“ bzw. „Occlusion
    (Screen Space)“, „Occlusion Apply“, „Shadows“ und „Forward“ in den Thread kopieren, dazu die
-   letzte Zeile „Szene: …“. Dann der Flug mit und ohne Raytracing: `ngine_benchmark --scenes valley`
+   letzte Zeile „Scene: …“. Dann der Flug mit und ohne Raytracing: `ngine_benchmark --scenes valley`
    und dasselbe mit `--no-raytracing` (bis R7.2 der Flug der Voxel-Demo), jeweils mit dem Bericht am
    Ende. Abnahme: Der Flug bleibt mit Raytracing flüssig.
 2. **Weiche Schatten:** `ngine_sandbox --playground --time 16`. Die Schatten von Bäumen, Kisten
@@ -648,8 +648,8 @@ Bauten, wartende Aufträge und Probes, am Ende jedes Laufs steht „GPU im Mitte
 5. **Graben ohne Ruckler (Abnahme):** `ngine_sandbox --playground --time 16`. Neben einem Baum
    oder unter einer Kiste mehrmals schnell hintereinander graben, auch mit gedrückter Taste.
    Kein Hänger beim Graben; der Schatten der Grube folgt nach wenigen Bildern. Im Editor (Menü
-   „Ansicht“, „Rendering“, Abschnitt „Raytracing und globale Beleuchtung“) stehen beim Spielen die
-   gebauten und wartenden BLAS; „wartend“ geht nach dem Graben schnell auf 0 zurück.
+   „View“, „Rendering“, Abschnitt „Raytracing and global illumination“) stehen beim Spielen die
+   gebauten und wartenden BLAS; „waiting“ geht nach dem Graben schnell auf 0 zurück.
 6. **Taschenlampe und Nacht:** `ngine_sandbox --playground --night --flashlight`. Die Taschenlampe
    leuchtet wie bisher mit Schatten, hellt aber nichts indirekt auf (TD-83). Nachts dürfen Höhlen
    und Wald nicht heller sein als mit `--no-gi`.
@@ -666,7 +666,7 @@ Der Spielplatz hat jetzt Pflanzen (Komponente `Vegetation` am Terrain, Arten aus
 Spielplatzes liegt eine Lichtung von 55 m ohne Bäume und Büsche, Gras wächst auch dort.
 `--no-vegetation` und `--no-grass` schalten das Zeichnen ab (Stämme bleiben in der Kollision),
 `--no-wind` hält alles still, `--wind 12` stellt die Stärke in m/s ein (Vorgabe gut 2 m/s). Am
-Ende jedes Laufs steht der Bericht „GPU im Mittel über … Frames“, die Zeile „Szene: …“ nennt die
+Ende jedes Laufs steht der Bericht „GPU average over … frames“, die Zeile „Scene: …“ nennt die
 Zahl der Pflanzen.
 
 1. **Messung (Abnahme):** Läufe mit je 3 000 Frames auf dem Spielplatz, Figur nicht bewegen:
@@ -700,8 +700,8 @@ Zahl der Pflanzen.
    Stellen, die Böen laufen gleich. Ein Client gräbt neben einem Baum: Der Baum verschwindet bei
    beiden, und keine Figur bleibt dort mehr hängen.
 7. **Stufen und Rückfall:** `--quality low` zeichnet die Hälfte der Bäume bis 160 m und Gras
-   bis 25 m; `--baseline` (ohne Mesh Shader) sieht gleich aus. Im Editor (Menü „Ansicht“,
-   „Rendering“, Abschnitt „Vegetation und Wind“) lassen sich Pflanzen, Gras und Wind umschalten und
+   bis 25 m; `--baseline` (ohne Mesh Shader) sieht gleich aus. Im Editor (Menü „View“,
+   „Rendering“, Abschnitt „Vegetation and wind“) lassen sich Pflanzen, Gras und Wind umschalten und
    Weiten und Dichten ziehen; dort stehen die Zahlen der Pflanzen und Halme und die Kosten des
    Passes „Grass“. Im Inspector am Terrain `Vegetation` ändern (Dichte, Startwert): Die Pflanzen
    wachsen neu. `assets/terrain/default.vegetation` im Editor offen lassen und in einem Texteditor
@@ -714,8 +714,8 @@ Der Spielplatz hat jetzt einen Himmel (Entity „Sky“ mit `TimeOfDay` und
 `Atmosphere`, dazu „Sun“ und „Moon“); die Standardszene ohne Schalter bleibt ohne und zeigt den
 Rückfall. `--time 6:30` stellt die Uhr, `--timelapse` lässt einen Tag in einer Minute vergehen
 (`--timelapse 360`: vier Minuten), `--night` stellt 0:30 Uhr, `--fog 0.03` macht den Nebel
-dichter, `--no-fog` und `--no-sky` schalten ab. Am Ende jedes Laufs steht der Bericht „GPU im
-Mittel über … Frames“.
+dichter, `--no-fog` und `--no-sky` schalten ab. Am Ende jedes Laufs steht der Bericht „GPU
+average over … frames“.
 
 1. **Messung:** Drei Läufe mit je 3 000 Frames auf dem Spielplatz, Figur nicht bewegen:
    - mit Himmel und Nebel: `ngine_sandbox --playground --time 6:30 --no-vsync --size 1920 1080 --frames 3000`
@@ -726,7 +726,7 @@ Mittel über … Frames“.
    „Aerial Perspective“, „Ambient Light“, „Fog Scatter“, „Fog Filter“, „Fog Integrate“,
    „Sky“, „Forward“ und „Forward (Phase 2)“ samt der Summe aus der Kopfzeile in den Thread
    kopieren, dazu einen Lauf mit `--quality low` (mit Nebel). Die Zahl der Zellen steht am Ende
-   der Zeile „Szene: …“ („Nebel: 921600 Zellen“) und im Fenster „Rendering“ des Editors.
+   der Zeile „Scene: …“ („fog: 921600 cells“) und im Fenster „Rendering“ des Editors.
 2. **Ein Tag im Zeitraffer:** `ngine_sandbox --playground --timelapse`. Eine Minute zusehen: Die
    Sonne geht im Westen unter, der Horizont färbt sich, die Schatten werden lang und verschwinden
    ohne Sprung, nachts leuchten Mond und Sterne, und es bleibt dunkel. Die Sterne kommen in der
@@ -749,7 +749,7 @@ Mittel über … Frames“.
    Mit `--server … --night` sind beide Clients in der Nacht.
 6. **Stufen und Rückfall:** `--quality low` rechnet den Nebel mit gröberem Gitter (80 × 45 ×
    32 statt 160 × 90 × 64), das Bild ist etwas weicher; `--baseline` (ohne Mesh Shader) sieht
-   gleich aus. Im Editor (Menü „Ansicht“, „Rendering“, Abschnitt „Himmel und Nebel“) lassen sich
+   gleich aus. Im Editor (Menü „View“, „Rendering“, Abschnitt „Sky and fog“) lassen sich
    Himmel, Nebel, Glätten über Bilder, Lichter im Nebel und die Zellen umschalten; unten stehen die
    Kosten der Pässe. Im Inspector an „Sky“ die Uhrzeit ziehen: Sonne, Schatten und Himmel
    folgen sofort.
@@ -759,7 +759,7 @@ Mittel über … Frames“.
 Am besten im Release-Build (`cmake --preset windows-msvc-release` bzw. `linux-clang-release`).
 `--night` stellt seit R6.4 die Uhr auf 0:30 (Szenen ohne Himmel dunkeln Sonne und Himmel ab).
 Am Ende jedes Laufs stehen in der Konsole zwei Berichte der GPU: der letzte Frame und neu das
-Mittel über den ganzen Lauf („GPU im Mittel über … Frames“).
+Mittel über den ganzen Lauf („GPU average over … frames“).
 
 1. **Messung (Abnahme):** Drei Läufe mit je 3 000 Frames, Figur nicht bewegen:
    - Stand vor R6.3 mit 32 Lichtern (alle Lichter je Pixel, keine lokalen Schatten):
@@ -768,7 +768,7 @@ Mittel über den ganzen Lauf („GPU im Mittel über … Frames“).
    - 256 Lichter ohne Zellen zum Vergleich: wie davor mit `--no-clusters`.
 
    `--lights` stellt ein Feld aus Punktlichtern vor die Figur, zusammen mit den Lichtern der Szene
-   höchstens 256 (das Log nennt die Zahl). Aus den Berichten „GPU im Mittel“ bitte die Zeilen mit
+   höchstens 256 (das Log nennt die Zahl). Aus den Berichten „GPU average“ bitte die Zeilen mit
    „Forward“, „Forward (Phase 2)“, „Light Binning“ und „Shadows (Lights)“ in den Thread
    kopieren. Abnahme: „Forward“ mit 256 Lichtern und Zellen höchstens so teuer wie mit 32 ohne.
 2. **Zellen sehen:** `ngine_sandbox --playground --night --lights 256 --show-lights`. Das Bild
@@ -790,7 +790,7 @@ Mittel über den ganzen Lauf („GPU im Mittel über … Frames“).
    Die Laterne flackert in beiden gleich, obwohl der Server ihr Licht nur beim Schalten ändert.
 6. **Stufen und Rückfall:** `--quality low` (gröbere Zellen, Atlas 2 048², weniger Schatten)
    und `--baseline` (ohne Mesh Shader) zeigen dieselben Schatten, `--quality low` etwas
-   weicher. Im Editor (Menü „Ansicht“, „Rendering“) lassen sich Zellen, Wärmekarte, lokale Schatten
+   weicher. Im Editor (Menü „View“, „Rendering“) lassen sich Zellen, Wärmekarte, lokale Schatten
    und die Budgets umschalten; unten stehen die Kosten der Pässe der Lichter.
 
 ## R6.2 testen: Bildaufbau
@@ -805,8 +805,8 @@ Am besten im Release-Build (`cmake --preset windows-msvc-release` bzw. `linux-cl
    (linke Maustaste) bleiben keine Schlieren, auch nicht beim Drehen der Kamera. Die Laterne (F)
    und die Leuchtkugeln strahlen leicht. In eine Grube graben (rechte Maustaste) und hineinspringen:
    Die Belichtung wird in rund einer Sekunde heller, beim Herausklettern wieder dunkler.
-3. **Editor:** Menü „Ansicht“, „Rendering“. TAA aus- und einschalten (die Kanten flimmern bzw.
-   nicht), Nachschärfen, Bloom, Stufen, automatische Belichtung, „Bewegungsvektoren zeigen“ (beim
+3. **Editor:** Menü „View“, „Rendering“. TAA aus- und einschalten (die Kanten flimmern bzw.
+   nicht), Nachschärfen, Bloom, Stufen, automatische Belichtung, „Show motion vectors“ (beim
    Fliegen der Kamera färbt sich das Bild, stehende Dinge sind grau). Unten stehen die Kosten der
    Pässe.
 4. **Nacht bleibt Nacht:** Im Editor eine Entity „Camera“ mit `Camera` und `PostProcess` anlegen
@@ -823,8 +823,8 @@ Am besten im Release-Build (`cmake --preset windows-msvc-release` bzw. `linux-cl
    steht in der Konsole ein Bericht mit Bildzeiten; zwei Stände vergleicht `ngine_benchmark
    --compare vorher.json nachher.json`.
 2. **Ruhende Körper:** `ngine_sandbox --playground --bodies 2000`. Die Konsole zeigt alle drei
-   Sekunden „Szene: … Instanzen (… geändert, … geschrieben)“. Liegen die Körper still, ist
-   „geschrieben“ fast 0.
+   Sekunden „Scene: … instances (… changed, … written)“. Liegen die Körper still, ist
+   „written“ fast 0.
 3. **Stufen:** `ngine_sandbox --playground --quality low` und `--quality ultra`: Die Schatten
    werden unscharf bzw. schärfer, sonst sieht alles gleich aus.
 4. **Ohne Mesh Shader:** dieselben Schritte mit `--baseline` sehen genauso aus.
@@ -834,7 +834,7 @@ Am besten im Release-Build (`cmake --preset windows-msvc-release` bzw. `linux-cl
 Ein Durchgang durch alles, was R5 gebracht hat; er schließt den Reifegrad ab. Alles läuft auf einem
 Rechner mit mehreren Fenstern (mit zwei Rechnern statt `127.0.0.1` die Adresse des Servers). Jeder
 Prozess bekommt eine eigene Konsole; fragt die Windows-Firewall, zulassen. Tasten: W/A/S/D laufen,
-Leertaste springen, rechte Maustaste graben, F Laterne, F3 Fenster „Netzwerk“.
+Leertaste springen, rechte Maustaste graben, F Laterne, F3 Fenster „Network“.
 
 1. **Dedizierter Server:** `ngine_sandbox --server`, dann `ngine_sandbox --client 127.0.0.1` und
    `ngine_sandbox --client 127.0.0.1 --net-sim 150 5`.
@@ -847,10 +847,10 @@ Leertaste springen, rechte Maustaste graben, F Laterne, F3 Fenster „Netzwerk�
    klickt es.
 6. **Später Beitritt:** Nach ein paar Minuten einen dritten Client starten. Er sieht Gruben, die
    gefallene Kiste, den Zustand der Laterne und beide Figuren.
-7. **Listen-Server aus dem Editor:** Szene öffnen, Menü „Spiel“, „Spielen als Listen-Server“,
+7. **Listen-Server aus dem Editor:** Szene öffnen, Menü „Game“, „Play as listen server“,
    dann Clients mit `ngine_sandbox --client 127.0.0.1` (einer gern mit `--net-sim 150 5`). Schritte
-   2 bis 6 wiederholen. „Spiel“, „Welt des Servers zeigen“ schaltet Szenenbaum und Inspector auf
-   die Welt des Servers. Nach „Stoppen“ ist die Szene wie vorher.
+   2 bis 6 wiederholen. „Game“, „Show the server world“ schaltet Szenenbaum und Inspector auf
+   die Welt des Servers. Nach „Stop“ ist die Szene wie vorher.
 
 Bekannt und kein Befund: Der Start im Editor hängt kurz (TD-69), die Laterne flackert (bis R6.3: TD-67), im
 Debug-Build gibt es ab und zu kleine Korrekturen der eigenen Figur.
@@ -873,12 +873,12 @@ schließt den Reifegrad ab; Einzelheiten zu jedem Schritt stehen unter R4.1 bis 
 7. **Skript ändern:** Bei laufendem Spiel in `assets/scripts/Lantern.cs` den Text in `Log.Info`
    ändern und speichern. Nach rund zwei Sekunden meldet das Log den Bau, das Spiel lief weiter, F
    zeigt den neuen Text.
-8. **Stoppen:** Stoppen (F5 bzw. „Stopp“): Kisten, Figur, Laterne und Terrain sind wie vor dem
+8. **Stoppen:** Stoppen (F5 bzw. „Stop“): Kisten, Figur, Laterne und Terrain sind wie vor dem
    Spielen, die Grube ist weg.
 9. **Gamepad in der Sandbox:** `ngine_sandbox --playground` mit Gamepad: linker Stick laufen,
    rechter schauen, A springen, linker Trigger gräbt, Y schaltet die Laterne.
 10. **Ohne Fenster:** `ngine_sandbox --headless --playground` endet ohne Fehler und meldet die
-    „Prüfsumme der Lagen“ (bis R4.6 `cf2714dafd651cda` im Container, seit R5.1 mit der Szene
+    „Checksum of the poses“ (bis R4.6 `cf2714dafd651cda` im Container, seit R5.1 mit der Szene
     `bcc711a5673b8211`; auf dem PC zwei Läufe gleich).
 
 ## R4.6 testen: Animation
@@ -896,18 +896,18 @@ schließt den Reifegrad ab; Einzelheiten zu jedem Schritt stehen unter R4.1 bis 
 3. **Schritte:** Jeder Schritt klingt, wenn ein Fuß aufsetzt (beim Rennen öfter und lauter); im
    Stand und beim Auslaufen unter 0,5 m/s klingt nichts. Die Spaziergänger klingen ebenso.
 4. **Ohne Mesh Shader:** `ngine_sandbox --playground --baseline` zeigt dieselben Bewegungen.
-5. **Editor:** `scenes/playground.json` öffnen, Menü „Ansicht“, „Animation“. Die Spielfigur oder
+5. **Editor:** `scenes/playground.json` öffnen, Menü „View“, „Animation“. Die Spielfigur oder
    eine Puppe wählen: Das Fenster zeigt den Zustand „Ground“ und die Parameter. Ohne zu spielen
    `Speed` auf 4 ziehen: Die Puppe geht auf der Stelle; `Jump` auslösen: Sie springt und landet.
-   „Skelette zeigen“ zeichnet die Knochen in Orange über der Figur. Spielen (F5): Die Werte kommen aus den
+   „Show skeletons“ zeichnet die Knochen in Orange über der Figur. Spielen (F5): Die Werte kommen aus den
    Skripten; Stoppen setzt die Automaten zurück. Das Statistikfenster zeigt die GPU-Zeiten je Pass
    mit „Skinning“.
 6. **Hot Reload:** Bei laufendem Spiel in `assets/characters/player.animgraph` z. B. die Dauer
    eines Übergangs oder `speed` eines Zustands ändern und speichern: Die Figuren übernehmen es
    sofort und behalten ihre Parameter. Ein Tippfehler meldet sich im Log, der alte Stand läuft
    weiter.
-7. **Ohne Fenster:** `ngine_sandbox --headless --playground` meldet „Animation: 1 Animatoren, 1 mit
-   Automat, 0 mit Pose, … Ereignisse“ und dieselbe „Prüfsumme der Lagen“ wie vor R4.6.
+7. **Ohne Fenster:** `ngine_sandbox --headless --playground` meldet „Animation: 1 animators, 1 with
+   a graph, 0 with a pose, … events“ und dieselbe „Checksum of the poses“ wie vor R4.6.
 8. **Messung:** Im Release-Build `ngine_sandbox --headless --animators 200` (Zeit des
    `AnimationSystem` im Hauptthread und in Jobs, Speicher der Paletten) und
    `ngine_sandbox --playground --animators 200` (GPU-Zeiten im Log, Pass „Skinning“). Die Zahlen
@@ -925,7 +925,7 @@ Gerät läuft alles mit dem Null-Gerät und einer Warnung im Log.
    Mixer mit Bussen, Schleifen und virtuellen Stimmen, Ströme, Klangsätze, `AudioSystem`) als
    bestanden, dazu die neuen `[script]`-Fälle für Klänge aus C# und Schritte. Unter
    ThreadSanitizer (`linux-clang-tsan`) laufen die `[audio]`-Fälle ohne Meldung.
-2. **Spielplatz:** `ngine_sandbox --playground`. Das Log meldet „Audio: … mit 48000 Hz“ und den
+2. **Spielplatz:** `ngine_sandbox --playground`. Das Log meldet „Audio: … at 48000 Hz“ und den
    Namen des Geräts. Auf der Ebene steht ein Radio (kleine Kiste), das in Schleife spielt: Beim
    Weggehen wird es leiser, beim Drehen wandert es zwischen links und rechts. Leiser Wind liegt
    überall gleich laut. Ein Summen kreist um die Ebene; wenn es vorbeizieht, sinkt die Tonhöhe
@@ -935,19 +935,19 @@ Gerät läuft alles mit dem Null-Gerät und einer Warnung im Log.
    Auf der Ebene und auf Kisten klingen sie nach Holz. Im Flugmodus (F4) bleibt die Figur still.
 4. **Kein Knacken:** Im Flugmodus schnell über das Terrain fliegen, während das Radio streamt.
    Es darf nicht knacken oder aussetzen.
-5. **Editor:** `scenes/playground.json` öffnen, Menü „Ansicht“, „Audio“. Ohne Spielen ist es still.
+5. **Editor:** `scenes/playground.json` öffnen, Menü „View“, „Audio“. Ohne Spielen ist es still.
    Spielen (F5): Radio, Wind und Summen setzen ein. Im Fenster „Audio“ die Busse ändern, z. B.
-   „Atmosphäre“ auf 0 (Wind weg) oder „Effekte“ stumm (Radio, Summen und Schritte weg); „Leerläufe
-   der Ströme“ und „verworfene Befehle“ bleiben bei 0, die Last bleibt klein. „Reichweiten im
-   Viewport“ zeigt um jede Quelle innen `min_distance` (gelb) und außen `max_distance` (blau).
+   „Ambience“ auf 0 (Wind weg) oder „Effects“ stumm (Radio, Summen und Schritte weg); „Stream
+   underruns“ und „discarded commands“ bleiben bei 0, die Last bleibt klein. „Ranges in the
+   viewport“ zeigt um jede Quelle innen `min_distance` (gelb) und außen `max_distance` (blau).
    Stoppen beendet alle Klänge mit kurzer Blende. Das Radio auswählen: Der Inspector zeigt
    „AudioSource“ mit Klang, Bus, Lautstärke, Reichweiten und Kurve. Im Fenster
-   „Terrain-Materialien“ hat jedes Material das Feld „Footsteps“ für einen Klang oder Klangsatz.
+   „Terrain materials“ hat jedes Material das Feld „Footsteps“ für einen Klang oder Klangsatz.
 6. **Hot Reload:** Im Editor bei laufendem Spiel `assets/sounds/world/hum.wav` durch eine andere WAV-Datei
    ersetzen (Name und `.meta` bleiben): Das Summen beginnt sofort mit dem neuen Klang neu.
 7. **Ohne Gerät und stumm:** `ngine_sandbox --playground --no-audio` läuft mit dem Null-Gerät,
    `--mute` mit Gerät, aber stumm. `ngine_sandbox --headless --playground` meldet dieselbe
-   „Prüfsumme der Lagen“ wie vor R4.5.
+   „Checksum of the poses“ wie vor R4.5.
 8. **Messung:** Im Release-Build `ngine_sandbox --audio-voices 500` (mit Gerät) bzw. mit
    `--headless` (Null-Gerät). 500 geortete Quellen kreisen zehn Sekunden um den Hörer; das Log
    meldet Median und 99. Perzentil des `AudioSystem` pro Bild, die Last des Mixers und die
@@ -964,33 +964,33 @@ gebauten Assembly aus `assets/.cache/scripts`, sonst ohne Skripte; die Figur ste
 1. **Tests:** `ctest` meldet auch die neuen `[script]`-Fälle (Bindings, Skript-Komponenten,
    Eingabe und Physik, Bau im Hintergrund mit Neuladen, Spielskripte) und `[platform]` (externe
    Programme) als bestanden. Der Fall mit dem Bau dauert einige Sekunden.
-2. **Spielplatz:** `ngine_sandbox --playground`. Das Log meldet „Skripte in … s gebaut“; die Figur
+2. **Spielplatz:** `ngine_sandbox --playground`. Das Log meldet „Scripts built in … s“; die Figur
    läuft wie in R4.3, jetzt gesteuert von `assets/scripts/PlayerController.cs`. Zur Laterne neben
    der Ebene laufen und F drücken (am Gamepad Y bzw. Dreieck): Das Licht geht aus und wieder an und
    flackert leicht.
 3. **Hot Reload:** Bei laufendem Spielplatz in `Lantern.cs` die Logzeile in `Update` ändern, z. B.
-   `"an"` durch `"leuchtet"` ersetzen, und speichern. Nach rund zwei Sekunden steht im Log
-   „Skripte in … s gebaut“, das Spiel lief durchgehend weiter, und F meldet den neuen Text. Ein
+   `"on"` durch `"shining"` ersetzen, und speichern. Nach rund zwei Sekunden steht im Log
+   „Scripts built in … s“, das Spiel lief durchgehend weiter, und F meldet den neuen Text. Ein
    neues öffentliches Feld (z. B. `public int Test = 3;`) erscheint nach dem Speichern im
    Inspector des Editors mit dem Standardwert; geänderte Standardwerte bestehender Felder gelten
    nicht für Laternen, die schon einen Wert haben, denn die Komponente ist die Quelle der Wahrheit.
    Einen Fehler einbauen (z. B. ein Semikolon löschen): Das Log zeigt Datei, Zeile und Fehlercode,
    die alten Skripte laufen weiter.
-4. **Editor:** `scenes/playground.json` öffnen, Menü „Ansicht“, „Scripts“: Das Fenster zeigt den
+4. **Editor:** `scenes/playground.json` öffnen, Menü „View“, „Scripts“: Das Fenster zeigt den
    Zustand des Baus, Fehler mit Datei und Zeile und die geladenen Klassen. Die Laterne auswählen:
    Der Inspector zeigt „Lantern“ mit `On`, `Flicker` (Schieber) und `Reach`. Spielen (F5),
    F drücken: Im Inspector springt `On` mit. `Flicker` im Inspector ändern, dann die Datei wie in
    Schritt 3 speichern: Der Wert aus dem Inspector bleibt. Stoppen stellt alles wieder her.
    Ohne zu spielen `On` ausschalten: Das Licht geht sofort aus (`OnValidate`).
-   „Komponente hinzufügen“ bietet die Skript-Klassen an wie jede Komponente.
+   „Add component“ bietet die Skript-Klassen an wie jede Komponente.
 5. **Ohne Skripte:** `ngine_sandbox --playground --no-scripts` steuert die Figur mit dem Rückfall in
-   C++; `--headless --playground` mit und ohne `--no-scripts` ergibt dieselbe „Prüfsumme der Lagen“.
+   C++; `--headless --playground` mit und ohne `--no-scripts` ergibt dieselbe „Checksum of the poses“.
 6. **Prefabs (Schritt 5):** Im Editor im Spielplatz bei der Laterne das Kind „Post“ löschen und
    an der Laterne die Komponente „Lantern“ entfernen, speichern und die Szene neu öffnen: Pfahl
    und Skript bleiben weg. Zwei Laternen unter eine leere Entity hängen, eine davon im Inspector
-   ändern, die Entity auswählen und „Prefab“, „Als Prefab speichern“: Die neue Vorlage enthält
+   ändern, die Entity auswählen und „Prefab“, „Save as prefab“: Die neue Vorlage enthält
    die Laternen als verschachtelte Instanzen. `prefabs/lantern.prefab` im Editor ändern (z. B.
-   über „Änderungen in Vorlage übernehmen“): Auch die Laternen in der neuen Vorlage ziehen nach.
+   über „Apply changes to the prefab“): Auch die Laternen in der neuen Vorlage ziehen nach.
 7. **Messung:** Im Release-Build `ngine_sandbox --scripts 10000`. Das Log meldet die Zeit des
    ersten Bildes und den Median und das 99. Perzentil von `Update` für 10 000 Skripte pro Bild. Die
    Zahlen gehören ins Iterationsdokument.
@@ -1012,23 +1012,23 @@ gebauten Assembly aus `assets/.cache/scripts`, sonst ohne Skripte; die Figur ste
 4. **Formen sehen:** F3 zeigt die Formen der Chunks als graue Würfel (gelb im Bau), die Kapsel der
    Figur (grün auf dem Boden, orange in der Luft) und die Körper wie in R4.2. Weit laufen: Neue
    Chunks bekommen Formen, bevor die Figur sie erreicht; niemand fällt durch den Boden. Das Log
-   meldet alle drei Sekunden „Terrain-Kollision: … Formen …“ und Zustand und Material der Figur.
+   meldet alle drei Sekunden „Terrain collision: … shapes …“ und Zustand und Material der Figur.
 5. **Materialtabelle:** `assets/terrain/default.terrain-materials` ändern, z. B. bei „Grass“ die
-   Farbe auf Rot oder `friction` auf 0, und speichern. Im Log steht „Terrain-Materialien neu
-   geladen“; das Terrain wird sofort rot bzw. Kisten rutschen auf Gras.
+   Farbe auf Rot oder `friction` auf 0, und speichern. Im Log steht „Terrain materials
+   reloaded“; das Terrain wird sofort rot bzw. Kisten rutschen auf Gras.
 6. **Editor:** `scenes/playground.json` öffnen, Spielen (F5), ins Bild klicken: Die Maus ist
    gefangen und steuert die Figur wie in der Sandbox; Esc gibt sie frei, F4 schaltet in den
-   Flugmodus. Stoppen stellt die Welt wieder her. Menü „Ansicht“, „Terrain-Materialien“: Material
-   wählen, Farbe oder Reibung ändern (gilt sofort), „Hinzufügen“ legt ein neues an, das danach der
-   Pinsel „Auftragen“ bzw. „Bemalen“ anbietet; „Speichern“ schreibt die Datei. Beim ersten Laden
+   Flugmodus. Stoppen stellt die Welt wieder her. Menü „View“, „Terrain materials“: Material
+   wählen, Farbe oder Reibung ändern (gilt sofort), „Add“ legt ein neues an, das danach der
+   Pinsel „Raise“ bzw. „Paint“ anbietet; „Save“ schreibt die Datei. Beim ersten Laden
    kocht der Editor die Texturen des Terrains in den Cache (`assets/.cache/*.ntex`).
 7. **Ohne Fenster:** `ngine_sandbox --headless --playground` lässt die Figur 10 s eine feste Spur
-   laufen und unter einer Kiste graben und meldet Formen, Figuren und die „Prüfsumme der Lagen“.
+   laufen und unter einer Kiste graben und meldet Formen, Figuren und die „Checksum of the poses“.
    Zwei Läufe mit demselben Build ergeben dieselbe Summe.
 8. **Messung:** Im Release-Build `ngine_sandbox --headless --playground --characters 100 --frames
    600`. Das Log meldet die Zeit der Figuren (Median, 99. Perzentil, pro Figur), die Formen mit
    ihrem Speicher und den Schritt der Physik. Dazu im Spielplatz mit Fenster aus dem Log die Bauzeit
-   der Formen („Terrain-Kollision: … ms Bau“). Die Zahlen gehören ins Iterationsdokument.
+   der Formen („Terrain collision: … ms build“). Die Zahlen gehören ins Iterationsdokument.
 
 ## R4.2 testen: Physik mit Jolt
 
@@ -1041,11 +1041,11 @@ gebauten Assembly aus `assets/.cache/scripts`, sonst ohne Skripte; die Figur ste
 3. **Weit weg vom Ursprung:** `ngine_sandbox --playground --far` zeigt denselben Spielplatz knapp
    10 000 km vom Ursprung entfernt. Die Kisten liegen genauso ruhig wie am Ursprung und zittern nicht.
 4. **Ohne Fenster:** `ngine_sandbox --headless --playground` rechnet 300 Schritte und meldet am Ende
-   eine „Prüfsumme der Lagen“. Zwei Läufe mit demselben Build ergeben dieselbe Summe.
+   eine „Checksum of the poses“. Zwei Läufe mit demselben Build ergeben dieselbe Summe.
 5. **Messung:** Im Release-Build `ngine_sandbox --headless --playground --bodies 2000 --frames 600`.
    Das Log meldet den Schritt der Physik (Median und 99. Perzentil), Abgleich, Rückschrieb und
    `update_transforms()`. Die Zahlen gehören ins Iterationsdokument.
-6. **Editor:** Im Menü „Physik“ die „Kollisionsformen“ einschalten. Eine Entity mit `RigidBody` und
+6. **Editor:** Im Menü „Physics“ die „Collision shapes“ einschalten. Eine Entity mit `RigidBody` und
    `Collider` anlegen (oder die Szene des Spielplatzes laden), Spielen (F5): Die Körper fallen.
    Stoppen stellt die Welt bitgenau wieder her; zweimal Spielen ergibt dasselbe Bild.
 
@@ -1064,8 +1064,8 @@ sind: beim Konfigurieren `-DVCPKG_MANIFEST_FEATURES=validation` angeben und `VK_
 | `clang-scan-deps` nicht gefunden | `clang-tools-23` installieren. |
 | Fehler in `<expected>` | `libstdc++-14-dev` fehlt. |
 | vcpkg: „builtin-baseline … requires a git clone“ | Das vcpkg von Visual Studio wird benutzt. `VCPKG_ROOT` auf `C:\dev\vcpkg` setzen. |
-| `Keine GPU erfüllt die Mindestanforderung` | Treiber zu alt oder GPU ohne Vulkan 1.3. Das Log nennt pro GPU, was fehlt. Treiber aktualisieren (Linux: Mesa 24 oder neuer). |
+| `No GPU meets the minimum requirements` | Treiber zu alt oder GPU ohne Vulkan 1.3. Das Log nennt pro GPU, was fehlt. Treiber aktualisieren (Linux: Mesa 24 oder neuer). |
 | `Layer VK_LAYER_KHRONOS_validation uses API version 1.3 which is older …` | Nur eine Warnung: Die Validation Layers von Ubuntu 24.04 kennen Vulkan 1.4 noch nicht. Sie prüfen trotzdem. |
-| „Vulkan Validation Layers sind nicht installiert“ | Nur eine Warnung. Linux: `vulkan-validationlayers`; Windows: Vulkan SDK. |
+| „Vulkan validation layers are not installed“ | Nur eine Warnung. Linux: `vulkan-validationlayers`; Windows: Vulkan SDK. |
 | clangd zeigt Fehler bei `import ngine.…` | Einmal bauen, damit die Moduldateien existieren, dann „clangd: Restart language server“. |
 | Nach einem Preset- oder Werkzeugwechsel seltsame Fehler | „CMake: Delete Cache and Reconfigure“ oder `build/<preset>` löschen. |

@@ -44,7 +44,7 @@ benchmark::Run run_of(f64 ms, f64 longest, f64 players) {
     run.frame_ms.assign(20, ms);
     run.frame_ms.back() = longest;
     // Je Tick zwei Abschnitte; der Ausreißer kommt vom Terrain, sonst ist die Physik am teuersten.
-    run.cpu = {.names = {"Physik", "Terrain"}, .ms = {}};
+    run.cpu = {.names = {"Physics", "Terrain"}, .ms = {}};
     for (const f64 tick : run.frame_ms) {
         run.cpu.ms.insert(run.cpu.ms.end(), {ms / 2.0, tick - ms});
     }
@@ -71,12 +71,12 @@ TEST_CASE("Benchmark server test parses its scene and players", "[benchmark]") {
 
     CHECK(error_of("ngine.benchmark-server", "ngine.scene").find("format") != std::string::npos);
     CHECK(error_of("\"version\": 1", "\"version\": 2").find("version") != std::string::npos);
-    CHECK(error_of("\"scene\"", "\"szene\"").find("szene") != std::string::npos);
+    CHECK(error_of("\"scene\"", "\"place\"").find("place") != std::string::npos);
     CHECK(error_of("scenes/test.json", "").find("scene") != std::string::npos);
     CHECK(error_of("\"players\"", "\"flight\"").find("players") != std::string::npos);
-    CHECK(error_of("[2, 8]", "[0, 8]").find("ganze Zahlen") != std::string::npos);
-    CHECK(error_of("[2, 8]", "[2, 8.5]").find("ganze Zahlen") != std::string::npos);
-    CHECK(error_of("[2, 8]", "[2, 5000]").find("ganze Zahlen") != std::string::npos);
+    CHECK(error_of("[2, 8]", "[0, 8]").find("integers") != std::string::npos);
+    CHECK(error_of("[2, 8]", "[2, 8.5]").find("integers") != std::string::npos);
+    CHECK(error_of("[2, 8]", "[2, 5000]").find("integers") != std::string::npos);
 }
 
 TEST_CASE("Benchmark comes with a server test up to the goal of 64 players", "[benchmark]") {
@@ -130,10 +130,11 @@ TEST_CASE("Benchmark report lists ticks and bandwidth of a server without GPU", 
 
     // Das Budget gilt für den längsten Tick: 10 ms bei 16 und 20 ms bei 32 Spielern.
     const std::string text = benchmark::to_markdown(report);
-    CHECK(text.find("15 ms im längsten Tick reichen bis rund 24 Spieler. Ziel: 64 Spieler.") !=
+    CHECK(text.find(
+              "15 ms in the longest tick is enough for about 24 players. Target: 64 players.") !=
           std::string::npos);
-    CHECK(text.find("| 32 | 31 | 8.00 | 17.72 | 20.00 | Physik 4.00 | Terrain 12.00 | "
-                    "120 | 20.0 | 30.0 | 5.0 | 25 % |") != std::string::npos);
+    CHECK(text.find("| 32 | 31 | 8.00 | 17.72 | 20.00 | Physics 4.00 | Terrain 12.00 | 120 | 20.0 "
+                    "| 30.0 | 5.0 | 25 % |") != std::string::npos);
     CHECK(text.find("GPU") == std::string::npos);
-    CHECK(text.find("Einstellungen") == std::string::npos);
+    CHECK(text.find("Settings") == std::string::npos);
 }

@@ -278,27 +278,27 @@ rhi::Result<std::unique_ptr<Renderer>> Renderer::create(rhi::Device& device,
                                           .address_u = rhi::AddressMode::ClampToEdge,
                                           .address_v = rhi::AddressMode::ClampToEdge});
     if (!sampler) {
-        return std::unexpected("Renderer, Sampler der Schatten: " + sampler.error());
+        return std::unexpected("Renderer, shadow sampler: " + sampler.error());
     }
     impl->shadow_sampler = *std::move(sampler);
     // Texturen des Terrains wiederholen sich und werden schräg betrachtet.
     auto terrain_sampler = impl->materials.sampler({.anisotropy = 8.0f});
     if (!terrain_sampler) {
-        return std::unexpected("Renderer, Sampler des Terrains: " + terrain_sampler.error());
+        return std::unexpected("Renderer, terrain sampler: " + terrain_sampler.error());
     }
     impl->terrain_sampler = *terrain_sampler;
     // Nachbearbeitung (R6.2): linear, ohne Wiederholung am Rand.
     auto linear_clamp = impl->materials.sampler(
         {.address_u = rhi::AddressMode::ClampToEdge, .address_v = rhi::AddressMode::ClampToEdge});
     if (!linear_clamp) {
-        return std::unexpected("Renderer, Sampler der Nachbearbeitung: " + linear_clamp.error());
+        return std::unexpected("Renderer, post-processing sampler: " + linear_clamp.error());
     }
     impl->linear_clamp = *linear_clamp;
     // Himmelsansicht (R6.4): im Azimut ringsum, in der Höhe geklemmt.
     auto linear_wrap_u = impl->materials.sampler(
         {.address_u = rhi::AddressMode::Repeat, .address_v = rhi::AddressMode::ClampToEdge});
     if (!linear_wrap_u) {
-        return std::unexpected("Renderer, Sampler des Himmels: " + linear_wrap_u.error());
+        return std::unexpected("Renderer, sky sampler: " + linear_wrap_u.error());
     }
     impl->linear_wrap_u = *linear_wrap_u;
     if (auto result = impl->create_sky_resources(); !result) {
@@ -315,7 +315,7 @@ rhi::Result<std::unique_ptr<Renderer>> Renderer::create(rhi::Device& device,
         auto lights = buffer(u64{max_lights} * sizeof(GpuLight));
         auto terrain_materials = buffer(u64{max_terrain_materials} * sizeof(GpuTerrainMaterial));
         if (!frame || !lights || !terrain_materials) {
-            return std::unexpected("Renderer, Frame-Puffer: " + (!frame ? frame.error()
+            return std::unexpected("Renderer, frame buffer: " + (!frame ? frame.error()
                                                                  : !lights
                                                                      ? lights.error()
                                                                      : terrain_materials.error()));
@@ -327,39 +327,39 @@ rhi::Result<std::unique_ptr<Renderer>> Renderer::create(rhi::Device& device,
                                               .usage = rhi::BufferUsage::Storage,
                                               .memory = rhi::MemoryUsage::Gpu});
         if (!shadow_views || !clusters) {
-            return std::unexpected("Renderer, Puffer der Lichter: " +
+            return std::unexpected("Renderer, light buffer: " +
                                    (!shadow_views ? shadow_views.error() : clusters.error()));
         }
         // Himmel und Nebel (R6.4): immer gültig, auch ohne Atmosphäre in der Welt.
         auto sky = buffer(sizeof(detail::GpuSky));
         if (!sky) {
-            return std::unexpected("Renderer, Puffer des Himmels: " + sky.error());
+            return std::unexpected("Renderer, sky buffer: " + sky.error());
         }
         impl->sky_buffers.push_back(*std::move(sky));
         // Werte des Grases je Tabelle der Vegetation (R6.5).
         auto grass = buffer(u64{detail::max_plant_sets} * sizeof(detail::GpuGrass));
         if (!grass) {
-            return std::unexpected("Renderer, Puffer des Grases: " + grass.error());
+            return std::unexpected("Renderer, grass buffer: " + grass.error());
         }
         impl->grass_buffers.push_back(*std::move(grass));
         // Arten der Impostors je Tabelle (R6.7).
         auto impostor_kinds = buffer(u64{detail::max_plant_sets} * detail::max_plant_kinds *
                                      sizeof(detail::GpuImpostorKind));
         if (!impostor_kinds) {
-            return std::unexpected("Renderer, Puffer der Impostors: " + impostor_kinds.error());
+            return std::unexpected("Renderer, impostor buffer: " + impostor_kinds.error());
         }
         impl->impostor_kind_buffers.push_back(*std::move(impostor_kinds));
         // Raytracing (R6.6): Werte der Probes je Platz; Einträge der Strahlen entstehen mit der
         // ersten TLAS.
         auto probes = buffer(sizeof(detail::GpuProbes));
         if (!probes) {
-            return std::unexpected("Renderer, Puffer der Probes: " + probes.error());
+            return std::unexpected("Renderer, probe buffer: " + probes.error());
         }
         impl->probe_buffers.push_back(*std::move(probes));
         // Decals (R6.8): immer gültig, auch ohne Decals in der Welt.
         auto decals = buffer(u64{max_decals} * sizeof(GpuDecal));
         if (!decals) {
-            return std::unexpected("Renderer, Puffer der Decals: " + decals.error());
+            return std::unexpected("Renderer, decal buffer: " + decals.error());
         }
         impl->decal_buffers.push_back(*std::move(decals));
         impl->ray_record_buffers.emplace_back();
@@ -375,7 +375,7 @@ rhi::Result<std::unique_ptr<Renderer>> Renderer::create(rhi::Device& device,
                                           .usage = rhi::BufferUsage::Storage,
                                           .memory = rhi::MemoryUsage::CpuRead});
         if (!pick) {
-            return std::unexpected("Renderer, Puffer der Auswahl: " + pick.error());
+            return std::unexpected("Renderer, selection buffer: " + pick.error());
         }
         impl->pick_buffers.push_back(*std::move(pick));
         impl->pick_pending.emplace_back();
@@ -431,7 +431,7 @@ const GpuModel* Renderer::find_model(asset::AssetId id) {
 
 void Renderer::set_terrain_materials(std::vector<TerrainMaterial> materials) {
     if (materials.size() > max_terrain_materials) {
-        log::warn("Renderer: {} Materialien des Terrains, höchstens {} gelten", materials.size(),
+        log::warn("Renderer: {} terrain materials, at most {} apply", materials.size(),
                   max_terrain_materials);
         materials.resize(max_terrain_materials);
     }
@@ -541,7 +541,7 @@ void Renderer::add_passes(RenderGraph& graph, world::World& world, TextureHandle
     Impl& r = *impl_;
     const rhi::Extent2D output_extent = graph.texture_desc(target).extent;
     verify(graph.texture_desc(target).format == r.target_format,
-           "Renderer::add_passes: Ziel hat nicht das Format aus create()");
+           "Renderer::add_passes: target does not have the format from create()");
     const f32 aspect = static_cast<f32>(output_extent.width) /
                        static_cast<f32>(std::max(output_extent.height, 1u));
 
@@ -751,7 +751,7 @@ void Renderer::add_passes(RenderGraph& graph, world::World& world, TextureHandle
         if (created) {
             r.cluster_buffers[slot] = *std::move(created);
         } else {
-            log::error("Renderer, Zellen der Lichter: {}", created.error());
+            log::error("Renderer, light cells: {}", created.error());
         }
     }
     const bool clusters_ready = clustered && r.cluster_buffers[slot]->size() >= mask_bytes;
@@ -888,7 +888,7 @@ void Renderer::add_passes(RenderGraph& graph, world::World& world, TextureHandle
                 r.line_count = static_cast<u32>(depth_tested);
                 r.top_line_count = static_cast<u32>(top.size());
             } else {
-                log::error("Renderer, Puffer der Debug-Linien: {}", buffer.error());
+                log::error("Renderer, debug line buffer: {}", buffer.error());
             }
         }
     }

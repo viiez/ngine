@@ -68,11 +68,11 @@ Result<VkImageView> create_view(VkDevice device, VkImage image, VkFormat format,
 Result<std::unique_ptr<Texture>> create_texture(DeviceContext& context, const TextureDesc& desc) {
     const VkFormat format = to_vk(desc.format);
     if (format == VK_FORMAT_UNDEFINED || desc.extent.width == 0 || desc.extent.height == 0) {
-        return std::unexpected("Ungültige Textur-Beschreibung");
+        return std::unexpected("Invalid texture description");
     }
     const bool depth = is_depth(desc.format);
     if (desc.mip_levels == 0 || desc.mip_levels > full_mip_count(desc.extent)) {
-        return std::unexpected("Ungültige Zahl von Mip-Stufen");
+        return std::unexpected("Invalid number of mip levels");
     }
     const bool mipmapped = desc.mip_levels > 1;
     // 3D-Texturen (R6.4): nur zum Lesen und Schreiben in Shadern, eine Stufe, kein Upload.
@@ -80,11 +80,11 @@ Result<std::unique_ptr<Texture>> create_texture(DeviceContext& context, const Te
     if (volume && (mipmapped || depth || is_compressed(desc.format) ||
                    has(desc.usage, TextureUsage::RenderTarget) ||
                    has(desc.usage, TextureUsage::TransferDst))) {
-        return std::unexpected("3D-Texturen nur mit einer Stufe, zum Lesen und als Storage");
+        return std::unexpected("3D textures only with one level, for reading and as storage");
     }
     if (mipmapped &&
         (has(desc.usage, TextureUsage::RenderTarget) || has(desc.usage, TextureUsage::Storage))) {
-        return std::unexpected("Mip-Stufen nur für Texturen ohne RenderTarget und Storage");
+        return std::unexpected("Mip levels only for textures without RenderTarget and Storage");
     }
 
     VkImageUsageFlags usage = 0;
@@ -100,7 +100,7 @@ Result<std::unique_ptr<Texture>> create_texture(DeviceContext& context, const Te
         VkFormatProperties properties{};
         vkGetPhysicalDeviceFormatProperties(context.physical_device, format, &properties);
         if ((properties.optimalTilingFeatures & VK_FORMAT_FEATURE_STORAGE_IMAGE_BIT) == 0) {
-            return std::unexpected("Das Format taugt auf dieser GPU nicht als Storage-Textur");
+            return std::unexpected("This GPU cannot use the format as a storage texture");
         }
         usage |= VK_IMAGE_USAGE_STORAGE_BIT;
     }
@@ -111,11 +111,11 @@ Result<std::unique_ptr<Texture>> create_texture(DeviceContext& context, const Te
         usage |= VK_IMAGE_USAGE_TRANSFER_DST_BIT;
     }
     if (usage == 0) {
-        return std::unexpected("Textur ohne Verwendung");
+        return std::unexpected("Texture without a usage");
     }
     if (is_compressed(desc.format) &&
         (has(desc.usage, TextureUsage::RenderTarget) || has(desc.usage, TextureUsage::Storage))) {
-        return std::unexpected("Blockkomprimierte Texturen nur zum Lesen");
+        return std::unexpected("Block-compressed textures only for reading");
     }
     if (mipmapped && !is_compressed(desc.format)) {
         // upload() rechnet die Stufen per Blit von Stufe zu Stufe. Blockkomprimierte Texturen
@@ -126,7 +126,7 @@ Result<std::unique_ptr<Texture>> create_texture(DeviceContext& context, const Te
                                                 VK_FORMAT_FEATURE_BLIT_DST_BIT |
                                                 VK_FORMAT_FEATURE_SAMPLED_IMAGE_FILTER_LINEAR_BIT;
         if ((properties.optimalTilingFeatures & needed) != needed) {
-            return std::unexpected("Für dieses Format kann die GPU keine Mip-Stufen erzeugen");
+            return std::unexpected("The GPU cannot generate mip levels for this format");
         }
         usage |= VK_IMAGE_USAGE_TRANSFER_SRC_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT;
     }
@@ -182,14 +182,14 @@ Result<std::unique_ptr<Texture>> create_texture(DeviceContext& context, const Te
     if (has(desc.usage, TextureUsage::Sampled)) {
         parts.sampled_index = context.bindless.allocate(BindlessKind::SampledImage);
         if (parts.sampled_index == invalid_index) {
-            return fail("Kein freier Platz für Texturen im bindlosen Satz");
+            return fail("No free slot for textures in the bindless set");
         }
         context.bindless.write_image(BindlessKind::SampledImage, parts.sampled_index, parts.view);
     }
     if (has(desc.usage, TextureUsage::Storage)) {
         parts.storage_index = context.bindless.allocate(BindlessKind::StorageImage);
         if (parts.storage_index == invalid_index) {
-            return fail("Kein freier Platz für Storage-Texturen im bindlosen Satz");
+            return fail("No free slot for storage textures in the bindless set");
         }
         context.bindless.write_image(BindlessKind::StorageImage, parts.storage_index, parts.view);
     }
@@ -198,9 +198,9 @@ Result<std::unique_ptr<Texture>> create_texture(DeviceContext& context, const Te
 
 void VulkanBuffer::write(u64 offset, std::span<const std::byte> data) {
     verify(desc_.memory == MemoryUsage::CpuWrite,
-           "write() nur für Puffer mit MemoryUsage::CpuWrite, sonst Device::upload()");
+           "write() only for buffers with MemoryUsage::CpuWrite, otherwise Device::upload()");
     verify(offset <= desc_.size && data.size() <= desc_.size - offset,
-           "Schreiben über das Ende des Puffers");
+           "Write beyond the end of the buffer");
     if (data.empty()) {
         return;
     }
@@ -211,9 +211,10 @@ void VulkanBuffer::write(u64 offset, std::span<const std::byte> data) {
 }
 
 void VulkanBuffer::read(u64 offset, std::span<std::byte> data) const {
-    verify(desc_.memory == MemoryUsage::CpuRead, "read() nur für Puffer mit MemoryUsage::CpuRead");
+    verify(desc_.memory == MemoryUsage::CpuRead,
+           "read() only for buffers with MemoryUsage::CpuRead");
     verify(offset <= desc_.size && data.size() <= desc_.size - offset,
-           "Lesen über das Ende des Puffers");
+           "Read beyond the end of the buffer");
     if (data.empty()) {
         return;
     }
@@ -225,7 +226,7 @@ void VulkanBuffer::read(u64 offset, std::span<std::byte> data) const {
 
 Result<std::unique_ptr<Buffer>> create_buffer(DeviceContext& context, const BufferDesc& desc) {
     if (desc.size == 0) {
-        return std::unexpected("Puffer mit Größe 0");
+        return std::unexpected("Buffer with size 0");
     }
     // Jeder Puffer kann Quelle und Ziel einer Kopie sein (upload(), copy_buffer()); das kostet
     // nichts.
@@ -326,7 +327,7 @@ Result<std::unique_ptr<Sampler>> create_sampler(DeviceContext& context, const Sa
     const u32 index = context.bindless.allocate(BindlessKind::Sampler);
     if (index == invalid_index) {
         vkDestroySampler(context.device, sampler, nullptr);
-        return std::unexpected("Kein freier Platz für Sampler im bindlosen Satz");
+        return std::unexpected("No free slot for samplers in the bindless set");
     }
     context.bindless.write_sampler(index, sampler);
     return std::make_unique<VulkanSampler>(context, sampler, index);
@@ -334,7 +335,7 @@ Result<std::unique_ptr<Sampler>> create_sampler(DeviceContext& context, const Sa
 
 Result<std::unique_ptr<Shader>> create_shader(VkDevice device, const ShaderDesc& desc) {
     if (desc.spirv.empty()) {
-        return std::unexpected("Shader ohne SPIR-V-Code");
+        return std::unexpected("Shader without SPIR-V code");
     }
     const VkShaderModuleCreateInfo module_info{
         .sType = VK_STRUCTURE_TYPE_SHADER_MODULE_CREATE_INFO,
@@ -359,14 +360,13 @@ Result<std::unique_ptr<Pipeline>> create_pipeline(DeviceContext& context,
     const u32 color_count = with_color ? (with_second ? 2u : 1u) : 0u;
     const bool with_mesh = desc.mesh != nullptr;
     if ((desc.vertex == nullptr) == !with_mesh || (with_color && desc.fragment == nullptr)) {
-        return std::unexpected(
-            "Pipeline braucht einen Vertex- oder einen Mesh-Shader und einen Fragment-Shader");
+        return std::unexpected("Pipeline needs a vertex or a mesh shader and a fragment shader");
     }
     if ((with_mesh || desc.task != nullptr) && !context.mesh_shader) {
-        return std::unexpected("Mesh-Shader-Pipeline ohne die Stufe Mesh Shader");
+        return std::unexpected("Mesh shader pipeline without the mesh shader feature");
     }
     if (!with_color && desc.depth_format == Format::Unknown) {
-        return std::unexpected("Pipeline braucht ein Farb- oder Tiefenformat");
+        return std::unexpected("Pipeline needs a color or depth format");
     }
 
     std::array<VkPipelineShaderStageCreateInfo, 3> stages{};
@@ -401,7 +401,7 @@ Result<std::unique_ptr<Pipeline>> create_pipeline(DeviceContext& context,
     };
     const VkFormat depth_format = to_vk(desc.depth_format);
     if (desc.depth_format != Format::Unknown && !is_depth(desc.depth_format)) {
-        return std::unexpected("Das Tiefenformat der Pipeline ist kein Tiefenformat");
+        return std::unexpected("The depth format of the pipeline is not a depth format");
     }
     const bool with_depth = depth_format != VK_FORMAT_UNDEFINED;
 
@@ -505,11 +505,11 @@ Result<std::unique_ptr<Pipeline>> create_pipeline(DeviceContext& context,
 Result<std::unique_ptr<Pipeline>> create_compute_pipeline(DeviceContext& context,
                                                           const ComputePipelineDesc& desc) {
     if (desc.compute == nullptr) {
-        return std::unexpected("Compute-Pipeline braucht einen Shader");
+        return std::unexpected("Compute pipeline needs a shader");
     }
     const auto& shader = static_cast<const VulkanShader&>(*desc.compute);
     if (shader.stage() != ShaderStage::Compute) {
-        return std::unexpected("Der Shader der Compute-Pipeline ist kein Compute-Shader");
+        return std::unexpected("The shader of the compute pipeline is not a compute shader");
     }
     const VkComputePipelineCreateInfo pipeline_info{
         .sType = VK_STRUCTURE_TYPE_COMPUTE_PIPELINE_CREATE_INFO,
@@ -624,10 +624,10 @@ AccelerationSizes tlas_sizes(VkDevice device, u32 max_instances) {
 Result<std::unique_ptr<AccelerationStructure>>
 create_acceleration_structure(DeviceContext& context, AccelerationType type, u64 size) {
     if (!context.ray_tracing) {
-        return std::unexpected("Beschleunigungsstruktur ohne die Stufe Raytracing");
+        return std::unexpected("Acceleration structure without the raytracing feature");
     }
     if (size == 0) {
-        return std::unexpected("Beschleunigungsstruktur mit Größe 0");
+        return std::unexpected("Acceleration structure with size 0");
     }
     const VkBufferCreateInfo buffer_info{
         .sType = VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO,
@@ -644,7 +644,7 @@ create_acceleration_structure(DeviceContext& context, AccelerationType type, u64
     if (const VkResult result = vmaCreateBuffer(context.allocator, &buffer_info, &allocation_info,
                                                 &buffer, &allocation, &allocated);
         result != VK_SUCCESS) {
-        return std::unexpected(failed("vmaCreateBuffer (Beschleunigungsstruktur)", result));
+        return std::unexpected(failed("vmaCreateBuffer (acceleration structure)", result));
     }
     poison(context, allocation, allocated);
     const VkAccelerationStructureCreateInfoKHR create_info{

@@ -261,7 +261,7 @@ bool PhysicsWorld::Impl::finish_build(u64 terrain_entity, const TerrainRecord& t
         creation.mUserData = terrain_entity;
         JPH::Body* body = bodies_interface.CreateBody(creation);
         if (body == nullptr) {
-            warn_once(terrain_entity, "kein Platz mehr für Formen des Terrains");
+            warn_once(terrain_entity, "no more room for terrain shapes");
             return false;
         }
         chunk.body = body->GetID();

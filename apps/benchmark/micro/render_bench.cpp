@@ -45,13 +45,13 @@ TEST_CASE("Instance table", "[render]") {
     REQUIRE(table.size() == count);
     REQUIRE(run(0) == 0);
 
-    BENCHMARK("100.000 Instanzen in Ruhe") {
+    BENCHMARK("100,000 instances at rest") {
         return run(0);
     };
-    BENCHMARK("100.000 Instanzen, 1 % bewegt") {
+    BENCHMARK("100,000 instances, 1 % moved") {
         return run(count / 100);
     };
-    BENCHMARK("100.000 Instanzen, alle bewegt") {
+    BENCHMARK("100,000 instances, all moved") {
         return run(count);
     };
     REQUIRE(table.size() == count);
@@ -76,7 +76,7 @@ TEST_CASE("Lights", "[render]") {
     }
     world::update_transforms(world);
     REQUIRE(render::collect_lights(world, {}).lights.size() == side * side);
-    BENCHMARK("256 Lichter sammeln") {
+    BENCHMARK("Collect 256 lights") {
         return render::collect_lights(world, {}, 1.0);
     };
 
@@ -86,7 +86,7 @@ TEST_CASE("Lights", "[render]") {
     const render::LocalShadowSettings settings;
     REQUIRE(render::select_shadow_lights(lights.shadows, planes, settings).size() ==
             settings.max_point);
-    BENCHMARK("Schattenlichter aus 256 im Sichtstumpf wählen") {
+    BENCHMARK("Choose shadow lights out of 256 in the frustum") {
         return render::select_shadow_lights(lights.shadows, planes, settings);
     };
 }

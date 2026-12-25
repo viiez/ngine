@@ -115,7 +115,7 @@ u32 RendererCore::collect_decals(world::World& world, math::DVec3 origin,
                                               .usage = rhi::BufferUsage::Storage,
                                               .memory = rhi::MemoryUsage::CpuWrite});
         if (!created) {
-            log::error("Renderer, Puffer der Decals: {}", created.error());
+            log::error("Renderer, decal buffer: {}", created.error());
             return 0;
         }
         decal_buffers[slot] = *std::move(created);

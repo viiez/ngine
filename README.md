@@ -75,7 +75,7 @@ Artefakte `ngine-benchmark-windows` und `ngine-benchmark-linux` an jedem Lauf de
 
 Der Editor (ab R2.1, braucht ein Fenster) zeigt die Standardszene im Viewport-Fenster, dazu den
 Szenenbaum, den Inspector, eine Konsole mit dem Log und eine Statistik; alle Fenster lassen sich
-andocken und lösen, „Ansicht → Layout zurücksetzen“ stellt die Anordnung wieder her. Kamera wie in
+andocken und lösen, „View → Reset layout“ stellt die Anordnung wieder her. Kamera wie in
 der Sandbox mit gedrückter rechter Maustaste im Viewport, Linksklick ins Bild wählt aus. Im Baum
 benennt F2 um, Ziehen hängt um, Entf löscht; Strg+Z und Strg+Y machen rückgängig und wiederholen,
 Strg+N, Strg+O und Strg+S legen an, öffnen und speichern. Seit R2.3 hat die Auswahl einen Gizmo:

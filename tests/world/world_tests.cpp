@@ -28,7 +28,7 @@ struct Velocity {
 // Entities zwischen Tabellen wandern.
 struct Inventory {
     std::vector<std::string> items;
-    std::string owner = "niemand";
+    std::string owner = "nobody";
 };
 
 reflect::TypeRegistry make_types() {
@@ -92,8 +92,8 @@ TEST_CASE("Components with heap memory survive table moves", "[world]") {
     for (int i = 0; i < 100; ++i) {
         world::Entity entity = world.create();
         Inventory inventory;
-        inventory.owner = "Besitzer mit einem langen Namen Nummer " + std::to_string(i);
-        inventory.items.assign(static_cast<usize>(i % 5), "Gegenstand");
+        inventory.owner = "Owner with a long name number " + std::to_string(i);
+        inventory.items.assign(static_cast<usize>(i % 5), "Item");
         entity.set(std::move(inventory));
         entities.push_back(entity);
     }
@@ -110,7 +110,7 @@ TEST_CASE("Components with heap memory survive table moves", "[world]") {
         }
         const Inventory* inventory = entities[i].get<Inventory>();
         REQUIRE(inventory != nullptr);
-        CHECK(inventory->owner == "Besitzer mit einem langen Namen Nummer " + std::to_string(i));
+        CHECK(inventory->owner == "Owner with a long name number " + std::to_string(i));
         CHECK(inventory->items.size() == i % 5);
     }
 }
@@ -121,7 +121,7 @@ TEST_CASE("New components start with their default value", "[world]") {
     world::Entity entity = world.create();
     const auto component = world.component<Inventory>();
     const auto* inventory = static_cast<const Inventory*>(world.ensure(entity.id(), component));
-    CHECK(inventory->owner == "niemand");
+    CHECK(inventory->owner == "nobody");
 }
 
 TEST_CASE("Queries visit matching entities", "[world]") {
@@ -264,8 +264,8 @@ TEST_CASE("Composite types made at runtime work as components and in scenes", "[
     CHECK(*reinterpret_cast<bool*>(data + lantern.fields[0].offset));
     CHECK(*reinterpret_cast<std::string*>(data + lantern.fields[1].offset) == "Lantern");
     *reinterpret_cast<f32*>(data + lantern.fields[2].offset) = 7.0f;
-    *reinterpret_cast<std::string*>(data + lantern.fields[1].offset) = "Eine sehr lange Laterne, "
-                                                                       "die nicht in SSO passt";
+    *reinterpret_cast<std::string*>(data + lantern.fields[1].offset) =
+        "A very long lantern that does not fit into SSO";
     w.modified(entity.id(), id);
 
     // Szenen speichern und laden zusammengesetzte Typen wie jede Komponente.
@@ -283,7 +283,7 @@ TEST_CASE("Composite types made at runtime work as components and in scenes", "[
         REQUIRE(values != nullptr);
         CHECK(*reinterpret_cast<const f32*>(values + lantern.fields[2].offset) == 7.0f);
         CHECK(*reinterpret_cast<const std::string*>(values + lantern.fields[1].offset) ==
-              "Eine sehr lange Laterne, die nicht in SSO passt");
+              "A very long lantern that does not fit into SSO");
         found = true;
     });
     CHECK(found);

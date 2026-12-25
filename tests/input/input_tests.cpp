@@ -47,11 +47,11 @@ TEST_CASE("Standard map parses from the asset file", "[input]") {
 
 TEST_CASE("Action map rejects unknown sources and bad files", "[input]") {
     CHECK_FALSE(input::ActionMap::parse("{}").has_value());
-    CHECK_FALSE(input::ActionMap::parse("nicht json").has_value());
+    CHECK_FALSE(input::ActionMap::parse("not json").has_value());
     const auto unknown = input::ActionMap::parse(
-        R"({ "actions": [ { "name": "jump", "bindings": [ { "source": "Key.Kaffee" } ] } ] })");
+        R"({ "actions": [ { "name": "jump", "bindings": [ { "source": "Key.Coffee" } ] } ] })");
     REQUIRE_FALSE(unknown.has_value());
-    CHECK(unknown.error().find("Key.Kaffee") != std::string::npos);
+    CHECK(unknown.error().find("Key.Coffee") != std::string::npos);
     // Jeder Name aus source_names() ist gültig.
     for (const std::string& name : input::source_names()) {
         input::ActionMap map;
@@ -74,7 +74,7 @@ TEST_CASE("Jump comes from keyboard and gamepad", "[input]") {
     // Gamepad: Tasten zählen erst, wenn es angesteckt ist.
     frame(state, 0.016f, ev::GamepadButtonPressed{7, platform::GamepadButton::South});
     CHECK_FALSE(state.down("jump"));
-    frame(state, 0.016f, ev::GamepadAdded{7, "Testpad"},
+    frame(state, 0.016f, ev::GamepadAdded{7, "Test pad"},
           ev::GamepadButtonPressed{7, platform::GamepadButton::South});
     CHECK(state.gamepad_count() == 1);
     CHECK(state.pressed("jump"));

@@ -86,7 +86,7 @@ public:
             const std::string_view arg = args[i];
             const Option* option = find(arg);
             if (option == nullptr) {
-                problems.push_back("Unbekannte Option: " + std::string{arg});
+                problems.push_back("Unknown option: " + std::string{arg});
                 continue;
             }
             if (option->optional) {
@@ -98,16 +98,17 @@ public:
                 continue;
             }
             if (i + option->count >= args.size()) {
-                problems.push_back(std::string{arg} + " erwartet " +
-                                   (option->count == 1 ? std::string{"einen Wert"}
-                                                       : std::to_string(option->count) + " Werte"));
+                problems.push_back(std::string{arg} + " expects " +
+                                   (option->count == 1
+                                        ? std::string{"a value"}
+                                        : std::to_string(option->count) + " values"));
                 // Die übrigen Argumente gehören zu dieser Option.
                 break;
             }
             const auto values = args.subspan(i + 1, option->count);
             i += option->count;
             if (!option->apply(values)) {
-                std::string text = "Ungültiger Wert für " + std::string{arg} + ":";
+                std::string text = "Invalid value for " + std::string{arg} + ":";
                 for (const std::string_view value : values) {
                     text += " " + std::string{value};
                 }

@@ -52,10 +52,10 @@ TEST_CASE("Terrain generator", "[voxel]") {
     generator.fill(coarse, chunk);
     REQUIRE_FALSE(chunk.uniform());
 
-    BENCHMARK("Generator::fill(), Chunk an der Oberfläche, Stufe 0") {
+    BENCHMARK("Generator::fill(), chunk at the surface, level 0") {
         generator.fill(fine, chunk);
     };
-    BENCHMARK("Generator::fill(), Chunk an der Oberfläche, Stufe 4") {
+    BENCHMARK("Generator::fill(), chunk at the surface, level 4") {
         generator.fill(coarse, chunk);
     };
 }
@@ -72,7 +72,7 @@ TEST_CASE("Terrain meshing", "[voxel]") {
 
     voxel::Grid padded{{voxel::padded_samples, voxel::padded_samples, voxel::padded_samples}};
     voxel::Mesher mesher;
-    BENCHMARK("Mesher: Chunk mit Randschicht") {
+    BENCHMARK("Mesher: chunk with border layer") {
         voxel::gather(store, coord, padded);
         mesher.build_chunk(padded, mesh);
         return mesh.indices.size();
@@ -81,7 +81,7 @@ TEST_CASE("Terrain meshing", "[voxel]") {
 
     const voxel::LodLayout layout{coords};
     voxel::LodMesher lod_mesher;
-    BENCHMARK("LodMesher: Blatt der Stufe 0") {
+    BENCHMARK("LodMesher: leaf of level 0") {
         lod_mesher.build(layout, store, coord, mesh);
         return mesh.indices.size();
     };
@@ -91,7 +91,7 @@ TEST_CASE("Terrain meshing", "[voxel]") {
         voxel::PlantRule{.spacing = 6.0, .materials = u64{1} << voxel::grass, .min_normal_y = 0.5}};
     const voxel::PlantDesc plants{.seed = 1, .rules = rules};
     REQUIRE_FALSE(voxel::place_plants(store, coord, plants).empty());
-    BENCHMARK("Pflanzen eines Chunks verteilen, eine Art") {
+    BENCHMARK("Distribute the plants of a chunk, one kind") {
         return voxel::place_plants(store, coord, plants);
     };
 }
@@ -102,7 +102,7 @@ TEST_CASE("Terrain level of detail", "[voxel]") {
         .min_chunk_y = -4, .max_chunk_y = 12, .view_distance = 4000.0 / voxel::voxel_size};
     const std::array observers{math::DVec3{100.0, 40.0, -60.0}};
     REQUIRE(voxel::select_lod(observers, desc).leaves().size() > 100);
-    BENCHMARK("Blätter für 4 km Sicht wählen") {
+    BENCHMARK("Choose leaves for a 4 km view") {
         return voxel::select_lod(observers, desc);
     };
 }

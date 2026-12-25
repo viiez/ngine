@@ -106,7 +106,7 @@ TEST_CASE("Cluster slices grow exponentially and cover the depth", "[render][lig
     // Jede Tiefe fällt in die Schicht zwischen ihren Grenzen.
     for (f32 depth = 0.05f; depth < 600.0f; depth *= 1.07f) {
         const u32 slice = cluster_slice(grid, depth);
-        INFO("Tiefe " << depth << ", Schicht " << slice);
+        INFO("Depth " << depth << ", slice " << slice);
         CHECK(slice_depth(grid, slice) <= depth * 1.0001f);
         CHECK(slice_depth(grid, slice + 1) >= depth * 0.9999f);
     }
@@ -125,7 +125,7 @@ TEST_CASE("Cluster bounds contain the points of their cell", "[render][lights]")
         const Vec3 p{unit(random) * tan_x * z, unit(random) * tan_y * z, z};
         const Cell cell = cell_of(grid, tan_x, tan_y, p);
         const ClusterBounds bounds = cluster_bounds(grid, tan_x, tan_y, cell.x, cell.y, cell.z);
-        INFO("Punkt " << p.x << ", " << p.y << ", " << p.z);
+        INFO("Point " << p.x << ", " << p.y << ", " << p.z);
         const f32 slack = 1e-4f * z + 1e-5f;
         CHECK(p.x >= bounds.min.x - slack);
         CHECK(p.x <= bounds.max.x + slack);
@@ -190,7 +190,7 @@ TEST_CASE("Clustered light lists miss no light that reaches a point", "[render][
         total += static_cast<usize>(std::popcount(word));
     }
     const f64 mean = static_cast<f64>(total) / static_cast<f64>(grid.count());
-    INFO("Lichter je Zelle im Mittel: " << mean);
+    INFO("Lights per cell on average: " << mean);
     CHECK(mean < static_cast<f64>(lights.size()) / 8.0);
     // Das unbegrenzte Licht steht in jeder Zelle.
     const u32 unbounded = static_cast<u32>(lights.size() - 1);
@@ -262,7 +262,7 @@ TEST_CASE("Shadow atlas tiles do not overlap", "[render][lights]") {
                                    tiles[b].x + tiles[b].size <= tiles[a].x ||
                                    tiles[a].y + tiles[a].size <= tiles[b].y ||
                                    tiles[b].y + tiles[b].size <= tiles[a].y;
-                INFO("Kacheln " << a << " und " << b);
+                INFO("Tiles " << a << " and " << b);
                 CHECK(apart);
             }
         }
@@ -331,7 +331,7 @@ TEST_CASE("Spot shadow matrix maps the cone into its atlas tile", "[render][ligh
                 const Vec3 d = direction * std::cos(angle) + axis * std::sin(angle);
                 const Vec3 p = spot.position + d * distance;
                 const Vec4 clip = matrix * math::extend(p, 1.0f);
-                INFO("Abstand " << distance << ", Winkel " << angle);
+                INFO("Distance " << distance << ", angle " << angle);
                 REQUIRE(clip.w > 0.0f);
                 CHECK(std::abs(clip.x / clip.w) <= 1.0f);
                 CHECK(std::abs(clip.y / clip.w) <= 1.0f);
@@ -376,7 +376,7 @@ TEST_CASE("Point light shadow faces cover every direction", "[render][lights]") 
             face = d.z >= 0.0f ? 4 : 5;
         }
         const Vec4 clip = point_shadow_matrix(point, face, tile_size) * math::extend(p, 1.0f);
-        INFO("Richtung " << d.x << ", " << d.y << ", " << d.z << ", Seite " << face);
+        INFO("Direction " << d.x << ", " << d.y << ", " << d.z << ", face " << face);
         REQUIRE(clip.w > 0.0f);
         // Etwas Rand bleibt für den PCF-Kernel.
         CHECK(std::abs(clip.x / clip.w) < 1.0f - 2.0f / tile_size);
@@ -445,7 +445,7 @@ TEST_CASE("Collected lights flicker and ask for shadows", "[render][lights]") {
                        .outer_angle = 0.4f,
                        .cast_shadows = true,
                        .shadow_priority = true});
-    world.create("Ohne Schatten")
+    world.create("Without shadow")
         .set(world::Transform{.position = origin})
         .set(PointLight{.range = 3.0f});
     world::update_transforms(world);

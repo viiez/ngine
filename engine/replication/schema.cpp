@@ -51,7 +51,7 @@ Schema::Schema(const reflect::TypeRegistry& types) {
         if (!type->replicated || type->retired || type->kind != reflect::Kind::Struct) {
             continue;
         }
-        verify(components_.size() < 0xFFFF, "Höchstens 65535 replizierte Komponenten");
+        verify(components_.size() < 0xFFFF, "At most 65535 replicated components");
         SchemaComponent component{.type = type, .codec = Codec::Fields, .fields = {}, .parts = 0};
         hash.add(type->name);
         if (type == transform) {
@@ -71,9 +71,9 @@ Schema::Schema(const reflect::TypeRegistry& types) {
             component.parts = static_cast<u32>(component.fields.size());
         }
         if (component.parts == 0 || component.parts > 64) {
-            log::fatal("Replikation: {} hat {} replizierte Felder (1 bis 64 erlaubt)", type->name,
+            log::fatal("Replication: {} has {} replicated fields (1 to 64 allowed)", type->name,
                        component.parts);
-            verify(false, "Replizierte Komponente mit falscher Zahl an Feldern");
+            verify(false, "Replicated component with the wrong number of fields");
         }
         components_.push_back(std::move(component));
     }

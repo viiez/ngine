@@ -55,7 +55,7 @@ Result<std::vector<std::byte>> encode_ktx2(const asset::Image& image, bool srgb,
     NGINE_PROFILE_ZONE("cook::encode_ktx2");
     if (image.width == 0 || image.height == 0 ||
         image.pixels.size() != usize{image.width} * image.height * 4) {
-        return std::unexpected(std::string{"KTX2: Bild ohne gültige RGBA8-Daten"});
+        return std::unexpected(std::string{"KTX2: image without valid RGBA8 data"});
     }
     const u32 levels = mipmaps ? asset::mip_count(image.width, image.height) : 1;
     const std::vector<std::byte> chain = asset::mip_chain(image, srgb, levels);
@@ -75,7 +75,7 @@ Result<std::vector<std::byte>> encode_ktx2(const asset::Image& image, bool srgb,
     KTX_error_code code =
         ktxTexture2_Create(&info, KTX_TEXTURE_CREATE_ALLOC_STORAGE, &guard.texture);
     if (code != KTX_SUCCESS) {
-        return std::unexpected(failure("anlegen", code));
+        return std::unexpected(failure("create", code));
     }
     ktxTexture2* texture = guard.texture;
 
@@ -88,7 +88,7 @@ Result<std::vector<std::byte>> encode_ktx2(const asset::Image& image, bool srgb,
             ktxTexture(texture), level, 0, 0,
             reinterpret_cast<const ktx_uint8_t*>(chain.data() + offset), size);
         if (code != KTX_SUCCESS) {
-            return std::unexpected(failure(std::format("Stufe {}", level), code));
+            return std::unexpected(failure(std::format("Level {}", level), code));
         }
         offset += size;
         width = width > 1 ? width / 2 : 1;
@@ -125,7 +125,7 @@ Result<std::vector<std::byte>> encode_ktx2(const asset::Image& image, bool srgb,
     ktx_size_t size = 0;
     code = ktxTexture_WriteToMemory(ktxTexture(texture), &bytes, &size);
     if (code != KTX_SUCCESS) {
-        return std::unexpected(failure("schreiben", code));
+        return std::unexpected(failure("write", code));
     }
     std::vector<std::byte> result(reinterpret_cast<const std::byte*>(bytes),
                                   reinterpret_cast<const std::byte*>(bytes) + size);

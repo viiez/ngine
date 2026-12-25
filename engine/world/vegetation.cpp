@@ -217,32 +217,31 @@ void register_vegetation_types(reflect::TypeRegistry& types) {
 Result<VegetationTable> parse_vegetation(std::string_view text) {
     auto root = json::parse(text);
     if (!root) {
-        return std::unexpected(
-            std::format("Zeile {}: {}", root.error().line, root.error().message));
+        return std::unexpected(std::format("Line {}: {}", root.error().line, root.error().message));
     }
     const json::Value* format = root->find("format");
     if (format == nullptr || format->string() == nullptr ||
         *format->string() != vegetation_format) {
-        return std::unexpected(std::format("Kein Format \"{}\"", vegetation_format));
+        return std::unexpected(std::format("Not the format \"{}\"", vegetation_format));
     }
     const reflect::TypeRegistry types = vegetation_types();
     VegetationTable table;
     if (const json::Value* grass = root->find("grass"); grass != nullptr) {
         if (auto read = serialize::from_json(*grass, table.grass, types); !read) {
-            return std::unexpected(std::format("Gras: {}", read.error()));
+            return std::unexpected(std::format("Grass: {}", read.error()));
         }
     }
     const json::Value* list = root->find("kinds");
     if (list == nullptr || list->array() == nullptr) {
-        return std::unexpected(std::string{"Schlüssel \"kinds\" mit einer Liste fehlt"});
+        return std::unexpected(std::string{"Key \"kinds\" with a list is missing"});
     }
     if (list->array()->size() > max_vegetation_kinds) {
-        return std::unexpected(std::format("Mehr als {} Pflanzenarten", max_vegetation_kinds));
+        return std::unexpected(std::format("More than {} plant kinds", max_vegetation_kinds));
     }
     for (const json::Value& entry : *list->array()) {
         VegetationKind kind;
         if (auto read = serialize::from_json(entry, kind, types); !read) {
-            return std::unexpected(std::format("Art {}: {}", table.kinds.size(), read.error()));
+            return std::unexpected(std::format("Kind {}: {}", table.kinds.size(), read.error()));
         }
         table.kinds.push_back(std::move(kind));
     }

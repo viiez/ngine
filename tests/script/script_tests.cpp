@@ -102,16 +102,16 @@ script::ScriptRuntime& runtime() {
     log::add_sink(capture());
     if (dotnet_directory().empty()) {
         if (dotnet_required()) {
-            FAIL("Ohne .NET-SDK gebaut (NGINE_WITH_DOTNET=OFF)");
+            FAIL("Built without the .NET SDK (NGINE_WITH_DOTNET=OFF)");
         }
-        SKIP("Ohne .NET-SDK gebaut");
+        SKIP("Built without the .NET SDK");
     }
     static const auto created = script::ScriptRuntime::create({.assembly_dir = dotnet_directory()});
     if (!created) {
         if (dotnet_required()) {
-            FAIL(".NET-Laufzeit startet nicht: " + created.error());
+            FAIL(".NET runtime does not start: " + created.error());
         }
-        SKIP(".NET-Laufzeit startet nicht: " + created.error());
+        SKIP(".NET runtime does not start: " + created.error());
     }
     return **created;
 }
@@ -122,21 +122,21 @@ std::string test_scripts() {
 
 } // namespace
 
-TEST_CASE("C++ ruft C# auf und bekommt das Ergebnis", "[script]") {
+TEST_CASE("C++ calls C# and gets the result", "[script]") {
     auto& rt = runtime();
     CHECK(rt.add(2, 3) == 5);
     CHECK(rt.add(-7, 7) == 0);
-    CHECK(capture()->contains("C#-Laufzeit bereit"));
+    CHECK(capture()->contains("C# runtime ready"));
 }
 
-TEST_CASE("Es gibt nur eine Laufzeit pro Prozess", "[script]") {
+TEST_CASE("There is only one runtime per process", "[script]") {
     (void)runtime();
     const auto second = script::ScriptRuntime::create({.assembly_dir = dotnet_directory()});
     REQUIRE_FALSE(second);
-    CHECK(second.error().find("schon") != std::string::npos);
+    CHECK(second.error().find("already") != std::string::npos);
 }
 
-TEST_CASE("Skripte laden, loggen, Daten aendern und wieder entladen", "[script]") {
+TEST_CASE("Scripts load, log, change data and unload again", "[script]") {
     auto& rt = runtime();
     const auto count = rt.load_scripts(test_scripts());
     REQUIRE(count);
@@ -145,7 +145,7 @@ TEST_CASE("Skripte laden, loggen, Daten aendern und wieder entladen", "[script]"
     CHECK(*count == 6);
 
     REQUIRE(rt.start());
-    CHECK(capture()->contains("Hallo aus C#"));
+    CHECK(capture()->contains("Hello from C#"));
 
     std::vector<script::Position> positions(3);
     REQUIRE(rt.update(0.5f, positions));
@@ -157,7 +157,7 @@ TEST_CASE("Skripte laden, loggen, Daten aendern und wieder entladen", "[script]"
     const auto unloaded = rt.unload_scripts();
     REQUIRE(unloaded);
     CHECK(*unloaded); // Der Kontext ist wirklich frei (Voraussetzung für Hot Reload)
-    CHECK(capture()->contains("Tschüss aus C#"));
+    CHECK(capture()->contains("Goodbye from C#"));
 
     // Neu laden wie beim Hot Reload.
     const auto again = rt.load_scripts(test_scripts());
@@ -166,16 +166,16 @@ TEST_CASE("Skripte laden, loggen, Daten aendern und wieder entladen", "[script]"
     REQUIRE(rt.unload_scripts());
 }
 
-TEST_CASE("Fehlende Skript-Assembly meldet einen Fehler", "[script]") {
+TEST_CASE("Missing script assembly reports an error", "[script]") {
     auto& rt = runtime();
-    const auto result = rt.load_scripts(dotnet_directory() + "/Gibt.Es.Nicht.dll");
+    const auto result = rt.load_scripts(dotnet_directory() + "/Does.Not.Exist.dll");
     CHECK_FALSE(result);
     // Danach lassen sich weiter Skripte laden.
     REQUIRE(rt.load_scripts(test_scripts()));
     REQUIRE(rt.unload_scripts());
 }
 
-TEST_CASE("Aufrufe zwischen C++ und C# sind billig", "[script]") {
+TEST_CASE("Calls between C++ and C# are cheap", "[script]") {
     auto& rt = runtime();
     const f64 to_managed = rt.measure_calls_to_managed(100'000);
     const f64 to_native = rt.measure_calls_to_native(100'000);
@@ -261,9 +261,8 @@ TEST_CASE("Bindings mirror the reflection layout with C++ defaults", "[script]")
     // Mit einer Basis entstehen nur die neuen Typen.
     reflect::TypeRegistry base;
     world::register_types(base);
-    const std::string app =
-        script::generate_bindings(types, {.name_space = "Spiel", .base = &base});
-    CHECK(app.find("namespace Spiel;") != std::string::npos);
+    const std::string app = script::generate_bindings(types, {.name_space = "Game", .base = &base});
+    CHECK(app.find("namespace Game;") != std::string::npos);
     CHECK(app.find("using NGine;") != std::string::npos);
     CHECK(app.find("public struct BindingSample") != std::string::npos);
     CHECK(app.find("public struct Transform") == std::string::npos);
@@ -279,20 +278,20 @@ TEST_CASE("C# reads and changes the world without copies", "[script]") {
     REQUIRE(verified);
 
     world::World w{types};
-    world::Entity first = w.create("Erste");
+    world::Entity first = w.create("First");
     first.set(world::Transform{});
-    w.create("Zweite").set(world::Transform{.position = {1.0, 0.0, 0.0}});
+    w.create("Second").set(world::Transform{.position = {1.0, 0.0, 0.0}});
     REQUIRE(rt.load_scripts(test_scripts()));
     rt.bind_world(&w);
 
     REQUIRE(rt.invoke("Tests.Scripts.WorldTests.MoveAll"));
     CHECK(first.get<world::Transform>()->position.x == 1.0);
     CHECK(w.entity(w.entity_ids().back()).get<world::Transform>()->position.x == 2.0);
-    CHECK(capture()->contains("WorldTests: 2 Entities verschoben"));
+    CHECK(capture()->contains("WorldTests: moved 2 entities"));
 
     REQUIRE(rt.invoke("Tests.Scripts.WorldTests.EditOne"));
     CHECK(first.get<world::Transform>()->scale.x == 2.0f);
-    CHECK(capture()->contains("WorldTests: Name Erste"));
+    CHECK(capture()->contains("WorldTests: name First"));
     // Neue Komponenten und Entities erst nach dem Befehlspuffer.
     CHECK_FALSE(first.has<physics::RigidBody>());
     const usize before = w.entity_count();
@@ -305,7 +304,7 @@ TEST_CASE("C# reads and changes the world without copies", "[script]") {
     CHECK(w.entity_count() == before + 1);
     world::Entity created{};
     w.each<const world::Name>([&](world::Entity e, const world::Name& name) {
-        if (name.value == "AusCSharp") {
+        if (name.value == "FromCSharp") {
             created = e;
         }
     });
@@ -321,8 +320,8 @@ TEST_CASE("C# reads and changes the world without copies", "[script]") {
 
     // Fehler im Skript und unbekannte Methoden melden sich, statt abzustürzen.
     CHECK_FALSE(rt.invoke("Tests.Scripts.WorldTests.Throws"));
-    CHECK(capture()->contains("Absichtlich"));
-    CHECK_FALSE(rt.invoke("Tests.Scripts.WorldTests.GibtEsNicht"));
+    CHECK(capture()->contains("On purpose"));
+    CHECK_FALSE(rt.invoke("Tests.Scripts.WorldTests.DoesNotExist"));
 
     rt.bind_world(nullptr);
     REQUIRE(rt.unload_scripts());
@@ -351,7 +350,7 @@ TEST_CASE("Script classes become components with fields and a life cycle", "[scr
     CHECK(rt.script_types()[0]->name == "Bumper");
     CHECK(rt.script_types()[1]->name == "Spawner");
     CHECK(rt.script_types()[2]->name == "Spinner");
-    CHECK(rt.script_types()[3]->name == "Taenzer");
+    CHECK(rt.script_types()[3]->name == "Walker");
     const reflect::TypeInfo* spinner = types.find("Spinner");
     REQUIRE(spinner != nullptr);
     CHECK(spinner->fields.size() == 5); // ohne privates Feld
@@ -370,7 +369,7 @@ TEST_CASE("Script classes become components with fields and a life cycle", "[scr
     world::Entity entity = w.create("Spinner");
     entity.set(world::Transform{});
     const world::ComponentId spinner_id = w.component(*spinner);
-    field<std::string>(w.ensure(entity.id(), spinner_id), *spinner, "Label") = "Erster";
+    field<std::string>(w.ensure(entity.id(), spinner_id), *spinner, "Label") = "First";
     world::Entity spawner = w.create("Spawner");
     (void)w.ensure(spawner.id(), w.component(*types.find("Spawner")));
     spawner.set(world::Transform{});
@@ -403,12 +402,12 @@ TEST_CASE("Script classes become components with fields and a life cycle", "[scr
     rt.store_fields();
     const std::string scene = world::save_scene(w);
     CHECK(scene.find("\"Spinner\"") != std::string::npos);
-    CHECK(scene.find("\"Label\": \"Erster\"") != std::string::npos);
+    CHECK(scene.find("\"Label\": \"First\"") != std::string::npos);
 
     // Komponente weg: Stop, privater Zustand bleibt bis dahin.
     w.remove(entity.id(), spinner_id);
     REQUIRE(rt.run(script::ScriptPhase::Fixed, 0.5f));
-    CHECK(capture()->contains("Spinner Erster stoppt nach 1103 Aufrufen (0)"));
+    CHECK(capture()->contains("Spinner First stops after 1103 calls (0)"));
 
     // Neu laden mit gleichen Feldern behält die Typen.
     rt.bind_world(nullptr);
@@ -438,7 +437,7 @@ TEST_CASE("Scripts read input, query physics and get physics events", "[script]"
     CHECK_FALSE(rt.invoke("Tests.Scripts.GameTests.CheckInput")); // ohne Eingabe nichts gedrückt
     rt.bind_input(&actions);
     REQUIRE(rt.invoke("Tests.Scripts.GameTests.CheckInput"));
-    CHECK(capture()->contains("GameTests: Bewegung 1"));
+    CHECK(capture()->contains("GameTests: move 1"));
 
     // Physik: Abfragen wie in C++.
     world::World w{types};
@@ -456,8 +455,8 @@ TEST_CASE("Scripts read input, query physics and get physics events", "[script]"
     rt.bind_world(&w);
     rt.bind_physics(&physics, &bus);
     REQUIRE(rt.invoke("Tests.Scripts.GameTests.CheckPhysics"));
-    CHECK(capture()->contains(
-        "GameTests: Treffer Crate bei 4.50, ohne False, Kugel 4.00, Overlap 1"));
+    CHECK(
+        capture()->contains("GameTests: hit Crate at 4.50, without False, sphere 4.00, overlap 1"));
 
     // Ereignisse: gesammelt und vor FixedUpdate an die Skripte der beteiligten Entities.
     REQUIRE(rt.run(script::ScriptPhase::Fixed, 0.02f)); // Start
@@ -499,11 +498,11 @@ TEST_CASE("Scripts play sounds and change bus volumes", "[script]") {
     materials.materials[1].footstep_sounds = 777;
     // Ohne Audio tut nichts etwas, und es gibt keine Schritte.
     REQUIRE(rt.invoke("Tests.Scripts.GameTests.CheckAudio"));
-    CHECK(capture()->contains("GameTests: Klang False False, Effekte 0.00, Schritte 0"));
+    CHECK(capture()->contains("GameTests: sound False False, effects 0.00, footsteps 0"));
 
     rt.bind_audio(&system, &engine, &materials);
     REQUIRE(rt.invoke("Tests.Scripts.GameTests.CheckAudio"));
-    CHECK(capture()->contains("GameTests: Klang True True, Effekte 0.25, Schritte 777"));
+    CHECK(capture()->contains("GameTests: sound True True, effects 0.25, footsteps 777"));
     CHECK(engine.bus_volume(audio::AudioBus::Effects) == 0.25f);
     world::World w{types};
     system.update(w, 1.0 / 60.0);
@@ -530,7 +529,7 @@ TEST_CASE("Scripts drive an animator and get its clip events", "[script]") {
     model.nodes.push_back({.name = "Root"});
     model.roots = {0};
     asset::Animation clip;
-    clip.name = "Wippen";
+    clip.name = "Sway";
     clip.duration = 1.0f;
     clip.channels.push_back({.node = 0,
                              .path = asset::AnimationPath::Translation,
@@ -543,8 +542,8 @@ TEST_CASE("Scripts drive an animator and get its clip events", "[script]") {
     auto graph = animation::parse_anim_graph(R"({
       "format": "ngine.animgraph", "version": 1, "model": 31, "initial": "Idle",
       "parameters": [ { "name": "Speed", "type": "float", "value": 0 } ],
-      "states": [ { "name": "Idle", "clip": "Wippen" },
-                  { "name": "Walk", "clip": "Wippen",
+      "states": [ { "name": "Idle", "clip": "Sway" },
+                  { "name": "Walk", "clip": "Sway",
                     "events": [ { "time": 0.5, "name": "Foot" } ] } ],
       "transitions": [ { "from": "Idle", "to": "Walk", "duration": 0.1,
                          "conditions": [ { "parameter": "Speed", "op": "gt", "value": 0.5 } ] } ] })");
@@ -556,7 +555,7 @@ TEST_CASE("Scripts drive an animator and get its clip events", "[script]") {
     world::World w{types};
     world::Entity dancer = w.create("Figure");
     dancer.set(world::Transform{});
-    const reflect::TypeInfo* type = types.find("Taenzer");
+    const reflect::TypeInfo* type = types.find("Walker");
     REQUIRE(type != nullptr);
     (void)w.ensure(dancer.id(), w.component(*type));
     world::Entity body = w.create("Mannequin");
@@ -578,10 +577,10 @@ TEST_CASE("Scripts drive an animator and get its clip events", "[script]") {
     CHECK(system.state(body.id()) == "Walk");
     rt.store_fields();
     void* data = w.get_mut(dancer.id(), w.component(*type));
-    CHECK(field<i32>(data, *type, "Gehen") == 1);
-    CHECK(field<i32>(data, *type, "Unbekannt") == 0);
-    CHECK(field<i32>(data, *type, "Ereignisse") >= 1);
-    CHECK(field<i32>(data, *type, "Ereignisse") <= 2);
+    CHECK(field<i32>(data, *type, "Walking") == 1);
+    CHECK(field<i32>(data, *type, "Unknown") == 0);
+    CHECK(field<i32>(data, *type, "Events") >= 1);
+    CHECK(field<i32>(data, *type, "Events") <= 2);
 
     rt.bind_animation(nullptr);
     rt.bind_physics(nullptr);
@@ -599,7 +598,7 @@ TEST_CASE("Script values from a scene loaded before the scripts are kept and ado
     REQUIRE(world::load_scene(w, R"({
         "format": "ngine.scene", "version": 1,
         "entities": [ {"id": 1, "components": {
-            "Name": {"value": "Alt"}, "Spinner": {"Speed": 5, "Label": "Aus der Szene"} } } ]
+            "Name": {"value": "Old"}, "Spinner": {"Speed": 5, "Label": "From the scene"} } } ]
     })"));
     rt.bind_world(&w);
     rt.use_types(&types);
@@ -611,7 +610,7 @@ TEST_CASE("Script values from a scene loaded before the scripts are kept and ado
         void* data = w.get_mut(e.id(), w.component(*spinner));
         REQUIRE(data != nullptr);
         CHECK(field<f32>(data, *spinner, "Speed") == 5.0f);
-        CHECK(field<std::string>(data, *spinner, "Label") == "Aus der Szene");
+        CHECK(field<std::string>(data, *spinner, "Label") == "From the scene");
         CHECK(field<i32>(data, *spinner, "Calls") == 0); // Standardwert für Fehlendes
         CHECK_FALSE(e.has<world::UnknownComponents>());
         ++found;
@@ -625,21 +624,21 @@ TEST_CASE("Script values from a scene loaded before the scripts are kept and ado
 
 TEST_CASE("Compiler messages become diagnostics with file and line", "[script]") {
     const std::string output =
-        "/spiel/Lantern.cs(12,5): error CS1002: ; expected [/spiel/Scripts.csproj]\n"
-        "/spiel/Lantern.cs(12,5): error CS1002: ; expected [/spiel/Scripts.csproj]\n"
-        "C:\\spiel\\Tuer.cs(3,17): warning CS0168: Die Variable \"x\" ist deklariert, wird aber "
-        "nie verwendet. [C:\\spiel\\Scripts.csproj]\n"
+        "/game/Lantern.cs(12,5): error CS1002: ; expected [/game/Scripts.csproj]\n"
+        "/game/Lantern.cs(12,5): error CS1002: ; expected [/game/Scripts.csproj]\n"
+        "C:\\game\\Door.cs(3,17): warning CS0168: Die Variable \"x\" ist deklariert, wird aber nie "
+        "verwendet. [C:\\game\\Scripts.csproj]\n"
         "MSBUILD : error MSB1009: Projektdatei ist nicht vorhanden.\n"
         "Erstellen erfolgreich.\n";
     const auto diagnostics = script::parse_diagnostics(output);
     REQUIRE(diagnostics.size() == 3);
-    CHECK(diagnostics[0].file == "/spiel/Lantern.cs");
+    CHECK(diagnostics[0].file == "/game/Lantern.cs");
     CHECK(diagnostics[0].line == 12);
     CHECK(diagnostics[0].column == 5);
     CHECK(diagnostics[0].code == "CS1002");
     CHECK(diagnostics[0].message == "; expected");
     CHECK(diagnostics[0].error);
-    CHECK(diagnostics[1].file == "C:\\spiel\\Tuer.cs");
+    CHECK(diagnostics[1].file == "C:\\game\\Door.cs");
     CHECK_FALSE(diagnostics[1].error);
     CHECK(diagnostics[1].message.ends_with("nie verwendet."));
     CHECK(diagnostics[2].file == "MSBUILD");
@@ -652,11 +651,11 @@ namespace {
 // Eigenes Skript-Projekt in einem leeren Ordner, wie assets/scripts.
 struct ScriptProject {
     std::filesystem::path dir = std::filesystem::temp_directory_path() /
-                                std::format("ngine_skripte_{}", std::random_device{}());
+                                std::format("ngine_scripts_{}", std::random_device{}());
 
     ScriptProject() {
-        std::filesystem::create_directories(dir / "quellen");
-        write("quellen/Spiel.csproj", R"(<Project Sdk="Microsoft.NET.Sdk">
+        std::filesystem::create_directories(dir / "sources");
+        write("sources/Game.csproj", R"(<Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
     <Nullable>enable</Nullable>
@@ -681,7 +680,7 @@ struct ScriptProject {
         REQUIRE(filesystem::write_text((dir / name).string(), text));
     }
     [[nodiscard]] std::string project() const {
-        return (dir / "quellen" / "Spiel.csproj").string();
+        return (dir / "sources" / "Game.csproj").string();
     }
     [[nodiscard]] std::string cache() const {
         return (dir / "cache").string();
@@ -690,10 +689,10 @@ struct ScriptProject {
 
 std::string counter_script(std::string_view body, std::string_view extra = "") {
     return std::format(R"(using NGine;
-public class Zaehler : Script
+public class Counter : Script
 {{
-    public int Schritt = 1;
-    public int Summe;
+    public int Step = 1;
+    public int Total;
     {}
     public override void FixedUpdate()
     {{
@@ -709,7 +708,7 @@ public class Zaehler : Script
 TEST_CASE("Scripts build in the background and reload with their field values", "[script]") {
     auto& rt = runtime();
     ScriptProject project;
-    project.write("quellen/Zaehler.cs", counter_script("Summe += Schritt;"));
+    project.write("sources/Counter.cs", counter_script("Total += Step;"));
 
     reflect::TypeRegistry types;
     register_engine_types(types);
@@ -725,44 +724,44 @@ TEST_CASE("Scripts build in the background and reload with their field values", 
     if (status.last_build->sdk_missing) {
         system.reset();
         if (dotnet_required()) {
-            FAIL(".NET-SDK fehlt: " + status.last_build->output);
+            FAIL(".NET SDK is missing: " + status.last_build->output);
         }
-        SKIP(".NET-SDK fehlt");
+        SKIP(".NET SDK is missing");
     }
     INFO(status.last_build->output);
     REQUIRE(status.last_build->ok);
     REQUIRE(status.generation == 1);
-    CHECK(status.classes == std::vector<std::string>{"Zaehler"});
-    CHECK(filesystem::exists(project.cache() + "/Spiel.dll"));
+    CHECK(status.classes == std::vector<std::string>{"Counter"});
+    CHECK(filesystem::exists(project.cache() + "/Game.dll"));
     CHECK(filesystem::exists(project.cache() + "/ngine.props"));
 
-    const reflect::TypeInfo* counter = types.find("Zaehler");
+    const reflect::TypeInfo* counter = types.find("Counter");
     REQUIRE(counter != nullptr);
-    world::Entity entity = w.create("Zaehler");
+    world::Entity entity = w.create("Counter");
     (void)w.ensure(entity.id(), w.component(*counter));
     system->bind(&w);
     system->add_to(simulation);
     const auto step = [&] { simulation.advance(1.0 / 60.0 + 1e-6); };
     const auto value = [&](std::string_view name) -> i32& {
-        return field<i32>(w.get_mut(entity.id(), w.component(*types.find("Zaehler"))),
-                          *types.find("Zaehler"), name);
+        return field<i32>(w.get_mut(entity.id(), w.component(*types.find("Counter"))),
+                          *types.find("Counter"), name);
     };
 
     step();
     step();
     rt.store_fields();
-    CHECK(value("Summe") == 2);
+    CHECK(value("Total") == 2);
     // Wert aus dem Inspector.
-    value("Schritt") = 5;
+    value("Step") = 5;
     rt.load_fields();
     step();
     rt.store_fields();
-    CHECK(value("Summe") == 7);
+    CHECK(value("Total") == 7);
 
     // Datei ändern: Neubau im Hintergrund, die Skripte laufen weiter, danach gilt der neue Code
     // mit den alten Werten; das neue Feld bekommt seinen Standardwert.
-    project.write("quellen/Zaehler.cs",
-                  counter_script("Summe += Schritt * 100;", "public float Neu = 2.5f;"));
+    project.write("sources/Counter.cs",
+                  counter_script("Total += Step * 100;", "public float Extra = 2.5f;"));
     const auto wait_for = [&](auto&& done) {
         const auto deadline = std::chrono::steady_clock::now() + std::chrono::minutes(3);
         while (!done() && std::chrono::steady_clock::now() < deadline) {
@@ -774,19 +773,19 @@ TEST_CASE("Scripts build in the background and reload with their field values", 
     wait_for([&] { return status.generation == 2; });
     REQUIRE(status.generation == 2);
     rt.store_fields();
-    const i32 before = value("Summe");
-    CHECK(value("Schritt") == 5);
+    const i32 before = value("Total");
+    CHECK(value("Step") == 5);
     CHECK(before >= 7);
-    const reflect::TypeInfo* changed = types.find("Zaehler");
+    const reflect::TypeInfo* changed = types.find("Counter");
     REQUIRE(changed != counter); // neue Felder, neuer Typ
-    CHECK(field<f32>(w.get_mut(entity.id(), w.component(*changed)), *changed, "Neu") == 2.5f);
+    CHECK(field<f32>(w.get_mut(entity.id(), w.component(*changed)), *changed, "Extra") == 2.5f);
     step();
     rt.store_fields();
-    CHECK(value("Summe") == before + 500);
+    CHECK(value("Total") == before + 500);
 
     // Fehler im Skript: Meldung mit Datei und Zeile, die alten Skripte laufen weiter.
-    project.write("quellen/Zaehler.cs",
-                  counter_script("Summe += Schritt * 100", "public float Neu = 2.5f;"));
+    project.write("sources/Counter.cs",
+                  counter_script("Total += Step * 100", "public float Extra = 2.5f;"));
     wait_for([&] { return status.last_build && !status.last_build->ok; });
     REQUIRE(status.last_build.has_value());
     REQUIRE_FALSE(status.last_build->ok);
@@ -794,20 +793,20 @@ TEST_CASE("Scripts build in the background and reload with their field values", 
     REQUIRE_FALSE(status.last_build->diagnostics.empty());
     const script::Diagnostic& error = status.last_build->diagnostics.front();
     CHECK(error.error);
-    CHECK(error.file.ends_with("Zaehler.cs"));
+    CHECK(error.file.ends_with("Counter.cs"));
     CHECK(error.line == 9);
     CHECK(error.code == "CS1002");
     rt.store_fields();
-    const i32 still = value("Summe");
+    const i32 still = value("Total");
     step();
     rt.store_fields();
-    CHECK(value("Summe") == still + 500);
+    CHECK(value("Total") == still + 500);
 
     // Inaktiv (Editor ohne Spielmodus): Stop, danach läuft nichts.
     system->set_active(false);
     step();
     rt.store_fields();
-    CHECK(value("Summe") == still + 500);
+    CHECK(value("Total") == still + 500);
 
     system->bind(nullptr);
     system.reset();
@@ -850,9 +849,8 @@ TEST_CASE("Game scripts steer the player and switch the lantern", "[script]") {
     reflect::TypeRegistry types;
     register_engine_types(types);
     register_player_stand_in(types);
-    const std::filesystem::path cache =
-        std::filesystem::temp_directory_path() /
-        std::format("ngine_spielskripte_{}", std::random_device{}());
+    const std::filesystem::path cache = std::filesystem::temp_directory_path() /
+                                        std::format("ngine_gamescripts_{}", std::random_device{}());
     world::World w{types};
     jobs::JobSystem jobs{{.worker_count = 1}};
     world::Simulation simulation{w, jobs};
@@ -879,9 +877,9 @@ TEST_CASE("Game scripts steer the player and switch the lantern", "[script]") {
     if (status.last_build->sdk_missing) {
         system.reset();
         if (dotnet_required()) {
-            FAIL(".NET-SDK fehlt: " + status.last_build->output);
+            FAIL(".NET SDK is missing: " + status.last_build->output);
         }
-        SKIP(".NET-SDK fehlt");
+        SKIP(".NET SDK is missing");
     }
     INFO(status.last_build->output);
     REQUIRE(status.last_build->ok);
@@ -937,7 +935,7 @@ TEST_CASE("Game scripts steer the player and switch the lantern", "[script]") {
     frame({platform::event::KeyPressed{platform::Key::F}});
     CHECK_FALSE(light.get<render::PointLight>()->active);
     frame({platform::event::KeyReleased{platform::Key::F}});
-    CHECK(capture()->contains("Lantern: aus"));
+    CHECK(capture()->contains("Lantern: off"));
 
     // T schaltet die Taschenlampe an und wieder aus.
     CHECK_FALSE(flashlight.get<render::SpotLight>()->active);
@@ -945,7 +943,7 @@ TEST_CASE("Game scripts steer the player and switch the lantern", "[script]") {
     CHECK(flashlight.get<render::SpotLight>()->active);
     frame({platform::event::KeyReleased{platform::Key::T}});
     CHECK(flashlight.get<render::SpotLight>()->active);
-    CHECK(capture()->contains("Player: Taschenlampe an"));
+    CHECK(capture()->contains("Player: flashlight on"));
     frame({platform::event::KeyPressed{platform::Key::T}});
     frame({platform::event::KeyReleased{platform::Key::T}});
     CHECK_FALSE(flashlight.get<render::SpotLight>()->active);
@@ -1015,7 +1013,7 @@ TEST_CASE("Game scripts steer the player and switch the lantern", "[script]") {
     system->bind_audio(nullptr, nullptr);
     system->bind(nullptr);
     system.reset();
-    CHECK_FALSE(capture()->contains("Fehler in Danger"));
+    CHECK_FALSE(capture()->contains("Error in Danger"));
     std::error_code ignored;
     std::filesystem::remove_all(cache, ignored);
 }
@@ -1026,54 +1024,54 @@ namespace {
 // Client, [Everywhere] auf beiden.
 std::string net_scripts(std::string_view server_step) {
     return std::format(R"(using NGine;
-public class Zentrale : Script
+public class Relay : Script
 {{
-    public int Zug;
-    public int Licht;
+    public int Turns;
+    public int LightPresses;
     public override void FixedUpdate()
     {{
-        Zug += {};
-        if (Zug == 2)
+        Turns += {};
+        if (Turns == 2)
         {{
-            Net.Broadcast(Entity, "zwei", 2.5f);
-            Net.Send(Entity, Entity, "privat", 1.0f);
+            Net.Broadcast(Entity, "two", 2.5f);
+            Net.Send(Entity, Entity, "private", 1.0f);
             Audio.Play(77, new DVec3(1.0, 2.0, 3.0), AudioBus.Effects, 0.5f);
         }}
         if (Input.For(Entity).Pressed("light"))
         {{
-            Licht += 1;
+            LightPresses += 1;
         }}
     }}
 }}
 
 [Replicated]
-public class Tor : Script
+public class Gate : Script
 {{
-    public int Offen = 1;
-    [Local] public int Geheim = 2;
+    public int Open = 1;
+    [Local] public int Secret = 2;
 }}
 
 [Client]
-public class Anzeige : Script
+public class Display : Script
 {{
-    public int Laeufe;
-    public int Ereignisse;
-    public float Wert;
+    public int Runs;
+    public int Events;
+    public float Value;
     public override void FixedUpdate()
     {{
-        Laeufe += 1;
-        // Schreibt eine replizierte Komponente: Warnung im Log.
-        Get<Transform>().Position = new DVec3(Laeufe, 0.0, 0.0);
+        Runs += 1;
+        // Writes a replicated component: warning in the log.
+        Get<Transform>().Position = new DVec3(Runs, 0.0, 0.0);
     }}
     public override void OnNetEvent(string name, float value)
     {{
-        Ereignisse += 1;
-        Wert = value;
+        Events += 1;
+        Value = value;
     }}
 }}
 
 [Everywhere]
-public class Ueberall : Script
+public class OnBoth : Script
 {{
     public int Server;
     public int Client;
@@ -1099,7 +1097,7 @@ struct SentEvent {
 TEST_CASE("Server and client script worlds share one runtime with roles", "[script]") {
     auto& rt = runtime();
     ScriptProject project;
-    project.write("quellen/Netz.cs", net_scripts("1"));
+    project.write("sources/Net.cs", net_scripts("1"));
 
     jobs::JobSystem jobs{{.worker_count = 1}};
     reflect::TypeRegistry server_types;
@@ -1118,9 +1116,9 @@ TEST_CASE("Server and client script worlds share one runtime with roles", "[scri
     if (status.last_build->sdk_missing) {
         server.reset();
         if (dotnet_required()) {
-            FAIL(".NET-SDK fehlt: " + status.last_build->output);
+            FAIL(".NET SDK is missing: " + status.last_build->output);
         }
-        SKIP(".NET-SDK fehlt");
+        SKIP(".NET SDK is missing");
     }
     INFO(status.last_build->output);
     REQUIRE(status.last_build->ok);
@@ -1141,24 +1139,24 @@ TEST_CASE("Server and client script worlds share one runtime with roles", "[scri
     client->start(true);
     CHECK(client->role() == script::ScriptRole::Client);
     CHECK(client->status().classes == status.classes);
-    for (const char* name : {"Anzeige", "Tor", "Ueberall", "Zentrale"}) {
+    for (const char* name : {"Display", "Gate", "OnBoth", "Relay"}) {
         REQUIRE(server_types.find(name) != nullptr);
         REQUIRE(client_types.find(name) != nullptr);
         // Gleiche Reihenfolge, gleiches Schema.
         CHECK(server_types.find(name)->index == client_types.find(name)->index);
     }
     // [Replicated] und Klassen, die auf Clients laufen, gehen mit; [Local] nimmt ein Feld aus.
-    CHECK(server_types.find("Tor")->replicated);
-    CHECK(server_types.find("Anzeige")->replicated);
-    CHECK(server_types.find("Ueberall")->replicated);
-    CHECK_FALSE(server_types.find("Zentrale")->replicated);
-    CHECK_FALSE(server_types.find("Tor")->find_field("Offen")->local);
-    CHECK(server_types.find("Tor")->find_field("Geheim")->local);
+    CHECK(server_types.find("Gate")->replicated);
+    CHECK(server_types.find("Display")->replicated);
+    CHECK(server_types.find("OnBoth")->replicated);
+    CHECK_FALSE(server_types.find("Relay")->replicated);
+    CHECK_FALSE(server_types.find("Gate")->find_field("Open")->local);
+    CHECK(server_types.find("Gate")->find_field("Secret")->local);
 
     const auto add_all = [](world::World& w) {
-        world::Entity entity = w.create("Tor");
+        world::Entity entity = w.create("Gate");
         entity.set(world::Transform{});
-        for (const char* name : {"Anzeige", "Tor", "Ueberall", "Zentrale"}) {
+        for (const char* name : {"Display", "Gate", "OnBoth", "Relay"}) {
             (void)w.ensure(entity.id(), w.component(*w.types().find(name)));
         }
         return entity;
@@ -1201,49 +1199,49 @@ TEST_CASE("Server and client script worlds share one runtime with roles", "[scri
     }
     server->store_fields();
     client->store_fields();
-    CHECK(value(server_world, on_server, "Zentrale", "Zug") == 3);
-    CHECK(value(server_world, on_server, "Ueberall", "Server") == 3);
-    CHECK(value(server_world, on_server, "Ueberall", "Client") == 0);
-    CHECK(value(server_world, on_server, "Anzeige", "Laeufe") == 0);
-    CHECK(value(client_world, on_client, "Zentrale", "Zug") == 0);
-    CHECK(value(client_world, on_client, "Ueberall", "Client") == 3);
-    CHECK(value(client_world, on_client, "Ueberall", "Server") == 0);
-    CHECK(value(client_world, on_client, "Anzeige", "Laeufe") == 3);
+    CHECK(value(server_world, on_server, "Relay", "Turns") == 3);
+    CHECK(value(server_world, on_server, "OnBoth", "Server") == 3);
+    CHECK(value(server_world, on_server, "OnBoth", "Client") == 0);
+    CHECK(value(server_world, on_server, "Display", "Runs") == 0);
+    CHECK(value(client_world, on_client, "Relay", "Turns") == 0);
+    CHECK(value(client_world, on_client, "OnBoth", "Client") == 3);
+    CHECK(value(client_world, on_client, "OnBoth", "Server") == 0);
+    CHECK(value(client_world, on_client, "Display", "Runs") == 3);
     // Einmal gewarnt, obwohl das Skript in jedem Schritt schreibt.
-    CHECK(capture()->contains("Client-Skript schreibt Transform (repliziert)"));
+    CHECK(capture()->contains("Client script writes Transform (replicated)"));
     CHECK(on_client.get<world::Transform>()->position.x == 3.0);
 
     // Net.Broadcast, Net.Send und Audio.Play ohne Audio gehen ans Netz.
     REQUIRE(events.size() == 2);
     CHECK(events[0].entity == on_server.id());
     CHECK(events[0].player == 0);
-    CHECK(events[0].name == "zwei");
+    CHECK(events[0].name == "two");
     CHECK(events[0].value == 2.5f);
     CHECK(events[1].player == on_server.id());
-    CHECK(events[1].name == "privat");
+    CHECK(events[1].name == "private");
     REQUIRE(sounds.size() == 1);
     CHECK(sounds[0].first == 77);
     REQUIRE(sounds[0].second.has_value());
     CHECK(sounds[0].second->z == 3.0);
 
     // OnNetEvent auf dem Client.
-    client->deliver_net_event(on_client.id(), "zwei", 2.5f);
+    client->deliver_net_event(on_client.id(), "two", 2.5f);
     client->store_fields();
-    CHECK(value(client_world, on_client, "Anzeige", "Ereignisse") == 1);
+    CHECK(value(client_world, on_client, "Display", "Events") == 1);
     {
-        const reflect::TypeInfo& info = *client_types.find("Anzeige");
+        const reflect::TypeInfo& info = *client_types.find("Display");
         CHECK(field<f32>(client_world.get_mut(on_client.id(), client_world.component(info)), info,
-                         "Wert") == 2.5f);
+                         "Value") == 2.5f);
     }
 
     // Input.For: Die Laterne auf dem Server sieht die Taste des Spielers der Figur (TD-66).
     frame({platform::event::KeyPressed{platform::Key::F}});
     frame({platform::event::KeyReleased{platform::Key::F}});
     server->store_fields();
-    CHECK(value(server_world, on_server, "Zentrale", "Licht") == 1);
+    CHECK(value(server_world, on_server, "Relay", "Light") == 1);
 
     // Hot Reload: Der Server baut neu, beide Welten bekommen die neuen Klassen mit ihren Werten.
-    project.write("quellen/Netz.cs", net_scripts("10"));
+    project.write("sources/Net.cs", net_scripts("10"));
     const auto deadline = std::chrono::steady_clock::now() + std::chrono::minutes(3);
     while (status.generation < 2 && std::chrono::steady_clock::now() < deadline) {
         server->update();
@@ -1253,17 +1251,17 @@ TEST_CASE("Server and client script worlds share one runtime with roles", "[scri
     }
     REQUIRE(status.generation == 2);
     // Das Sichern der Felder beim Neuladen zählt nicht als Schreiben.
-    CHECK_FALSE(capture()->contains("Client-Skript schreibt Anzeige"));
+    CHECK_FALSE(capture()->contains("Client script writes Display"));
     server->store_fields();
     client->store_fields();
-    const i32 zug = value(server_world, on_server, "Zentrale", "Zug");
-    const i32 seen = value(client_world, on_client, "Ueberall", "Client");
+    const i32 zug = value(server_world, on_server, "Relay", "Turns");
+    const i32 seen = value(client_world, on_client, "OnBoth", "Client");
     frame();
     server->store_fields();
     client->store_fields();
-    CHECK(value(server_world, on_server, "Zentrale", "Zug") == zug + 10);
-    CHECK(value(client_world, on_client, "Ueberall", "Client") == seen + 1);
-    CHECK(value(client_world, on_client, "Zentrale", "Zug") == 0);
+    CHECK(value(server_world, on_server, "Relay", "Turns") == zug + 10);
+    CHECK(value(client_world, on_client, "OnBoth", "Client") == seen + 1);
+    CHECK(value(client_world, on_client, "Relay", "Turns") == 0);
 
     server->bind_net(nullptr);
     client->bind(nullptr);

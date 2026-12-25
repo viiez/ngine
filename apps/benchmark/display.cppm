@@ -107,20 +107,20 @@ public:
                     const rhi::Texture& image_texture, render::TextureHandle backbuffer,
                     std::string_view status, f32 dt) {
         if (!ui_) {
-            verify(false, "Display::add_passes() ohne create_gpu()");
+            verify(false, "Display::add_passes() without create_gpu()");
             return;
         }
         editor_ui::Context& ui = *ui_;
         const platform::Extent size = window_.framebuffer_size();
         ui.begin_frame(static_cast<f32>(size.width), static_cast<f32>(size.height), dt);
-        editor_ui::dockspace({.center = {"Bild"},
+        editor_ui::dockspace({.center = {"Image"},
                               .left = {},
-                              .right = {"Messung"},
+                              .right = {"Measurement"},
                               .bottom = {},
                               .left_ratio = 0.2f,
                               .right_ratio = 0.22f,
                               .bottom_ratio = 0.28f});
-        if (editor_ui::begin_window("Bild", nullptr,
+        if (editor_ui::begin_window("Image", nullptr,
                                     editor_ui::WindowFlags::NoPadding |
                                         editor_ui::WindowFlags::NoScrollbar)) {
             // Seitenverhältnis des Bilds behalten.
@@ -135,7 +135,7 @@ public:
             }
         }
         editor_ui::end_window();
-        if (editor_ui::begin_window("Messung")) {
+        if (editor_ui::begin_window("Measurement")) {
             editor_ui::text_wrapped(status);
         }
         editor_ui::end_window();

@@ -108,7 +108,7 @@ Value& Value::operator[](std::string_view key) {
         data_ = Object{};
     }
     Object* members = object();
-    verify(members != nullptr, "JSON: operator[] auf einem Wert, der kein Objekt ist");
+    verify(members != nullptr, "JSON: operator[] on a value that is not an object");
     for (Member& member : *members) {
         if (member.key == key) {
             return member.value;
@@ -122,7 +122,7 @@ void Value::push_back(Value value) {
         data_ = Array{};
     }
     Array* elements = array();
-    verify(elements != nullptr, "JSON: push_back auf einem Wert, der kein Array ist");
+    verify(elements != nullptr, "JSON: push_back on a value that is not an array");
     elements->push_back(std::move(value));
 }
 

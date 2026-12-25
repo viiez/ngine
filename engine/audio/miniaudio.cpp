@@ -226,7 +226,7 @@ Result<SoundData> decode_sound(std::span<const std::byte> bytes) {
     data.samples.resize(filled);
     ma_decoder_uninit(&decoder);
     if (data.samples.empty()) {
-        return std::unexpected(std::string{"Die Datei enthält keine Samples"});
+        return std::unexpected(std::string{"The file contains no samples"});
     }
     return data;
 }

@@ -189,7 +189,7 @@ export struct StressResult {
 export [[nodiscard]] StressResult split_stages(SceneResult measured, std::string title,
                                                const StressDesc& desc, u32 runs_per_stage) {
     verify(measured.runs.size() == desc.stages.size() * runs_per_stage,
-           "split_stages: Läufe passen nicht zu den Stufen");
+           "split_stages: runs do not match the stages");
     StressResult result{.name = std::move(measured.scene),
                         .title = std::move(title),
                         .desc = desc,
@@ -545,7 +545,7 @@ std::expected<std::vector<f64>, std::string> numbers_of(const json::Value* value
                                                         std::string_view what) {
     const json::Array* array = value != nullptr ? value->array() : nullptr;
     if (array == nullptr) {
-        return std::unexpected(std::format("Bericht: {} fehlt oder ist kein Array", what));
+        return std::unexpected(std::format("Report: {} is missing or not an array", what));
     }
     std::vector<f64> numbers;
     numbers.reserve(array->size());
@@ -553,7 +553,7 @@ std::expected<std::vector<f64>, std::string> numbers_of(const json::Value* value
         const auto number = element.to_f64();
         if (!number) {
             return std::unexpected(
-                std::format("Bericht: {} enthält etwas anderes als Zahlen", what));
+                std::format("Report: {} contains something other than numbers", what));
         }
         numbers.push_back(*number);
     }
@@ -568,21 +568,21 @@ std::expected<Breakdown, std::string> breakdown_of(const json::Value* value, usi
     const json::Value* names = value->find("names");
     const json::Array* name_array = names != nullptr ? names->array() : nullptr;
     if (name_array == nullptr) {
-        return std::unexpected("Bericht: Aufschlüsselung ohne names");
+        return std::unexpected("Report: breakdown without names");
     }
     for (const json::Value& name : *name_array) {
         const std::string* text = name.string();
         if (text == nullptr) {
-            return std::unexpected("Bericht: names enthält etwas anderes als Text");
+            return std::unexpected("Report: names contains something other than text");
         }
         breakdown.names.push_back(*text);
     }
-    auto ms = numbers_of(value->find("ms"), "Aufschlüsselung");
+    auto ms = numbers_of(value->find("ms"), "Breakdown");
     if (!ms) {
         return std::unexpected(ms.error());
     }
     if (ms->size() != frames * breakdown.names.size()) {
-        return std::unexpected("Bericht: Aufschlüsselung passt nicht zur Zahl der Frames");
+        return std::unexpected("Report: breakdown does not match the number of frames");
     }
     breakdown.ms = *std::move(ms);
     return breakdown;
@@ -594,7 +594,7 @@ std::expected<SceneResult, std::string> scene_from_json(const json::Value& scene
                       .load_ms = f64_of(scene_value, "load_ms")};
     const json::Value* runs = scene_value.find("runs");
     if (scene.scene.empty() || runs == nullptr || runs->array() == nullptr) {
-        return std::unexpected("Bericht: Szene ohne Namen oder ohne runs");
+        return std::unexpected("Report: scene without a name or without runs");
     }
     for (const json::Value& run_value : *runs->array()) {
         auto frames = numbers_of(run_value.find("frame_ms"), "frame_ms");
@@ -638,9 +638,9 @@ std::expected<StressResult, std::string> stress_from_json(const json::Value& val
     const json::Value* desc_value = value.find("stress");
     auto desc = desc_value != nullptr
                     ? parse_stress(*desc_value)
-                    : std::expected<StressDesc, std::string>{std::unexpected("stress fehlt")};
+                    : std::expected<StressDesc, std::string>{std::unexpected("stress is missing")};
     if (!desc) {
-        return std::unexpected("Bericht: " + desc.error());
+        return std::unexpected("Report: " + desc.error());
     }
     StressResult result{.name = text_of(value, "name"),
                         .title = text_of(value, "title"),
@@ -649,7 +649,7 @@ std::expected<StressResult, std::string> stress_from_json(const json::Value& val
                         .stages = {}};
     const json::Value* stages = value.find("stages");
     if (stages == nullptr || stages->array() == nullptr) {
-        return std::unexpected("Bericht: Stresstest ohne stages");
+        return std::unexpected("Report: stress test without stages");
     }
     for (const json::Value& stage_value : *stages->array()) {
         auto stage = scene_from_json(stage_value);
@@ -667,11 +667,11 @@ std::expected<StressResult, std::string> stress_from_json(const json::Value& val
 // nicht gelesen, sondern aus den Bildzeiten neu berechnet.
 export [[nodiscard]] std::expected<Report, std::string> report_from_json(const json::Value& value) {
     if (value.object() == nullptr) {
-        return std::unexpected("Bericht: ein JSON-Objekt erwartet");
+        return std::unexpected("Report: expected a JSON object");
     }
     if (const u64 format = u64_of(value, "format"); format != report_format_version) {
-        return std::unexpected(std::format("Bericht: Format {} unbekannt (erwartet {})", format,
-                                           report_format_version));
+        return std::unexpected(
+            std::format("Report: unknown format {} (expected {})", format, report_format_version));
     }
     Report report;
     report.engine_version = text_of(value, "engine_version");
@@ -719,7 +719,7 @@ export [[nodiscard]] std::expected<Report, std::string> report_from_json(const j
     }
     const json::Value* scenes = value.find("scenes");
     if (scenes == nullptr || scenes->array() == nullptr) {
-        return std::unexpected("Bericht: scenes fehlt oder ist kein Array");
+        return std::unexpected("Report: scenes is missing or not an array");
     }
     for (const json::Value& scene_value : *scenes->array()) {
         auto scene = scene_from_json(scene_value);
@@ -730,7 +730,7 @@ export [[nodiscard]] std::expected<Report, std::string> report_from_json(const j
     }
     if (const json::Value* stress = value.find("stress")) {
         if (stress->array() == nullptr) {
-            return std::unexpected("Bericht: stress ist kein Array");
+            return std::unexpected("Report: stress is not an array");
         }
         for (const json::Value& stress_value : *stress->array()) {
             auto result = stress_from_json(stress_value);
@@ -774,10 +774,10 @@ export [[nodiscard]] std::string_view camera_check(const SceneResult& scene) noe
     }
     for (const Run& run : scene.runs) {
         if (run.camera_hash != scene.runs.front().camera_hash) {
-            return "verschieden";
+            return "different";
         }
     }
-    return "gleich";
+    return "unchanged";
 }
 
 // Kosten einer Stufe über alle Läufe, zusammengefasst nach den Regeln.
@@ -901,11 +901,11 @@ std::string scene_table(const StressDesc& desc, std::span<const f64> loads,
     const bool loads_terrain = desc.kind == StressKind::Flight;
     const bool clocked = follows_clock(desc.kind);
     std::string text = std::format(
-        "| {} | {} | p50 (ms) | p99 (ms) | max (ms) | Hauptthread (ms) | GPU (ms) | "
-        "teuerster Pass | teuerster Abschnitt |{}{} VRAM (GiB) |\n"
+        "| {} | {} | p50 (ms) | p99 (ms) | max (ms) | Main thread (ms) | GPU (ms) | most expensive "
+        "pass | most expensive section |{}{} VRAM (GiB) |\n"
         "| ---: | ---: | ---: | ---: | ---: | ---: | ---: | --- | --- |{}{} ---: |\n",
-        load_unit(desc.kind), reached_unit(desc.kind), clocked ? " im längsten Frame |" : "",
-        loads_terrain ? " Terrain hinkt nach (m) |" : "", clocked ? " --- |" : "",
+        load_unit(desc.kind), reached_unit(desc.kind), clocked ? " in the longest frame |" : "",
+        loads_terrain ? " terrain lag (m) |" : "", clocked ? " --- |" : "",
         loads_terrain ? " ---: |" : "");
     for (usize i = 0; i < costs.size(); ++i) {
         const StageCost& cost = costs[i];
@@ -926,9 +926,10 @@ std::string scene_table(const StressDesc& desc, std::span<const f64> loads,
 std::string server_table(const StressDesc& desc, std::span<const f64> loads,
                          std::span<const StageCost> costs) {
     std::string text = std::format(
-        "| {} | {} | p50 (ms) | p99 (ms) | max (ms) | teuerster Abschnitt | im längsten Tick | "
-        "Entities | zum Spieler (KiB/s) | höchstens (KiB/s) | vom Spieler (KiB/s) | Ticks zu spät "
-        "|\n| ---: | ---: | ---: | ---: | ---: | --- | --- | ---: | ---: | ---: | ---: | ---: |\n",
+        "| {} | {} | p50 (ms) | p99 (ms) | max (ms) | most expensive section | in the longest tick "
+        "| Entities | to the player (KiB/s) | at most (KiB/s) | from the player (KiB/s) | late "
+        "ticks |\n"
+        "| ---: | ---: | ---: | ---: | ---: | --- | --- | ---: | ---: | ---: | ---: | ---: |\n",
         load_unit(desc.kind), reached_unit(desc.kind));
     for (usize i = 0; i < costs.size(); ++i) {
         const StageCost& cost = costs[i];
@@ -963,25 +964,24 @@ export [[nodiscard]] std::string to_markdown(const StressResult& stress, const R
     }
     const BudgetLoad held = load_within_budget(loads, frame_ms, desc.budget_ms);
     const bool server = desc.kind == StressKind::Players;
-    const std::string_view limited = server    ? "im längsten Tick"
-                                     : clocked ? "im längsten Frame"
-                                               : "im Median";
-    std::string text = std::format("## Stresstest: {} ({})\n\n",
+    const std::string_view limited = server    ? "in the longest tick"
+                                     : clocked ? "in the longest frame"
+                                               : "in the median";
+    std::string text = std::format("## Stress test: {} ({})\n\n",
                                    stress.title.empty() ? stress.name : stress.title, stress.name);
     if (held.held) {
-        text += std::format("Alle Stufen bleiben {} unter {} ms.", limited, desc.budget_ms);
+        text += std::format("All stages stay {} below {} ms.", limited, desc.budget_ms);
     } else if (held.load > 0.0) {
-        text += std::format("{} ms {} reichen bis rund {} {}.", desc.budget_ms, limited,
+        text += std::format("{} ms {} is enough for about {} {}.", desc.budget_ms, limited,
                             load_text(held.load >= 10.0 ? std::round(held.load) : held.load), unit);
     } else {
-        text +=
-            std::format("Schon die erste Stufe braucht {} über {} ms.", limited, desc.budget_ms);
+        text += std::format("Even the first stage needs {} over {} ms.", limited, desc.budget_ms);
     }
     if (desc.goal > 0.0) {
-        text += std::format(" Ziel: {} {}.", load_text(desc.goal), goal_unit(desc.kind));
+        text += std::format(" Target: {} {}.", load_text(desc.goal), goal_unit(desc.kind));
     }
     if (clocked) {
-        text += " Dieser Test folgt immer der Uhr.";
+        text += " This test always follows the clock.";
     }
     text += "\n\n";
     text += server ? server_table(desc, loads, costs) : scene_table(desc, loads, costs);
@@ -1000,18 +1000,18 @@ export [[nodiscard]] std::string system_rows(const platform::SystemInfo& system)
         simd += simd.empty() ? "" : ", ";
         simd += feature;
     }
-    return std::format("| System | {} |\n| CPU | {} ({} Kerne, {} Threads; {}) |\n"
+    return std::format("| System | {} |\n"
+                       "| CPU | {} ({} cores, {} threads; {}) |\n"
                        "| RAM | {:.1f} GiB |\n",
                        system.os, system.cpu.model, system.cpu.physical_cores,
-                       system.cpu.logical_cores, simd.empty() ? "kein SIMD erkannt" : simd,
+                       system.cpu.logical_cores, simd.empty() ? "no SIMD detected" : simd,
                        gib(system.memory_bytes));
 }
 
 export [[nodiscard]] std::string to_markdown(const Report& report) {
     std::string text = std::format("# Benchmark: {}\n\n", report.preset);
     if (!report.scenes.empty()) {
-        text += std::format("**Punktzahl: {:.0f}** (10 × geometrisches Mittel der Bilder pro "
-                            "Sekunde)\n\n",
+        text += std::format("**Score: {:.0f}** (10 × geometric mean of the frames per second)\n\n",
                             score(report.scenes, report.rules));
     }
     text += std::format("| | |\n| --- | --- |\n| Engine | {} |\n", report.engine_version);
@@ -1019,21 +1019,22 @@ export [[nodiscard]] std::string to_markdown(const Report& report) {
     const GpuInfo& gpu = report.hardware.gpu;
     if (report.width > 0) {
         text += std::format(
-            "| Einstellungen | {} × {}, {}, Szene in {:.0f} %{}{} |\n"
-            "| Zeitbasis | {} |\n",
+            "| Settings | {} × {}, {}, scene at {:.0f} %{}{} |\n"
+            "| Time base | {} |\n",
             report.width, report.height, report.quality, report.scene_scale * 100.0,
-            report.view_distance > 0.0 ? std::format(", Sicht {:.0f} m", report.view_distance) : "",
-            report.assets_from_source > 0 ? std::format(", {} Assets aus den Quellen statt gekocht",
-                                                        report.assets_from_source)
-                                          : "",
+            report.view_distance > 0.0 ? std::format(", view {:.0f} m", report.view_distance) : "",
+            report.assets_from_source > 0
+                ? std::format(", {} assets from their sources instead of cooked",
+                              report.assets_from_source)
+                : "",
             report.time_base);
     }
-    text += std::format("| Regeln | {} Läufe, {} s Aufwärmen, {} |\n| Start | {:.0f} ms |\n{}",
+    text += std::format("| Rules | {} runs, {} s warmup, {} |\n| Start | {:.0f} ms |\n{}",
                         report.rules.runs, report.rules.warmup_seconds,
                         to_string(report.rules.aggregate), report.startup_ms,
                         system_rows(report.hardware.system));
     if (!gpu.name.empty()) {
-        text += std::format("| GPU | {} ({:.1f} GiB, Treiber {}, Vulkan {}) |\n", gpu.name,
+        text += std::format("| GPU | {} ({:.1f} GiB, driver {}, Vulkan {}) |\n", gpu.name,
                             gib(gpu.memory_bytes), gpu.driver, gpu.api_version);
     }
     text += "\n";
@@ -1043,7 +1044,7 @@ export [[nodiscard]] std::string to_markdown(const Report& report) {
     if (report.scenes.empty()) {
         return text;
     }
-    text += "| Szene | Frames | Laden (ms) | Kamera | VRAM (GiB) |";
+    text += "| Scene | Frames | Load (ms) | Camera | VRAM (GiB) |";
     for (const Metric metric : all_metrics) {
         text += std::format(" {} |", metric_name(metric));
     }

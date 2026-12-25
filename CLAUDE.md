@@ -119,7 +119,7 @@ ctest --preset linux-clang-debug --parallel 4
   (`ngine::log`). Zahlentypen aus `ngine.core:types` (`u32`, `f32`, …).
 - Fachsprache im Code ist Englisch: Bezeichner, Dateien, Ordner, Assets, Schalter und ihre Werte, Log
   und Fehlermeldungen, Testnamen, Oberfläche, CI. Deutsch sind `docs/`, Commits und PRs; Kommentare in
-  einer der beiden Sprachen. Ältere deutsche Stellen werden gesammelt umgestellt (TD-107).
+  einer der beiden Sprachen.
 - Keine nackten `new`/`delete`; Besitz über `std::unique_ptr`/`std::shared_ptr` oder Handles.
 - Keine Warnungen (CI mit `NGINE_WARNINGS_AS_ERRORS=ON`). Formatierung mit `.clang-format`.
 - Testnamen (`TEST_CASE`) nur ASCII: ctest gibt sie unter Windows sonst falsch kodiert weiter.

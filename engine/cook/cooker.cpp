@@ -89,7 +89,7 @@ Result<asset::CookedModel> cook_model(std::string_view source, const CookSetting
         auto ktx2 = encode_ktx2(image, key.second, mipmaps, settings.textures);
         if (!ktx2) {
             return std::unexpected(
-                std::format("{}: Bild '{}': {}", source, image.name, ktx2.error()));
+                std::format("{}: image '{}': {}", source, image.name, ktx2.error()));
         }
         // BC7 gleich mit umwandeln, damit Desktop-GPUs beim Laden nichts mehr rechnen.
         asset::TextureData bc7;
@@ -184,7 +184,7 @@ std::vector<CookItem> items_of(const asset::AssetDatabase& database) {
         }
         const asset::AssetInfo* info = database.find(id);
         if (info == nullptr) {
-            log::warn("Kochen: Textur {:016x} der Materialtabelle fehlt", id);
+            log::warn("Cooking: texture {:016x} of the material table is missing", id);
             return;
         }
         textures.emplace_back(id, srgb);
@@ -196,7 +196,7 @@ std::vector<CookItem> items_of(const asset::AssetDatabase& database) {
         }
         auto table = world::load_terrain_materials_file(info.file);
         if (!table) {
-            log::warn("Kochen: {}: {}", info.path, table.error());
+            log::warn("Cooking: {}: {}", info.path, table.error());
             continue;
         }
         for (const world::TerrainMaterial& material : table->materials) {
@@ -225,10 +225,10 @@ CookOutcome cook_texture_item(const CookItem& item, const asset::AssetCache& cac
     }
     if (!cooked) {
         error = std::format("{}: {}", item.path, cooked.error());
-        log::error("Kochen: {}", error);
+        log::error("Cooking: {}", error);
         return CookOutcome::failed;
     }
-    log::info("Gekocht: {} ({})", item.path, item.srgb ? "sRGB" : "linear");
+    log::info("Cooked: {} ({})", item.path, item.srgb ? "sRGB" : "linear");
     return CookOutcome::cooked;
 }
 
@@ -249,10 +249,10 @@ CookOutcome cook_one(const CookItem& item, const asset::AssetCache& cache,
     }
     if (!cooked) {
         error = std::format("{}: {}", item.path, cooked.error());
-        log::error("Kochen: {}", error);
+        log::error("Cooking: {}", error);
         return CookOutcome::failed;
     }
-    log::info("Gekocht: {} ({} Textur(en))", item.path, cooked->textures.size());
+    log::info("Cooked: {} ({} texture(s))", item.path, cooked->textures.size());
     return CookOutcome::cooked;
 }
 

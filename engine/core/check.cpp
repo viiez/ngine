@@ -12,8 +12,7 @@ void verify(bool condition, std::string_view message, std::source_location locat
     if (condition) {
         return;
     }
-    log::fatal("Prüfung fehlgeschlagen: {} ({}:{})", message, location.file_name(),
-               location.line());
+    log::fatal("Check failed: {} ({}:{})", message, location.file_name(), location.line());
     log::flush();
     std::abort();
 }

@@ -101,7 +101,7 @@ private:
             : capacity{size}, mask{size - 1},
               items{std::make_unique<std::atomic<T>[]>(static_cast<usize>(size))} {
             verify(size > 0 && (size & (size - 1)) == 0,
-                   "WorkStealingDeque: Kapazität muss eine Zweierpotenz sein");
+                   "WorkStealingDeque: capacity must be a power of two");
         }
         [[nodiscard]] T load(i64 index) const {
             return items[static_cast<usize>(index & mask)].load(std::memory_order_relaxed);

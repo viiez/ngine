@@ -77,11 +77,11 @@ def main() -> int:
     ).stdout
     found = new_findings(findings, added_lines(diff))
     if not found:
-        print(f"clang-tidy: kein Fund in geänderten Zeilen ({len(findings)} im Bestand der Dateien).")
+        print(f"clang-tidy: no finding in changed lines ({len(findings)} existing ones in the files).")
         return 0
-    count = "1 Fund" if len(found) == 1 else f"{len(found)} Funde"
-    print(f"clang-tidy: {count} in geänderten Zeilen. Beheben oder, wo es ein Fehlalarm ist,")
-    print("mit NOLINTNEXTLINE(prüfung) und Begründung im Kommentar markieren:")
+    count = "1 finding" if len(found) == 1 else f"{len(found)} findings"
+    print(f"clang-tidy: {count} in changed lines. Fix them or, for a false positive,")
+    print("mark the line with NOLINTNEXTLINE(check) and a reason in the comment:")
     for line in found:
         print(line)
     return 1

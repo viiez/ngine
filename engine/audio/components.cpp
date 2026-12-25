@@ -12,10 +12,10 @@ namespace ngine::audio {
 std::string_view to_string(AudioBus bus) noexcept {
     switch (bus) {
     case AudioBus::Master: return "Master";
-    case AudioBus::Music: return "Musik";
-    case AudioBus::Effects: return "Effekte";
-    case AudioBus::Ambient: return "Atmosphäre";
-    case AudioBus::Interface: return "Oberfläche";
+    case AudioBus::Music: return "Music";
+    case AudioBus::Effects: return "Effects";
+    case AudioBus::Ambient: return "Ambience";
+    case AudioBus::Interface: return "Interface";
     }
     return "?";
 }

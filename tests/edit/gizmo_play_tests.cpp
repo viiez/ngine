@@ -194,7 +194,7 @@ TEST_CASE("Dragging the translate gizmo moves along the axis in one undo step", 
     CHECK(f.transform(id).position.y == 0.0);
     CHECK(f.transform(id).position.z == 0.0);
     CHECK(f.document.history().size() == steps_before + 1);
-    CHECK(f.document.history().undo_label() == "Verschieben");
+    CHECK(f.document.history().undo_label() == "Move");
 
     REQUIRE(f.document.undo());
     CHECK(f.transform(id).position.x == 0.0);
@@ -204,7 +204,7 @@ TEST_CASE("Dragging the translate gizmo moves along the axis in one undo step", 
 
 TEST_CASE("Translate gizmo snaps to the world grid and works under a parent", "[edit][gizmo]") {
     Fixture f;
-    const edit::EntityId parent = f.add("Eltern");
+    const edit::EntityId parent = f.add("Parent");
     const edit::EntityId id = f.add("Kind", parent);
     // Elternteil um 90° um y gedreht und doppelt so groß: Welt-x ist dort lokal +z/2.
     f.set_transform(parent,
@@ -254,13 +254,13 @@ TEST_CASE("Rotate gizmo turns around the ring axis and snaps to the angle step",
         const math::Vec2 p = pixel_of(camera, DVec3{r * std::cos(a), r * std::sin(a), 0.0});
         gizmo.update(f.document, id, camera, {.x = p.x, .y = p.y, .hovered = true, .down = true});
     }
-    CHECK(gizmo.drag_label() == "Drehen z +90.0°");
+    CHECK(gizmo.drag_label() == "Rotate z +90.0°");
     gizmo.update(f.document, id, camera, {.down = false});
 
     // 85° rastet mit 15°-Schritten auf 90° ein.
     const Vec3 x_axis = f.transform(id).rotation * Vec3{1.0f, 0.0f, 0.0f};
     CHECK(math::near(x_axis, Vec3{0.0f, 1.0f, 0.0f}, 1e-5f));
-    CHECK(f.document.history().undo_label() == "Drehen");
+    CHECK(f.document.history().undo_label() == "Rotate");
 }
 
 TEST_CASE("Scale gizmo scales one axis or all axes", "[edit][gizmo]") {
@@ -302,7 +302,7 @@ TEST_CASE("Clicks beside the gizmo are left for selection", "[edit][gizmo]") {
 TEST_CASE("Reparenting keeps the world transform and undo restores the local one",
           "[edit][transform]") {
     Fixture f;
-    const edit::EntityId parent = f.add("Eltern");
+    const edit::EntityId parent = f.add("Parent");
     const edit::EntityId child = f.add("Kind");
     f.set_transform(parent,
                     world::Transform{.position = DVec3{10.0, 0.0, 0.0},
@@ -339,7 +339,7 @@ TEST_CASE("Play and stop restore the world bit for bit", "[edit][play]") {
     Fixture f;
     const edit::EntityId root = f.add("Root");
     const edit::EntityId child = f.add("Kind", root);
-    const edit::EntityId other = f.add("Anderes");
+    const edit::EntityId other = f.add("Other");
     // Kind zuletzt umhängen, damit die Reihenfolge der Kennungen nicht der Hierarchie folgt.
     REQUIRE(f.document.execute(edit::reparent(child, other)));
     f.entity(child).set(Spinner{.speed = 2.0f});
@@ -358,7 +358,7 @@ TEST_CASE("Play and stop restore the world bit for bit", "[edit][play]") {
     // Spielen: Systeme ändern Komponenten, Entities entstehen und verschwinden.
     jobs::JobSystem jobs{{.worker_count = 1}};
     world::Schedule schedule{f.world};
-    schedule.add<Spinner, world::Transform>("Drehen", [](Spinner& s, world::Transform& t) {
+    schedule.add<Spinner, world::Transform>("Rotate", [](Spinner& s, world::Transform& t) {
         s.angle += s.speed * 0.1f;
         ++s.ticks;
         t.position.y += 1.0;
@@ -366,14 +366,14 @@ TEST_CASE("Play and stop restore the world bit for bit", "[edit][play]") {
     for (int i = 0; i < 10; ++i) {
         schedule.run(jobs);
     }
-    (void)f.world.create("Geschoss");
+    (void)f.world.create("Projectile");
     f.world.destroy(f.document.entity_of(root));
     CHECK(world_bytes(f) != bytes_before);
 
     // Während des Spielens keine Befehle, kein Undo, kein Speichern.
-    CHECK_FALSE(f.document.execute(edit::rename(other, "Nein")));
+    CHECK_FALSE(f.document.execute(edit::rename(other, "No")));
     CHECK_FALSE(f.document.undo());
-    CHECK_FALSE(f.document.save("nicht-gespeichert.json"));
+    CHECK_FALSE(f.document.save("not-saved.json"));
 
     REQUIRE(f.document.end_play());
     CHECK_FALSE(f.document.playing());

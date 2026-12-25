@@ -26,7 +26,8 @@ std::expected<ProcessResult, std::string> run_process(std::string_view program,
                                                       std::string_view working_directory) {
     std::array<int, 2> pipe_fds{-1, -1};
     if (pipe2(pipe_fds.data(), O_CLOEXEC) != 0) {
-        return std::unexpected(std::format("Pipe für {} fehlt: {}", program, std::strerror(errno)));
+        return std::unexpected(
+            std::format("Pipe for {} is missing: {}", program, std::strerror(errno)));
     }
     posix_spawn_file_actions_t actions;
     posix_spawn_file_actions_init(&actions);
@@ -52,8 +53,7 @@ std::expected<ProcessResult, std::string> run_process(std::string_view program,
     close(pipe_fds[1]);
     if (spawned != 0) {
         close(pipe_fds[0]);
-        return std::unexpected(
-            std::format("{} lässt sich nicht starten: {}", program, std::strerror(spawned)));
+        return std::unexpected(std::format("Cannot start {}: {}", program, std::strerror(spawned)));
     }
 
     ProcessResult result;

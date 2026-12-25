@@ -64,7 +64,7 @@ NullDevice::NullDevice(Mixer& mixer, bool realtime, const DeviceOptions& options
 NullDevice::~NullDevice() = default;
 
 std::string_view NullDevice::name() const noexcept {
-    return "Null-Gerät";
+    return "Null device";
 }
 
 u32 NullDevice::sample_rate() const noexcept {
@@ -76,7 +76,7 @@ bool NullDevice::realtime() const noexcept {
 }
 
 std::span<const f32> NullDevice::render(u32 frames) {
-    verify(!impl_->realtime, "NullDevice::render() nur ohne Echtzeit-Thread");
+    verify(!impl_->realtime, "NullDevice::render() only without a realtime thread");
     impl_->output.assign(usize{frames} * output_channels, 0.0f);
     impl_->mixer->render(impl_->output);
     return impl_->output;

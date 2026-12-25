@@ -75,7 +75,7 @@ TEST_CASE("Renderer uses the first active camera", "[render]") {
     world::World world{types};
     CHECK_FALSE(render::find_camera(world));
 
-    world.create("Aus").set(world::Transform{}).set(render::Camera{.active = false});
+    world.create("Off").set(world::Transform{}).set(render::Camera{.active = false});
     // 10 000 km vom Ursprung, um 90° nach links gedreht: blickt entlang -x.
     const math::DVec3 far{1.0e7, 0.0, 0.0};
     world.create("Camera")
@@ -132,16 +132,16 @@ TEST_CASE("MeshRenderer is saved with scenes as asset references", "[render]") {
 
 TEST_CASE("Debug texts are collected per frame and cleared with the lines", "[render]") {
     render::DebugDraw debug;
-    debug.text(math::DVec3{1.0, 2.0, 3.0}, "Licht 1", {1.0f, 0.5f, 0.0f});
+    debug.text(math::DVec3{1.0, 2.0, 3.0}, "Light 1", {1.0f, 0.5f, 0.0f});
     debug.line(math::DVec3{}, math::DVec3{1.0, 0.0, 0.0}, {1.0f, 1.0f, 1.0f});
     REQUIRE(debug.texts().size() == 1);
-    CHECK(debug.texts()[0].text == "Licht 1");
+    CHECK(debug.texts()[0].text == "Light 1");
     CHECK(debug.texts()[0].position.z == 3.0);
     debug.clear();
     CHECK(debug.texts().empty());
     CHECK(debug.lines().empty());
     debug.enabled = false;
-    debug.text(math::DVec3{}, "aus");
+    debug.text(math::DVec3{}, "off");
     CHECK(debug.texts().empty());
 }
 
@@ -150,9 +150,9 @@ TEST_CASE("Renderer draws a PBR sphere with tone mapping", "[render][gpu]") {
         rhi::vulkan::create_device({.application_name = "NGine Tests", .enable_validation = true});
     if (!created) {
         if (gpu_required()) {
-            FAIL("Kein nutzbares Vulkan-Gerät: " + created.error());
+            FAIL("No usable Vulkan device: " + created.error());
         }
-        SKIP("Kein nutzbares Vulkan-Gerät: " + created.error());
+        SKIP("No usable Vulkan device: " + created.error());
     }
     const std::unique_ptr<rhi::Device> device = *std::move(created);
     constexpr u32 size = 64;
@@ -198,7 +198,7 @@ TEST_CASE("Renderer draws a PBR sphere with tone mapping", "[render][gpu]") {
     render::TexturePool pool{*device};
     for (int frame = 0; frame < 2; ++frame) {
         render::RenderGraph graph;
-        const auto output = graph.import_texture("Ziel", **target, rhi::ResourceState::Undefined,
+        const auto output = graph.import_texture("Target", **target, rhi::ResourceState::Undefined,
                                                  rhi::ResourceState::TransferSrc);
         r.add_passes(graph, world, output);
         device->execute([&](rhi::CommandList& commands) { graph.execute(commands, pool); });
@@ -217,8 +217,8 @@ TEST_CASE("Renderer draws a PBR sphere with tone mapping", "[render][gpu]") {
     const auto lit = pixel(44, 32);
     const auto shadow = pixel(20, 32);
     const auto sky = pixel(2, 2);
-    INFO("Licht " << lit[0] << "," << lit[1] << "," << lit[2] << " Schatten " << shadow[0] << ","
-                  << shadow[1] << "," << shadow[2] << " Himmel " << sky[0]);
+    INFO("Light " << lit[0] << "," << lit[1] << "," << lit[2] << " shadow " << shadow[0] << ","
+                  << shadow[1] << "," << shadow[2] << " sky " << sky[0]);
     // Lichtseite rot und hell, Schattenseite dunkel, Himmel fast schwarz.
     CHECK(lit[0] > 100);
     CHECK(lit[0] > lit[1] + 50);
@@ -234,9 +234,9 @@ TEST_CASE("Renderer picks the entity under a pixel from the ID buffer", "[render
         rhi::vulkan::create_device({.application_name = "NGine Tests", .enable_validation = true});
     if (!created) {
         if (gpu_required()) {
-            FAIL("Kein nutzbares Vulkan-Gerät: " + created.error());
+            FAIL("No usable Vulkan device: " + created.error());
         }
-        SKIP("Kein nutzbares Vulkan-Gerät: " + created.error());
+        SKIP("No usable Vulkan device: " + created.error());
     }
     const std::unique_ptr<rhi::Device> device = *std::move(created);
     constexpr u32 size = 64;
@@ -260,13 +260,13 @@ TEST_CASE("Renderer picks the entity under a pixel from the ID buffer", "[render
     const auto types = make_types();
     world::World world{types};
     // Zwei Würfel nebeneinander, der rechte steht vor einem dritten, der verdeckt bleibt.
-    const world::Entity left = world.create("Links")
+    const world::Entity left = world.create("Left")
                                    .set(world::Transform{.position = {-1.0, 0.0, 0.0}})
                                    .set(render::MeshRenderer{.mesh = box_ref});
-    const world::Entity right = world.create("Rechts")
+    const world::Entity right = world.create("Right")
                                     .set(world::Transform{.position = {1.0, 0.0, 0.0}})
                                     .set(render::MeshRenderer{.mesh = box_ref});
-    world.create("Verdeckt")
+    world.create("Hidden")
         .set(world::Transform{.position = {1.0, 0.0, -3.0}})
         .set(render::MeshRenderer{.mesh = box_ref});
     world.create("Camera")
@@ -281,7 +281,7 @@ TEST_CASE("Renderer picks the entity under a pixel from the ID buffer", "[render
         for (u32 frame = 0; frame < device->frames_in_flight() + 1; ++frame) {
             render::RenderGraph graph;
             const auto output = graph.import_texture(
-                "Ziel", **target, rhi::ResourceState::Undefined, rhi::ResourceState::TransferSrc);
+                "Target", **target, rhi::ResourceState::Undefined, rhi::ResourceState::TransferSrc);
             r.add_passes(graph, world, output);
             device->execute([&](rhi::CommandList& commands) { graph.execute(commands, pool); });
             pool.end_frame();
@@ -315,9 +315,9 @@ TEST_CASE("Renderer loads glTF models by asset id in the background", "[render][
         rhi::vulkan::create_device({.application_name = "NGine Tests", .enable_validation = true});
     if (!created) {
         if (gpu_required()) {
-            FAIL("Kein nutzbares Vulkan-Gerät: " + created.error());
+            FAIL("No usable Vulkan device: " + created.error());
         }
-        SKIP("Kein nutzbares Vulkan-Gerät: " + created.error());
+        SKIP("No usable Vulkan device: " + created.error());
     }
     const std::unique_ptr<rhi::Device> device = *std::move(created);
     constexpr u32 size = 32;
@@ -359,7 +359,7 @@ TEST_CASE("Renderer loads glTF models by asset id in the background", "[render][
     const auto frame = [&] {
         resources.update();
         render::RenderGraph graph;
-        const auto output = graph.import_texture("Ziel", **target, rhi::ResourceState::Undefined,
+        const auto output = graph.import_texture("Target", **target, rhi::ResourceState::Undefined,
                                                  rhi::ResourceState::TransferSrc);
         r.add_passes(graph, world, output);
         device->execute([&](rhi::CommandList& commands) { graph.execute(commands, pool); });
@@ -388,7 +388,7 @@ TEST_CASE("Renderer loads glTF models by asset id in the background", "[render][
     const auto pixels = device->read_texture(**target, rhi::ResourceState::TransferSrc);
     const std::size_t center = (static_cast<std::size_t>(size / 2) * size + size / 2) * 4;
     const std::size_t corner = 0;
-    INFO("Mitte " << int{pixels[center]} << ", Ecke " << int{pixels[corner]});
+    INFO("Center " << int{pixels[center]} << ", corner " << int{pixels[corner]});
     CHECK(pixels[center] != pixels[corner]);
     CHECK(resources.stats().resident == 1);
     CHECK(device->validation_errors() == 0);
@@ -410,14 +410,14 @@ TEST_CASE("Renderer loads cooked models from the cache with and without BC7",
     REQUIRE(crate != nullptr);
 
     for (const bool bc : {true, false}) {
-        INFO("BC7 erlaubt: " << bc);
+        INFO("BC7 allowed: " << bc);
         auto created = rhi::vulkan::create_device(
             {.application_name = "NGine Tests", .enable_validation = true, .bc_compression = bc});
         if (!created) {
             if (gpu_required()) {
-                FAIL("Kein nutzbares Vulkan-Gerät: " + created.error());
+                FAIL("No usable Vulkan device: " + created.error());
             }
-            SKIP("Kein nutzbares Vulkan-Gerät: " + created.error());
+            SKIP("No usable Vulkan device: " + created.error());
         }
         const std::unique_ptr<rhi::Device> device = *std::move(created);
         if (!bc) {
@@ -468,9 +468,9 @@ TEST_CASE("Renderer culls meshlets hidden inside a cave", "[render][gpu]") {
                                                .disabled_features = {.mesh_shader = baseline}});
     if (!created) {
         if (gpu_required()) {
-            FAIL("Kein nutzbares Vulkan-Gerät: " + created.error());
+            FAIL("No usable Vulkan device: " + created.error());
         }
-        SKIP("Kein nutzbares Vulkan-Gerät: " + created.error());
+        SKIP("No usable Vulkan device: " + created.error());
     }
     const std::unique_ptr<rhi::Device> device = *std::move(created);
     constexpr u32 size = 64;
@@ -502,7 +502,7 @@ TEST_CASE("Renderer culls meshlets hidden inside a cave", "[render][gpu]") {
 
     const auto types = make_types();
     world::World world{types};
-    world.create("Höhle").set(world::Transform{}).set(render::MeshRenderer{.mesh = box_ref});
+    world.create("Cave").set(world::Transform{}).set(render::MeshRenderer{.mesh = box_ref});
     world.create("Ball")
         .set(world::Transform{.position = {0.0, 0.0, -20.0}})
         .set(render::MeshRenderer{.mesh = sphere_ref});
@@ -515,16 +515,16 @@ TEST_CASE("Renderer culls meshlets hidden inside a cave", "[render][gpu]") {
     // Statistik kommt einige Frames später zurück (wie die Auswahl).
     for (u32 frame = 0; frame < device->frames_in_flight() + 4; ++frame) {
         render::RenderGraph graph;
-        const auto output = graph.import_texture("Ziel", **target, rhi::ResourceState::Undefined,
+        const auto output = graph.import_texture("Target", **target, rhi::ResourceState::Undefined,
                                                  rhi::ResourceState::TransferSrc);
         r.add_passes(graph, world, output);
         device->execute([&](rhi::CommandList& commands) { graph.execute(commands, pool); });
         pool.end_frame();
     }
     const render::RenderStats& stats = r.stats();
-    INFO("Meshlets " << stats.meshlets << ", gezeichnet " << stats.meshlets_drawn << ", Stumpf "
-                     << stats.culled_frustum << ", Rückseiten " << stats.culled_backface
-                     << ", verdeckt " << stats.culled_occluded);
+    INFO("Meshlets " << stats.meshlets << ", drawn " << stats.meshlets_drawn << ", frustum "
+                     << stats.culled_frustum << ", back faces " << stats.culled_backface
+                     << ", occluded " << stats.culled_occluded);
     CHECK(stats.mesh_shaders == (!baseline && device->capabilities().features.mesh_shader));
     CHECK(stats.draws == 2);
     CHECK(stats.meshlets > 4);
@@ -537,7 +537,7 @@ TEST_CASE("Renderer culls meshlets hidden inside a cave", "[render][gpu]") {
     r.occlusion_culling = false;
     for (u32 frame = 0; frame < device->frames_in_flight() + 2; ++frame) {
         render::RenderGraph graph;
-        const auto output = graph.import_texture("Ziel", **target, rhi::ResourceState::Undefined,
+        const auto output = graph.import_texture("Target", **target, rhi::ResourceState::Undefined,
                                                  rhi::ResourceState::TransferSrc);
         r.add_passes(graph, world, output);
         device->execute([&](rhi::CommandList& commands) { graph.execute(commands, pool); });
@@ -558,9 +558,9 @@ TEST_CASE("Renderer culls and sorts transparent meshes on the GPU", "[render][gp
                                                .disabled_features = {.mesh_shader = baseline}});
     if (!created) {
         if (gpu_required()) {
-            FAIL("Kein nutzbares Vulkan-Gerät: " + created.error());
+            FAIL("No usable Vulkan device: " + created.error());
         }
-        SKIP("Kein nutzbares Vulkan-Gerät: " + created.error());
+        SKIP("No usable Vulkan device: " + created.error());
     }
     const std::unique_ptr<rhi::Device> device = *std::move(created);
     constexpr u32 size = 64;
@@ -597,13 +597,13 @@ TEST_CASE("Renderer culls and sorts transparent meshes on the GPU", "[render][gp
     world::World world{types};
     const math::DVec3 origin{-2.0e6, 50.0, 4.0e6};
     // Vor der Kamera: grün hinten, blau vorn (in der Welt in umgekehrter Reihenfolge angelegt).
-    world::Entity front = world.create("Blau");
+    world::Entity front = world.create("Blue");
     front.set(world::Transform{.position = origin + math::DVec3{0.0, 0.0, -2.0}})
         .set(render::MeshRenderer{.mesh = blue});
-    world.create("Grün")
+    world.create("Green")
         .set(world::Transform{.position = origin + math::DVec3{0.0, 0.0, -4.0}})
         .set(render::MeshRenderer{.mesh = green});
-    world.create("Hinten")
+    world.create("Back")
         .set(world::Transform{.position = origin + math::DVec3{0.0, 0.0, 5.0}})
         .set(render::MeshRenderer{.mesh = green});
     world.create("Camera")
@@ -616,7 +616,7 @@ TEST_CASE("Renderer culls and sorts transparent meshes on the GPU", "[render][gp
         for (u32 frame = 0; frame < count; ++frame) {
             render::RenderGraph graph;
             const auto output = graph.import_texture(
-                "Ziel", **target, rhi::ResourceState::Undefined, rhi::ResourceState::TransferSrc);
+                "Target", **target, rhi::ResourceState::Undefined, rhi::ResourceState::TransferSrc);
             r.add_passes(graph, world, output);
             device->execute([&](rhi::CommandList& commands) { graph.execute(commands, pool); });
             pool.end_frame();
@@ -625,7 +625,7 @@ TEST_CASE("Renderer culls and sorts transparent meshes on the GPU", "[render][gp
     render_frames(device->frames_in_flight() + 4);
 
     const render::RenderStats& stats = r.stats();
-    INFO("Meshlets " << stats.meshlets << ", gezeichnet " << stats.meshlets_drawn << ", Stumpf "
+    INFO("Meshlets " << stats.meshlets << ", drawn " << stats.meshlets_drawn << ", frustum "
                      << stats.culled_frustum);
     CHECK(stats.draws == 3);
     CHECK(stats.culled_frustum > 0);
@@ -639,7 +639,7 @@ TEST_CASE("Renderer culls and sorts transparent meshes on the GPU", "[render][gp
     const std::size_t i = (static_cast<std::size_t>(size / 2) * size + size / 2) * 4;
     const int g = pixels[i + 1];
     const int b = pixels[i + 2];
-    INFO("Mitte grün " << g << ", blau " << b);
+    INFO("Center green " << g << ", blue " << b);
     // Hinten nach vorn: blau liegt zuletzt darüber und überwiegt.
     CHECK(b > g + 20);
     CHECK(g > 10);

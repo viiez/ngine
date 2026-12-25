@@ -110,16 +110,15 @@ export struct PredictionReport {
 export std::string describe_prediction(const PredictionReport& report) {
     const replication::PredictionStats& p = report.predictor;
     return std::format(
-        "Vorhersage: {} Korrekturen ({} in der letzten Minute, zuletzt {:.1f} cm), "
-        "{} Schritte neu gerechnet ({:.2f} ms), letzte Abweichung {:.2f} cm, {} "
-        "Befehle offen, {} gesendet, beim Server {} (Mittel {:.1f}), Takt {:+.1f} %, "
-        "Versatz {:.1f} cm; in der letzten Minute {} frei, {} an Körpern, {} in der Luft; {} "
-        "Pinsel{}",
+        "Prediction: {} corrections ({} in the last minute, last {:.1f} cm), {} steps recomputed "
+        "({:.2f} ms), last deviation {:.2f} cm, {} commands pending, {} sent, {} at the server "
+        "(mean {:.1f}), clock {:+.1f} %, offset {:.1f} cm; in the last minute {} free, {} at "
+        "bodies, {} in the air; {} brushes{}",
         p.corrections, report.corrections_per_minute, p.last_correction * 100.0, p.replayed,
         report.replay_ms, p.last_error * 100.0, p.pending, report.commands, report.server_queue,
         report.server_queue_average, (report.rate - 1.0f) * 100.0f, report.smoothing * 100.0f,
         report.minute.free, report.minute.bodies, report.minute.air, report.digs,
-        report.waiting_for_terrain ? "; wartet auf das Terrain" : "");
+        report.waiting_for_terrain ? "; waiting for the terrain" : "");
 }
 
 export class PlayerPrediction {
@@ -207,7 +206,7 @@ public:
             game_->animation().set_local(animated_, true);
         }
         const auto* input = entity.get<PlayerInput>();
-        log::info("Vorhersage: eigene Figur {} (Blick {:.2f})", entity.name(), input->yaw);
+        log::info("Prediction: own character {} (view {:.2f})", entity.name(), input->yaw);
     }
 
     // Einmal pro Bild: Blick und Kamera aus den Aktionen, wie im Spiel (Maus, Stick).
@@ -277,14 +276,13 @@ public:
         count(causes_, cause);
         if (cause == Cause::Free && free_logged_ < 5 && mine) {
             ++free_logged_;
-            log::info("Vorhersage: Korrektur ohne Kontakt nach Befehl {}: {:.1f} cm, Geschwindigkeit "
-                      "Server ({:.2f}, {:.2f}, {:.2f}), Client ({:.2f}, {:.2f}, {:.2f}), Boden {}/{}, "
-                      "geduckt {}/{}",
+            log::info("Prediction: correction without contact after command {}: {:.1f} cm, "
+                      "velocity server ({:.2f}, {:.2f}, {:.2f}), client ({:.2f}, {:.2f}, {:.2f}), "
+                      "ground {}/{}, crouched {}/{}",
                       owner.command, replication::position_error(*mine, server) * 100.0,
                       server.velocity.x, server.velocity.y, server.velocity.z, mine->velocity.x,
                       mine->velocity.y, mine->velocity.z, static_cast<int>(server.ground),
-                      static_cast<int>(mine->ground),
-                      server.crouched, mine->crouched);
+                      static_cast<int>(mine->ground), server.crouched, mine->crouched);
         }
         const auto after = physics.character_snapshot(figure_);
         if (!before || !after) {

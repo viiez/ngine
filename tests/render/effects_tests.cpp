@@ -456,10 +456,10 @@ TEST_CASE("Spot cookies and emitter lights reach the light list", "[render][effe
     world.create("Lamp")
         .set(world::Transform{.position = {0.0, 3.0, 0.0}})
         .set(SpotLight{.cookie = LightCookie::Window});
-    world.create("Feuer")
+    world.create("Fire")
         .set(world::Transform{.position = {5.0, 0.0, 0.0}})
         .set(ParticleEmitter{.light_intensity = 4.0f, .light_flicker = 0.0f});
-    world.create("Aus")
+    world.create("Off")
         .set(world::Transform{.position = {9.0, 0.0, 0.0}})
         .set(ParticleEmitter{.active = false, .light_intensity = 4.0f});
     (void)world::update_transforms(world);

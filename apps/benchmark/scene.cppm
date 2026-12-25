@@ -92,14 +92,14 @@ std::expected<DVec3, std::string> vector_of(const json::Value& object, std::stri
     const json::Value* value = object.find(key);
     const json::Array* array = value != nullptr ? value->array() : nullptr;
     if (array == nullptr || array->size() != 3) {
-        return std::unexpected(std::format("{}: {} muss [x, y, z] sein", where, key));
+        return std::unexpected(std::format("{}: {} must be [x, y, z]", where, key));
     }
     DVec3 result;
     f64* parts[] = {&result.x, &result.y, &result.z};
     for (usize i = 0; i < 3; ++i) {
         const auto number = (*array)[i].to_f64();
         if (!number || !std::isfinite(*number)) {
-            return std::unexpected(std::format("{}: {} enthält keine Zahl", where, key));
+            return std::unexpected(std::format("{}: {} contains no number", where, key));
         }
         *parts[i] = *number;
     }
@@ -114,29 +114,29 @@ std::expected<f64, std::string> number_of(const json::Value& object, std::string
     }
     const auto number = value != nullptr ? value->to_f64() : std::nullopt;
     if (!number || !std::isfinite(*number)) {
-        return std::unexpected(std::format("{}: {} muss eine Zahl sein", where, key));
+        return std::unexpected(std::format("{}: {} must be a number", where, key));
     }
     return *number;
 }
 
 std::expected<void, std::string> parse_edit(const json::Value& value, usize index,
                                             std::vector<SceneEdit>& edits) {
-    const std::string where = std::format("Eingriff {}", index + 1);
+    const std::string where = std::format("Edit {}", index + 1);
     const json::Value* mode_value = value.find("mode");
     const std::string* mode = mode_value != nullptr ? mode_value->string() : nullptr;
     if (mode == nullptr || (*mode != "remove" && *mode != "add")) {
-        return std::unexpected(where + ": mode muss remove oder add sein");
+        return std::unexpected(where + ": mode must be remove or add");
     }
     const auto radius = number_of(value, "radius", std::nullopt, where);
     if (!radius) {
         return std::unexpected(radius.error());
     }
     if (*radius <= 0.0 || *radius > 64.0) {
-        return std::unexpected(where + ": radius muss zwischen 0 und 64 m liegen");
+        return std::unexpected(where + ": radius must be between 0 and 64 m");
     }
     const auto material = number_of(value, "material", 2.0, where);
     if (!material || *material < 0.0 || *material > 255.0) {
-        return std::unexpected(where + ": material muss eine Zahl von 0 bis 255 sein");
+        return std::unexpected(where + ": material must be a number from 0 to 255");
     }
     const bool single = value.find("at") != nullptr;
     const auto from = vector_of(value, single ? "at" : "from", where);
@@ -146,7 +146,7 @@ std::expected<void, std::string> parse_edit(const json::Value& value, usize inde
         return std::unexpected(!from ? from.error() : !to ? to.error() : spacing.error());
     }
     if (*spacing < *radius * 0.05) {
-        return std::unexpected(where + ": spacing muss mindestens 5 % des Radius sein");
+        return std::unexpected(where + ": spacing must be at least 5 % of the radius");
     }
     edits.push_back({.mode = *mode == "remove" ? EditMode::Remove : EditMode::Add,
                      .from = *from,
@@ -163,16 +163,16 @@ std::expected<void, std::string> parse_edit(const json::Value& value, usize inde
 // steigender Zeit ab 0.
 export [[nodiscard]] std::expected<SceneDesc, std::string> parse_scene(const json::Value& value) {
     if (value.object() == nullptr) {
-        return std::unexpected("Szene: ein JSON-Objekt erwartet");
+        return std::unexpected("Scene: expected a JSON object");
     }
     const json::Value* format = value.find("format");
     if (format == nullptr || format->string() == nullptr ||
         *format->string() != scene_file_format) {
-        return std::unexpected(std::format("Szene: format muss {} sein", scene_file_format));
+        return std::unexpected(std::format("Scene: format must be {}", scene_file_format));
     }
     const json::Value* version = value.find("version");
     if (version == nullptr || version->to_i64() != scene_file_version) {
-        return std::unexpected(std::format("Szene: version {} erwartet", scene_file_version));
+        return std::unexpected(std::format("Scene: version {} expected", scene_file_version));
     }
     SceneDesc scene;
     if (const json::Value* title = value.find("title"); title != nullptr && title->string()) {
@@ -181,18 +181,18 @@ export [[nodiscard]] std::expected<SceneDesc, std::string> parse_scene(const jso
     if (const json::Value* heights = value.find("heights")) {
         const std::string* text = heights->string();
         if (text == nullptr || (*text != "ground" && *text != "absolute")) {
-            return std::unexpected("Szene: heights muss ground oder absolute sein");
+            return std::unexpected("Scene: heights must be ground or absolute");
         }
         scene.heights_above_ground = *text == "ground";
     }
     const json::Value* world = value.find("world");
     if (world == nullptr || world->object() == nullptr) {
-        return std::unexpected("Szene: world fehlt (eine Szene im Format ngine.scene)");
+        return std::unexpected("Scene: world is missing (a scene in the format ngine.scene)");
     }
     scene.world = *world;
     if (const json::Value* edits = value.find("edits")) {
         if (edits->array() == nullptr) {
-            return std::unexpected("Szene: edits muss ein Array sein");
+            return std::unexpected("Scene: edits must be an array");
         }
         for (usize i = 0; i < edits->array()->size(); ++i) {
             if (auto parsed = parse_edit((*edits->array())[i], i, scene.edits); !parsed) {
@@ -202,11 +202,11 @@ export [[nodiscard]] std::expected<SceneDesc, std::string> parse_scene(const jso
     }
     const json::Value* path = value.find("path");
     if (path == nullptr || path->array() == nullptr || path->array()->size() < 2) {
-        return std::unexpected("Szene: path braucht mindestens zwei Stützpunkte");
+        return std::unexpected("Scene: path needs at least two control points");
     }
     for (usize i = 0; i < path->array()->size(); ++i) {
         const json::Value& key = (*path->array())[i];
-        const std::string where = std::format("Stützpunkt {}", i + 1);
+        const std::string where = std::format("Control point {}", i + 1);
         const auto time = number_of(key, "t", std::nullopt, where);
         const auto eye = vector_of(key, "eye", where);
         const auto target = vector_of(key, "target", where);
@@ -215,18 +215,18 @@ export [[nodiscard]] std::expected<SceneDesc, std::string> parse_scene(const jso
         }
         const f64 previous = scene.path.empty() ? -1.0 : scene.path.back().time;
         if (scene.path.empty() ? *time != 0.0 : *time <= previous) {
-            return std::unexpected(where + ": t beginnt bei 0 und muss steigen");
+            return std::unexpected(where + ": t starts at 0 and must increase");
         }
         scene.path.push_back({.time = *time, .eye = *eye, .target = *target});
     }
     if (const json::Value* stress = value.find("stress")) {
         auto parsed = parse_stress(*stress);
         if (!parsed) {
-            return std::unexpected("Szene: " + parsed.error());
+            return std::unexpected("Scene: " + parsed.error());
         }
         if (parsed->kind == StressKind::Players) {
-            return std::unexpected("Szene: players misst ein Server (benchmark/server), keine "
-                                   "Szene");
+            return std::unexpected(
+                "Scene: players is measured by a server (benchmark/server), not by a scene");
         }
         scene.stress = *std::move(parsed);
     }

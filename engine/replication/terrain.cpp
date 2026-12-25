@@ -102,7 +102,7 @@ std::vector<std::byte> encode_terrain(const TerrainMessage& message) {
 
 Result<TerrainMessage> decode_terrain(std::span<const std::byte> data) {
     if (data.empty() || static_cast<GameMessage>(data[0]) != GameMessage::Terrain) {
-        return std::unexpected("Keine Nachricht des Terrains");
+        return std::unexpected("Not a terrain message");
     }
     BinaryReader reader{data.subspan(1)};
     TerrainMessage message;
@@ -110,15 +110,15 @@ Result<TerrainMessage> decode_terrain(std::span<const std::byte> data) {
     u64 count = 0;
     if (!reader.read(message.terrain) || !reader.read(message.acknowledged) ||
         !reader.read(flags) || !read_varint(reader, count)) {
-        return std::unexpected("Nachricht des Terrains ist unvollständig");
+        return std::unexpected("Terrain message is incomplete");
     }
     if ((flags & ~flag_complete) != 0) {
-        return std::unexpected("Nachricht des Terrains hat unbekannte Flags");
+        return std::unexpected("Terrain message has unknown flags");
     }
     message.complete = (flags & flag_complete) != 0;
     // Jeder Chunk braucht mindestens vier Bytes; mehr kann nicht folgen.
     if (count > reader.remaining() / 4) {
-        return std::unexpected("Nachricht des Terrains nennt zu viele Chunks");
+        return std::unexpected("Terrain message names too many chunks");
     }
     message.chunks.reserve(count);
     std::vector<std::byte> bytes;
@@ -129,19 +129,19 @@ Result<TerrainMessage> decode_terrain(std::span<const std::byte> data) {
         u64 size = 0;
         if (!read_varint(reader, x) || !read_varint(reader, y) || !read_varint(reader, z) ||
             !read_varint(reader, size)) {
-            return std::unexpected("Chunk in der Nachricht des Terrains ist unvollständig");
+            return std::unexpected("Chunk in the terrain message is incomplete");
         }
         if (x > 0xFFFF'FFFFu || y > 0xFFFF'FFFFu || z > 0xFFFF'FFFFu) {
-            return std::unexpected("Koordinate eines Chunks liegt außerhalb des Bereichs");
+            return std::unexpected("Chunk coordinate is out of range");
         }
         if (size > reader.remaining()) {
-            return std::unexpected("Delta in der Nachricht des Terrains ist abgeschnitten");
+            return std::unexpected("Delta in the terrain message is truncated");
         }
         TerrainChunk chunk{.coord = {unzigzag(x), unzigzag(y), unzigzag(z), 0}, .delta = nullptr};
         if (size > 0) {
             bytes.resize(size);
             if (!reader.read_bytes(bytes)) {
-                return std::unexpected("Delta in der Nachricht des Terrains ist abgeschnitten");
+                return std::unexpected("Delta in the terrain message is truncated");
             }
             auto delta = voxel::ChunkDelta::decode(bytes);
             if (!delta) {
@@ -154,7 +154,7 @@ Result<TerrainMessage> decode_terrain(std::span<const std::byte> data) {
         message.chunks.push_back(std::move(chunk));
     }
     if (reader.remaining() != 0) {
-        return std::unexpected("Nachricht des Terrains hat überzählige Bytes");
+        return std::unexpected("Terrain message has extra bytes");
     }
     return message;
 }

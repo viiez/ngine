@@ -31,7 +31,7 @@
     },
     {
       "name": "linux-clang-benchmark",
-      "displayName": "Linux, Clang, Paket des Benchmarks",
+      "displayName": "Linux, Clang, Benchmark package",
       "inherits": "linux-clang-release",
       "cacheVariables": {
         "NGINE_WITH_TRACY": "OFF",
@@ -56,7 +56,7 @@
     },
     {
       "name": "linux-clang-asan",
-      "displayName": "Linux, Clang, AddressSanitizer und UndefinedBehaviorSanitizer",
+      "displayName": "Linux, Clang, AddressSanitizer and UndefinedBehaviorSanitizer",
       "inherits": "linux-clang",
       "cacheVariables": {
         "CMAKE_BUILD_TYPE": "Debug",
@@ -70,7 +70,7 @@
     },
     {
       "name": "linux-clang-coverage",
-      "displayName": "Linux, Clang, Abdeckung (llvm-cov)",
+      "displayName": "Linux, Clang, Coverage (llvm-cov)",
       "inherits": "linux-clang",
       "cacheVariables": {
         "CMAKE_BUILD_TYPE": "Debug",
@@ -102,7 +102,7 @@
     },
     {
       "name": "windows-msvc-benchmark",
-      "displayName": "Windows, MSVC, Paket des Benchmarks",
+      "displayName": "Windows, MSVC, Benchmark package",
       "inherits": "windows-msvc-release",
       "cacheVariables": {
         "NGINE_WITH_TRACY": "OFF",

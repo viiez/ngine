@@ -38,7 +38,7 @@ TEST_CASE("Benchmark presets reject bad entries", "[benchmark]") {
     const auto doubled = parse(R"({"format": "ngine.benchmark-presets", "version": 1, "presets": [
         {"name": "A", "width": 1920, "height": 1080}, {"name": "A", "width": 640, "height": 480}]})");
     REQUIRE_FALSE(doubled);
-    CHECK(doubled.error().find("doppelt") != std::string::npos);
+    CHECK(doubled.error().find("duplicate") != std::string::npos);
     const auto tiny = parse(R"({"format": "ngine.benchmark-presets", "version": 1, "presets": [
         {"name": "A", "width": 16, "height": 1080}]})");
     REQUIRE_FALSE(tiny);

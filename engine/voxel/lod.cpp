@@ -243,7 +243,7 @@ LodLayout select_lod(std::span<const math::DVec3> observers, const LodDesc& desc
 void mesh_leaves(jobs::JobSystem& jobs, const LodLayout& layout, const ChunkStore& store,
                  std::span<const ChunkCoord> leaves, std::span<Mesh> out) {
     NGINE_PROFILE_ZONE("voxel::mesh_leaves");
-    verify(out.size() == leaves.size(), "voxel::mesh_leaves: out passt nicht zu leaves");
+    verify(out.size() == leaves.size(), "voxel::mesh_leaves: out does not match leaves");
     jobs.parallel_for(leaves.size(), 1, [&](usize begin, usize end) {
         LodMesher mesher;
         for (usize i = begin; i < end; ++i) {

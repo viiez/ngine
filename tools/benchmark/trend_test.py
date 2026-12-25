@@ -46,7 +46,7 @@ class CompareTest(unittest.TestCase):
         self.assertEqual(only_row(history, 1.0).median, 1.0)
 
     def test_new_measurements_have_no_history(self):
-        history = [entry(1.0, name="alt")] * 5
+        history = [entry(1.0, name="old")] * 5
         self.assertIsNone(only_row(history, 1.0).median)
 
 
@@ -64,7 +64,7 @@ class ReportTest(unittest.TestCase):
             }],
         }],
     }
-    MICRO = {"results": [{"group": "Jobs", "name": "leer", "mean_ns": 1500.0}]}
+    MICRO = {"results": [{"group": "Jobs", "name": "empty", "mean_ns": 1500.0}]}
 
     def run_trend(self, folder: Path, server: dict, *arguments: str) -> tuple[str, str]:
         (folder / "server.json").write_text(json.dumps(server), encoding="utf-8")
@@ -79,11 +79,11 @@ class ReportTest(unittest.TestCase):
 
     def test_values_of_both_reports(self):
         self.assertEqual(trend.server_values(self.SERVER), {
-            "server-playground, 16 Spieler: p50_ms": 2.0,
-            "server-playground, 16 Spieler: p99_ms": 9.0,
-            "server-playground, 16 Spieler: KiB/s je Spieler": 20.0,
+            "server-playground, 16 players: p50_ms": 2.0,
+            "server-playground, 16 players: p99_ms": 9.0,
+            "server-playground, 16 players: KiB/s per player": 20.0,
         })
-        self.assertEqual(trend.micro_values(self.MICRO), {"Jobs: leer (µs)": 1.5})
+        self.assertEqual(trend.micro_values(self.MICRO), {"Jobs: empty (µs)": 1.5})
 
     def test_history_grows_only_when_saving(self):
         with tempfile.TemporaryDirectory() as name:
@@ -100,7 +100,7 @@ class ReportTest(unittest.TestCase):
             slow = json.loads(json.dumps(self.SERVER))
             slow["stress"][0]["stages"][0]["metrics"]["p99_ms"]["value"] = 18.0
             out, err = self.run_trend(folder, slow)
-            self.assertIn("| server-playground, 16 Spieler: p99_ms | 18 | 9 | +100% ⚠️ |", out)
+            self.assertIn("| server-playground, 16 players: p99_ms | 18 | 9 | +100% ⚠️ |", out)
             self.assertEqual(err.count("::warning"), 1)
 
 

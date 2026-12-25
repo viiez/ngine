@@ -57,7 +57,7 @@ constexpr std::array key_names{
     "Equals",
 };
 static_assert(key_names.size() + 1 == static_cast<usize>(platform::Key::Count),
-              "Jede Taste braucht einen Namen");
+              "Every button needs a name");
 
 constexpr std::array mouse_button_names{"Left", "Middle", "Right"};
 constexpr std::array mouse_axis_names{"X", "Y", "Wheel", "WheelX"};
@@ -184,14 +184,14 @@ std::vector<std::string> source_names() {
 
 Result<void> ActionMap::add(Action action) {
     if (action.name.empty()) {
-        return std::unexpected(std::string{"Aktion ohne Namen"});
+        return std::unexpected(std::string{"Action without a name"});
     }
     std::vector<Source> sources;
     for (const Binding& binding : action.bindings) {
         const auto source = parse_source(binding.source);
         if (!source) {
             return std::unexpected(
-                std::format("Aktion {}: unbekannte Quelle \"{}\"", action.name, binding.source));
+                std::format("Action {}: unknown source \"{}\"", action.name, binding.source));
         }
         sources.push_back(*source);
     }
@@ -233,12 +233,11 @@ std::optional<usize> ActionMap::find(std::string_view name) const noexcept {
 Result<ActionMap> ActionMap::parse(std::string_view text) {
     auto root = json::parse(text);
     if (!root) {
-        return std::unexpected(
-            std::format("Zeile {}: {}", root.error().line, root.error().message));
+        return std::unexpected(std::format("Line {}: {}", root.error().line, root.error().message));
     }
     const json::Value* list = root->find("actions");
     if (list == nullptr || list->array() == nullptr) {
-        return std::unexpected(std::string{"Schlüssel \"actions\" mit einer Liste fehlt"});
+        return std::unexpected(std::string{"Key \"actions\" with a list is missing"});
     }
     const reflect::TypeRegistry types = make_types();
     ActionMap map;
@@ -250,12 +249,12 @@ Result<ActionMap> ActionMap::parse(std::string_view text) {
         if (const json::Value* bindings = entry.find("bindings")) {
             if (bindings->array() == nullptr) {
                 return std::unexpected(
-                    std::format("Aktion {}: \"bindings\" muss eine Liste sein", action.name));
+                    std::format("Action {}: \"bindings\" must be a list", action.name));
             }
             for (const json::Value& item : *bindings->array()) {
                 Binding binding;
                 if (auto read = serialize::from_json(item, binding, types); !read) {
-                    return std::unexpected(std::format("Aktion {}: {}", action.name, read.error()));
+                    return std::unexpected(std::format("Action {}: {}", action.name, read.error()));
                 }
                 action.bindings.push_back(std::move(binding));
             }
@@ -339,7 +338,7 @@ ActionMap ActionMap::standard() {
     };
     for (const Action& action : actions) {
         const auto added = map.add(action);
-        verify(added.has_value(), "Eingebaute Belegung ist fehlerhaft");
+        verify(added.has_value(), "Built-in bindings are faulty");
     }
     return map;
 }

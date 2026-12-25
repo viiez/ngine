@@ -90,7 +90,7 @@ void trace(const char* format, ...) {
 
 #ifdef JPH_ENABLE_ASSERTS
 bool assert_failed(const char* expression, const char* message, const char* file, JPH::uint line) {
-    log::error("Jolt: Annahme verletzt: {} ({}) in {}:{}", expression,
+    log::error("Jolt: assertion violated: {} ({}) in {}:{}", expression,
                message != nullptr ? message : "", file, line);
     return true;
 }
@@ -114,23 +114,22 @@ std::string version_mismatch() {
     const uint64 own = JPH_VERSION_ID;
     const auto bit = [](usize index) { return JPH::uint64{1} << (24 + index); };
     const auto name = [&](usize index) {
-        return std::format("{} im Adapter {}", names[index],
-                           (own & bit(index)) != 0 ? "an" : "aus");
+        return std::format("{} in adapter {}", names[index],
+                           (own & bit(index)) != 0 ? "on" : "off");
     };
     for (usize i = 0; i < names.size(); ++i) {
         if (JPH::VerifyJoltVersionIDInternal(own ^ bit(i))) {
-            return std::format("abweichend: {}", name(i));
+            return std::format("differing: {}", name(i));
         }
     }
     for (usize i = 0; i < names.size(); ++i) {
         for (usize j = i + 1; j < names.size(); ++j) {
             if (JPH::VerifyJoltVersionIDInternal(own ^ bit(i) ^ bit(j))) {
-                return std::format("abweichend: {}, {}", name(i), name(j));
+                return std::format("differing: {}, {}", name(i), name(j));
             }
         }
     }
-    return std::format("Kennung des Adapters {:#x}, andere Version oder mehr als zwei Merkmale",
-                       own);
+    return std::format("Adapter ID {:#x}, different version or more than two features", own);
 }
 
 class JoltRuntime {
@@ -144,8 +143,7 @@ public:
         // Bricht ab, wenn Bibliothek und Adapter mit anderen Schaltern gebaut sind (z. B. ohne
         // doppelte Genauigkeit), und nennt die abweichenden Definitionen.
         if (!JPH::VerifyJoltVersionID()) {
-            log::fatal("Jolt: Bibliothek und Adapter passen nicht zusammen ({})",
-                       version_mismatch());
+            log::fatal("Jolt: library and adapter do not match ({})", version_mismatch());
         }
         factory_ = std::make_unique<JPH::Factory>();
         JPH::Factory::sInstance = factory_.get();
@@ -483,7 +481,7 @@ f32 max_abs(f32 a, f32 b) noexcept {
 
 JPH::Ref<JPH::Shape> created(JPH::ShapeSettings::ShapeResult result, std::string_view what) {
     if (result.HasError()) {
-        log::warn("Physik: Form {} lässt sich nicht bauen: {}", what,
+        log::warn("Physics: cannot build shape {}: {}", what,
                   std::string_view{result.GetError().c_str()});
         return nullptr;
     }
@@ -508,17 +506,17 @@ JPH::Ref<JPH::Shape> primitive_shape(ShapeType type, f32 radius, math::Vec3 half
         // Die abgerundeten Kanten dürfen nicht größer als der Quader sein.
         const f32 convex = std::min(JPH::cDefaultConvexRadius, half.ReduceMin() * 0.5f);
         JPH::BoxShapeSettings settings{half, convex};
-        return created(settings.Create(), "Quader");
+        return created(settings.Create(), "Box");
     }
     case ShapeType::Capsule: {
         const f32 r = std::max(radius * max_abs(scale.x, scale.z), min_size);
         const f32 h = half_height * std::abs(scale.y);
         if (h <= 0.0f) {
             JPH::SphereShapeSettings settings{r};
-            return created(settings.Create(), "Kapsel");
+            return created(settings.Create(), "Capsule");
         }
         JPH::CapsuleShapeSettings settings{h, r};
-        return created(settings.Create(), "Kapsel");
+        return created(settings.Create(), "Capsule");
     }
     case ShapeType::ConvexHull:
     case ShapeType::Mesh: break;

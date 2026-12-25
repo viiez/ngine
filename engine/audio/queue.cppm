@@ -20,7 +20,7 @@ export namespace ngine::audio {
 template <typename T, usize Capacity>
 class SpscQueue {
     static_assert(Capacity >= 2 && (Capacity & (Capacity - 1)) == 0,
-                  "Die Kapazität muss eine Zweierpotenz sein");
+                  "The capacity must be a power of two");
 
 public:
     // Nur der Schreiber. false, wenn die Schlange voll ist.

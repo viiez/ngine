@@ -106,21 +106,23 @@ TEST_CASE("Slang compiles a shader with imports to SPIR-V at runtime", "[shader]
 
 TEST_CASE("Slang reports errors with file and line", "[shader]") {
     const TempDir dir;
-    REQUIRE(filesystem::write_text(dir.file("kaputt.slang"),
-                                   "[shader(\"fragment\")]\nfloat4 fragment_main() : SV_Target\n"
-                                   "{\n    return undefiniert;\n}\n"));
+    REQUIRE(filesystem::write_text(dir.file("broken.slang"), "[shader(\"fragment\")]\n"
+                                                             "float4 fragment_main() : SV_Target\n"
+                                                             "{\n"
+                                                             "    return undefined_name;\n"
+                                                             "}\n"));
     const auto broken =
-        compiler().compile(dir.file("kaputt.slang"), "fragment_main", rhi::ShaderStage::Fragment);
+        compiler().compile(dir.file("broken.slang"), "fragment_main", rhi::ShaderStage::Fragment);
     REQUIRE_FALSE(broken);
     INFO(broken.error());
-    CHECK(broken.error().find("kaputt.slang") != std::string::npos);
-    CHECK(broken.error().find("undefiniert") != std::string::npos);
+    CHECK(broken.error().find("broken.slang") != std::string::npos);
+    CHECK(broken.error().find("undefined_name") != std::string::npos);
 
     CHECK_FALSE(
-        compiler().compile(dir.file("fehlt.slang"), "fragment_main", rhi::ShaderStage::Fragment));
-    REQUIRE(filesystem::write_text(dir.file("leer.slang"), "float3 nichts() { return 0; }\n"));
+        compiler().compile(dir.file("missing.slang"), "fragment_main", rhi::ShaderStage::Fragment));
+    REQUIRE(filesystem::write_text(dir.file("empty.slang"), "float3 nothing() { return 0; }\n"));
     CHECK_FALSE(
-        compiler().compile(dir.file("leer.slang"), "fragment_main", rhi::ShaderStage::Fragment));
+        compiler().compile(dir.file("empty.slang"), "fragment_main", rhi::ShaderStage::Fragment));
 }
 
 TEST_CASE("Renderer reloads its shaders from source and keeps them on errors",
@@ -129,9 +131,9 @@ TEST_CASE("Renderer reloads its shaders from source and keeps them on errors",
         rhi::vulkan::create_device({.application_name = "NGine Tests", .enable_validation = true});
     if (!created) {
         if (gpu_required()) {
-            FAIL("Kein nutzbares Vulkan-Gerät: " + created.error());
+            FAIL("No usable Vulkan device: " + created.error());
         }
-        SKIP("Kein nutzbares Vulkan-Gerät: " + created.error());
+        SKIP("No usable Vulkan device: " + created.error());
     }
     const std::unique_ptr<rhi::Device> device = *std::move(created);
     auto renderer = render::Renderer::create(*device, rhi::Format::RGBA8Unorm);
@@ -149,10 +151,10 @@ TEST_CASE("Renderer reloads its shaders from source and keeps them on errors",
     // Ein Fehler lässt alles beim Alten.
     const render::ShaderSource failing = [](std::string_view, std::string_view,
                                             rhi::ShaderStage) -> rhi::Result<std::vector<u32>> {
-        return std::unexpected(std::string{"absichtlich"});
+        return std::unexpected(std::string{"on_purpose"});
     };
     const auto failed = (*renderer)->reload_shaders(failing);
     REQUIRE_FALSE(failed);
-    CHECK(failed.error().find("absichtlich") != std::string::npos);
+    CHECK(failed.error().find("on_purpose") != std::string::npos);
     CHECK(device->validation_errors() == 0);
 }

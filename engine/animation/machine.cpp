@@ -25,7 +25,7 @@ asset::Result<StateMachine> StateMachine::create(const AnimGraph& graph, const R
         }
     };
     if (graph.states.empty()) {
-        return std::unexpected(std::string{"Automat ohne Zustände"});
+        return std::unexpected(std::string{"State machine without states"});
     }
     StateMachine machine;
     for (const GraphParameter& parameter : graph.parameters) {
@@ -40,7 +40,7 @@ asset::Result<StateMachine> StateMachine::create(const AnimGraph& graph, const R
         }
         const auto found = rig.find_clip(name);
         if (!found) {
-            warn(std::format("Zustand {}: Clip {} fehlt im Modell", state, name));
+            warn(std::format("State {}: clip {} is missing in the model", state, name));
         }
         return found;
     };
@@ -53,7 +53,8 @@ asset::Result<StateMachine> StateMachine::create(const AnimGraph& graph, const R
         if (!source.parameter.empty()) {
             state.parameter = machine.find_parameter(source.parameter);
             if (!state.parameter) {
-                warn(std::format("Zustand {}: Parameter {} fehlt", source.name, source.parameter));
+                warn(std::format("State {}: parameter {} is missing", source.name,
+                                 source.parameter));
             }
         }
         for (const BlendPoint& point : source.blend) {
@@ -95,7 +96,7 @@ asset::Result<StateMachine> StateMachine::create(const AnimGraph& graph, const R
             transition.conditions.push_back({*parameter, condition.op, condition.value});
         }
         if (!ok) {
-            warn(std::format("Übergang {} → {}: Zustand oder Parameter fehlt", source.from,
+            warn(std::format("Transition {} → {}: state or parameter is missing", source.from,
                              source.to));
             continue;
         }
@@ -105,7 +106,7 @@ asset::Result<StateMachine> StateMachine::create(const AnimGraph& graph, const R
         if (const auto initial = state_index(graph.initial)) {
             machine.current_.state = *initial;
         } else {
-            warn(std::format("Anfangszustand {} fehlt", graph.initial));
+            warn(std::format("Initial state {} is missing", graph.initial));
         }
     }
     return machine;

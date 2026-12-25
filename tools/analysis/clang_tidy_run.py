@@ -94,11 +94,11 @@ def check(build: Path, file: str, result: Result) -> bytes:
         output += b"\n" + process.stdout
         if process.returncode >= 0:
             result.incomplete[file] = crash
-            return output + f"\nOhne {crash} wiederholt: {file}\n".encode()
+            return output + f"\nRepeated without {crash}: {file}\n".encode()
         crash = crashed_check(process.stdout)
 
     result.aborted[file] = f"Signal {-process.returncode}" + (f" in {crash}" if crash else "")
-    return output + f"\nAbgebrochen mit {result.aborted[file]}: {file}\n".encode()
+    return output + f"\nAborted with {result.aborted[file]}: {file}\n".encode()
 
 
 def run(build: Path, log_path: Path, needs: dict[str, float]) -> Result:
@@ -132,13 +132,13 @@ def main() -> int:
         return 2
     build = Path(sys.argv[1]).resolve()
     needs = selected_files(build, [Path(path).resolve() for path in sys.argv[3:]])
-    print(f"clang-tidy: {len(needs)} Dateien, größter geschätzter Bedarf "
-          f"{max(needs.values(), default=0) / 1e9:.1f} GB, frei {available_bytes() / 1e9:.1f} GB")
+    print(f"clang-tidy: {len(needs)} files, largest estimated need "
+          f"{max(needs.values(), default=0) / 1e9:.1f} GB, free {available_bytes() / 1e9:.1f} GB")
     result = run(build, Path(sys.argv[2]), needs)
     for file, crash in result.incomplete.items():
-        print(f"clang-tidy: ohne {crash} geprüft, dort stürzt es ab (TD-106): {file}")
+        print(f"clang-tidy: checked without {crash}, it crashes there (TD-106): {file}")
     for file, reason in result.aborted.items():
-        print(f"clang-tidy abgebrochen, nicht geprüft ({reason}): {file}")
+        print(f"clang-tidy aborted, not checked ({reason}): {file}")
     return 1 if result.aborted else 0
 
 

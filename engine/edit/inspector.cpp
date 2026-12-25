@@ -287,7 +287,7 @@ math::Vec3 rotation_degrees(const math::Quat& rotation) noexcept {
 
 Result<bool> commit_rotation(SceneDocument& document, EntityId entity, const InspectorRow& row,
                              math::Vec3 degrees) {
-    verify(row.widget == Widget::Rotation, "commit_rotation() für eine Zeile ohne Drehung");
+    verify(row.widget == Widget::Rotation, "commit_rotation() for a row without rotation");
     const math::Quat rotation =
         math::normalize(math::from_euler(degrees * static_cast<f32>(1.0 / degrees_per_radian)));
     return commit(document, entity, row, &rotation);

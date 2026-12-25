@@ -69,7 +69,7 @@ public:
             }
             const usize count =
                 world::update_instances(world, id, *entry.applied, *current, lookup());
-            log::info("Prefab {}: {} Instanzen nachgezogen", id, count);
+            log::info("Prefab {}: {} instances updated", id, count);
             updated += count;
             entry.version = entry.handle.version();
             entry.applied = std::make_shared<world::Prefab>(*current);

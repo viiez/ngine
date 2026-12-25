@@ -36,11 +36,11 @@ struct Target {
 Result<Target> find_target(SceneDocument& document, EntityId id, reflect::TypeId component) {
     const u64 entity = document.entity_of(id);
     if (entity == 0) {
-        return std::unexpected(std::format("Entity {} gibt es nicht", id));
+        return std::unexpected(std::format("Entity {} does not exist", id));
     }
     const reflect::TypeInfo* type = document.types().find_id(component);
     if (type == nullptr || type->kind != reflect::Kind::Struct) {
-        return std::unexpected(std::string{"Komponente ist nicht registriert"});
+        return std::unexpected(std::string{"Component is not registered"});
     }
     return Target{.entity = entity, .component = document.world().component(*type), .type = type};
 }
@@ -58,7 +58,7 @@ Result<void> write_field(SceneDocument& document, EntityId id, const FieldPath& 
     world::World& world = document.world();
     if (!world.has(target->entity, target->component)) {
         return std::unexpected(
-            std::format("Entity {} hat keine Komponente {}", id, target->type->name));
+            std::format("Entity {} has no component {}", id, target->type->name));
     }
     void* data = world.get_mut(target->entity, target->component);
     if (auto result = restore(at(data, resolved->offset), *resolved->type, bytes); !result) {
@@ -79,14 +79,14 @@ public:
           custom_label_{custom_label}, before_{std::move(before)}, after_{std::move(after)} {}
 
     [[nodiscard]] std::string label() const override {
-        return custom_label_ ? label_ : std::format("{} ändern", label_);
+        return custom_label_ ? label_ : std::format("Change {}", label_);
     }
     [[nodiscard]] Result<void> apply(SceneDocument& document) override {
         return write_field(document, entity_, path_, after_);
     }
     void revert(SceneDocument& document) override {
         if (auto result = write_field(document, entity_, path_, before_); !result) {
-            log::error("Undo von '{}' gescheitert: {}", label(), result.error());
+            log::error("Undo of '{}' failed: {}", label(), result.error());
         }
     }
     [[nodiscard]] bool merge(const Command& next) override {
@@ -114,12 +114,12 @@ public:
     Rename(EntityId entity, std::string name) : entity_{entity}, name_{std::move(name)} {}
 
     [[nodiscard]] std::string label() const override {
-        return std::format("Umbenennen in '{}'", name_);
+        return std::format("Rename to '{}'", name_);
     }
     [[nodiscard]] Result<void> apply(SceneDocument& document) override {
         const u64 entity = document.entity_of(entity_);
         if (entity == 0) {
-            return std::unexpected(std::format("Entity {} gibt es nicht", entity_));
+            return std::unexpected(std::format("Entity {} does not exist", entity_));
         }
         world::Entity handle = document.world().entity(entity);
         const world::Name* name = handle.get<world::Name>();
@@ -158,22 +158,21 @@ public:
         : entity_{entity}, parent_{parent}, keep_world_{keep_world} {}
 
     [[nodiscard]] std::string label() const override {
-        return parent_ == 0 ? std::string{"Vom Elternteil lösen"} : std::string{"Umhängen"};
+        return parent_ == 0 ? std::string{"Unparent"} : std::string{"Reparent"};
     }
     [[nodiscard]] Result<void> apply(SceneDocument& document) override {
         world::World& world = document.world();
         const u64 entity = document.entity_of(entity_);
         if (entity == 0) {
-            return std::unexpected(std::format("Entity {} gibt es nicht", entity_));
+            return std::unexpected(std::format("Entity {} does not exist", entity_));
         }
         const u64 parent = document.entity_of(parent_);
         if (parent_ != 0 && parent == 0) {
-            return std::unexpected(std::format("Elternteil {} gibt es nicht", parent_));
+            return std::unexpected(std::format("Parent {} does not exist", parent_));
         }
         for (u64 ancestor = parent; ancestor != 0; ancestor = world.parent(ancestor)) {
             if (ancestor == entity) {
-                return std::unexpected(
-                    std::string{"Eine Entity kann nicht unter sich selbst hängen"});
+                return std::unexpected(std::string{"An entity cannot be its own descendant"});
             }
         }
         old_parent_ = document.id_of(world.parent(entity));
@@ -226,13 +225,13 @@ public:
         : id_{id}, name_{std::move(name)}, parent_{parent} {}
 
     [[nodiscard]] std::string label() const override {
-        return std::format("'{}' anlegen", name_);
+        return std::format("Create '{}'", name_);
     }
     [[nodiscard]] Result<void> apply(SceneDocument& document) override {
         world::World& world = document.world();
         const u64 parent = document.entity_of(parent_);
         if (parent_ != 0 && parent == 0) {
-            return std::unexpected(std::format("Elternteil {} gibt es nicht", parent_));
+            return std::unexpected(std::format("Parent {} does not exist", parent_));
         }
         world::Entity entity = world.create(name_);
         entity.set(world::Transform{});
@@ -269,12 +268,12 @@ public:
     explicit DestroyEntity(EntityId entity) : entity_{entity} {}
 
     [[nodiscard]] std::string label() const override {
-        return name_.empty() ? std::string{"Entity löschen"} : std::format("'{}' löschen", name_);
+        return name_.empty() ? std::string{"Delete entity"} : std::format("Delete '{}'", name_);
     }
     [[nodiscard]] Result<void> apply(SceneDocument& document) override {
         const u64 entity = document.entity_of(entity_);
         if (entity == 0) {
-            return std::unexpected(std::format("Entity {} gibt es nicht", entity_));
+            return std::unexpected(std::format("Entity {} does not exist", entity_));
         }
         name_ = std::string{document.world().entity(entity).name()};
         saved_ = snapshot(document, entity_);
@@ -285,7 +284,7 @@ public:
     }
     void revert(SceneDocument& document) override {
         if (auto result = restore(document, saved_); !result) {
-            log::error("Undo von '{}' gescheitert: {}", label(), result.error());
+            log::error("Undo of '{}' failed: {}", label(), result.error());
         }
         document.notify(EntityChanged{.entity = entity_});
     }
@@ -308,13 +307,13 @@ public:
     }
     [[nodiscard]] Result<void> apply(SceneDocument& document) override {
         if (snapshot_.nodes.empty()) {
-            return std::unexpected(std::string{"Nichts einzufügen"});
+            return std::unexpected(std::string{"Nothing to paste"});
         }
         // Vorher prüfen: Beim Aufräumen nach einem Fehler darf nichts verschwinden, was schon da
         // war.
         for (const EntitySnapshot::Node& node : snapshot_.nodes) {
             if (document.exists(node.id)) {
-                return std::unexpected(std::format("Entity {} gibt es schon", node.id));
+                return std::unexpected(std::format("Entity {} already exists", node.id));
             }
         }
         if (auto result = restore(document, snapshot_); !result) {
@@ -350,7 +349,7 @@ public:
         : entity_{entity}, component_{component} {}
 
     [[nodiscard]] std::string label() const override {
-        return std::format("{} hinzufügen", type_name_);
+        return std::format("Add {}", type_name_);
     }
     [[nodiscard]] Result<void> apply(SceneDocument& document) override {
         auto target = find_target(document, entity_, component_);
@@ -360,7 +359,7 @@ public:
         type_name_ = target->type->name;
         world::World& world = document.world();
         if (world.has(target->entity, target->component)) {
-            return std::unexpected(std::format("{} ist schon vorhanden", type_name_));
+            return std::unexpected(std::format("{} already exists", type_name_));
         }
         (void)world.ensure(target->entity, target->component);
         world.modified(target->entity, target->component);
@@ -377,7 +376,7 @@ public:
 private:
     EntityId entity_;
     reflect::TypeId component_;
-    std::string type_name_ = "Komponente";
+    std::string type_name_ = "component";
 };
 
 class RemoveComponent final : public Command {
@@ -386,7 +385,7 @@ public:
         : entity_{entity}, component_{component} {}
 
     [[nodiscard]] std::string label() const override {
-        return std::format("{} entfernen", type_name_);
+        return std::format("Remove {}", type_name_);
     }
     [[nodiscard]] Result<void> apply(SceneDocument& document) override {
         auto target = find_target(document, entity_, component_);
@@ -396,7 +395,7 @@ public:
         type_name_ = target->type->name;
         world::World& world = document.world();
         if (!world.has(target->entity, target->component)) {
-            return std::unexpected(std::format("{} ist nicht vorhanden", type_name_));
+            return std::unexpected(std::format("{} does not exist", type_name_));
         }
         bytes_ = capture(world.get(target->entity, target->component), *target->type);
         world.remove(target->entity, target->component);
@@ -411,7 +410,7 @@ public:
         world::World& world = document.world();
         void* data = world.ensure(target->entity, target->component);
         if (auto result = restore(data, *target->type, bytes_); !result) {
-            log::error("Undo von '{}' gescheitert: {}", label(), result.error());
+            log::error("Undo of '{}' failed: {}", label(), result.error());
         }
         world.modified(target->entity, target->component);
         document.notify(EntityChanged{.entity = entity_});
@@ -420,7 +419,7 @@ public:
 private:
     EntityId entity_;
     reflect::TypeId component_;
-    std::string type_name_ = "Komponente";
+    std::string type_name_ = "component";
     std::vector<std::byte> bytes_;
 };
 
@@ -489,13 +488,13 @@ void append_subtree(SceneDocument& document, u64 entity, EntityId parent,
 Result<ResolvedField> resolve(const reflect::TypeRegistry& types, const FieldPath& path) {
     const reflect::TypeInfo* component = types.find_id(path.component);
     if (component == nullptr) {
-        return std::unexpected(std::string{"Komponente ist nicht registriert"});
+        return std::unexpected(std::string{"Component is not registered"});
     }
     ResolvedField resolved{.component = component, .type = component};
     for (const u32 index : path.fields) {
         if (index >= resolved.type->fields.size()) {
             return std::unexpected(
-                std::format("Feld {} gibt es in {} nicht", index, resolved.type->name));
+                std::format("Field {} does not exist in {}", index, resolved.type->name));
         }
         resolved.field = &resolved.type->fields[index];
         resolved.offset += resolved.field->offset;
@@ -533,7 +532,7 @@ Result<void> restore(void* target, const reflect::TypeInfo& type,
         return std::unexpected(result.error());
     }
     if (reader.remaining() != 0) {
-        return std::unexpected(std::format("Zu viele Bytes für '{}'", type.name));
+        return std::unexpected(std::format("Too many bytes for '{}'", type.name));
     }
     return {};
 }
@@ -552,11 +551,11 @@ Result<void> restore(SceneDocument& document, const EntitySnapshot& snapshot) {
     world::World& world = document.world();
     for (const EntitySnapshot::Node& node : snapshot.nodes) {
         if (document.exists(node.id)) {
-            return std::unexpected(std::format("Entity {} gibt es schon", node.id));
+            return std::unexpected(std::format("Entity {} already exists", node.id));
         }
         const u64 parent = document.entity_of(node.parent);
         if (node.parent != 0 && parent == 0) {
-            return std::unexpected(std::format("Elternteil {} gibt es nicht", node.parent));
+            return std::unexpected(std::format("Parent {} does not exist", node.parent));
         }
         const world::Entity entity = world.create();
         document.bind(node.id, entity.id());
@@ -598,7 +597,7 @@ Result<std::unique_ptr<Command>> set_field(SceneDocument& document, EntityId ent
     const world::World& world = document.world();
     if (!world.has(target->entity, target->component)) {
         return std::unexpected(
-            std::format("Entity {} hat keine Komponente {}", entity, target->type->name));
+            std::format("Entity {} has no component {}", entity, target->type->name));
     }
     const auto* data = static_cast<const std::byte*>(world.get(target->entity, target->component));
     std::vector<std::byte> before = capture(data + resolved->offset, *resolved->type);
