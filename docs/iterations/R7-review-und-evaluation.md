@@ -95,6 +95,26 @@ Benchmark folgt direkt danach und steht vor jedem Umbau und jeder Optimierung.
 **Warum das Big Picture vor den Details:** Die Detail-Reviews sollen sich am Zielbild ausrichten.
 Umgekehrt würden wir Module einzeln polieren, die das Zielbild danach anders schneidet.
 
+### Parallel arbeiten in R7
+
+Wunsch von viiez, 25.12.2026; die Regeln stehen im [Prozess](../process.md#parallel-arbeiten). Lesen
+und Bewerten geht überall gleichzeitig, denn jedes Review schreibt nur sein eigenes Dokument. Beim
+Umbau zählt, welche Bereiche sich Dateien teilen. Vorläufig, bis R7.3 den Zuschnitt festlegt:
+
+| Welle | Gleichzeitig | Warum |
+| --- | --- | --- |
+| 1 | Englische Namen (TD-107), daneben Plan und Interview von R7.3 | Die Umbenennung berührt fast alles, der Plan nur sein Dokument |
+| 2 | Englische Texte (TD-107), daneben das Review von R7.3 | Texte ändern Zeilen, aber keine Namen, auf die sich Befunde beziehen |
+| 3 | Umbau des Fundaments (R7.4), daneben die Reviews der übrigen Bereiche | Alle anderen Bereiche importieren das Fundament |
+| 4 | Umbau von Welt und Daten (R7.5), daneben Messungen und Pläne für den Renderer | Fast alle Bereiche hängen an der Welt; in 17 von 41 Commits änderte sich der Renderer mit |
+| 5 | Renderer (R7.6), Voxel-Terrain (R7.7) und Physik, Animation, Audio (R7.8) | Am wenigsten gemeinsam: Voxel und Physik 2 von 24 Commits, Renderer und Physik 5 von 27, Renderer und Voxel 9 von 24. Das Format der Eckpunkte des Terrains gehört zum Renderer |
+| 6 | Netz (R7.10) und Scripting (R7.9) nacheinander, neben dem, was aus Welle 5 noch läuft | 9 von 20 Commits änderten beide |
+| 7 | Apps und Editor (R7.11), dann das Fazit (R7.12) | Die Anwendungen nutzen alle Module |
+
+Gezählt sind die 289 Commits auf `main` seit dem 7.11.2026: Commits, die beide Bereiche ändern, von
+allen Commits des kleineren Bereichs. Die Commits brachten meist Features quer durch die Schichten;
+ein Umbau bleibt eher in seinem Bereich.
+
 ### Ausgangslage der CI
 
 Letzter Lauf auf `main` (`566ed13`, 20.12.2026): rund 92 Minuten bis grün. Die drei Jobs laufen

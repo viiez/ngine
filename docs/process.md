@@ -69,13 +69,44 @@ Eine Iteration hat **ein klares Ziel** und besteht aus einem oder mehreren klein
 ist nicht an feste Wochen gebunden, soll aber in wenigen Abenden machbar sein.
 
 1. **Planen:** Iterationsplan unter `docs/iterations/` anlegen: Ziel, Features aus dem Katalog,
-   Risiken, Abnahmekriterien. Den Plan stimmen wir im Projekt ab.
-2. **Umsetzen:** Pull Requests mit Code, Tests und Doku. CI baut auf Linux und Windows.
+   Risiken, Schritte und Abnahmekriterien. Jedes Ziel ist messbar und steht in einer Tabelle (siehe
+   unten). Den Plan stimmen wir im Projekt ab.
+2. **Umsetzen:** Ein Pull Request je Schritt des Plans, mit Code, Tests und Doku. CI baut auf Linux
+   und Windows. Wird ein Schritt zu groß zum Durchsehen, teilen wir ihn.
 3. **Prüfen:** viiez testet auf echter Hardware (RTX 3060 Ti, unter Windows und später auch unter
    Linux) und merged.
 4. **Review:** Ergebnis und Erkenntnisse im Iterationsdokument festhalten, dazu ein kurzes
    Architektur-Review (siehe unten). Dann Vision, Roadmap und Feature-Katalog anpassen und neue
    Entscheidungen als ADR aufschreiben.
+
+Die Tabelle der Ziele entsteht mit dem Plan, die letzte Spalte füllt das Review:
+
+| Ziel | Messung | Ergebnis |
+| --- | --- | --- |
+| Bei schnellem Flug auf dem Referenz-PC in 1080p Hoch dauert kein Frame über 33 ms | Benchmark, Szene Flug, längster Frame | offen |
+
+**Gesamtbudget:** Nach dem letzten Merge einer Iteration, die Code der Laufzeit ändert, läuft der
+Benchmark auf dem Referenz-PC und wird mit dem Stand davor verglichen (`--compare`). In R6 lag jede
+Iteration für sich im Budget, alle zusammen nicht mehr (TD-102).
+
+### Parallel arbeiten
+
+Mehrere Iterationen laufen in getrennten Threads gleichzeitig, wenn sie sich kaum Dateien teilen
+(viiez, 25.12.2026):
+
+1. **Gebiet im Plan:** Jeder Plan nennt seine Module, und kein Modul gehört zu zwei laufenden
+   Iterationen. Eine nötige Änderung in fremdem Gebiet kommt als eigener kleiner PR zuerst nach `main`.
+2. **Zentrale Listen erst im letzten PR der Iteration:** [features.md](features.md),
+   [tech-debt.md](tech-debt.md), [roadmap.md](roadmap.md), die Listen der Iterationen und der ADRs.
+   Bis dahin steht alles im Iterationsdokument und auf der Seite des Moduls. Nummern für ADRs und
+   Schulden reserviert der Plan. 25 der 26 PRs von 62 bis 87 haben mindestens eine dieser Listen
+   geändert, und zwei neue Zeilen am selben Tabellenende ergeben schon einen Konflikt.
+3. **Allein läuft,** was fast alles berührt: Umbenennungen, Formatierung, Umbauten im Fundament.
+4. **Höchstens drei Threads mit Code gleichzeitig:** Ein PR belegt bis zu 12 Jobs der CI, der freie
+   Tarif von GitHub erlaubt [20](https://docs.github.com/en/actions/reference/limits), und viiez testet
+   und merged jeden PR. Reviews, Pläne und andere reine Doku zählen nicht mit.
+5. **Gemessen wird auf `main`,** ein Merge nach dem anderen. Sonst bleibt offen, welche Änderung die
+   Werte bewegt hat.
 
 ### Architektur-Review
 
@@ -108,9 +139,10 @@ Technische Schulden ersticken wir im Keim. Dafür gelten drei Regeln:
 
 1. **Sichtbar machen:** Jede bewusste Abkürzung und jedes gefundene Problem kommt mit Grund und Plan
    ins [Schuldenregister](tech-debt.md). Ein Kommentar im Code allein reicht nicht.
-2. **Früh abbauen:** Schulden, die beim Review auffallen, bauen wir in der laufenden oder spätestens
-   der nächsten Iteration ab. Längere Fristen nur, wenn ein späteres Feature die Lösung ohnehin bringt
-   (z. B. der Render-Graph feinere Barrieren); das steht dann im Register.
+2. **Früh abbauen oder bewusst akzeptieren:** Schulden, die beim Review auffallen, bauen wir in der
+   laufenden oder spätestens der nächsten Iteration ab. Längere Fristen nur, wenn ein späteres Feature
+   die Lösung ohnehin bringt. Was gut genug ist, steht getrennt unter „Akzeptiert“ und nennt den
+   Auslöser, der es wieder auf die Liste bringt; „bei Bedarf“ reicht nicht.
 3. **Nicht anhäufen:** Eine neue Iteration beginnt erst, wenn kein Eintrag mit Frist „jetzt“ offen ist.
 
 ## Disziplinen und wo sie im Repository leben
@@ -138,7 +170,8 @@ Technische Schulden ersticken wir im Keim. Dafür gelten drei Regeln:
 
 - [ ] Baut ohne Warnungen auf Linux (Clang) und Windows (MSVC), CI ist grün.
 - [ ] Neue Logik hat Tests, soweit ohne GPU testbar; `--headless` startet weiterhin.
-- [ ] Betroffene Doku ist im selben PR aktualisiert: Feature-Status, Architektur, ADR bei Entscheidungen.
+- [ ] Betroffene Doku ist im selben PR aktualisiert: Feature-Status, Architektur, ADR bei Entscheidungen
+      (zentrale Listen bei parallelen Iterationen im [letzten PR](#parallel-arbeiten)).
 - [ ] Fremdbibliotheken stecken hinter einer Engine-Schnittstelle.
 - [ ] Code ist mit `.clang-format` formatiert.
 - [ ] Bewusste Abkürzungen stehen im [Schuldenregister](tech-debt.md).
