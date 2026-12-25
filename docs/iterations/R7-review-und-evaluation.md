@@ -136,7 +136,9 @@ Ansätze für R7.1 (Auswahl in der Detailplanung):
   spezialisierte Agenten ein, die den Code aus ihrer Sicht prüfen, z. B. Experte für Game Engines,
   Sicherheit (vor allem Netzwerk), Algorithmen und Datenstrukturen, Software-Architektur und
   Engineering. Ihre Vorschläge fließen an der passenden Stelle in die Befunde und den Plan zur
-  Verbesserung ein; die Rollen legt die Abstimmung fest.
+  Verbesserung ein; die Rollen legt die Abstimmung fest. Jeder Agent bekommt die
+  Fachbegriffe (Anker) seiner Rolle aus dem [Werkzeugkasten](../review-methods.md) mit (viiez,
+  25.12.2026).
 - **Messen vor Optimieren:** Jede Optimierung hat einen Messwert vorher und nachher aus dem
   Benchmark oder einem Mikrobenchmark, im Release-Build auf der Referenz (RTX 3060 Ti, 1920 × 1080).
   Ohne Messung kein Umbau aus Gründen der Leistung.

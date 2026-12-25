@@ -10,6 +10,7 @@ außerhalb des Repositorys sind nur Vorarbeit.
 | [Entwicklungsumgebung](setup.md) | Einrichtung von Linux, Windows und VS Code Schritt für Schritt | Wenn sich Werkzeuge, Abhängigkeiten oder Build-Schritte ändern |
 | [Technische Schulden](tech-debt.md) | Register bekannter Schulden mit Grund und Plan | Bei jedem Architektur-Review und wenn eine Abkürzung dazukommt oder abgebaut ist |
 | [Prozess](process.md) | Vereinfachter Unified Process: Phasen, Iterationen, Definition of Done | Wenn wir die Arbeitsweise ändern |
+| [Werkzeugkasten](review-methods.md) | Methoden für Reviews und Refactoring, Fachbegriffe (Anker) je Agent | Wenn ein Review zeigt, dass eine Methode hilft oder nicht |
 | [Roadmap](roadmap.md) | Phasen, Meilensteine, Iterationen, Reifegrade | Bei jeder Iterationsplanung und jedem Review |
 | [Feature-Katalog](features.md) | Alle Features nach Engine-Komponente, mit Status | Wenn ein Feature dazukommt, sich ändert oder fertig wird |
 | [Architektur](architecture.md) | Überblick: Schichten, Regeln, Verzeichnisse, Querschnittsthemen | Wenn ein Modul dazukommt oder sich Schichten und Regeln ändern |

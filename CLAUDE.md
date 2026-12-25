@@ -21,6 +21,7 @@ Messung vor ([process.md](docs/process.md#grundsätze)).
 | --- | --- |
 | Ziel, aktueller Stand, nächste Iteration | [vision.md](docs/vision.md), [roadmap.md](docs/roadmap.md), [iterations/](docs/iterations/README.md) |
 | Ablauf einer Iteration, Definition of Done | [process.md](docs/process.md) |
+| Werkzeugkasten für Reviews und Refactoring; wer einen Agenten startet, gibt ihm die Anker seiner Rolle mit | [review-methods.md](docs/review-methods.md) |
 | Features mit ID und Status, bekannte Schulden | [features.md](docs/features.md), [tech-debt.md](docs/tech-debt.md) |
 | Schichten, Regeln, Verzeichnisse | [architecture.md](docs/architecture.md) |
 | Ein Modul im Detail (Schnittstelle, Threading, Fallstricke, Entwurf) | `docs/modules/<system>.md`, Landkarte in [modules/README.md](docs/modules/README.md) |
