@@ -28,7 +28,7 @@ target_link_libraries(ngine_benchmark PRIVATE
 ngine_set_compiler_options(ngine_benchmark)
 # Commit für den Bericht, Stand beim Konfigurieren (in der CI immer frisch).
 find_package(Git QUIET)
-set(NGINE_BENCHMARK_COMMIT "unbekannt")
+set(NGINE_BENCHMARK_COMMIT "unknown")
 if(GIT_FOUND)
     execute_process(COMMAND "${GIT_EXECUTABLE}" rev-parse --short=12 HEAD
         WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}" OUTPUT_VARIABLE commit

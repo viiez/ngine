@@ -411,7 +411,7 @@ TEST_CASE("Broken glTF files report errors instead of crashing", "[asset]") {
         write(dir.file("index.gltf"), triangle_json(bad_buffer, image));
         const auto model = asset::load_gltf(dir.file("index.gltf"));
         REQUIRE_FALSE(model.has_value());
-        CHECK(model.error().find("Index 7") != std::string::npos);
+        CHECK(model.error().find("index 7") != std::string::npos);
     }
     SECTION("buffer shorter than its views") {
         Bytes data = triangle_buffer();

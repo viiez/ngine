@@ -70,7 +70,7 @@ public static unsafe class Host
         }
         api = *native;
         initialized = true;
-        Log.Info($"C#-Laufzeit bereit: .NET {Environment.Version}");
+        Log.Info($"C# runtime ready: .NET {Environment.Version}");
         return 0;
     }
 

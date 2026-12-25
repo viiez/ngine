@@ -1238,7 +1238,7 @@ TEST_CASE("Server and client script worlds share one runtime with roles", "[scri
     frame({platform::event::KeyPressed{platform::Key::F}});
     frame({platform::event::KeyReleased{platform::Key::F}});
     server->store_fields();
-    CHECK(value(server_world, on_server, "Relay", "Light") == 1);
+    CHECK(value(server_world, on_server, "Relay", "LightPresses") == 1);
 
     // Hot Reload: Der Server baut neu, beide Welten bekommen die neuen Klassen mit ihren Werten.
     project.write("sources/Net.cs", net_scripts("10"));
