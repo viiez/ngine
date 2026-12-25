@@ -94,15 +94,15 @@ struct KindInfo {
 };
 
 constexpr std::array kinds{
-    KindInfo{StressKind::Objects, "objects", "Objects", "Instances", false, false},
+    KindInfo{StressKind::Objects, "objects", "Objekte", "Instanzen", false, false},
     KindInfo{StressKind::Lights, "lights", "Lichter", "Lichter im Bild", false, false},
     KindInfo{StressKind::Plants, "plants", "× Dichte", "Pflanzen im Bild", true, false},
     KindInfo{StressKind::View, "view", "m Sicht", "Chunks im Bild", false, false},
-    KindInfo{StressKind::Bodies, "bodies", "Bodies", "bewegte Körper", false, false},
+    KindInfo{StressKind::Bodies, "bodies", "Körper", "bewegte Körper", false, false},
     KindInfo{StressKind::Figures, "figures", "Figuren", "verformte Netze", false, false},
     KindInfo{StressKind::Digging, "digging", "Eingriffe/s", "Eingriffe", false, true},
     KindInfo{StressKind::Flight, "flight", "m/s", "Chunks im Bild", false, true},
-    KindInfo{StressKind::Players, "players", "Players", "in Bewegung", false, true},
+    KindInfo{StressKind::Players, "players", "Spieler", "in Bewegung", false, true},
 };
 
 const KindInfo& info_of(StressKind kind) {

@@ -578,7 +578,7 @@ TEST_CASE("Scripts drive an animator and get its clip events", "[script]") {
     CHECK(system.state(body.id()) == "Walk");
     rt.store_fields();
     void* data = w.get_mut(dancer.id(), w.component(*type));
-    CHECK(field<i32>(data, *type, "Walk") == 1);
+    CHECK(field<i32>(data, *type, "Gehen") == 1);
     CHECK(field<i32>(data, *type, "Unbekannt") == 0);
     CHECK(field<i32>(data, *type, "Ereignisse") >= 1);
     CHECK(field<i32>(data, *type, "Ereignisse") <= 2);

@@ -190,7 +190,7 @@ TEST_CASE("Benchmark report keeps stress tests and compares them by stage", "[be
     }
 
     const std::string text = benchmark::to_markdown(report);
-    CHECK(text.find("## Stresstest: Lichter (lichter)") != std::string::npos);
+    CHECK(text.find("## Stresstest: Lichter (lights)") != std::string::npos);
     CHECK(text.find("8 ms im Median reichen bis rund 150 Lichter. Ziel: 1024 Lichter.") !=
           std::string::npos);
     CHECK(text.find("| 200 | 200 | 10.00 | 10.00 | 10.00 | 5.00 | 9.00 | Forward 8.00 |") !=
