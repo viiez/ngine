@@ -88,7 +88,7 @@ flowchart LR
 - **Spielen** (R2.3, [ADR 0032](../adr/0032-play-in-editor-binary-snapshot.md)):
   `SceneDocument::begin_play()` sichert die Welt im Binärformat und sperrt das Dokument
   (`read_only()`), die Hauptschleife ruft `ModelScene::simulate()` auf (Schedule mit dem System
-  „Kreisbahnen“), `end_play()` stellt die Welt mit denselben Kennungen im Dokument und in derselben
+  „Circular orbits“), `end_play()` stellt die Welt mit denselben Kennungen im Dokument und in derselben
   Reihenfolge wieder her. Der Verlauf gilt danach weiter.
 - **Aufteilung des Editors:** `main.cpp` hält Schleife, Eingaben und Fenster, `editor.menu` Menü,
   Dialoge, Kurzbefehle und `PlayControls`, `editor.viewport_tools` die Werkzeuge des Viewports.

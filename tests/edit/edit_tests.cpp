@@ -81,12 +81,12 @@ struct Fixture {
 
 TEST_CASE("Created entities get stable ids and undo removes them", "[edit]") {
     Fixture f;
-    const edit::EntityId lamp = f.add("Lampe");
+    const edit::EntityId lamp = f.add("Lamp");
     REQUIRE(f.document.exists(lamp));
-    CHECK(f.entity(lamp).name() == "Lampe");
+    CHECK(f.entity(lamp).name() == "Lamp");
     CHECK(f.entity(lamp).has<world::Transform>());
     CHECK(f.document.dirty());
-    CHECK(f.document.history().undo_label() == "'Lampe' anlegen");
+    CHECK(f.document.history().undo_label() == "'Lamp' anlegen");
 
     REQUIRE(f.document.undo());
     CHECK_FALSE(f.document.exists(lamp));
@@ -95,12 +95,12 @@ TEST_CASE("Created entities get stable ids and undo removes them", "[edit]") {
 
     REQUIRE(f.document.redo());
     CHECK(f.document.exists(lamp));
-    CHECK(f.entity(lamp).name() == "Lampe");
+    CHECK(f.entity(lamp).name() == "Lamp");
 }
 
 TEST_CASE("Field edits are undone and redone through reflected bytes", "[edit]") {
     Fixture f;
-    const edit::EntityId id = f.add("Lampe");
+    const edit::EntityId id = f.add("Lamp");
     REQUIRE(f.document.execute(edit::add_component(id, f.types.get<Lamp>().id)));
 
     const auto rows = edit::build_rows(f.types.get<Lamp>());
@@ -128,7 +128,7 @@ TEST_CASE("Field edits are undone and redone through reflected bytes", "[edit]")
 
 TEST_CASE("Consecutive edits of one field merge until the history is sealed", "[edit]") {
     Fixture f;
-    const edit::EntityId id = f.add("Lampe");
+    const edit::EntityId id = f.add("Lamp");
     REQUIRE(f.document.execute(edit::add_component(id, f.types.get<Lamp>().id)));
     const auto rows = edit::build_rows(f.types.get<Lamp>());
     const edit::InspectorRow& intensity = f.row(rows, "intensity");
@@ -176,7 +176,7 @@ TEST_CASE("Inspector rows come from reflection alone", "[edit]") {
 
 TEST_CASE("Inspector clamps numbers to the reflected range", "[edit]") {
     Fixture f;
-    const edit::EntityId id = f.add("Lampe");
+    const edit::EntityId id = f.add("Lamp");
     REQUIRE(f.document.execute(edit::add_component(id, f.types.get<Lamp>().id)));
     const auto rows = edit::build_rows(f.types.get<Lamp>());
     const f32 too_much = 50.0f;
@@ -204,7 +204,7 @@ TEST_CASE("Inspector edits rotations as Euler angles in degrees", "[edit]") {
 
 TEST_CASE("Inspector lists components with fields in registration order", "[edit]") {
     Fixture f;
-    const edit::EntityId id = f.add("Lampe");
+    const edit::EntityId id = f.add("Lamp");
     REQUIRE(f.document.execute(edit::add_component(id, f.types.get<Marker>().id)));
     REQUIRE(f.document.execute(edit::add_component(id, f.types.get<Lamp>().id)));
     const auto components = edit::inspect(f.document, id);
@@ -228,7 +228,7 @@ TEST_CASE("Inspector lists components with fields in registration order", "[edit
 
 TEST_CASE("Removed components come back with their values", "[edit]") {
     Fixture f;
-    const edit::EntityId id = f.add("Lampe");
+    const edit::EntityId id = f.add("Lamp");
     f.entity(id).set(Lamp{.intensity = 7.0f, .shape = Shape::Area, .label = "Fenster"});
     f.document.reset_history();
     REQUIRE(f.document.execute(edit::remove_component(id, f.types.get<Lamp>().id)));
@@ -242,7 +242,7 @@ TEST_CASE("Removed components come back with their values", "[edit]") {
 
 TEST_CASE("Rename and reparent are undoable and refuse cycles", "[edit]") {
     Fixture f;
-    const edit::EntityId root = f.add("Wurzel");
+    const edit::EntityId root = f.add("Root");
     const edit::EntityId child = f.add("Kind", root);
     const edit::EntityId other = f.add("Anderes");
 
@@ -269,7 +269,7 @@ TEST_CASE("Rename and reparent are undoable and refuse cycles", "[edit]") {
 
 TEST_CASE("Deleting a subtree is undone with the same stable ids", "[edit]") {
     Fixture f;
-    const edit::EntityId root = f.add("Wurzel");
+    const edit::EntityId root = f.add("Root");
     const edit::EntityId child = f.add("Kind", root);
     const edit::EntityId grandchild = f.add("Enkel", child);
     f.entity(grandchild).set(Lamp{.intensity = 3.0f, .label = "Enkel-Lampe"});
@@ -306,13 +306,13 @@ TEST_CASE("Deleting a subtree is undone with the same stable ids", "[edit]") {
 
 TEST_CASE("Groups apply all or nothing", "[edit]") {
     Fixture f;
-    const edit::EntityId id = f.add("Lampe");
+    const edit::EntityId id = f.add("Lamp");
     std::vector<std::unique_ptr<edit::Command>> commands;
     commands.push_back(edit::rename(id, "Gruppe"));
     commands.push_back(edit::add_component(id, f.types.get<Marker>().id));
     commands.push_back(edit::add_component(id, f.types.get<Marker>().id));
     CHECK_FALSE(f.document.execute(edit::group("Doppelt", std::move(commands))));
-    CHECK(f.entity(id).name() == "Lampe");
+    CHECK(f.entity(id).name() == "Lamp");
     CHECK_FALSE(f.entity(id).has<Marker>());
 }
 
@@ -321,7 +321,7 @@ TEST_CASE("Saving marks the document clean and undo past it makes it dirty", "[e
     std::vector<bool> dirty_events;
     auto subscription = f.bus.subscribe<edit::DirtyChanged>(
         [&](const edit::DirtyChanged& e) { dirty_events.push_back(e.dirty); });
-    const edit::EntityId id = f.add("Lampe");
+    const edit::EntityId id = f.add("Lamp");
     const std::string path = "edit_test_scene.json";
     REQUIRE(f.document.save(path));
     CHECK_FALSE(f.document.dirty());
@@ -337,8 +337,8 @@ TEST_CASE("Saving marks the document clean and undo past it makes it dirty", "[e
 
 TEST_CASE("Opened scenes save to identical text without changes", "[edit][scene]") {
     Fixture f;
-    const edit::EntityId sun = f.add("Sonne");
-    const edit::EntityId lamp = f.add("Lampe", sun);
+    const edit::EntityId sun = f.add("Sun");
+    const edit::EntityId lamp = f.add("Lamp", sun);
     f.entity(lamp).set(Lamp{.color = {0.25f, 0.5f, 1.0f}, .intensity = 2.5f, .shape = Shape::Spot});
     f.entity(sun).set(Marker{42});
     const std::string original = world::save_scene(f.world);
@@ -361,7 +361,7 @@ TEST_CASE("Opened scenes save to identical text without changes", "[edit][scene]
 
 TEST_CASE("Opening a missing scene leaves an empty document", "[edit][scene]") {
     Fixture f;
-    f.add("Lampe");
+    f.add("Lamp");
     CHECK_FALSE(f.document.open("gibt-es-nicht.json"));
     CHECK(f.world.entity_count() == 0);
     CHECK_FALSE(f.document.history().can_undo());
@@ -390,7 +390,7 @@ TEST_CASE("Selection publishes changes and drops deleted entities", "[edit]") {
     auto subscription = f.bus.subscribe<edit::SelectionChanged>(
         [&](const edit::SelectionChanged& e) { changes.push_back(e); });
     edit::Selection selection{&f.bus};
-    const edit::EntityId id = f.add("Lampe");
+    const edit::EntityId id = f.add("Lamp");
     selection.select(id);
     selection.select(id);
     REQUIRE(changes.size() == 1);
@@ -409,7 +409,7 @@ TEST_CASE("Document changes are announced as events", "[edit]") {
         f.bus.subscribe<edit::EntityChanged>([&](const edit::EntityChanged&) { ++changes; });
     auto reset =
         f.bus.subscribe<edit::DocumentReset>([&](const edit::DocumentReset&) { ++resets; });
-    const edit::EntityId id = f.add("Lampe");
+    const edit::EntityId id = f.add("Lamp");
     REQUIRE(f.document.execute(edit::rename(id, "X")));
     REQUIRE(f.document.undo());
     CHECK(changes == 3);

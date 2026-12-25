@@ -184,7 +184,7 @@ TEST_CASE("PostProcess is saved with the camera", "[render][post]") {
     CHECK_FALSE(types.get<PostProcess>().transient);
 
     world::World world{types};
-    world.create("Kamera")
+    world.create("Camera")
         .set(world::Transform{})
         .set(Camera{})
         .set(PostProcess{.auto_exposure = false,
@@ -212,7 +212,7 @@ TEST_CASE("PostProcess is saved with the camera", "[render][post]") {
 
     // Ohne die Komponente hat die Kamera keine Nachbearbeitung.
     world::World plain{types};
-    plain.create("Kamera").set(world::Transform{}).set(Camera{});
+    plain.create("Camera").set(world::Transform{}).set(Camera{});
     world::update_transforms(plain);
     const auto bare = find_camera(plain);
     REQUIRE(bare);
@@ -233,8 +233,8 @@ TEST_CASE("Quality levels keep the image pipeline and scale bloom", "[render][po
 
 TEST_CASE("Post pass names are known to the editor", "[render][post]") {
     CHECK(is_post_pass("TAA"));
-    CHECK(is_post_pass("Bloom abwärts"));
+    CHECK(is_post_pass("Bloom Downsample"));
     CHECK(is_post_pass("Tone Mapping"));
-    CHECK_FALSE(is_post_pass("Vorwärts"));
+    CHECK_FALSE(is_post_pass("Forward"));
     CHECK_FALSE(is_post_pass(""));
 }

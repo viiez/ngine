@@ -183,12 +183,11 @@ RendererCore::PostTargets RendererCore::add_post_passes(RenderGraph& graph, cons
     if (post.taa && ensure_history(extent)) {
         const u32 current = history_next;
         const u32 previous = 1 - current;
-        const TextureHandle target =
-            graph.import_texture("Verlauf der TAA", *history[current], ResourceState::Undefined,
-                                 ResourceState::ShaderRead);
+        const TextureHandle target = graph.import_texture(
+            "TAA History", *history[current], ResourceState::Undefined, ResourceState::ShaderRead);
         const bool valid = history_valid;
         const TextureHandle before =
-            valid ? graph.import_texture("Verlauf der TAA (letzter)", *history[previous],
+            valid ? graph.import_texture("TAA History (Previous)", *history[previous],
                                          ResourceState::ShaderRead, ResourceState::ShaderRead)
                   : TextureHandle{};
         graph.add_pass(
@@ -254,7 +253,7 @@ RendererCore::PostTargets RendererCore::add_post_passes(RenderGraph& graph, cons
             const rhi::Extent2D target_size = sizes[level];
             const u32 first = level == 0 ? 1u : 0u;
             graph.add_pass(
-                "Bloom abwärts",
+                "Bloom Downsample",
                 [&](PassBuilder& pass) {
                     pass.read(source, ResourceState::ShaderRead);
                     pass.write(target, ResourceState::ShaderWrite);
@@ -280,10 +279,10 @@ RendererCore::PostTargets RendererCore::add_post_passes(RenderGraph& graph, cons
         for (usize level = down.size() - 1; level-- > 0;) {
             const TextureHandle detail_level = down[level];
             const TextureHandle target = graph.create_texture(
-                "Bloom aufwärts", {.extent = sizes[level], .format = hdr_format});
+                "Bloom Upsample", {.extent = sizes[level], .format = hdr_format});
             const rhi::Extent2D target_size = sizes[level];
             graph.add_pass(
-                "Bloom aufwärts",
+                "Bloom Upsample",
                 [&](PassBuilder& pass) {
                     pass.read(smaller, ResourceState::ShaderRead);
                     pass.read(detail_level, ResourceState::ShaderRead);
@@ -312,13 +311,13 @@ RendererCore::PostTargets RendererCore::add_post_passes(RenderGraph& graph, cons
     // Automatische Belichtung: Histogramm leeren und füllen, dann Mittel und Anpassung.
     if (post.auto_exposure && ensure_exposure()) {
         const BufferHandle bins =
-            graph.import_buffer("Histogramm", *exposure_histogram_buffer, ResourceState::Undefined,
+            graph.import_buffer("Histogram", *exposure_histogram_buffer, ResourceState::Undefined,
                                 ResourceState::Undefined);
         const BufferHandle state = graph.import_buffer(
-            "Belichtung", *exposure_state, ResourceState::Undefined, ResourceState::ShaderRead);
+            "Exposure", *exposure_state, ResourceState::Undefined, ResourceState::ShaderRead);
         const bool reset = !exposure_valid;
         graph.add_pass(
-            "Histogramm leeren",
+            "Histogram Clear",
             [&](PassBuilder& pass) {
                 pass.write(bins, ResourceState::TransferDst);
                 if (reset) {
@@ -345,7 +344,7 @@ RendererCore::PostTargets RendererCore::add_post_passes(RenderGraph& graph, cons
             .key = post.exposure_key,
         };
         graph.add_pass(
-            "Histogramm",
+            "Histogram",
             [&](PassBuilder& pass) {
                 pass.read(source, ResourceState::ShaderRead);
                 pass.write(bins, ResourceState::ShaderWrite);
@@ -359,7 +358,7 @@ RendererCore::PostTargets RendererCore::add_post_passes(RenderGraph& graph, cons
                                           groups_for(extent.height, 16));
             });
         graph.add_pass(
-            "Belichtung",
+            "Exposure",
             [&](PassBuilder& pass) {
                 pass.read(bins, ResourceState::ShaderRead);
                 pass.write(state, ResourceState::ShaderWrite);
@@ -381,7 +380,7 @@ RendererCore::PostTargets RendererCore::add_post_passes(RenderGraph& graph, cons
     if (post.lens_flare > 0.0f && flare_source && lens_flare && ensure_exposure()) {
         const TextureHandle source = *flare_source;
         const TextureHandle target =
-            graph.create_texture("Linsenreflexe", {.extent = flare_size, .format = hdr_format});
+            graph.create_texture("Lens Flare", {.extent = flare_size, .format = hdr_format});
         const std::optional<BufferHandle> state = result.exposure;
         const detail::FlarePush base{
             .exposure_state = exposure_state->device_address(),

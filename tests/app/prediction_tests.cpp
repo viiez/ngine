@@ -29,7 +29,7 @@ namespace {
 
 // Boden als unbewegte Box, damit die Figuren ohne Terrain stehen.
 void add_ground(world::World& world) {
-    world.create("Boden")
+    world.create("Ground")
         .set(world::Transform{.position = {0.0, -0.5, 0.0}})
         .set(physics::RigidBody{.motion = physics::MotionType::Static})
         .set(physics::Collider{.shape = physics::ShapeType::Box,
@@ -89,7 +89,7 @@ TEST_CASE("Remote physics moves only the predicted figure", "[app][physics]") {
     world::Entity own = game.spawn_figure({-2.0, 0.0, 0.0}, "Eigene");
     world::Entity other = game.spawn_figure({2.0, 0.0, 0.0}, "Fremde");
     own.set(physics::Predicted{});
-    world::Entity box = game.world().create("Kiste");
+    world::Entity box = game.world().create("Crate");
     box.set(world::Transform{.position = {0.0, 3.0, -5.0}})
         .set(physics::RigidBody{})
         .set(physics::Collider{.shape = physics::ShapeType::Box});
@@ -186,7 +186,7 @@ std::vector<platform::Event> track_events(u64 t) {
 struct PredictedSession {
     PredictedSession() {
         add_ground(server.world());
-        figure = server.spawn_figure({0.0, 0.0, 0.0}, "Spieler");
+        figure = server.spawn_figure({0.0, 0.0, 0.0}, "Player");
         server.bind_player(figure, server_actions);
         replication::register_types(server.types());
         replication::register_types(client.types());

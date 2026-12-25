@@ -73,7 +73,7 @@ Eingaben der UI (`apps/editor/input.cppm`).
 | `apps/benchmark/` | Benchmark `ngine_benchmark` und Mikrobenchmarks `ngine_bench` als eigenständige Programme, Bibliothek `ngine_benchmark_core` ohne GPU ([Anwendungen](modules/apps.md)) |
 | `tests/<system>/` | Catch2-Tests, gespiegelt zur Engine |
 | `cmake/` | Gemeinsame CMake-Funktionen |
-| `tools/` | Hilfsprogramme, z. B. `tools/landkarte/erzeugen.py` für die [Landkarte](modules/README.md) |
+| `tools/` | Hilfsprogramme, z. B. `tools/module_map/generate.py` für die [Landkarte](modules/README.md) |
 | `docs/` | Diese Dokumentation, eine Seite je Modul unter `docs/modules/` |
 
 ## Kamerarelatives Zeichnen

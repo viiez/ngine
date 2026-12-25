@@ -32,7 +32,7 @@ public abstract class NotAScript : IScript
 // Prüft die Welt-API aus C# (R4.4); C++ ruft die Methoden über ScriptRuntime::invoke auf.
 public static class WorldTests
 {
-    // Verschiebt jede Entity mit Transform um 1 m nach x und zählt sie in Name der Entity "Zähler".
+    // Verschiebt jede Entity mit Transform um 1 m nach x und zählt sie in Name der Entity "Counters".
     public static void MoveAll()
     {
         int count = 0;
@@ -87,7 +87,7 @@ public static class WorldTests
 public class Spinner : Script
 {
     [Range(0, 10)] public float Speed = 2.0f;
-    public string Label = "Kreisel";
+    public string Label = "Spinner";
     [Color] public Vec3 Tint = new(1, 0.5f, 0);
     public int Calls;
     public MotionType Motion = MotionType.Kinematic;
@@ -199,14 +199,14 @@ public class Taenzer : Script
 
     public override void Update()
     {
-        Entity.SetAnimFloat("Tempo", Wunsch);
+        Entity.SetAnimFloat("Speed", Wunsch);
         Unbekannt = Entity.SetAnimFloat("Gibt es nicht", 1.0f) ? 1 : 0;
-        Gehen = Entity.GetAnimState() == "Gehen" ? 1 : 0;
+        Gehen = Entity.GetAnimState() == "Walk" ? 1 : 0;
     }
 
     public override void OnAnimEvent(string name, Entity animator)
     {
-        if (name == "Fuss" && animator.Has<Animator>())
+        if (name == "Foot" && animator.Has<Animator>())
         {
             Ereignisse += 1;
         }

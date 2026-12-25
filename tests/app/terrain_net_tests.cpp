@@ -98,7 +98,7 @@ struct TerrainSession {
         if (vegetation) {
             terrain.set(world::Vegetation{});
         }
-        box = app::add_box(world, {2.0, ground + 0.6, 2.0}, "Kiste");
+        box = app::add_box(world, {2.0, ground + 0.6, 2.0}, "Crate");
         replication::register_types(server.types());
         schema = std::make_unique<replication::Schema>(server.types());
         auto created = net::Transport::create();

@@ -25,7 +25,7 @@ TEST_CASE("Serialize", "[serialize]") {
     for (i32 i = 0; i < count; ++i) {
         // Krumme Zahlen, wie sie der Editor schreibt.
         const f64 x = static_cast<f64>(i) * 1.37;
-        world.create(std::format("Kiste {}", i))
+        world.create(std::format("Crate {}", i))
             .set(world::Transform{
                 .position = {x, x * 0.11, -x},
                 .rotation = math::angle_axis(static_cast<f32>(i) * 0.1f, {0.0f, 1.0f, 0.0f})});

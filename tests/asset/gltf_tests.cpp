@@ -174,7 +174,7 @@ std::string triangle_json(std::string_view buffers, std::string_view images,
   "scene": 0,
   "scenes": [{"nodes": [0]}],
   "nodes": [
-    {"name": "Wurzel", "translation": [1, 2, 3], "children": [1, 2]},
+    {"name": "Root", "translation": [1, 2, 3], "children": [1, 2]},
     {"name": "Dreieck", "mesh": 0, "scale": [2, 2, 2]},
     {"name": "Matrix", "matrix": [1,0,0,0, 0,1,0,0, 0,0,1,0, 4,5,6,1]}
   ],
@@ -227,7 +227,7 @@ void check_triangle_model(const asset::Model& model) {
     REQUIRE(model.nodes.size() == 3);
     CHECK(model.roots == std::vector<u32>{0});
     const asset::Node& root = model.nodes[0];
-    CHECK(root.name == "Wurzel");
+    CHECK(root.name == "Root");
     CHECK(root.translation == math::Vec3{1.0f, 2.0f, 3.0f});
     CHECK(root.children == std::vector<u32>{1, 2});
     CHECK_FALSE(root.parent);

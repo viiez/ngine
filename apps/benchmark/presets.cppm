@@ -10,14 +10,14 @@ module;
 #include <vector>
 
 // Vorgaben des Benchmarks (R7.2): Auflösung, Qualitätsstufe und Anteil der Auflösung, in dem die
-// Szene vor dem Hochskalieren (TAAU) rechnet. Als Daten in assets/benchmark/vorgaben.json:
+// Szene vor dem Hochskalieren (TAAU) rechnet. Als Daten in assets/benchmark/presets.json:
 //
 //   { "format": "ngine.benchmark-presets", "version": 1,
-//     "presets": [ { "name": "1080p Hoch", "width": 1920, "height": 1080, "quality": "hoch" },
-//                  { "name": "4K Hochskaliert", "width": 3840, "height": 2160, "quality": "hoch",
+//     "presets": [ { "name": "1080p High", "width": 1920, "height": 1080, "quality": "high" },
+//                  { "name": "4K Upscaled", "width": 3840, "height": 2160, "quality": "high",
 //                    "scene_scale": 0.5 } ] }
 //
-// Die Stufe steht als Text wie bei --quality der Sandbox (niedrig, mittel, hoch, ultra); die App
+// Die Stufe steht als Text wie bei --quality der Sandbox (low, medium, high, ultra); die App
 // prüft sie, damit diese Bibliothek ohne Renderer auskommt.
 export module benchmark.presets;
 
@@ -35,7 +35,7 @@ export struct Preset {
     std::string name;
     u32 width = 1920;
     u32 height = 1080;
-    std::string quality = "hoch";
+    std::string quality = "high";
     // Anteil der Auflösung für die Szene (0,25 bis 1); darunter skaliert TAAU hoch.
     f64 scene_scale = 1.0;
 };

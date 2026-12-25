@@ -47,7 +47,7 @@ flowchart TB
         sys["AudioSystem<br/>Hörer, Abschwächung, Panning, Doppler"]
         eng["AudioEngine<br/>Stimmen, Busse"]
         res["ResourceManager<br/>Sound, SoundSet"]
-        cs["C#: Audio.Play, Schritte.cs"]
+        cs["C#: Audio.Play, Footsteps.cs"]
     end
     subgraph streamer["Strom-Thread"]
         dec["StreamDecoder<br/>füllt SampleRing"]

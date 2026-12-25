@@ -236,8 +236,8 @@ public:
             figure.set(world::Transform{.position = foot})
                 .set(render::MeshRenderer{.mesh = {.asset = model_, .index = 0}})
                 .set(animation::Animator{.graph = graph_, .speed = 0.8f + 0.4f * phase});
-            animation_.set_float(figure.id(), "Tempo", 7.0f * phase);
-            animation_.set_bool(figure.id(), "AmBoden", true);
+            animation_.set_float(figure.id(), "Speed", 7.0f * phase);
+            animation_.set_bool(figure.id(), "OnGround", true);
             return figure;
         });
         // Automat und danach das Skelett laden im Hintergrund.
@@ -403,9 +403,9 @@ make_workload(SceneWorld& scene, const StressDesc& desc, const CameraPath& path,
         return std::make_unique<Bodies>(grid(), center);
     case StressKind::Figures: {
         const asset::AssetInfo* model =
-            database != nullptr ? database->find_path("figuren/puppe.gltf") : nullptr;
+            database != nullptr ? database->find_path("characters/mannequin.gltf") : nullptr;
         const asset::AssetInfo* graph =
-            database != nullptr ? database->find_path("figuren/spielfigur.animgraph") : nullptr;
+            database != nullptr ? database->find_path("characters/player.animgraph") : nullptr;
         if (model == nullptr || graph == nullptr) {
             return std::unexpected("Puppe oder Automat fehlen im Asset-Ordner");
         }

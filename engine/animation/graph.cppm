@@ -12,16 +12,16 @@ import ngine.asset;
 // Zustandsautomat als Asset (R4.6, ANIM-02): eine JSON-Datei mit .meta wie die Materialtabelle,
 // mit Hot Reload. Clips heißen wie die Animationen im Modell.
 //
-//   { "format": "ngine.animgraph", "version": 1, "model": <Asset-Kennung>, "initial": "Boden",
-//     "parameters": [ { "name": "Tempo", "type": "float", "value": 0 },
-//                     { "name": "Springen", "type": "trigger" } ],
-//     "states": [ { "name": "Boden", "parameter": "Tempo",
-//                   "blend": [ { "clip": "Stehen", "value": 0 }, { "clip": "Gehen", "value": 4 } ],
-//                   "events": [ { "time": 0.0, "name": "Fuss_links" } ] },
-//                 { "name": "Springen", "clip": "Springen", "loop": false, "speed": 1 } ],
-//     "transitions": [ { "from": "Boden", "to": "Springen", "duration": 0.1,
-//                        "conditions": [ { "parameter": "Springen", "op": "trigger" } ] },
-//                      { "from": "Springen", "to": "Boden", "after_end": true } ] }
+//   { "format": "ngine.animgraph", "version": 1, "model": <Asset-Kennung>, "initial": "Ground",
+//     "parameters": [ { "name": "Speed", "type": "float", "value": 0 },
+//                     { "name": "Jump", "type": "trigger" } ],
+//     "states": [ { "name": "Ground", "parameter": "Speed",
+//                   "blend": [ { "clip": "Idle", "value": 0 }, { "clip": "Walk", "value": 4 } ],
+//                   "events": [ { "time": 0.0, "name": "Foot_left" } ] },
+//                 { "name": "Jump", "clip": "Jump", "loop": false, "speed": 1 } ],
+//     "transitions": [ { "from": "Ground", "to": "Jump", "duration": 0.1,
+//                        "conditions": [ { "parameter": "Jump", "op": "trigger" } ] },
+//                      { "from": "Jump", "to": "Ground", "after_end": true } ] }
 //
 // "from": "*" gilt für jeden Zustand außer dem Ziel. Bedingungen: "gt" und "lt" vergleichen mit
 // "value", "true" und "false" prüfen einen Schalter, "trigger" verbraucht einen Auslöser.

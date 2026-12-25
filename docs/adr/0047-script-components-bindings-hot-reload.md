@@ -53,9 +53,9 @@ Abstimmung zum Plan (#54) hat die Richtung festgelegt; dieses ADR hält fest, wi
   eine Klasse, bleiben ihre Werte als `UnknownComponents` (JSON) an der Entity und werden
   unverändert gespeichert; taucht der Typ wieder auf, übernimmt die Engine sie. Dasselbe gilt für
   Szenen, die vor den Skripten geladen werden.
-- **Bauen und Hot Reload:** Skripte liegen als `.cs` unter `assets/skripte/` mit
-  `Skripte.csproj`. `ScriptSystem` baut das Projekt mit `dotnet build` in einem eigenen Thread in
-  den Cache (`assets/.cache/skripte`), beobachtet den Ordner mit dem `FileWatcher` und lädt nach
+- **Bauen und Hot Reload:** Skripte liegen als `.cs` unter `assets/scripts/` mit
+  `Scripts.csproj`. `ScriptSystem` baut das Projekt mit `dotnet build` in einem eigenen Thread in
+  den Cache (`assets/.cache/scripts`), beobachtet den Ordner mit dem `FileWatcher` und lädt nach
   einem gelungenen Bau neu; die Felder überstehen das, privater Zustand nicht (`Start` läuft
   erneut). Scheitert der Bau, laufen die alten Skripte weiter, die Meldungen des Compilers stehen
   mit Datei und Zeile im Log und im Fenster „Skripte“. Ohne SDK lädt die Engine die zuletzt

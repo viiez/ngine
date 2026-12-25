@@ -61,7 +61,7 @@ void register_demo_types(reflect::TypeRegistry& types) {
 }
 
 void build_scene(world::World& world) {
-    world::Entity sun = world.create("Sonne");
+    world::Entity sun = world.create("Sun");
     sun.set(Body{1.989e30f, false}).set(Spin{0.01f, 0.0f});
 
     struct PlanetDesc {
@@ -72,8 +72,8 @@ void build_scene(world::World& world) {
         u32 moons;
     };
     constexpr PlanetDesc planets[] = {
-        {"Merkur", 5.79e10, 3.30e23f, false, 0},  {"Venus", 1.082e11, 4.87e24f, true, 0},
-        {"Erde", 1.496e11, 5.97e24f, true, 1},    {"Mars", 2.279e11, 6.42e23f, true, 2},
+        {"Mercury", 5.79e10, 3.30e23f, false, 0}, {"Venus", 1.082e11, 4.87e24f, true, 0},
+        {"Earth", 1.496e11, 5.97e24f, true, 1},   {"Mars", 2.279e11, 6.42e23f, true, 2},
         {"Jupiter", 7.785e11, 1.90e27f, true, 4}, {"Saturn", 1.434e12, 5.68e26f, true, 3},
     };
     for (u32 p = 0; p < std::size(planets); ++p) {
@@ -90,7 +90,7 @@ void build_scene(world::World& world) {
         }
     }
 
-    world::Entity belt = world.create("Asteroidengürtel");
+    world::Entity belt = world.create("Asteroid belt");
     belt.set_parent(sun);
     for (u32 i = 0; i < asteroid_count; ++i) {
         const f32 t = static_cast<f32>(i) / static_cast<f32>(asteroid_count);
@@ -104,14 +104,14 @@ void build_scene(world::World& world) {
 // Systeme der Demo in der festen Simulation (R4.1). Die Zeit kommt aus world::Time.
 void add_systems(world::Simulation& simulation) {
     world::World& world = simulation.world();
-    simulation.add<Orbit>("Umlaufbahnen",
+    simulation.add<Orbit>("Orbits",
                           [&world](Orbit& orbit) {
                               orbit.angle =
                                   std::fmod(orbit.angle + orbit.speed * world.time().delta, tau);
                           },
                           {.grain = 256, .phase = world::Phase::Fixed});
     // Unabhängig von den Umlaufbahnen, läuft also gleichzeitig.
-    simulation.add<Spin>("Eigendrehung",
+    simulation.add<Spin>("Self rotation",
                          [&world](Spin& spin) {
                              spin.angle =
                                  std::fmod(spin.angle + spin.speed * world.time().delta, tau);
@@ -124,7 +124,7 @@ void add_systems(world::Simulation& simulation) {
 // Ohne Fenster und GPU (--headless, wie der dedizierte Server): dieselbe Welt über dieselbe
 // Spielschleife wie Sandbox und Editor, frames Bilder zu 1/60 s so schnell wie möglich.
 export int run_headless(u64 frames) {
-    profile::set_thread_name("Hauptthread");
+    profile::set_thread_name("Main thread");
     log::info("Modus: ohne Fenster (Server)");
     reflect::TypeRegistry types;
     register_demo_types(types);
@@ -147,7 +147,7 @@ export int run_headless(u64 frames) {
 
 // Führt die Demo aus. path: Zieldatei, sonst im Benutzerordner. Liefert den Exit-Code.
 export int run_scene_demo(u64 frames, std::optional<std::string> path) {
-    profile::set_thread_name("Hauptthread");
+    profile::set_thread_name("Main thread");
 
     reflect::TypeRegistry types;
     register_demo_types(types);

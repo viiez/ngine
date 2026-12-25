@@ -19,7 +19,7 @@ module;
 //   --frames <n>    nach n Frames beenden (für automatische Tests)
 //   --no-vsync      ohne vertikale Synchronisation präsentieren
 //   --size <b> <h>  Fenstergröße in Pixeln (Vorgabe 1280 720), z. B. 1920 1080 für Messungen
-//   --quality <stufe> Qualitätsstufe des Renderers: niedrig, mittel, hoch (Vorgabe) oder ultra
+//   --quality <stufe> Qualitätsstufe des Renderers: low, medium, high (Vorgabe) oder ultra
 //                   (R6.1); gilt mit Fenster für Szene, Spielplatz und Client
 //   --no-taa        ohne temporale Kantenglättung (R6.2), z. B. zum Vergleich
 //   --no-post       ohne TAA, Bloom und automatische Belichtung (Bild wie vor R6.2)
@@ -72,7 +72,7 @@ module;
 //   --jobs-demo     Job-System und Speicher vorführen (ohne Fenster; mit --frames die Länge)
 //   --scene-demo    ECS, Systeme und Szenen vorführen: bewegen, speichern, laden, vergleichen
 //   --scene <pfad>  Szenendatei für --scene-demo (sonst im Benutzerordner) bzw. für --server
-//                   (relativ zum Asset-Ordner, z. B. szenen/spielplatz.json)
+//                   (relativ zum Asset-Ordner, z. B. scenes/playground.json)
 //   --playground    Spielplatz der Physik (R4.2, seit R4.3 auf dem Terrain mit Spielfigur):
 //                   W/A/S/D laufen, Maus schaut (rechte Maustaste nicht nötig, die Maus ist
 //                   gefangen), Shift rennt, Leertaste springt, Strg duckt, V wechselt Ich- und
@@ -87,12 +87,12 @@ module;
 //                   Hauptthread und in Jobs messen, sonst auf dem Spielplatz aufstellen (Zeit des
 //                   Skinning-Passes in den GPU-Zeiten im Log)
 //   --save-playground <pfad>  Spielplatz aus Code als Szene speichern (für
-//                   assets/szenen/spielplatz.json), ohne Fenster
+//                   assets/scenes/playground.json), ohne Fenster
 //   --far           Szene knapp 10 000 km vom Ursprung: zeigt, dass kamerarelatives Zeichnen mit
 //                   64-Bit-Positionen nicht zittert
 //   --script-demo   C#-Scripting vorführen: .NET starten, Skripte laden, Daten ändern, neu laden
 //   --scripts <n>   n Skript-Komponenten mit Update pro Bild messen (R4.4), ohne Fenster
-//   --no-scripts    ohne C#-Skripte aus assets/skripte (Steuerung der Figur dann in C++)
+//   --no-scripts    ohne C#-Skripte aus assets/scripts (Steuerung der Figur dann in C++)
 //   --net-demo      Netzwerk vorführen: Server und Client im selben Prozess über localhost
 //   --server        dedizierter Server ohne Fenster und GPU (R5.1, Port mit --port, Standard
 //                   27020): rechnet den Spielplatz (oder --scene) mit Physik, Skripten und

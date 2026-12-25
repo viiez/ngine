@@ -12,8 +12,8 @@ module;
 //   {
 //     "format": "ngine.benchmark-server",
 //     "version": 1,
-//     "title": "Server mit Spielplatz",
-//     "scene": "szenen/spielplatz.json",
+//     "title": "Server with playground",
+//     "scene": "scenes/playground.json",
 //     "stress": {"kind": "players", "stages": [16, 32, 64], "goal": 64, "budget_ms": 16.67,
 //                "seconds": 20}
 //   }

@@ -44,10 +44,10 @@ constexpr u64 lantern_id = 4242;
 constexpr std::string_view lantern_text = R"({
   "format": "ngine.prefab", "version": 1,
   "entities": [
-    { "id": 1, "components": { "Name": { "value": "Laterne" }, "Transform": {} } },
-    { "id": 2, "parent": 1, "components": { "Name": { "value": "Pfahl" },
+    { "id": 1, "components": { "Name": { "value": "Lantern" }, "Transform": {} } },
+    { "id": 2, "parent": 1, "components": { "Name": { "value": "Post" },
       "Transform": { "position": { "x": 0, "y": 1.5, "z": 0 } } } },
-    { "id": 3, "parent": 1, "components": { "Name": { "value": "Leuchte" },
+    { "id": 3, "parent": 1, "components": { "Name": { "value": "Light" },
       "Transform": { "position": { "x": 0, "y": 3, "z": 0 } }, "Lamp": { "intensity": 6, "color": "warm" } } }
   ]
 })";
@@ -239,7 +239,7 @@ TEST_CASE("Unpacked instances keep their entities without prefab links", "[world
 TEST_CASE("Prefabs made from a subtree start at the origin", "[world][prefab]") {
     const auto types = make_types();
     world::World world{types};
-    world::Entity root = world.create("Kiste");
+    world::Entity root = world.create("Crate");
     root.set(world::Transform{.position = {5.0, 1.0, -2.0}});
     world::Entity child = world.create("Deckel");
     child.set(world::Transform{.position = {0.0, 1.0, 0.0}}).set(Tag{3}).set_parent(root);
@@ -269,13 +269,13 @@ TEST_CASE("Scenes store prefab instances as id and overrides", "[world][prefab][
     root->set(moved);
     original.entity(node_entity(original, root->id(), 3)).get_mut<Lamp>()->color = "kalt";
     // Eine eigene Entity unter der Leuchte und eine ohne Bezug.
-    original.set_parent(original.create("Funke").id(), node_entity(original, root->id(), 3));
+    original.set_parent(original.create("Spark").id(), node_entity(original, root->id(), 3));
     original.create("Baum").set(Tag{1});
 
     const std::string text = world::save_scene(original, lookup);
     // Die Knoten der Vorlage stehen nicht einzeln in der Datei.
     CHECK(text.find("\"prefab\"") != std::string::npos);
-    CHECK(text.find("Pfahl") == std::string::npos);
+    CHECK(text.find("Post") == std::string::npos);
     CHECK(text.find("kalt") != std::string::npos);
 
     world::World loaded{types};
@@ -344,7 +344,7 @@ TEST_CASE("Binary scenes round trip and reject foreign data", "[world][scene]") 
 
 TEST_CASE("Prefab files load from disk", "[world][prefab]") {
     const TempDir dir;
-    const std::string path = dir.file("laterne.prefab");
+    const std::string path = dir.file("lantern.prefab");
     REQUIRE(filesystem::write_text(path, lantern_text));
     auto prefab = world::load_prefab_file(path);
     REQUIRE(prefab);

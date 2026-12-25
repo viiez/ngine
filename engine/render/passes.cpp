@@ -68,10 +68,10 @@ RendererCore::add_shadow_passes(RenderGraph& graph, const FrameInfo& frame,
     const u32 resolution = frame.shadow_resolution;
     for (u32 i = 0; i < cascade_count; ++i) {
         shadow_maps[i] = graph.create_texture(
-            "Schatten", {.extent = {resolution, resolution}, .format = depth_format});
+            "Shadows", {.extent = {resolution, resolution}, .format = depth_format});
         const TextureHandle map = shadow_maps[i];
         graph.add_pass(
-            "Schatten",
+            "Shadows",
             [&](PassBuilder& pass) {
                 pass.write(map, ResourceState::DepthTarget);
                 use_driven(pass, frame, handles, {});
@@ -98,10 +98,10 @@ RendererCore::ForwardTargets RendererCore::add_forward_passes(RenderGraph& graph
     const TextureHandle hdr =
         graph.create_texture("HDR", {.extent = frame.extent, .format = hdr_format});
     const TextureHandle depth =
-        graph.create_texture("Tiefe", {.extent = frame.extent, .format = depth_format});
+        graph.create_texture("Depth", {.extent = frame.extent, .format = depth_format});
     // Bewegung je Pixel für die TAA (R6.2); der Himmel bleibt 0, die TAA rechnet ihn selbst.
     const TextureHandle motion =
-        graph.create_texture("Bewegung", {.extent = frame.extent, .format = motion_format});
+        graph.create_texture("Motion", {.extent = frame.extent, .format = motion_format});
     // Verdeckung (R6.6): Undurchsichtiges zuerst, dann die Verdeckung auf dem HDR-Bild, danach
     // Durchsichtiges und Linien in das neue Bild.
     const bool late_finish = frame.rays.ambient_pass();
@@ -223,7 +223,7 @@ RendererCore::ForwardTargets RendererCore::add_forward_passes(RenderGraph& graph
 
     // Phase 1: was im letzten Frame sichtbar war (ohne Hi-Z: alles im Stumpf).
     graph.add_pass(
-        "Vorwärts",
+        "Forward",
         [&](PassBuilder& pass) {
             targets(pass);
             use_driven(pass, frame, handles, handles.hiz_previous);
@@ -270,7 +270,7 @@ RendererCore::ForwardTargets RendererCore::add_forward_passes(RenderGraph& graph
         }
         const TextureHandle shaded = add_occlusion_passes(graph, frame, hdr, depth, motion);
         graph.add_pass(
-            "Durchsichtiges",
+            "Transparent",
             [&](PassBuilder& pass) {
                 targets_for(pass, shaded);
                 use_driven(pass, frame, handles, hiz_reads);
@@ -299,11 +299,11 @@ RendererCore::ForwardTargets RendererCore::add_forward_passes(RenderGraph& graph
     hiz_all.insert(hiz_all.end(), handles.hiz_current.begin(), handles.hiz_current.end());
     if (!frame.mesh_shaders) {
         const std::array jobs{detail::Job::ForwardLate};
-        add_cull_pass(graph, "Prüfen (Phase 2)", frame, jobs, handles.commands, handles.counters,
+        add_cull_pass(graph, "Cull (Phase 2)", frame, jobs, handles.commands, handles.counters,
                       hiz_all);
     }
     graph.add_pass(
-        "Vorwärts (Phase 2)",
+        "Forward (Phase 2)",
         [&](PassBuilder& pass) {
             targets(pass);
             use_driven(pass, frame, handles, hiz_all);
@@ -335,9 +335,9 @@ void RendererCore::add_pick_passes(RenderGraph& graph, usize slot, detail::PickR
     const TextureHandle ids =
         graph.create_texture("IDs", {.extent = frame.extent, .format = id_format});
     const TextureHandle depth =
-        graph.create_texture("Tiefe der IDs", {.extent = frame.extent, .format = depth_format});
+        graph.create_texture("ID Depth", {.extent = frame.extent, .format = depth_format});
     graph.add_pass(
-        "Auswahl",
+        "Selection",
         [&](PassBuilder& pass) {
             pass.write(ids, ResourceState::ColorTarget);
             pass.write(depth, ResourceState::DepthTarget);
@@ -353,10 +353,11 @@ void RendererCore::add_pick_passes(RenderGraph& graph, usize slot, detail::PickR
                      0, command_buffer(context, handles), counter_buffer(context, handles));
             context.commands.end_rendering();
         });
-    const BufferHandle readback = graph.import_buffer(
-        "Auswahl lesen", *pick_buffers[slot], ResourceState::Undefined, ResourceState::HostRead);
+    const BufferHandle readback =
+        graph.import_buffer("Selection Readback", *pick_buffers[slot], ResourceState::Undefined,
+                            ResourceState::HostRead);
     graph.add_pass(
-        "Auswahl lesen",
+        "Selection Readback",
         [&](PassBuilder& pass) {
             pass.read(ids, ResourceState::TransferSrc);
             pass.write(readback, ResourceState::TransferDst);

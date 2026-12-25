@@ -17,7 +17,7 @@ struct Vec3 {
 };
 
 struct Body {
-    std::string label = "Körper";
+    std::string label = "Body";
     Vec3 position;
     u8 layer = 3;
     bool active = true;
@@ -87,7 +87,7 @@ TEST_CASE("Type operations construct, copy, move and destroy", "[reflect]") {
     alignas(Body) std::byte a[sizeof(Body)];
     alignas(Body) std::byte b[sizeof(Body)];
     body.construct(a);
-    CHECK(reinterpret_cast<Body*>(a)->label == "Körper");
+    CHECK(reinterpret_cast<Body*>(a)->label == "Body");
 
     reinterpret_cast<Body*>(a)->label = "ein langer Text, der nicht in den kleinen Puffer passt";
     body.copy_construct(b, a);

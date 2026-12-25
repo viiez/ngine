@@ -453,7 +453,7 @@ TEST_CASE("Spot cookies and emitter lights reach the light list", "[render][effe
     world::register_types(types);
     render::register_types(types);
     world::World world{types};
-    world.create("Lampe")
+    world.create("Lamp")
         .set(world::Transform{.position = {0.0, 3.0, 0.0}})
         .set(SpotLight{.cookie = LightCookie::Window});
     world.create("Feuer")
@@ -494,5 +494,5 @@ TEST_CASE("Effect passes are named for the editor", "[render][effects]") {
     CHECK(is_effect_pass(depth_of_field_pass_name));
     CHECK(is_effect_pass(motion_blur_pass_name));
     CHECK(is_effect_pass(lens_flare_pass_name));
-    CHECK_FALSE(is_effect_pass("Vorwärts"));
+    CHECK_FALSE(is_effect_pass("Forward"));
 }

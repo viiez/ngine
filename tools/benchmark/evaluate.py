@@ -19,7 +19,7 @@ from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
 
-# Ziele für 1080p Hoch auf dem Referenz-PC (docs/iterations/R7-review-und-evaluation.md).
+# Ziele für 1080p Hoch auf dem Referenz-PC (docs/iterations/R7-review-and-evaluation.md).
 GOAL_FRAME_MS = 8.0
 GOAL_LOW_FPS = 100.0
 GOAL_MAIN_THREAD_MS = 4.0

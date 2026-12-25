@@ -49,7 +49,7 @@ u32 plant_count(const world::TerrainData& data) {
 TEST_CASE("Vegetation table round-trips and matches the asset file", "[world]") {
     const world::VegetationTable& standard = world::standard_vegetation();
     REQUIRE(standard.kinds.size() == 3);
-    CHECK(standard.kinds[0].name == "Busch");
+    CHECK(standard.kinds[0].name == "Bush");
     CHECK(standard.kinds[0].shape == world::PlantShape::Bush);
     CHECK(standard.kinds[0].trunk_radius == 0.0f);
     CHECK(standard.kinds[1].shape == world::PlantShape::Broadleaf);
@@ -64,7 +64,7 @@ TEST_CASE("Vegetation table round-trips and matches the asset file", "[world]") 
 
     // Die Datei im Asset-Ordner ist die eingebaute Tabelle.
     const auto file =
-        world::load_vegetation_file(NGINE_ASSET_SOURCE_DIR "/terrain/standard.vegetation");
+        world::load_vegetation_file(NGINE_ASSET_SOURCE_DIR "/terrain/default.vegetation");
     REQUIRE(file.has_value());
     CHECK(*file == standard);
 
@@ -143,7 +143,7 @@ TEST_CASE("Digging removes plants and a new table spreads them again", "[world]"
     jobs::JobSystem jobs{{.worker_count = 2}};
     // Nur dichte Büsche, damit an jeder Stelle etwas wächst.
     world::VegetationTable table;
-    table.kinds.push_back({.name = "Busch",
+    table.kinds.push_back({.name = "Bush",
                            .shape = world::PlantShape::Bush,
                            .spacing = 1.0f,
                            .density = 1.0f,

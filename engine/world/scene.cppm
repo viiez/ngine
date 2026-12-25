@@ -19,7 +19,7 @@ import :prefab;
 //     "format": "ngine.scene",
 //     "version": 1,
 //     "entities": [
-//       { "id": 1, "components": { "Name": { "value": "Sonne" } } },
+//       { "id": 1, "components": { "Name": { "value": "Sun" } } },
 //       { "id": 2, "parent": 1, "components": { ... } }
 //     ]
 //   }

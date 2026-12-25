@@ -436,32 +436,32 @@ rhi::Result<void> RendererCore::create_pipelines() {
     };
     const std::array post_specs{
         ComputeSpec{"TAA", taa_compute.get(), &taa},
-        ComputeSpec{"Bloom abwärts", bloom_downsample.get(), &bloom_down},
-        ComputeSpec{"Bloom aufwärts", bloom_upsample.get(), &bloom_up},
-        ComputeSpec{"Histogramm", exposure_histogram.get(), &histogram},
-        ComputeSpec{"Belichtung", exposure_average.get(), &exposure},
+        ComputeSpec{"Bloom Downsample", bloom_downsample.get(), &bloom_down},
+        ComputeSpec{"Bloom Upsample", bloom_upsample.get(), &bloom_up},
+        ComputeSpec{"Histogram", exposure_histogram.get(), &histogram},
+        ComputeSpec{"Exposure", exposure_average.get(), &exposure},
         // Lichter im Dunkeln (R6.3).
-        ComputeSpec{"Lichter einsortieren", cluster_compute.get(), &cluster},
+        ComputeSpec{"Light Binning", cluster_compute.get(), &cluster},
         // Himmel, Tag-Nacht und Nebel (R6.4).
-        ComputeSpec{"Durchlässigkeit", transmittance_compute.get(), &transmittance},
-        ComputeSpec{"Mehrfachstreuung", multiscatter_compute.get(), &multiscatter},
-        ComputeSpec{"Himmelsansicht", sky_view_compute.get(), &sky_view},
-        ComputeSpec{"Luftperspektive", aerial_compute.get(), &aerial},
-        ComputeSpec{"Umgebungslicht", sky_sh_compute.get(), &sky_sh},
-        ComputeSpec{"Nebel streuen", fog_inject_compute.get(), &fog_inject},
-        ComputeSpec{"Nebel glätten", fog_resolve_compute.get(), &fog_resolve},
-        ComputeSpec{"Nebel integrieren", fog_integrate_compute.get(), &fog_integrate},
-        ComputeSpec{"Entrauschen (Bewegung)", denoise_motion_compute.get(), &denoise_motion},
-        ComputeSpec{"Entrauschen (Verlauf)", denoise_temporal_compute.get(), &denoise_temporal},
-        ComputeSpec{"Entrauschen (Filter)", denoise_filter_compute.get(), &denoise_filter},
+        ComputeSpec{"Transmittance", transmittance_compute.get(), &transmittance},
+        ComputeSpec{"Multiple Scattering", multiscatter_compute.get(), &multiscatter},
+        ComputeSpec{"Sky View", sky_view_compute.get(), &sky_view},
+        ComputeSpec{"Aerial Perspective", aerial_compute.get(), &aerial},
+        ComputeSpec{"Ambient Light", sky_sh_compute.get(), &sky_sh},
+        ComputeSpec{"Fog Scatter", fog_inject_compute.get(), &fog_inject},
+        ComputeSpec{"Fog Filter", fog_resolve_compute.get(), &fog_resolve},
+        ComputeSpec{"Fog Integrate", fog_integrate_compute.get(), &fog_integrate},
+        ComputeSpec{"Denoise (Motion)", denoise_motion_compute.get(), &denoise_motion},
+        ComputeSpec{"Denoise (History)", denoise_temporal_compute.get(), &denoise_temporal},
+        ComputeSpec{"Denoise (Filter)", denoise_filter_compute.get(), &denoise_filter},
         // Feuer, Spuren und Kamera (R6.8).
-        ComputeSpec{"Partikel leeren", particle_clear_compute.get(), &particle_clear},
-        ComputeSpec{"Partikel simulieren", particle_simulate_compute.get(), &particle_simulate},
-        ComputeSpec{"Partikel zählen", particle_prefix_compute.get(), &particle_prefix},
-        ComputeSpec{"Partikel sortieren", particle_scatter_compute.get(), &particle_scatter},
-        ComputeSpec{"Tiefenschärfe", dof_compute.get(), &depth_of_field},
-        ComputeSpec{"Bewegungsunschärfe", motion_blur_compute.get(), &motion_blur},
-        ComputeSpec{"Linsenreflexe", lens_flare_compute.get(), &lens_flare},
+        ComputeSpec{"Particles Clear", particle_clear_compute.get(), &particle_clear},
+        ComputeSpec{"Particles Simulate", particle_simulate_compute.get(), &particle_simulate},
+        ComputeSpec{"Particles Count", particle_prefix_compute.get(), &particle_prefix},
+        ComputeSpec{"Particles Sort", particle_scatter_compute.get(), &particle_scatter},
+        ComputeSpec{"Depth of Field", dof_compute.get(), &depth_of_field},
+        ComputeSpec{"Motion Blur", motion_blur_compute.get(), &motion_blur},
+        ComputeSpec{"Lens Flare", lens_flare_compute.get(), &lens_flare},
     };
     for (const ComputeSpec& spec : post_specs) {
         auto pipeline = device->create_compute_pipeline({.compute = spec.shader});
@@ -472,12 +472,12 @@ rhi::Result<void> RendererCore::create_pipelines() {
     }
     // Raytracing (R6.6): ohne die Stufe bleiben diese Pipelines leer.
     const std::array ray_specs{
-        ComputeSpec{"Instanzen der TLAS", tlas_instances_compute.get(), &tlas_fill},
-        ComputeSpec{"Probes (Strahlen)", probe_trace_compute.get(), &probe_trace},
-        ComputeSpec{"Probes (aktualisieren)", probe_update_compute.get(), &probe_update},
-        ComputeSpec{"Verdeckung (Strahlen)", occlusion_rt_compute.get(), &occlusion_rays},
-        ComputeSpec{"Verdeckung (Bildraum)", occlusion_compute.get(), &occlusion_screen},
-        ComputeSpec{"Verdeckung auftragen", occlusion_apply_compute.get(), &occlusion_apply},
+        ComputeSpec{"TLAS Instances", tlas_instances_compute.get(), &tlas_fill},
+        ComputeSpec{"Probes (Rays)", probe_trace_compute.get(), &probe_trace},
+        ComputeSpec{"Probes (Update)", probe_update_compute.get(), &probe_update},
+        ComputeSpec{"Occlusion (Rays)", occlusion_rt_compute.get(), &occlusion_rays},
+        ComputeSpec{"Occlusion (Screen Space)", occlusion_compute.get(), &occlusion_screen},
+        ComputeSpec{"Occlusion Apply", occlusion_apply_compute.get(), &occlusion_apply},
     };
     for (const ComputeSpec& spec : ray_specs) {
         if (spec.shader == nullptr) {

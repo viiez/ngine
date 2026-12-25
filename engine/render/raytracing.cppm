@@ -141,8 +141,8 @@ private:
 
 // Pässe des Raytracings und der Verdeckung (für die Kosten je Pass im Editor und in Berichten).
 inline constexpr std::array<std::string_view, 6> ray_pass_names{
-    "Strukturen (Raytracing)", "Probes (Strahlen)",     "Probes (aktualisieren)",
-    "Verdeckung (Strahlen)",   "Verdeckung (Bildraum)", "Verdeckung auftragen"};
+    "Structures (Raytracing)",  "Probes (Rays)",  "Probes (Update)", "Occlusion (Rays)",
+    "Occlusion (Screen Space)", "Occlusion Apply"};
 [[nodiscard]] bool is_ray_pass(std::string_view name);
 
 // --- Probes für indirektes Licht (DDGI) -----------------------------------------------------

@@ -33,8 +33,8 @@ module;
 // --model eines mit einer Kennung aus seinem Pfad. Die Szene besitzt den Ressourcen-Manager, aus
 // dem der Renderer Modelle lädt; der Editor gibt ihm seine Asset-Datenbank.
 //
-// Seit R2.5 kommen Boden und Säulen aus dem Asset-Ordner (modelle/boden.gltf, modelle/saeule.gltf
-// mit Texturen und Normalenkarten), dazu vier Laternen als Instanzen von prefabs/laterne.prefab.
+// Seit R2.5 kommen Boden und Säulen aus dem Asset-Ordner (models/ground.gltf, models/pillar.gltf
+// mit Texturen und Normalenkarten), dazu vier Laternen als Instanzen von prefabs/lantern.prefab.
 // Modelle kommen gekocht aus dem Cache, wenn er aktuell ist (ASSET-03); ohne Asset-Ordner bleibt
 // alles erzeugt wie bisher.
 //
@@ -46,7 +46,7 @@ module;
 // Spielplatz (create_playground()) zeigt sie: Rampe, Kistenstapel, Würfe; F3 zeigt die
 // Kollisionsformen.
 //
-// Seit R4.3 steht der Spielplatz auf dem endlosen Terrain (Szene szenen/spielplatz.json) mit einer
+// Seit R4.3 steht der Spielplatz auf dem endlosen Terrain (Szene scenes/playground.json) mit einer
 // Spielfigur. Hat die Welt eine Figur mit PlayerInput und ist sie aktiv (im Spiel immer, im Editor
 // beim Spielen), steuern die Aktionen sie und das Bild zeigt ihre Kamera; F4 schaltet in den
 // Flugmodus.
@@ -98,7 +98,7 @@ using namespace ngine;
 using math::DVec3;
 using math::Vec3;
 
-// Materialtabelle des Terrains für den Renderer: seit R4.3 aus terrain/standard.terrain-materials
+// Materialtabelle des Terrains für den Renderer: seit R4.3 aus terrain/default.terrain-materials
 // im Asset-Ordner (Texturen über Asset-Kennungen), ohne Ordner die eingebaute Tabelle.
 export std::vector<render::TerrainMaterial>
 terrain_materials(const asset::AssetDatabase* database) {
@@ -154,7 +154,7 @@ public:
     }
 
     // Spielplatz der Physik (R4.2): Rampe, 20 Kisten und Kugeln, seit R4.3 auf dem Terrain mit
-    // Spielfigur. Aus der Szene szenen/spielplatz.json, wenn es sie im Asset-Ordner gibt, sonst aus
+    // Spielfigur. Aus der Szene scenes/playground.json, wenn es sie im Asset-Ordner gibt, sonst aus
     // Code (app::build_playground()), jeweils um origin verschoben. extra_bodies weitere Körper
     // regnen für Messungen herab (--bodies).
     [[nodiscard]] static rhi::Result<std::unique_ptr<ModelScene>>
@@ -223,10 +223,10 @@ public:
         // Von der Figur aus deren Auge, damit die Schulterkamera nicht in die eigene Kapsel wirft.
         world::Entity ball =
             app::add_ball(world_, throw_origin_ + math::to_f64(forward * 0.8f), forward * 18.0f);
-        ball.set(world::Name{"Wurf"});
+        ball.set(world::Name{"Throw"});
     }
 
-    // Skripte aus assets/skripte (R4.4, GameWorld::enable_scripts()): runtime muss die Szene
+    // Skripte aus assets/scripts (R4.4, GameWorld::enable_scripts()): runtime muss die Szene
     // überleben. Sie sehen die Welt, die Aktionen und die Physik der Szene; im Editor laufen sie
     // nur beim Spielen (scripts()->set_active()).
     void enable_scripts(script::ScriptRuntime& runtime, input::ActionState* actions,
@@ -239,7 +239,7 @@ public:
     [[nodiscard]] script::ScriptSystem* scripts() noexcept {
         return game_.scripts();
     }
-    // Ob ein laufendes Skript Spielersteuerung die Figur steuert.
+    // Ob ein laufendes Skript PlayerController die Figur steuert.
     [[nodiscard]] bool scripted_player(world::Entity player) {
         return game_.scripted_player(player);
     }
@@ -287,7 +287,7 @@ public:
                 free_camera_.pitch = input->pitch;
             }
         }
-        log::info("{}", fly_ ? "Flugmodus" : "Spielfigur");
+        log::info("{}", fly_ ? "Fly mode" : "Player");
     }
     [[nodiscard]] bool flying() const noexcept {
         return fly_;
@@ -299,7 +299,7 @@ public:
     // Kamera folgt ihr. Im Spiel rechnet danach die Spielschleife ein Bild (simulate()).
     void update(f32 dt, const FlyInput& input, const PlayerControls& controls = {}) {
         world::Entity player = active_player();
-        // Steuert ein Skript die Figur (Spielersteuerung.cs, R4.4), entfällt die Steuerung in C++;
+        // Steuert ein Skript die Figur (PlayerController.cs, R4.4), entfällt die Steuerung in C++;
         // im Flugmodus bekommen die Skripte keine Eingabe.
         const bool scripted = player && scripted_player(player);
         if (script::ScriptSystem* scripts = game_.scripts()) {
@@ -387,9 +387,9 @@ public:
     // Ohne Asset-Ordner oder ohne Puppe entsteht nichts.
     void add_animated_crowd(u32 count) {
         const asset::AssetInfo* model =
-            database_ != nullptr ? database_->find_path("figuren/puppe.gltf") : nullptr;
+            database_ != nullptr ? database_->find_path("characters/mannequin.gltf") : nullptr;
         const asset::AssetInfo* graph =
-            database_ != nullptr ? database_->find_path("figuren/spielfigur.animgraph") : nullptr;
+            database_ != nullptr ? database_->find_path("characters/player.animgraph") : nullptr;
         if (model == nullptr || graph == nullptr) {
             log::warn("Animation: Puppe oder Automat fehlen im Asset-Ordner");
             return;
@@ -405,13 +405,13 @@ public:
                 base + DVec3{(static_cast<f64>(i % columns) - columns * 0.5) * 1.2, 0.0,
                              -4.0 - static_cast<f64>(i / columns) * 1.2};
             const u64 id =
-                world_.create(std::format("Puppe {}", i + 1))
+                world_.create(std::format("Mannequin {}", i + 1))
                     .set(world::Transform{.position = position})
                     .set(render::MeshRenderer{.mesh = {.asset = model->id, .index = 0}})
                     .set(animation::Animator{.graph = graph->id, .speed = 0.8f + 0.4f * phase})
                     .id();
-            animation_.set_float(id, "Tempo", 7.0f * phase);
-            animation_.set_bool(id, "AmBoden", true);
+            animation_.set_float(id, "Speed", 7.0f * phase);
+            animation_.set_bool(id, "OnGround", true);
         }
         log::info("Animation: {} Puppen aufgestellt", count);
     }
@@ -770,7 +770,7 @@ private:
         }
         player_enabled_ = mode_ == SceneMode::Game;
         if (mode_ == SceneMode::Game) {
-            camera_ = world_.create("Kamera");
+            camera_ = world_.create("Camera");
             camera_.set(world::Transform{}).set(render::Camera{}).set(render::PostProcess{});
         }
     }
@@ -809,9 +809,9 @@ private:
     rhi::Result<void> build_default() {
         renderer_->shadows.distance = 100.0f;
         build_default_world(world_, origin_,
-                            {.ground = asset_id("modelle/boden.gltf"),
-                             .pillar = asset_id("modelle/saeule.gltf"),
-                             .lantern = asset_id("prefabs/laterne.prefab")},
+                            {.ground = asset_id("models/ground.gltf"),
+                             .pillar = asset_id("models/pillar.gltf"),
+                             .lantern = asset_id("prefabs/lantern.prefab")},
                             prefabs_);
         free_camera_.position = origin_ + DVec3{13.0, 9.0, 27.0};
         free_camera_.look_along(math::normalize(Vec3{-13.0f, -4.0f, -27.0f}));
@@ -825,7 +825,7 @@ private:
         if (auto result = add_generated(model_ground_id, ground_model(half_size)); !result) {
             return result;
         }
-        world_.create("Boden")
+        world_.create("Ground")
             .set(world::Transform{.position = origin_ + DVec3{0.0, height - 0.1, 0.0}})
             .set(render::MeshRenderer{.mesh = {.asset = model_ground_id, .index = 0}});
         return {};

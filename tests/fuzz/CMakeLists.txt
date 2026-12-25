@@ -1,5 +1,5 @@
 # Fuzzing-Ziele für libFuzzer (R7.1): Nachrichten aus dem Netz, Serialisierung und Asset-Formate.
-# Nur mit NGINE_BUILD_FUZZERS (Preset linux-clang-asan); Aufruf siehe tools/fuzz/laufen.sh.
+# Nur mit NGINE_BUILD_FUZZERS (Preset linux-clang-asan); Aufruf siehe tools/fuzz/run.sh.
 add_library(ngine_fuzz_support STATIC)
 target_sources(ngine_fuzz_support PUBLIC FILE_SET CXX_MODULES FILES support.cppm)
 ngine_set_compiler_options(ngine_fuzz_support)

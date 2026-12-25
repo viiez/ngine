@@ -117,14 +117,14 @@ asset::AssetRef default_ref(u32 index) {
 }
 
 asset::Material ground() {
-    return material("Boden", {0.5f, 0.5f, 0.48f, 1.0f}, 0.9f);
+    return material("Ground", {0.5f, 0.5f, 0.48f, 1.0f}, 0.9f);
 }
 
 // Boden unter einem Modell aus --model: flacher Quader mit Oberseite bei 0.
 asset::Model ground_model(f32 half_size) {
     asset::Model model;
     model.materials.push_back(ground());
-    model.meshes.push_back(single_mesh("Boden", asset::make_box({half_size, 0.1f, half_size}), 0));
+    model.meshes.push_back(single_mesh("Ground", asset::make_box({half_size, 0.1f, half_size}), 0));
     return model;
 }
 
@@ -132,16 +132,16 @@ asset::Model ground_model(f32 half_size) {
 asset::Model default_model() {
     asset::Model model;
     model.meshes.push_back(
-        single_mesh("Boden", asset::make_box({60.0f, 0.1f, 60.0f}), ground_material));
-    model.meshes.push_back(single_mesh("Kugel", asset::make_sphere(1.0f, 64, 32)));
+        single_mesh("Ground", asset::make_box({60.0f, 0.1f, 60.0f}), ground_material));
+    model.meshes.push_back(single_mesh("Ball", asset::make_sphere(1.0f, 64, 32)));
     model.meshes.push_back(
-        single_mesh("Säule", asset::make_box({0.5f, 3.0f, 0.5f}), stone_material));
-    model.meshes.push_back(single_mesh("Leuchtkugel", asset::make_sphere(0.12f, 16, 8)));
+        single_mesh("Pillar", asset::make_box({0.5f, 3.0f, 0.5f}), stone_material));
+    model.meshes.push_back(single_mesh("Glowing ball", asset::make_sphere(0.12f, 16, 8)));
     model.materials.push_back(ground());
-    model.materials.push_back(material("Stein", {0.75f, 0.72f, 0.66f, 1.0f}, 0.7f));
+    model.materials.push_back(material("Stone", {0.75f, 0.72f, 0.66f, 1.0f}, 0.7f));
     for (u32 i = 0; i < light_count; ++i) {
         const Vec3 color = hue(static_cast<f32>(i) / static_cast<f32>(light_count));
-        model.materials.push_back(material(std::format("Leuchten {}", i), {0.0f, 0.0f, 0.0f, 1.0f},
+        model.materials.push_back(material(std::format("Lights {}", i), {0.0f, 0.0f, 0.0f, 1.0f},
                                            1.0f, 0.0f, color * 4.0f));
     }
     for (u32 row = 0; row < grid_size; ++row) {
@@ -149,7 +149,7 @@ asset::Model default_model() {
             const f32 metallic = static_cast<f32>(row) / static_cast<f32>(grid_size - 1);
             const f32 roughness =
                 std::max(static_cast<f32>(column) / static_cast<f32>(grid_size - 1), 0.05f);
-            model.materials.push_back(material(std::format("Kugel {} {}", row, column),
+            model.materials.push_back(material(std::format("Ball {} {}", row, column),
                                                {0.9f, 0.45f, 0.2f, 1.0f}, roughness, metallic));
         }
     }
@@ -157,19 +157,19 @@ asset::Model default_model() {
 }
 
 void add_sun(world::World& world) {
-    world.create("Sonne")
+    world.create("Sun")
         .set(world::Transform{.rotation = shine_along(-to_sun)})
         .set(render::DirectionalLight{.color = {1.0f, 0.95f, 0.88f}, .intensity = 3.0f});
 }
 
 // 7 × 7 Kugeln: Roughness wächst nach rechts, Metallic nach oben.
 void build_spheres(world::World& world, DVec3 origin) {
-    world::Entity root = world.create("Kugelraster");
+    world::Entity root = world.create("Ball grid");
     root.set(world::Transform{.position = origin});
     const f32 half = static_cast<f32>(grid_size - 1) * grid_spacing * 0.5f;
     for (u32 row = 0; row < grid_size; ++row) {
         for (u32 column = 0; column < grid_size; ++column) {
-            world::Entity entity = world.create(std::format("Kugel {} {}", row, column));
+            world::Entity entity = world.create(std::format("Ball {} {}", row, column));
             entity
                 .set(
                     world::Transform{.position = {static_cast<f64>(column) * grid_spacing - half,
@@ -182,7 +182,7 @@ void build_spheres(world::World& world, DVec3 origin) {
     }
 }
 
-// Vier Laternen als Instanzen von prefabs/laterne.prefab (WORLD-04) an den Ecken des Rasters;
+// Vier Laternen als Instanzen von prefabs/lantern.prefab (WORLD-04) an den Ecken des Rasters;
 // die letzte leuchtet zur Probe der Überschreibungen kalt.
 void add_lanterns(world::World& world, DVec3 origin, asset::AssetId id, PrefabLibrary& prefabs) {
     const world::Prefab* prefab = id != 0 ? prefabs.get(id) : nullptr;
@@ -200,7 +200,7 @@ void add_lanterns(world::World& world, DVec3 origin, asset::AssetId id, PrefabLi
         world::Transform transform = *lantern->get<world::Transform>();
         transform.position = origin + places[i];
         lantern->set(transform);
-        lantern->set(world::Name{std::format("Laterne {}", i + 1)});
+        lantern->set(world::Name{std::format("Lantern {}", i + 1)});
         if (i == 3) {
             for (const auto& [node, entity] : world::instance_nodes(world, lantern->id())) {
                 world::Entity member = world.entity(entity);
@@ -272,11 +272,11 @@ void build_default_world(world::World& world, DVec3 origin, const DefaultSceneAs
                          PrefabLibrary& prefabs) {
     // Boden und Säulen aus dem Asset-Ordner (R2.5), sonst erzeugt wie bis R2.4.
     if (const asset::AssetId ground = assets.ground; ground != 0) {
-        world.create("Boden")
+        world.create("Ground")
             .set(world::Transform{.position = origin})
             .set(render::MeshRenderer{.mesh = {.asset = ground, .index = 0}});
     } else {
-        world.create("Boden")
+        world.create("Ground")
             .set(world::Transform{.position = origin + DVec3{0.0, -0.1, 0.0}})
             .set(render::MeshRenderer{.mesh = default_ref(ground_mesh)});
     }
@@ -286,7 +286,7 @@ void build_default_world(world::World& world, DVec3 origin, const DefaultSceneAs
     for (u32 i = 0; i < 16; ++i) {
         const f64 side = (i % 2 == 0) ? -12.0 : 12.0;
         const f64 z = -4.0 - static_cast<f64>(i / 2) * 7.0;
-        world.create(std::format("Säule {}", i))
+        world.create(std::format("Pillar {}", i))
             .set(world::Transform{.position = origin + DVec3{side, 3.0, z}})
             .set(render::MeshRenderer{.mesh = pillar != 0
                                                   ? asset::AssetRef{.asset = pillar, .index = 0}
@@ -334,7 +334,7 @@ export void add_light_field(world::World& world, DVec3 base, u32 count) {
     for (u32 i = 0; i < count; ++i) {
         const f64 x = (static_cast<f64>(i % columns) - static_cast<f64>(columns) * 0.5) * 3.0;
         const f64 z = -2.0 - static_cast<f64>(i / columns) * 3.0;
-        world.create(std::format("Lichtfeld {}", i + 1))
+        world.create(std::format("Light field {}", i + 1))
             .set(world::Transform{.position = base + DVec3{x, 1.5, z}})
             .set(render::PointLight{
                 .color = hue(static_cast<f32>(i % 13) / 13.0f), .intensity = 6.0f, .range = 5.0f});

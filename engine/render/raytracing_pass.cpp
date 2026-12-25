@@ -291,7 +291,7 @@ detail::RayFrame RendererCore::prepare_rays(const Renderer& renderer, bool activ
         }
         bool created = false;
         if (!grow_buffer(*device, ray_scratch, needed + alignment, rhi::MemoryUsage::Gpu,
-                         "Arbeitsspeicher der Strukturen", created)) {
+                         "Structure scratch", created)) {
             blas_jobs.clear();
             active = false;
         }
@@ -302,7 +302,7 @@ detail::RayFrame RendererCore::prepare_rays(const Renderer& renderer, bool activ
         bool created = false;
         if (!grow_buffer(*device, ray_record_buffers[slot],
                          u64{std::max(count, 1u)} * sizeof(GpuRayRecord),
-                         rhi::MemoryUsage::CpuWrite, "Einträge der Strahlen", created)) {
+                         rhi::MemoryUsage::CpuWrite, "Ray table", created)) {
             active = false;
         } else {
             rhi::Buffer& buffer = *ray_record_buffers[slot];
@@ -533,14 +533,14 @@ RendererCore::add_probe_passes(RenderGraph& graph, const FrameInfo& frame, Buffe
     }
     const ResourceState initial =
         probes_valid ? ResourceState::ShaderRead : ResourceState::Undefined;
-    handles.irradiance = graph.import_texture("Probes (Bestrahlung)", *probe_irradiance, initial,
+    handles.irradiance = graph.import_texture("Probes (Irradiance)", *probe_irradiance, initial,
                                               ResourceState::ShaderRead);
-    handles.distance = graph.import_texture("Probes (Abstand)", *probe_distance, initial,
+    handles.distance = graph.import_texture("Probes (Distance)", *probe_distance, initial,
                                             ResourceState::ShaderRead);
-    handles.cells = graph.import_buffer("Probes (Zellen)", *probe_cells, ResourceState::ShaderRead,
+    handles.cells = graph.import_buffer("Probes (Cells)", *probe_cells, ResourceState::ShaderRead,
                                         ResourceState::ShaderRead);
     const BufferHandle ray_results = graph.import_buffer(
-        "Probes (Treffer)", *probe_rays, ResourceState::Undefined, ResourceState::Undefined);
+        "Probes (Hits)", *probe_rays, ResourceState::Undefined, ResourceState::Undefined);
     const detail::ProbePush push{.frame = frame.frame_address,
                                  .rays = probe_rays->device_address(),
                                  .materials = materials.address(),

@@ -1,7 +1,7 @@
 # Module
 
 Landkarte der Engine: welche Module es gibt, wofür sie da sind, wovon sie abhängen, wie groß sie
-sind und wie viele Tests sie haben. Sie entstand in [R7.1](../iterations/R7.1-bestandsaufnahme-werkzeuge-ci.md)
+sind und wie viele Tests sie haben. Sie entstand in [R7.1](../iterations/R7.1-inventory-tools-ci.md)
 als Ausgangspunkt für das Review in R7. Wie die Schichten gedacht sind, steht in der
 [Architektur](../architecture.md); hier steht, wie der Code heute aussieht.
 
@@ -9,15 +9,15 @@ Die Tabellen und der Graph zwischen den Marken sind erzeugt, nicht von Hand gepf
 Änderung an Modulen, Abhängigkeiten oder Tests neu erzeugen:
 
 ```sh
-python3 tools/landkarte/erzeugen.py
+python3 tools/module_map/generate.py
 ```
 
-<!-- landkarte:anfang -->
+<!-- module-map:begin -->
 ### Module der Engine
 
 | Modul | Aufgabe | Schicht | Hängt ab von | Genutzt von | C++ (Dateien) | Slang / C# | Tests | Größte Datei |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| [`ngine.render`](render.md) | Render-Graph und alle Pässe des Renderers | Laufzeit | `math`, `rhi`, `reflect`, `world`, `asset`, `meshlet`, `animation`, `shaders`¹, `filesystem`¹ | 1 | 17 486 (63) | – | 168 | `renderer_detail.cppm` (1 590) |
+| [`ngine.render`](render.md) | Render-Graph und alle Pässe des Renderers | Laufzeit | `math`, `rhi`, `reflect`, `world`, `asset`, `meshlet`, `animation`, `shaders`¹, `filesystem`¹ | 1 | 17 484 (63) | – | 168 | `renderer_detail.cppm` (1 590) |
 | [`ngine.world`](world.md) | ECS (flecs), Szene, Hierarchie, Terrain-Streaming, Prefabs | Welt | `math`, `reflect`, `jobs`, `serialize`, `voxel`, `filesystem`¹, `memory`¹ | 8 | 5 710 (22) | – | 62 | `prefab.cpp` (948) |
 | [`ngine.voxel`](voxel.md) | Dichtefeld, Surface Nets, Generator, LOD (ohne GPU) | Welt | `math`, `meshlet`, `jobs` | 1 | 5 586 (23) | – | 49 | `surface_nets.cpp` (940) |
 | [`ngine.rhi`](rhi.md) | Schnittstelle zur GPU, Vulkan-Backend als `ngine::rhi_vulkan` | Plattform und RHI | – | 4 | 5 172 (19) | – | 29 | `vulkan/device.cpp` (769) |
@@ -52,12 +52,12 @@ python3 tools/landkarte/erzeugen.py
 | Ordner | Aufgabe | C++ (Dateien) | C# | Tests | Größte Datei |
 | --- | --- | --- | --- | --- | --- |
 | [`apps/benchmark`](apps.md) | Benchmark `ngine_benchmark`: Szenen, Vorgaben, Läufe, Bericht, Vergleich | 5 799 (25) | – | 50 | `report.cppm` (1 073) |
-| [`apps/common`](apps.md) | Gemeinsamer Code von Sandbox und Editor (Spielwelt, Server, Client, Figur) | 5 757 (22) | – | 23 | `model_scene.cppm` (968) |
+| [`apps/common`](apps.md) | Gemeinsamer Code von Sandbox und Editor (Spielwelt, Server, Client, Figur) | 5 756 (22) | – | 23 | `model_scene.cppm` (968) |
 | [`apps/cook`](apps.md) | Kommandozeile `ngine_cook` | 83 (1) | – | 0 | `main.cpp` (83) |
 | [`apps/editor`](apps.md) | Editor | 4 459 (16) | – | 0 | `main.cpp` (994) |
 | [`apps/sandbox`](apps.md) | Testanwendung | 3 553 (13) | 48 | 0 | `playground.cppm` (555) |
 
-**Summe:** 89 304 Zeilen C++, 7 440 Zeilen Slang, 2 526 Zeilen C#, 701 Testfälle.
+**Summe:** 89 301 Zeilen C++, 7 440 Zeilen Slang, 2 526 Zeilen C#, 701 Testfälle.
 
 ### Größte Dateien
 
@@ -202,12 +202,12 @@ flowchart BT
 
 Nach oben zeigen: `animation` → `world`, `audio` → `world`, `physics` → `world`, `render` → `world`, `replication` → `world`.
 
-<!-- landkarte:ende -->
+<!-- module-map:end -->
 
 ## Auffälligkeiten
 
 Erste Beobachtungen aus der Landkarte, noch ohne Bewertung. Das Architektur-Review in
-[R7.3](../iterations/R7-review-und-evaluation.md#aufteilung) nimmt sie auf.
+[R7.3](../iterations/R7-review-and-evaluation.md#aufteilung) nimmt sie auf.
 
 1. **Schichtenbild und Code passen nicht zusammen.** Laut Architektur liegt die Plattform unter
    Core; im Code hängen `platform`, `filesystem`, `rhi` und `input` an `core`, `reflect` und
@@ -242,4 +242,4 @@ Anwendungen eine gemeinsame ([apps.md](apps.md)). Jede Seite hat denselben Aufba
 - **Verlauf:** was in welcher Iteration dazukam.
 
 Wer eine Schnittstelle ändert oder ein Modul anlegt, ändert die Seite im selben PR; ein neues Modul
-kommt zusätzlich in `MODULES` in `tools/landkarte/erzeugen.py`, das sonst mit einer Meldung abbricht.
+kommt zusätzlich in `MODULES` in `tools/module_map/generate.py`, das sonst mit einer Meldung abbricht.

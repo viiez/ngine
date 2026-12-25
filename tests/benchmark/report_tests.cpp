@@ -27,11 +27,11 @@ benchmark::Run constant_run(u32 frames, f64 ms) {
 benchmark::Report sample_report() {
     benchmark::Report report;
     report.engine_version = "0.1.0";
-    report.preset = "1080p Hoch";
-    report.time_base = "fest";
+    report.preset = "1080p High";
+    report.time_base = "fixed";
     report.width = 1920;
     report.height = 1080;
-    report.quality = "hoch";
+    report.quality = "high";
     report.scene_scale = 0.5;
     report.view_distance = 400.0;
     report.assets_from_source = 3;
@@ -49,7 +49,7 @@ benchmark::Report sample_report() {
                            .api_version = "1.3.289",
                            .memory_bytes = u64{8} << 30};
     // Tal: drei Läufe mit 100, 125 und 80 Bildern pro Sekunde.
-    benchmark::SceneResult valley{.scene = "tal", .runs = {}};
+    benchmark::SceneResult valley{.scene = "valley", .runs = {}};
     valley.load_ms = 1500.0;
     for (const f64 ms : {10.0, 8.0, 12.5}) {
         benchmark::Run run = constant_run(60, ms);
@@ -65,7 +65,7 @@ benchmark::Report sample_report() {
     benchmark::Run cave = constant_run(4, 20.0);
     cave.frame_ms[2] = 35.0;
     cave.cpu = {.names = {"Physik", "Terrain"}, .ms = {1.0, 2.0, 1.0, 2.0, 9.0, 3.0, 1.0, 2.0}};
-    report.scenes = {valley, {.scene = "hoehle", .runs = {cave}}};
+    report.scenes = {valley, {.scene = "cave", .runs = {cave}}};
     return report;
 }
 
@@ -109,7 +109,7 @@ TEST_CASE("Benchmark report round-trips through JSON", "[benchmark]") {
         REQUIRE(reparsed.has_value());
         const auto loaded = benchmark::report_from_json(*reparsed);
         REQUIRE(loaded.has_value());
-        CHECK(loaded->preset == "1080p Hoch");
+        CHECK(loaded->preset == "1080p High");
         CHECK(loaded->hardware.gpu.vendor_id == 0x10DE);
         CHECK(loaded->hardware.gpu.driver == "NVIDIA 566.36");
         CHECK(loaded->hardware.system.cpu.simd_features ==
@@ -119,7 +119,7 @@ TEST_CASE("Benchmark report round-trips through JSON", "[benchmark]") {
         CHECK(loaded->scenes[1].runs[0].frame_ms == report.scenes[1].runs[0].frame_ms);
         CHECK(loaded->width == 1920);
         CHECK(loaded->height == 1080);
-        CHECK(loaded->quality == "hoch");
+        CHECK(loaded->quality == "high");
         CHECK(loaded->scene_scale == 0.5);
         CHECK(loaded->view_distance == 400.0);
         CHECK(loaded->assets_from_source == 3);
@@ -170,14 +170,14 @@ TEST_CASE("Benchmark report rejects unknown formats and broken data", "[benchmar
 
 TEST_CASE("Benchmark report summary lists hardware and scenes as Markdown", "[benchmark]") {
     const std::string text = benchmark::to_markdown(sample_report());
-    CHECK(text.find("# Benchmark: 1080p Hoch") != std::string::npos);
+    CHECK(text.find("# Benchmark: 1080p High") != std::string::npos);
     CHECK(text.find("Test-CPU (8 Kerne, 16 Threads; sse4.2, avx2)") != std::string::npos);
     CHECK(text.find("Test-GPU (8.0 GiB, Treiber NVIDIA 566.36") != std::string::npos);
-    CHECK(text.find("| Einstellungen | 1920 × 1080, hoch, Szene in 50 %, Sicht 400 m, 3 Assets aus "
+    CHECK(text.find("| Einstellungen | 1920 × 1080, high, Szene in 50 %, Sicht 400 m, 3 Assets aus "
                     "den Quellen statt gekocht |") != std::string::npos);
     CHECK(text.find("| Start | 812 ms |") != std::string::npos);
-    CHECK(text.find("| tal | 180 | 1500 | gleich | 3.00 |") != std::string::npos);
-    CHECK(text.find("| hoehle | 4 | 0 | – | 0.00 |") != std::string::npos);
+    CHECK(text.find("| valley | 180 | 1500 | gleich | 3.00 |") != std::string::npos);
+    CHECK(text.find("| cave | 4 | 0 | – | 0.00 |") != std::string::npos);
 }
 
 TEST_CASE("Benchmark camera check compares the checksums of all runs", "[benchmark]") {

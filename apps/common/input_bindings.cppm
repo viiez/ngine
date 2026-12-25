@@ -4,7 +4,7 @@ module;
 #include <string>
 #include <vector>
 
-// Belegung der Eingabe für Sandbox und Editor (R4.1): eingabe/standard.input aus dem Asset-Ordner,
+// Belegung der Eingabe für Sandbox und Editor (R4.1): input/default.input aus dem Asset-Ordner,
 // im laufenden Betrieb neu geladen, wenn sich die Datei ändert. Ohne Datei gilt die eingebaute
 // Belegung (input::ActionMap::standard()).
 export module app.input_bindings;
@@ -26,8 +26,8 @@ public:
             assets_root = find_upwards("assets");
         }
         if (assets_root) {
-            directory_ = filesystem::join(*assets_root, "eingabe");
-            path_ = filesystem::normalize(filesystem::join(directory_, "standard.input"));
+            directory_ = filesystem::join(*assets_root, "input");
+            path_ = filesystem::normalize(filesystem::join(directory_, "default.input"));
             watcher_.emplace(directory_);
             (void)watcher_->scan();
         }

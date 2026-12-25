@@ -26,7 +26,7 @@ TEST_CASE("Quality levels grow from low to ultra", "[render][settings]") {
 }
 
 TEST_CASE("Quality names in German, English or as a number", "[render][settings]") {
-    CHECK(parse_quality("Niedrig") == Quality::Low);
+    CHECK(parse_quality("Low") == Quality::Low);
     CHECK(parse_quality("medium") == Quality::Medium);
     CHECK(parse_quality("2") == Quality::High);
     CHECK(parse_quality("ULTRA") == Quality::Ultra);

@@ -28,7 +28,7 @@ nur eine Eingabe für alle.
   hinterher, holt er ohne Pause auf. Damit hängt das Ergebnis nicht von der Uhr ab: Ohne Clients
   rechnet er bitgleich wie `--headless --playground`, nachgewiesen über `--track` und die Prüfsumme.
 - **Figuren:** Der erste Client übernimmt die Figur aus der Szene, jeder weitere bekommt eine neue
-  aus `prefabs/spielfigur.prefab`. Clients schicken pro Bild die Werte aller Aktionen
+  aus `prefabs/player.prefab`. Clients schicken pro Bild die Werte aller Aktionen
   (`replication::encode_actions()`, geprüft über `ActionMap::hash()`), der Server meldet ihnen ihre
   Figur (`encode_possess()`).
 - **`jolt_world.cpp`** zerfällt in die interne Partition `ngine.physics:jolt` (gemeinsame Typen und
@@ -38,7 +38,7 @@ nur eine Eingabe für alle.
 
 - Netzwerk-Stufen kommen an genau eine Stelle; Sandbox, Editor, `--headless` und Server rechnen
   dieselbe Welt in derselben Reihenfolge.
-- Die Prüfsumme von `--headless --playground` rechnet seit R5.1 die Szene `szenen/spielplatz.json`
+- Die Prüfsumme von `--headless --playground` rechnet seit R5.1 die Szene `scenes/playground.json`
   mit Laterne, Spaziergängern und deren Skripten, nicht mehr die Welt aus Code; sie ist deshalb
   eine andere als bis R4.6.
 - `Input` in Skripten ist jetzt eine Frage der Entity. Skripte an Dingen ohne eigene Aktionen

@@ -114,7 +114,7 @@ Leertaste hält die Kamera an. Mit `--frames` ändert ein Skript das Terrain aut
   unter 0,15 Voxel.
 - Offscreen-Bild der Demo, oben vor, unten nach 40 automatischen Änderungen (lavapipe):
 
-  ![Hügel vor und nach den Änderungen](images/d1-voxel-huegel.png)
+  ![Hügel vor und nach den Änderungen](images/d1-voxel-hills.png)
 
 - Erkenntnisse während der Umsetzung:
   - Der erste Mesher mit zwei Durchläufen (Eckpunkte, dann alle Gitterkanten) brauchte 1,3 ms für

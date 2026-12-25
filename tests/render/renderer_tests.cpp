@@ -78,7 +78,7 @@ TEST_CASE("Renderer uses the first active camera", "[render]") {
     world.create("Aus").set(world::Transform{}).set(render::Camera{.active = false});
     // 10 000 km vom Ursprung, um 90° nach links gedreht: blickt entlang -x.
     const math::DVec3 far{1.0e7, 0.0, 0.0};
-    world.create("Kamera")
+    world.create("Camera")
         .set(world::Transform{.position = far,
                               .rotation = math::angle_axis(math::radians(90.0f), {0, 1, 0})})
         .set(render::Camera{.near_plane = 0.5f, .exposure = 2.0f});
@@ -111,7 +111,7 @@ TEST_CASE("MeshRenderer is saved with scenes as asset references", "[render]") {
     CHECK_FALSE(types.get<render::Camera>().transient);
 
     world::World world{types};
-    world.create("Kiste")
+    world.create("Crate")
         .set(world::Transform{})
         .set(render::MeshRenderer{.mesh = {.asset = 1234567890123ull, .index = 2},
                                   .material = {.asset = 99, .index = 1}});
@@ -176,20 +176,20 @@ TEST_CASE("Renderer draws a PBR sphere with tone mapping", "[render][gpu]") {
     const auto mesh = r.meshes().add(submeshes);
     REQUIRE(mesh);
     asset::ResourceManager resources;
-    const asset::AssetRef sphere_ref = as_asset(r, resources, *mesh, "test.kugel");
+    const asset::AssetRef sphere_ref = as_asset(r, resources, *mesh, "test.ball");
 
     const auto types = make_types();
     world::World world{types};
     // Weit vom Ursprung: kamerarelatives Zeichnen hält die Kugel trotzdem genau in der Mitte.
     const math::DVec3 origin{5.0e6, 2.0e3, -3.0e6};
-    world.create("Kugel")
+    world.create("Ball")
         .set(world::Transform{.position = origin})
         .set(render::MeshRenderer{.mesh = sphere_ref});
-    world.create("Kamera")
+    world.create("Camera")
         .set(world::Transform{.position = origin + math::DVec3{0.0, 0.0, 3.0}})
         .set(render::Camera{.fov_y = math::radians(45.0f)});
     // Leuchtet entlang -x, also von rechts.
-    world.create("Sonne")
+    world.create("Sun")
         .set(world::Transform{.rotation = math::look_rotation({-1.0f, 0.0f, 0.0f}, {0, 1, 0})})
         .set(render::DirectionalLight{.intensity = 3.0f});
     world::update_transforms(world);
@@ -255,7 +255,7 @@ TEST_CASE("Renderer picks the entity under a pixel from the ID buffer", "[render
     const auto mesh = r.meshes().add(submeshes);
     REQUIRE(mesh);
     asset::ResourceManager resources;
-    const asset::AssetRef box_ref = as_asset(r, resources, *mesh, "test.wuerfel");
+    const asset::AssetRef box_ref = as_asset(r, resources, *mesh, "test.cube");
 
     const auto types = make_types();
     world::World world{types};
@@ -269,7 +269,7 @@ TEST_CASE("Renderer picks the entity under a pixel from the ID buffer", "[render
     world.create("Verdeckt")
         .set(world::Transform{.position = {1.0, 0.0, -3.0}})
         .set(render::MeshRenderer{.mesh = box_ref});
-    world.create("Kamera")
+    world.create("Camera")
         .set(world::Transform{.position = {0.0, 0.0, 5.0}})
         .set(render::Camera{.fov_y = math::radians(45.0f)});
     world::update_transforms(world);
@@ -334,8 +334,8 @@ TEST_CASE("Renderer loads glTF models by asset id in the background", "[render][
     // Die Beispiel-Assets des Repositorys samt ihrer .meta-Dateien.
     auto database = asset::AssetDatabase::open(NGINE_ASSET_SOURCE_DIR);
     REQUIRE(database);
-    const asset::AssetInfo* kiste = database->find_path("modelle/kiste.gltf");
-    REQUIRE(kiste != nullptr);
+    const asset::AssetInfo* crate = database->find_path("models/crate.gltf");
+    REQUIRE(crate != nullptr);
 
     jobs::JobSystem jobs{{.worker_count = 1}};
     asset::ResourceManager resources{&*database, &jobs};
@@ -344,13 +344,13 @@ TEST_CASE("Renderer loads glTF models by asset id in the background", "[render][
 
     const auto types = make_types();
     world::World world{types};
-    world.create("Kiste")
+    world.create("Crate")
         .set(world::Transform{})
-        .set(render::MeshRenderer{.mesh = {.asset = kiste->id, .index = 0}});
-    world.create("Kamera")
+        .set(render::MeshRenderer{.mesh = {.asset = crate->id, .index = 0}});
+    world.create("Camera")
         .set(world::Transform{.position = {0.0, 0.0, 3.0}})
         .set(render::Camera{.fov_y = math::radians(45.0f)});
-    world.create("Sonne")
+    world.create("Sun")
         .set(world::Transform{.rotation = math::look_rotation({0.0f, -0.5f, -1.0f}, {0, 1, 0})})
         .set(render::DirectionalLight{.intensity = 3.0f});
     world::update_transforms(world);
@@ -377,7 +377,7 @@ TEST_CASE("Renderer loads glTF models by asset id in the background", "[render][
     }
     REQUIRE(r.stats().draws == 1);
     CHECK(r.stats().waiting == 0);
-    const render::GpuModel* model = r.find_model(kiste->id);
+    const render::GpuModel* model = r.find_model(crate->id);
     REQUIRE(model != nullptr);
     CHECK(model->instance().textures.size() == 1);
     // Der Aufbau bleibt, die großen Daten liegen nur auf der GPU.
@@ -406,8 +406,8 @@ TEST_CASE("Renderer loads cooked models from the cache with and without BC7",
     const asset::AssetCache cache{cache_dir};
     auto database = asset::AssetDatabase::open(NGINE_ASSET_SOURCE_DIR);
     REQUIRE(database);
-    const asset::AssetInfo* kiste = database->find_path("modelle/kiste.gltf");
-    REQUIRE(kiste != nullptr);
+    const asset::AssetInfo* crate = database->find_path("models/crate.gltf");
+    REQUIRE(crate != nullptr);
 
     for (const bool bc : {true, false}) {
         INFO("BC7 erlaubt: " << bc);
@@ -436,7 +436,7 @@ TEST_CASE("Renderer loads cooked models from the cache with and without BC7",
                 resources, r,
                 {.cache = &cache, .cook = cook::model_cooker({.textures = {.uastc_level = 0}})});
             const render::LoadCounts before = render::model_load_counts();
-            auto handle = resources.load<render::GpuModel>(kiste->id);
+            auto handle = resources.load<render::GpuModel>(crate->id);
             for (int i = 0; i < 200 && handle.get() == nullptr; ++i) {
                 resources.wait();
                 device->execute([](rhi::CommandList&) {});
@@ -451,7 +451,7 @@ TEST_CASE("Renderer loads cooked models from the cache with and without BC7",
             }
             CHECK(after.source == before.source);
             CHECK(handle.get()->instance().textures.size() == 1);
-            CHECK(cache.model_current(kiste->id));
+            CHECK(cache.model_current(crate->id));
         }
         CHECK(device->validation_errors() == 0);
     }
@@ -497,16 +497,16 @@ TEST_CASE("Renderer culls meshlets hidden inside a cave", "[render][gpu]") {
     REQUIRE(box_mesh);
     REQUIRE(sphere_mesh);
     asset::ResourceManager resources;
-    const asset::AssetRef box_ref = as_asset(r, resources, *box_mesh, "test.hoehle");
-    const asset::AssetRef sphere_ref = as_asset(r, resources, *sphere_mesh, "test.kugel");
+    const asset::AssetRef box_ref = as_asset(r, resources, *box_mesh, "test.cave");
+    const asset::AssetRef sphere_ref = as_asset(r, resources, *sphere_mesh, "test.ball");
 
     const auto types = make_types();
     world::World world{types};
     world.create("Höhle").set(world::Transform{}).set(render::MeshRenderer{.mesh = box_ref});
-    world.create("Kugel")
+    world.create("Ball")
         .set(world::Transform{.position = {0.0, 0.0, -20.0}})
         .set(render::MeshRenderer{.mesh = sphere_ref});
-    world.create("Kamera")
+    world.create("Camera")
         .set(world::Transform{.position = {0.0, 0.0, 2.0}})
         .set(render::Camera{.fov_y = math::radians(60.0f)});
     world::update_transforms(world);
@@ -590,8 +590,8 @@ TEST_CASE("Renderer culls and sorts transparent meshes on the GPU", "[render][gp
     REQUIRE(blue_mesh);
     REQUIRE(green_mesh);
     asset::ResourceManager resources;
-    const asset::AssetRef blue = as_asset(r, resources, *blue_mesh, "test.blau");
-    const asset::AssetRef green = as_asset(r, resources, *green_mesh, "test.gruen");
+    const asset::AssetRef blue = as_asset(r, resources, *blue_mesh, "test.blue");
+    const asset::AssetRef green = as_asset(r, resources, *green_mesh, "test.green");
 
     const auto types = make_types();
     world::World world{types};
@@ -606,7 +606,7 @@ TEST_CASE("Renderer culls and sorts transparent meshes on the GPU", "[render][gp
     world.create("Hinten")
         .set(world::Transform{.position = origin + math::DVec3{0.0, 0.0, 5.0}})
         .set(render::MeshRenderer{.mesh = green});
-    world.create("Kamera")
+    world.create("Camera")
         .set(world::Transform{.position = origin})
         .set(render::Camera{.fov_y = math::radians(45.0f)});
     world::update_transforms(world);

@@ -197,11 +197,11 @@ inline constexpr u32 lens_dirt_size = 256;
 [[nodiscard]] asset::Image make_lens_dirt(u32 size = lens_dirt_size, u32 seed = 7);
 
 // Namen der Pässe von R6.8 (Fenster „Rendering“ des Editors, GPU-Zeiten).
-inline constexpr std::string_view particle_simulate_pass_name = "Partikel (Simulation)";
-inline constexpr std::string_view particle_draw_pass_name = "Partikel";
-inline constexpr std::string_view depth_of_field_pass_name = "Tiefenschärfe";
-inline constexpr std::string_view motion_blur_pass_name = "Bewegungsunschärfe";
-inline constexpr std::string_view lens_flare_pass_name = "Linsenreflexe";
+inline constexpr std::string_view particle_simulate_pass_name = "Particles (Simulation)";
+inline constexpr std::string_view particle_draw_pass_name = "Particles";
+inline constexpr std::string_view depth_of_field_pass_name = "Depth of Field";
+inline constexpr std::string_view motion_blur_pass_name = "Motion Blur";
+inline constexpr std::string_view lens_flare_pass_name = "Lens Flare";
 [[nodiscard]] bool is_effect_pass(std::string_view name);
 
 } // namespace ngine::render

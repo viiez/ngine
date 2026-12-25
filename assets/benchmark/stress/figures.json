@@ -1,0 +1,52 @@
+{
+  "format": "ngine.benchmark-scene",
+  "version": 1,
+  "title": "Animated figures",
+  "heights": "ground",
+  "stress": {"kind": "figures", "stages": [50, 100, 250, 500], "goal": 500, "spacing": 1.2, "seconds": 5},
+  "world": {
+    "format": "ngine.scene",
+    "version": 1,
+    "entities": [
+      {
+        "id": 1,
+        "components": {
+          "Name": {"value": "Terrain"},
+          "Transform": {"position": {"x": 0, "y": 0, "z": 0}},
+          "Terrain": {"size_y": 4, "shape": "Flat", "streaming": true, "view_distance": 600.0}
+        }
+      },
+      {
+        "id": 2,
+        "components": {
+          "Name": {"value": "Sky"},
+          "TimeOfDay": {"hours": 10.5},
+          "Atmosphere": {"fog_noise_size": 31.25, "fog_height": 15.0},
+          "Wind": {}
+        }
+      },
+      {
+        "id": 3,
+        "components": {
+          "Name": {"value": "Sun"},
+          "Transform": {},
+          "DirectionalLight": {"cast_shadows": true},
+          "Celestial": {"body": "Sun"}
+        }
+      },
+      {
+        "id": 4,
+        "components": {
+          "Name": {"value": "Moon"},
+          "Transform": {},
+          "DirectionalLight": {"intensity": 0.0, "cast_shadows": true, "active": false},
+          "Celestial": {"body": "Moon"}
+        }
+      }
+    ]
+  },
+  "path": [
+    {"t": 0, "eye": [0, 10, 24], "target": [0, 0, 0]},
+    {"t": 5, "eye": [4, 10, 24], "target": [0, 0, 0]}
+  ]
+}

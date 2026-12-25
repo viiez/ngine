@@ -206,10 +206,10 @@ TEST_CASE("KTX2 with false dimensions in the header is rejected", "[cook]") {
 
 TEST_CASE("Cooking a glTF model stores geometry, KTX2 textures and stamps", "[cook]") {
     const TempDir dir;
-    for (const char* name : {"kiste.gltf", "kiste.bin", "kiste.png"}) {
-        copy(filesystem::join(NGINE_ASSET_SOURCE_DIR "/modelle", name), dir.file(name));
+    for (const char* name : {"crate.gltf", "crate.bin", "crate.png"}) {
+        copy(filesystem::join(NGINE_ASSET_SOURCE_DIR "/models", name), dir.file(name));
     }
-    auto cooked = cook::cook_model(dir.file("kiste.gltf"), {.textures = {.uastc_level = 0}});
+    auto cooked = cook::cook_model(dir.file("crate.gltf"), {.textures = {.uastc_level = 0}});
     REQUIRE(cooked);
     REQUIRE(cooked->model.meshes.size() == 1);
     const asset::Primitive& primitive = cooked->model.meshes[0].primitives[0];
@@ -236,8 +236,8 @@ TEST_CASE("Cooking a glTF model stores geometry, KTX2 textures and stamps", "[co
 
 TEST_CASE("Cooking a folder only regenerates what changed", "[cook]") {
     const TempDir dir;
-    for (const char* name : {"kiste.gltf", "kiste.bin", "kiste.png"}) {
-        copy(filesystem::join(NGINE_ASSET_SOURCE_DIR "/modelle", name), dir.file(name));
+    for (const char* name : {"crate.gltf", "crate.bin", "crate.png"}) {
+        copy(filesystem::join(NGINE_ASSET_SOURCE_DIR "/models", name), dir.file(name));
     }
     auto database = asset::AssetDatabase::open(dir.path());
     REQUIRE(database);
@@ -247,7 +247,7 @@ TEST_CASE("Cooking a folder only regenerates what changed", "[cook]") {
     const cook::CookReport first = cook::cook_all(*database, cache, settings);
     CHECK(first.cooked == 1);
     CHECK(first.failed == 0);
-    const asset::AssetId id = database->find_path("kiste.gltf")->id;
+    const asset::AssetId id = database->find_path("crate.gltf")->id;
     CHECK(cache.model_current(id));
 
     const cook::CookReport second = cook::cook_all(*database, cache, settings);
@@ -255,10 +255,10 @@ TEST_CASE("Cooking a folder only regenerates what changed", "[cook]") {
     CHECK(second.current == 1);
 
     // Die Textur ändert sich: Das Modell wird neu gekocht.
-    auto png = filesystem::read_file(dir.file("kiste.png"));
+    auto png = filesystem::read_file(dir.file("crate.png"));
     REQUIRE(png);
     png->push_back(std::byte{0});
-    REQUIRE(filesystem::write_file(dir.file("kiste.png"), *png));
+    REQUIRE(filesystem::write_file(dir.file("crate.png"), *png));
     CHECK_FALSE(cache.model_current(id));
     const cook::CookReport third = cook::cook_all(*database, cache, settings);
     CHECK(third.cooked == 1);
@@ -270,8 +270,8 @@ TEST_CASE("Cooking a folder only regenerates what changed", "[cook]") {
 
 TEST_CASE("Cooking everything in the background reports progress", "[cook]") {
     const TempDir dir;
-    for (const char* name : {"kiste.gltf", "kiste.bin", "kiste.png"}) {
-        copy(filesystem::join(NGINE_ASSET_SOURCE_DIR "/modelle", name), dir.file(name));
+    for (const char* name : {"crate.gltf", "crate.bin", "crate.png"}) {
+        copy(filesystem::join(NGINE_ASSET_SOURCE_DIR "/models", name), dir.file(name));
     }
     auto database = asset::AssetDatabase::open(dir.path());
     REQUIRE(database);
@@ -293,27 +293,27 @@ TEST_CASE("Cooking everything in the background reports progress", "[cook]") {
         const cook::CookReport report = cooking.report();
         CHECK(report.cooked == 1);
         CHECK(report.failed == 0);
-        CHECK(cache.model_current(database->find_path("kiste.gltf")->id));
+        CHECK(cache.model_current(database->find_path("crate.gltf")->id));
     }
     {
         // Abbrechen vor dem Start: Der Destruktor wartet, nichts bleibt halb.
         cook::BackgroundCook cooking{jobs, *database, cache, settings, true};
         cooking.cancel();
     }
-    CHECK(cache.model_current(database->find_path("kiste.gltf")->id));
+    CHECK(cache.model_current(database->find_path("crate.gltf")->id));
 }
 
 TEST_CASE("Cooking everything includes the textures of terrain material tables", "[cook]") {
     const TempDir dir;
-    copy(filesystem::join(NGINE_ASSET_SOURCE_DIR "/modelle", "kiste.png"), dir.file("kiste.png"));
+    copy(filesystem::join(NGINE_ASSET_SOURCE_DIR "/models", "crate.png"), dir.file("crate.png"));
     auto database = asset::AssetDatabase::open(dir.path());
     REQUIRE(database);
-    const asset::AssetId png = database->find_path("kiste.png")->id;
+    const asset::AssetId png = database->find_path("crate.png")->id;
     world::TerrainMaterials table = world::standard_terrain_materials();
     table.materials[1].albedo = png;
     table.materials[2].albedo = png;
     table.materials[2].normal = png;
-    REQUIRE(world::save_terrain_materials_file(table, dir.file("standard.terrain-materials")));
+    REQUIRE(world::save_terrain_materials_file(table, dir.file("default.terrain-materials")));
     REQUIRE(database->refresh());
     const asset::AssetCache cache{asset::default_cache_dir(database->root())};
     const cook::CookSettings settings{.textures = {.uastc_level = 0}};
@@ -336,7 +336,7 @@ TEST_CASE("Cooking everything includes the textures of terrain material tables",
 
 TEST_CASE("Cooking a single texture stores KTX2, BC7 and a stamp in the cache", "[cook]") {
     const TempDir dir;
-    copy(NGINE_ASSET_SOURCE_DIR "/modelle/kiste.png", dir.file("bild.png"));
+    copy(NGINE_ASSET_SOURCE_DIR "/models/crate.png", dir.file("bild.png"));
     auto cooked = cook::cook_image(dir.file("bild.png"), false, {.textures = {.uastc_level = 0}});
     REQUIRE(cooked);
     CHECK_FALSE(cooked->texture.srgb);
@@ -357,7 +357,7 @@ TEST_CASE("Cooking a single texture stores KTX2, BC7 and a stamp in the cache", 
     auto other = cache.load_texture(42, true);
     REQUIRE(other);
     CHECK_FALSE(other->has_value());
-    copy(NGINE_ASSET_SOURCE_DIR "/texturen/terrain/sand_farbe.jpg", dir.file("bild.png"));
+    copy(NGINE_ASSET_SOURCE_DIR "/textures/terrain/sand_color.jpg", dir.file("bild.png"));
     auto stale = cache.load_texture(42, false);
     REQUIRE(stale);
     CHECK_FALSE(stale->has_value());

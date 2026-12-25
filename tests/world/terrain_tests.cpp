@@ -166,7 +166,7 @@ TEST_CASE("Endless terrains stream around observers in levels", "[world]") {
     // Seit R3.3: endlos um die Beobachter, hier mit kurzer Sicht für einen schnellen Test.
     world::Entity terrain = world.create("Terrain").set(world::Terrain{
         .size_y = 4, .seed = 21, .streaming = true, .view_distance = 150.0f, .detail = 1.0f});
-    world::Entity eye = world.create("Kamera")
+    world::Entity eye = world.create("Camera")
                             .set(world::Transform{.position = {0.0, 30.0, 0.0}})
                             .set(world::TerrainObserver{});
     CHECK(eye.has<world::WorldTransform>());
@@ -241,7 +241,7 @@ TEST_CASE("Scenes store terrain observers and streaming settings", "[world]") {
     world::World world{types};
     world.create("Terrain").set(
         world::Terrain{.streaming = true, .view_distance = 1500.0f, .detail = 2.5f});
-    world.create("Kamera").set(world::TerrainObserver{});
+    world.create("Camera").set(world::TerrainObserver{});
     const std::string text = world::save_scene(world);
     CHECK(text.find("\"streaming\": true") != std::string::npos);
     CHECK(text.find("TerrainObserver") != std::string::npos);
@@ -253,8 +253,8 @@ TEST_CASE("Scenes store terrain observers and streaming settings", "[world]") {
 TEST_CASE("Terrain material table round-trips and matches the asset file", "[world]") {
     const world::TerrainMaterials standard = world::standard_terrain_materials();
     REQUIRE(standard.materials.size() == 5);
-    CHECK(standard.materials[voxel::grass].name == "Gras");
-    CHECK(standard.materials[voxel::rock].name == "Fels");
+    CHECK(standard.materials[voxel::grass].name == "Grass");
+    CHECK(standard.materials[voxel::rock].name == "Rock");
 
     const auto parsed = world::parse_terrain_materials(world::write_terrain_materials(standard));
     REQUIRE(parsed.has_value());
@@ -262,7 +262,7 @@ TEST_CASE("Terrain material table round-trips and matches the asset file", "[wor
 
     // Die Datei im Asset-Ordner passt bis auf das Aussehen aus Texturen zur eingebauten Tabelle.
     const auto file = world::load_terrain_materials_file(NGINE_ASSET_SOURCE_DIR
-                                                         "/terrain/standard.terrain-materials");
+                                                         "/terrain/default.terrain-materials");
     REQUIRE(file.has_value());
     REQUIRE(file->materials.size() == standard.materials.size());
     for (usize i = 0; i < standard.materials.size(); ++i) {
@@ -282,9 +282,9 @@ TEST_CASE("Terrain material table round-trips and matches the asset file", "[wor
     // Version 1 mit dem Namen der Schritte liest sich weiter.
     const auto v1 = world::parse_terrain_materials(
         R"({"format": "ngine.terrain-materials", "version": 1,
-            "materials": [{"name": "Luft"}, {"name": "Gras", "footsteps": "gras"}]})");
+            "materials": [{"name": "Air"}, {"name": "Grass", "footsteps": "gras"}]})");
     REQUIRE(v1.has_value());
-    CHECK(v1->materials[1].name == "Gras");
+    CHECK(v1->materials[1].name == "Grass");
     CHECK(v1->materials[1].footstep_sounds == 0);
 
     CHECK_FALSE(world::parse_terrain_materials("{}").has_value());

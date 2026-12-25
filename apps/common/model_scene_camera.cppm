@@ -28,7 +28,7 @@ export struct FlyInput {
 };
 
 // Liest die freie Kamera aus den Aktionen move, up_down, look und fast (R4.1): Tastatur, Maus und
-// Gamepad nach der Belegung in assets/eingabe/standard.input.
+// Gamepad nach der Belegung in assets/input/default.input.
 export FlyInput fly_input(const input::ActionState& actions) {
     const input::ActionValue& move = actions.value("move");
     const input::ActionValue& look = actions.value("look");

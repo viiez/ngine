@@ -30,7 +30,7 @@ using math::Vec3;
 export enum class CameraView : u8 { FirstPerson, Shoulder };
 
 // Markiert die Figur, die der Spieler steuert, und hält ihren Blick. Gehört zur Szene (Prefab
-// prefabs/spielfigur.prefab); yaw und pitch sind der Blick beim Speichern.
+// prefabs/player.prefab); yaw und pitch sind der Blick beim Speichern.
 export struct PlayerInput {
     // Blick um die Hochachse und nach oben (+) bzw. unten, im Bogenmaß.
     f32 yaw = 0.0f;
@@ -123,7 +123,7 @@ export struct PlayerControls {
 };
 
 // Liest die Aktionen move, look, fast, crouch, jump, camera und dig (Belegung in
-// assets/eingabe/standard.input).
+// assets/input/default.input).
 export PlayerControls player_controls(const input::ActionState& actions) {
     const input::ActionValue& move = actions.value("move");
     const input::ActionValue& look = actions.value("look");
@@ -317,7 +317,7 @@ export std::optional<DigTarget> dig_target(world::World& world, world::Entity pl
     return DigTarget{.terrain = entity, .point = hit->point};
 }
 
-// Ziel des Grabens wie im Skript Spielersteuerung (R5.4): Strahl aus dem Auge der Figur (Transform,
+// Ziel des Grabens wie im Skript PlayerController (R5.4): Strahl aus dem Auge der Figur (Transform,
 // nicht die gezeichnete Lage) in ihrem Blick, so lang wie dig_reach. So graben Server und
 // Vorhersage des Clients nach demselben Befehl an derselben Stelle; die Kamera zählt nicht.
 export std::optional<DigTarget> figure_dig_target(world::World& world, world::Entity player,
@@ -362,7 +362,7 @@ export void dig(const DigTarget& target, const PlayerInput& input, bool add) {
     (void)world::edit_terrain(target.terrain, dig_brush(target, input, add));
 }
 
-// Takt des Grabens bei gehaltener Taste, wie Grabpause im Skript Spielersteuerung: nach einem
+// Takt des Grabens bei gehaltener Taste, wie DigPause im Skript PlayerController: nach einem
 // Pinselstrich pause Sekunden nichts. Gezählt wird in f32 wie im Skript, damit Server und
 // Vorhersage im selben Befehl graben (R5.4).
 export struct DigTimer {

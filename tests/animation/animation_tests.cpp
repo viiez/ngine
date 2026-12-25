@@ -36,13 +36,13 @@ constexpr f32 pi = std::numbers::pi_v<f32>;
 asset::Model two_bones() {
     asset::Model model;
     model.nodes.resize(3);
-    model.nodes[0] = {.name = "Wurzel", .children = {1}};
+    model.nodes[0] = {.name = "Root", .children = {1}};
     model.nodes[1] = {.name = "Knochen_A", .parent = 0u, .children = {2}};
     model.nodes[2] = {.name = "Knochen_B", .translation = {0.0f, 1.0f, 0.0f}, .parent = 1u};
     model.roots = {0};
 
     asset::Skin skin;
-    skin.name = "Skelett";
+    skin.name = "Skeleton";
     skin.joints = {1, 2};
     skin.inverse_bind = {
         math::mat4_identity(),
@@ -120,12 +120,12 @@ animation::AnimGraph walk_graph(u64 model) {
     auto graph = animation::parse_anim_graph(R"({
       "format": "ngine.animgraph", "version": 1, "model": )" +
                                              std::to_string(model) + R"(,
-      "initial": "Boden",
-      "parameters": [ { "name": "Tempo", "type": "float", "value": 0 },
+      "initial": "Ground",
+      "parameters": [ { "name": "Speed", "type": "float", "value": 0 },
                       { "name": "Halt", "type": "bool", "value": false },
                       { "name": "Los", "type": "trigger" } ],
       "states": [
-        { "name": "Boden", "parameter": "Tempo",
+        { "name": "Ground", "parameter": "Speed",
           "blend": [ { "clip": "Beugen", "value": 0 }, { "clip": "Schieben", "value": 2 } ],
           "events": [ { "time": 0.5, "name": "Mitte" } ] },
         { "name": "Sprung", "clip": "Beugen", "loop": false },
@@ -133,8 +133,8 @@ animation::AnimGraph walk_graph(u64 model) {
       "transitions": [
         { "from": "*", "to": "Sprung", "duration": 0.2,
           "conditions": [ { "parameter": "Los", "op": "trigger" } ] },
-        { "from": "Sprung", "to": "Boden", "duration": 0.1, "after_end": true },
-        { "from": "Boden", "to": "Stand", "duration": 0.0,
+        { "from": "Sprung", "to": "Ground", "duration": 0.1, "after_end": true },
+        { "from": "Ground", "to": "Stand", "duration": 0.0,
           "conditions": [ { "parameter": "Halt", "op": "true" } ] } ] })");
     REQUIRE(graph);
     return *graph;
@@ -235,7 +235,7 @@ std::string skinned_gltf() {
     return R"({
   "asset": { "version": "2.0" },
   "scene": 0, "scenes": [ { "nodes": [ 0 ] } ],
-  "nodes": [ { "name": "Wurzel", "children": [ 1, 3 ] },
+  "nodes": [ { "name": "Root", "children": [ 1, 3 ] },
              { "name": "Knochen_A", "children": [ 2 ] },
              { "name": "Knochen_B", "translation": [ 0, 1, 0 ] },
              { "name": "Netz", "mesh": 0, "skin": 0 } ],
@@ -426,10 +426,10 @@ TEST_CASE("State machine blends, transitions without jumps and fires events", "[
     animation::StateMachine machine = *created;
     // Clip „Gibt es nicht“ fehlt: eine Warnung, der Zustand zeigt die Ruhelage.
     CHECK(warnings.size() == 1);
-    CHECK(machine.state() == "Boden");
+    CHECK(machine.state() == "Ground");
 
     // Tempo 1 mischt „Beugen“ und „Schieben“ halb.
-    CHECK(machine.set_float("Tempo", 1.0f));
+    CHECK(machine.set_float("Speed", 1.0f));
     CHECK_FALSE(machine.set_float("Unbekannt", 1.0f));
     std::vector<const std::string*> events;
     machine.update(0.25f, &events);
@@ -456,11 +456,11 @@ TEST_CASE("State machine blends, transitions without jumps and fires events", "[
 
     // Mitten in einer Überblendung ein neuer Übergang: auch dann kein Sprung. „Sprung“ endet und
     // blendet zurück auf den Boden; mitten darin kommt der Auslöser.
-    for (int i = 0; i < 600 && machine.state() != "Boden"; ++i) {
+    for (int i = 0; i < 600 && machine.state() != "Ground"; ++i) {
         machine.update(1.0f / 120.0f);
         machine.evaluate(*rig, before);
     }
-    REQUIRE(machine.state() == "Boden");
+    REQUIRE(machine.state() == "Ground");
     CHECK(machine.fade() < 1.0f);
     machine.set_trigger("Los");
     largest = 0.0f;
@@ -477,7 +477,7 @@ TEST_CASE("State machine blends, transitions without jumps and fires events", "[
     for (int i = 0; i < 150; ++i) {
         machine.update(1.0f / 60.0f);
     }
-    CHECK(machine.state() == "Boden");
+    CHECK(machine.state() == "Ground");
 
     // Schalter ohne Überblendung.
     machine.set_bool("Halt", true);
@@ -509,20 +509,20 @@ TEST_CASE("Animation system poses animators where they are needed", "[animation]
 
     animation::AnimationSystem system{resources};
     system.set_events(&bus);
-    world::Entity figure = world.create("Figur");
+    world::Entity figure = world.create("Figure");
     figure.set(world::Transform{}).set(animation::Animator{.graph = graph_id});
-    world::Entity body = world.create("Körper");
+    world::Entity body = world.create("Body");
     body.set(world::Transform{});
     body.set_parent(figure);
 
     // Vor dem ersten update(): Werte werden gemerkt.
-    CHECK(system.set_float(figure.id(), "Tempo", 2.0f));
+    CHECK(system.set_float(figure.id(), "Speed", 2.0f));
     world::update_transforms(world);
     system.update(world, 1.0 / 60.0);
     CHECK(system.stats().animators == 1);
     CHECK(system.stats().running == 1);
-    CHECK(system.parameter(figure.id(), "Tempo") == 2.0f);
-    CHECK(system.state(figure.id()) == "Boden");
+    CHECK(system.parameter(figure.id(), "Speed") == 2.0f);
+    CHECK(system.state(figure.id()) == "Ground");
     // Das Netz am Kind findet die Palette am Vorfahren, aber nur für das richtige Modell.
     CHECK(system.palette(world, body.id(), model_id, 0).size() == 2);
     CHECK(system.palette(world, body.id(), model_id + 1, 0).empty());
@@ -547,7 +547,7 @@ TEST_CASE("Animation system poses animators where they are needed", "[animation]
     // Hot Reload des Automaten: Parameter mit gleichem Namen behalten ihren Wert.
     resources.add<animation::AnimGraph>(graph_id, walk_graph(model_id));
     system.update(world, 1.0 / 60.0);
-    CHECK(system.parameter(figure.id(), "Tempo") == 2.0f);
+    CHECK(system.parameter(figure.id(), "Speed") == 2.0f);
 
     // Ohne Animator vergisst das System die Entity.
     figure.remove<animation::Animator>();
@@ -582,8 +582,8 @@ TEST_CASE("Many animators run in parallel jobs", "[animation][jobs]") {
     for (int frame = 0; frame < 30; ++frame) {
         for (usize i = 0; i < figures.size(); ++i) {
             const f32 tempo = static_cast<f32>((i + static_cast<usize>(frame)) % 3);
-            parallel.set_float(figures[i].id(), "Tempo", tempo);
-            serial.set_float(figures[i].id(), "Tempo", tempo);
+            parallel.set_float(figures[i].id(), "Speed", tempo);
+            serial.set_float(figures[i].id(), "Speed", tempo);
         }
         parallel.update(world, 1.0 / 60.0);
         serial.update(world, 1.0 / 60.0);
@@ -619,9 +619,9 @@ TEST_CASE("Trigger counters reach followers between snapshots", "[animation]") {
     animation::AnimationSystem client{resources};
     server.set_parameter_sync(animation::ParameterSync::Publish);
     client.set_parameter_sync(animation::ParameterSync::Follow);
-    world::Entity on_server = server_world.create("Figur");
+    world::Entity on_server = server_world.create("Figure");
     on_server.set(world::Transform{}).set(animation::Animator{.graph = graph_id});
-    world::Entity on_client = client_world.create("Figur");
+    world::Entity on_client = client_world.create("Figure");
     on_client.set(world::Transform{}).set(animation::Animator{.graph = graph_id});
     const auto frame = [&](bool snapshot) {
         server.update(server_world, 1.0 / 60.0);
@@ -633,7 +633,7 @@ TEST_CASE("Trigger counters reach followers between snapshots", "[animation]") {
     frame(true);
     frame(true);
     CHECK(on_server.get<animation::AnimatorParameters>()->triggers == 0);
-    CHECK(client.state(on_client.id()) == "Boden");
+    CHECK(client.state(on_client.id()) == "Ground");
 
     // Ausgelöst zwischen zwei Schnappschüssen: Auf dem Server ist der Auslöser im nächsten Bild
     // verbraucht, der Zähler auf Platz 2 (Los) bleibt.
@@ -651,14 +651,14 @@ TEST_CASE("Trigger counters reach followers between snapshots", "[animation]") {
     animation::AnimationSystem late{resources};
     late.set_parameter_sync(animation::ParameterSync::Follow);
     world::World late_world{types};
-    world::Entity on_late = late_world.create("Figur");
+    world::Entity on_late = late_world.create("Figure");
     on_late.set(world::Transform{})
         .set(animation::Animator{.graph = graph_id})
         .set(*on_server.get<animation::AnimatorParameters>());
     for (int i = 0; i < 10; ++i) {
         late.update(late_world, 1.0 / 60.0);
     }
-    CHECK(late.state(on_late.id()) == "Boden");
+    CHECK(late.state(on_late.id()) == "Ground");
 
     // Der Zähler läuft nach 255 über, ohne die anderen Plätze zu berühren.
     for (int i = 0; i < 256; ++i) {

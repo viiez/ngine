@@ -74,7 +74,7 @@ public:
                 }
             }
         });
-        scene->camera_ = scene->world_.create("Benchmark-Kamera");
+        scene->camera_ = scene->world_.create("Benchmark camera");
         scene->camera_.set(world::Transform{})
             .set(render::Camera{.near_plane = 0.2f})
             .set(render::PostProcess{})

@@ -328,11 +328,11 @@ ActionMap ActionMap::standard() {
         Action{.name = "dig",
                .kind = ActionKind::Button,
                .bindings = {key("Mouse.Right"), key("Gamepad.LeftTrigger")}},
-        // Laterne an und aus (R4.4, Skript Laterne.cs).
+        // Laterne an und aus (R4.4, Skript Lantern.cs).
         Action{.name = "light",
                .kind = ActionKind::Button,
                .bindings = {key("Key.F"), key("Gamepad.North")}},
-        // Taschenlampe der Spielfigur an und aus (R6.3, Skript Taschenlampe.cs).
+        // Taschenlampe der Spielfigur an und aus (R6.3, Skript FlashlightSwitch.cs).
         Action{.name = "flashlight",
                .kind = ActionKind::Button,
                .bindings = {key("Key.T"), key("Gamepad.DpadUp")}},

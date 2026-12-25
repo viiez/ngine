@@ -61,7 +61,7 @@ public:
         return true;
     }
     [[nodiscard]] std::string_view name() const noexcept override {
-        return "fest";
+        return "fixed";
     }
 
 private:
@@ -77,7 +77,7 @@ public:
         return false;
     }
     [[nodiscard]] std::string_view name() const noexcept override {
-        return "echtzeit";
+        return "realtime";
     }
 };
 

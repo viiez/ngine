@@ -50,7 +50,7 @@ benchmark::Run run_of(f64 ms, f64 reached) {
         run.gpu.ms.insert(run.gpu.ms.end(), {1.0, ms - 2.0});
         run.cpu.ms.push_back(0.25);
     }
-    run.gpu.names = {"Himmel", "Vorwärts"};
+    run.gpu.names = {"Sky", "Forward"};
     run.cpu.names = {"Renderer"};
     run.reached = reached;
     run.terrain_lag_m = 1.5;
@@ -58,7 +58,7 @@ benchmark::Run run_of(f64 ms, f64 reached) {
 }
 
 benchmark::StressResult measured_lights() {
-    benchmark::SceneResult measured{.scene = "lichter", .runs = {}, .load_ms = 700.0};
+    benchmark::SceneResult measured{.scene = "lights", .runs = {}, .load_ms = 700.0};
     for (const auto& [ms, reached] :
          {std::pair{4.0, 0.0}, std::pair{4.0, 0.0}, std::pair{6.0, 100.0}, std::pair{6.0, 100.0},
           std::pair{10.0, 200.0}, std::pair{10.0, 200.0}}) {
@@ -141,18 +141,18 @@ TEST_CASE("Benchmark budget crosses the curve between two stages", "[benchmark]"
 
 TEST_CASE("Benchmark stress runs split into stages with their cost", "[benchmark]") {
     const benchmark::StressResult result = measured_lights();
-    CHECK(result.name == "lichter");
+    CHECK(result.name == "lights");
     CHECK(result.load_ms == 700.0);
     REQUIRE(result.stages.size() == 3);
     CHECK(result.stages[1].load == 100.0);
-    CHECK(result.stages[1].result.scene == "lichter/100");
+    CHECK(result.stages[1].result.scene == "lights/100");
     REQUIRE(result.stages[1].result.runs.size() == 2);
 
     const benchmark::StageCost cost = benchmark::stage_cost(result.stages[1], benchmark::Rules{});
     CHECK(cost.p50_ms == Approx(6.0));
     CHECK(cost.main_thread_ms == Approx(3.0));
     CHECK(cost.gpu_ms == Approx(5.0));
-    CHECK(cost.top_pass == "Vorwärts");
+    CHECK(cost.top_pass == "Forward");
     CHECK(cost.top_pass_ms == Approx(4.0));
     CHECK(cost.top_section == "Renderer");
     CHECK(cost.reached == 100.0);
@@ -162,7 +162,7 @@ TEST_CASE("Benchmark stress runs split into stages with their cost", "[benchmark
 
 TEST_CASE("Benchmark report keeps stress tests and compares them by stage", "[benchmark]") {
     benchmark::Report report;
-    report.preset = "1080p Hoch";
+    report.preset = "1080p High";
     report.stress.push_back(measured_lights());
     for (const bool detail : {false, true}) {
         const auto text = json::write(benchmark::to_json(report, detail));
@@ -185,15 +185,15 @@ TEST_CASE("Benchmark report keeps stress tests and compares them by stage", "[be
             (*(*(*value->find("stress")->array())[0].find("stages")->array())[2]
                   .find("runs")
                   ->array())[0];
-        CHECK(run.find("gpu_median_ms")->find("Vorwärts")->to_f64() == 8.0);
+        CHECK(run.find("gpu_median_ms")->find("Forward")->to_f64() == 8.0);
         CHECK((run.find("gpu") != nullptr) == detail);
     }
 
     const std::string text = benchmark::to_markdown(report);
-    CHECK(text.find("## Stresstest: Lichter (lichter)") != std::string::npos);
+    CHECK(text.find("## Stresstest: Lichter (lights)") != std::string::npos);
     CHECK(text.find("8 ms im Median reichen bis rund 150 Lichter. Ziel: 1024 Lichter.") !=
           std::string::npos);
-    CHECK(text.find("| 200 | 200 | 10.00 | 10.00 | 10.00 | 5.00 | 9.00 | Vorwärts 8.00 |") !=
+    CHECK(text.find("| 200 | 200 | 10.00 | 10.00 | 10.00 | 5.00 | 9.00 | Forward 8.00 |") !=
           std::string::npos);
     // Ohne Szenen gibt es keine Punktzahl.
     CHECK(text.find("Punktzahl") == std::string::npos);
@@ -205,16 +205,16 @@ TEST_CASE("Benchmark report keeps stress tests and compares them by stage", "[be
     slower.stress[0].stages.pop_back();
     const auto comparison = benchmark::compare(report, slower, benchmark::Rules{});
     for (const benchmark::MetricComparison& metric : comparison.metrics) {
-        CHECK((metric.change == benchmark::Change::Worse) == (metric.scene == "lichter/100"));
+        CHECK((metric.change == benchmark::Change::Worse) == (metric.scene == "lights/100"));
     }
-    CHECK(comparison.unmatched_scenes == std::vector<std::string>{"lichter/200"});
+    CHECK(comparison.unmatched_scenes == std::vector<std::string>{"lights/200"});
     CHECK(comparison.current_score == 0.0);
 }
 
 TEST_CASE("Benchmark tests that follow the clock are judged by their longest frame",
           "[benchmark]") {
     // Median immer 5 ms, der längste Frame wächst mit der Geschwindigkeit: 10, 30 und 50 ms.
-    benchmark::SceneResult measured{.scene = "flug", .runs = {}};
+    benchmark::SceneResult measured{.scene = "flight", .runs = {}};
     for (const f64 longest : {10.0, 30.0, 50.0}) {
         benchmark::Run run = run_of(5.0, 300.0);
         run.frame_ms.back() = longest;

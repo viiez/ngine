@@ -344,7 +344,7 @@ struct ScriptSystem::Impl {
 
     // Komponenten, die NGine.Scripting nicht mitbringt (Anwendung), als C# für das Projekt.
     void write_bindings() {
-        const std::string path = filesystem::join(desc.cache_dir, "Komponenten.g.cs");
+        const std::string path = filesystem::join(desc.cache_dir, "AppComponents.g.cs");
         BindingOptions options{.name_space = "NGine",
                                .base = nullptr,
                                .skip = runtime->bound_types(),
@@ -381,12 +381,12 @@ ScriptSystem::ScriptSystem(ScriptRuntime& runtime, reflect::TypeRegistry& types,
     impl_->domain = runtime.create_domain(impl_->desc.role);
     runtime.use_types(&types);
     if (!impl_->desc.project.empty()) {
-        impl_->builder.emplace(
-            ScriptBuildDesc{.project = impl_->desc.project,
-                            .output_dir = impl_->desc.cache_dir,
-                            .scripting_dir = runtime.assembly_dir(),
-                            .bindings = filesystem::join(impl_->desc.cache_dir, "Komponenten.g.cs"),
-                            .dotnet = impl_->desc.dotnet});
+        impl_->builder.emplace(ScriptBuildDesc{
+            .project = impl_->desc.project,
+            .output_dir = impl_->desc.cache_dir,
+            .scripting_dir = runtime.assembly_dir(),
+            .bindings = filesystem::join(impl_->desc.cache_dir, "AppComponents.g.cs"),
+            .dotnet = impl_->desc.dotnet});
     }
 }
 

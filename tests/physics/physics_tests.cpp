@@ -28,7 +28,7 @@ reflect::TypeRegistry make_types() {
 }
 
 world::Entity add_floor(world::World& world, math::DVec3 origin) {
-    world::Entity floor = world.create("Boden");
+    world::Entity floor = world.create("Ground");
     floor.set(world::Transform{.position = origin + math::DVec3{0.0, -0.5, 0.0}})
         .set(physics::RigidBody{.motion = physics::MotionType::Static})
         .set(physics::Collider{.shape = physics::ShapeType::Box,
@@ -83,7 +83,7 @@ TEST_CASE("Body falls and comes to rest on the floor", "[physics]") {
     const auto types = make_types();
     world::World world{types};
     add_floor(world, {});
-    world::Entity ball = world.create("Kugel");
+    world::Entity ball = world.create("Ball");
     ball.set(world::Transform{.position = {0.0, 5.0, 0.0}})
         .set(physics::RigidBody{})
         .set(physics::Collider{.shape = physics::ShapeType::Sphere, .radius = 0.5f});
@@ -232,7 +232,7 @@ TEST_CASE("Contacts and triggers arrive as events in order", "[physics]") {
     sensor.set(world::Transform{.position = {0.0, 2.0, 0.0}})
         .set(physics::RigidBody{.motion = physics::MotionType::Static})
         .set(physics::Collider{.shape = physics::ShapeType::Box, .sensor = true});
-    world::Entity ball = world.create("Kugel");
+    world::Entity ball = world.create("Ball");
     ball.set(world::Transform{.position = {0.0, 5.0, 0.0}})
         .set(physics::RigidBody{})
         .set(physics::Collider{.shape = physics::ShapeType::Sphere, .radius = 0.25f});
@@ -353,11 +353,11 @@ TEST_CASE("Kinematic bodies follow their transform and push others", "[physics]"
 TEST_CASE("Mesh and hull shapes come from the shape source", "[physics]") {
     const auto types = make_types();
     world::World world{types};
-    world::Entity ground = world.create("Rampe");
+    world::Entity ground = world.create("Ramp");
     ground.set(world::Transform{.scale = {10.0f, 1.0f, 10.0f}})
         .set(physics::RigidBody{.motion = physics::MotionType::Static})
         .set(physics::Collider{.shape = physics::ShapeType::Mesh, .model = 7, .mesh = 1});
-    world::Entity rock = world.create("Fels");
+    world::Entity rock = world.create("Rock");
     rock.set(world::Transform{.position = {0.0, 3.0, 0.0}})
         .set(physics::RigidBody{})
         .set(physics::Collider{.shape = physics::ShapeType::ConvexHull, .model = 7, .mesh = 2});
@@ -409,7 +409,7 @@ TEST_CASE("Dynamic child writes back its local transform", "[physics]") {
     add_floor(world, {});
     world::Entity parent = world.create("Gruppe");
     parent.set(world::Transform{.position = {5.0, 0.0, 0.0}});
-    world::Entity child = world.create("Kiste");
+    world::Entity child = world.create("Crate");
     child.set(world::Transform{.position = {0.0, 3.0, 0.0}})
         .set(physics::RigidBody{})
         .set(physics::Collider{.shape = physics::ShapeType::Box})
@@ -429,7 +429,7 @@ TEST_CASE("Dynamic child writes back its local transform", "[physics]") {
 TEST_CASE("Physics components round-trip through scenes", "[physics]") {
     const auto types = make_types();
     world::World world{types};
-    world::Entity box = world.create("Kiste");
+    world::Entity box = world.create("Crate");
     box.set(world::Transform{})
         .set(physics::RigidBody{.motion = physics::MotionType::Kinematic,
                                 .layer = physics::PhysicsLayer::Debris,
@@ -685,7 +685,7 @@ namespace {
 
 world::Entity add_character(world::World& world, math::DVec3 position,
                             physics::CharacterController controller = {}) {
-    world::Entity character = world.create("Figur");
+    world::Entity character = world.create("Figure");
     character.set(world::Transform{.position = position}).set(controller);
     return character;
 }

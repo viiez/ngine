@@ -18,11 +18,11 @@ Starten
 In einem Terminal in diesem Ordner, unter Windows mit „.\ngine_benchmark.exe“, unter Linux mit
 „./ngine_benchmark“:
 
-  ngine_benchmark                          alle Szenen in 1080p Hoch, dauert einige Minuten
+  ngine_benchmark                          alle Szenen in 1080p High, dauert einige Minuten
   ngine_benchmark --list                   Vorgaben, Szenen, Stresstests und Server zeigen
   ngine_benchmark --preset "1440p Ultra"   andere Vorgabe
-  ngine_benchmark --stress alle            Lasten in Stufen steigern statt der Szenen
-  ngine_benchmark --server alle            Server mit simulierten Spielern, ohne Grafikkarte
+  ngine_benchmark --stress all             Lasten in Stufen steigern statt der Szenen
+  ngine_benchmark --server all             Server mit simulierten Spielern, ohne Grafikkarte
   ngine_benchmark --help                   alle Schalter
   ngine_bench                              einzelne Funktionen der CPU
 
@@ -46,4 +46,4 @@ Anpassen
 Vorgaben, Szenen und Stresstests sind Textdateien unter assets/benchmark/. Neue oder geänderte
 Dateien gelten beim nächsten Start.
 
-Die Lizenzen der verwendeten Bibliotheken stehen im Ordner lizenzen.
+Die Lizenzen der verwendeten Bibliotheken stehen im Ordner licenses.

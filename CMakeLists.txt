@@ -65,7 +65,7 @@ if(NGINE_BUILD_FUZZERS)
 endif()
 
 # Abdeckung mit llvm-cov (R7.1, nachts in der CI): Profil beim Ausführen, Zuordnung zu Zeilen beim
-# Übersetzen. Auswertung mit tools/analyse/abdeckung.py.
+# Übersetzen. Auswertung mit tools/analysis/coverage.py.
 option(NGINE_COVERAGE "Abdeckung mit llvm-cov messen (nur Clang)" OFF)
 if(NGINE_COVERAGE)
     if(NOT CMAKE_CXX_COMPILER_ID STREQUAL "Clang")

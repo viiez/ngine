@@ -226,14 +226,14 @@ std::pair<f64, int> difference(const Image& a, const Image& b) {
 
 world::Entity look_at(world::World& world, DVec3 eye, DVec3 target) {
     const Vec3 forward = math::to_f32(target - eye);
-    return world.create("Kamera")
+    return world.create("Camera")
         .set(world::Transform{.position = eye,
                               .rotation = math::look_rotation(forward, {0.0f, 1.0f, 0.0f})})
         .set(render::Camera{.fov_y = math::radians(60.0f)});
 }
 
 world::Entity sun_from_above(world::World& world, f32 intensity) {
-    return world.create("Sonne")
+    return world.create("Sun")
         .set(world::Transform{
             .rotation = math::look_rotation(math::normalize(Vec3{0.2f, -1.0f, -0.3f}), {0, 0, -1})})
         .set(render::DirectionalLight{.intensity = intensity});
@@ -279,7 +279,7 @@ TEST_CASE("Particles glow in front of geometry and hide behind it", "[render][gp
     const auto types = make_types();
     world::World world{types};
     const DVec3 origin{2.0e6, 0.0, 3.0e6};
-    world.create("Boden")
+    world.create("Ground")
         .set(world::Transform{.position = origin + DVec3{0.0, -0.1, 0.0}})
         .set(render::MeshRenderer{.mesh = ground});
     sun_from_above(world, 1.0f);
@@ -288,7 +288,7 @@ TEST_CASE("Particles glow in front of geometry and hide behind it", "[render][gp
     const DVec3 open = origin + DVec3{-1.0, 1.0, 0.0};
     const DVec3 hidden = origin + DVec3{1.5, 1.0, -1.0};
     // Die Kiste steht auf 60 % des Wegs von der Kamera zum zweiten Emitter.
-    world.create("Kiste")
+    world.create("Crate")
         .set(world::Transform{.position = eye + (hidden - eye) * 0.6})
         .set(render::MeshRenderer{.mesh = cube});
     world::Entity first = world.create("Glut").set(world::Transform{.position = open});
@@ -403,10 +403,10 @@ TEST_CASE("Decals color boxes and stay inside their box", "[render][gpu][effects
     const auto types = make_types();
     world::World world{types};
     const DVec3 origin{3.0e6, -4.0, -2.0e6};
-    world.create("Boden")
+    world.create("Ground")
         .set(world::Transform{.position = origin + DVec3{0.0, -0.1, 0.0}})
         .set(render::MeshRenderer{.mesh = ground});
-    world::Entity box = world.create("Kiste")
+    world::Entity box = world.create("Crate")
                             .set(world::Transform{.position = origin + DVec3{1.2, 0.5, 0.0}})
                             .set(render::MeshRenderer{.mesh = crate});
     sun_from_above(world, 3.0f);
@@ -461,12 +461,12 @@ TEST_CASE("A spot cookie casts a pattern", "[render][gpu][effects]") {
     const auto types = make_types();
     world::World world{types};
     const DVec3 origin{-2.0e6, 3.0, -3.0e6};
-    world.create("Boden")
+    world.create("Ground")
         .set(world::Transform{.position = origin + DVec3{0.0, -0.1, 0.0}})
         .set(render::MeshRenderer{.mesh = ground});
     look_at(world, origin + DVec3{0.0, 5.0, 0.01}, origin);
     world::Entity lamp =
-        world.create("Lampe")
+        world.create("Lamp")
             .set(world::Transform{.position = origin + DVec3{0.0, 3.0, 0.0},
                                   .rotation = math::look_rotation({0, -1, 0}, {0, 0, -1})})
             .set(render::SpotLight{.intensity = 30.0f, .range = 8.0f, .outer_angle = 0.6f});
@@ -621,7 +621,7 @@ TEST_CASE("Lens flare mirrors a bright light through the center", "[render][gpu]
         .set(world::Transform{.position = origin})
         .set(render::MeshRenderer{.mesh = wall});
     const DVec3 lamp_at = origin + DVec3{-0.9, 0.7, 0.1};
-    world.create("Lampe")
+    world.create("Lamp")
         .set(world::Transform{.position = lamp_at})
         .set(render::MeshRenderer{.mesh = lamp});
     world::Entity camera = look_at(world, origin + DVec3{0.0, 0.0, 3.0}, origin);

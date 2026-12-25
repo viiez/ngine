@@ -1388,7 +1388,7 @@ struct RendererCore {
                                   math::DVec3 anchor_point, rhi::Buffer& frame_buffer);
     // Probes passend zum Gitter (neu, wenn es sich ändert).
     bool ensure_probes(const ProbeGridDesc& desc);
-    // Pass „Strukturen (Raytracing)“: BLAS bauen, Instanzen der TLAS auf der GPU schreiben, TLAS
+    // Pass „Structures (Raytracing)“: BLAS bauen, Instanzen der TLAS auf der GPU schreiben, TLAS
     // bauen. Läuft immer (wirkt nach außen).
     void add_ray_pass(RenderGraph& graph, const detail::FrameInfo& frame, usize slot);
     // Probes: Strahlen, dann Texturen aktualisieren. Liefert die Handles für die Vorwärts-Pässe.

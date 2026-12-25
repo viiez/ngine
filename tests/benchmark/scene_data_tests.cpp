@@ -27,7 +27,7 @@ TEST_CASE("Benchmark flights stay out of solid ground", "[benchmark]") {
     ngine::reflect::TypeRegistry types;
     ngine::world::register_types(types);
     ngine::render::register_types(types);
-    const std::string folder = NGINE_BENCHMARK_ASSETS "/szenen";
+    const std::string folder = NGINE_BENCHMARK_ASSETS "/scenes";
     const auto entries = ngine::filesystem::list_directory(folder);
     REQUIRE(entries);
     for (const ngine::filesystem::FileEntry& entry : *entries) {

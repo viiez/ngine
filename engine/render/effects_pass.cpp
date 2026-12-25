@@ -54,22 +54,20 @@ u32 builtin_texture(MaterialStore& materials, const asset::Image& image, bool sr
 void RendererCore::create_effect_textures() {
     NGINE_PROFILE_ZONE("Renderer::create_effect_textures");
     if (particle_atlas == rhi::invalid_index) {
-        particle_atlas = builtin_texture(materials, make_particle_atlas(), false, true,
-                                         "Flipbooks der Partikel");
+        particle_atlas =
+            builtin_texture(materials, make_particle_atlas(), false, true, "Particle flipbooks");
     }
     if (decal_atlas == rhi::invalid_index) {
-        decal_atlas =
-            builtin_texture(materials, make_decal_atlas(), true, true, "Atlas der Decals");
+        decal_atlas = builtin_texture(materials, make_decal_atlas(), true, true, "Decal atlas");
     }
     if (lens_dirt_texture == rhi::invalid_index) {
-        lens_dirt_texture =
-            builtin_texture(materials, make_lens_dirt(), false, false, "Linsenschmutz");
+        lens_dirt_texture = builtin_texture(materials, make_lens_dirt(), false, false, "Lens Dirt");
     }
     for (u32 i = 1; i < light_cookie_count; ++i) {
         if (cookie_textures[i] == rhi::invalid_index) {
             cookie_textures[i] =
                 builtin_texture(materials, make_light_cookie(static_cast<LightCookie>(i)), false,
-                                true, "Lichtmaske");
+                                true, "Light Mask");
         }
     }
 }

@@ -652,7 +652,7 @@ public static unsafe class Host
 // damit IScript in beiden Kontexten derselbe Typ ist.
 internal sealed class ScriptContext : AssemblyLoadContext
 {
-    public ScriptContext() : base("Skripte", isCollectible: true) { }
+    public ScriptContext() : base("Scripts", isCollectible: true) { }
 
     protected override Assembly? Load(AssemblyName name) => null;
 }

@@ -251,13 +251,13 @@ void apply_time_of_day(world::World& world) {
 }
 
 world::Entity create_sky(world::World& world, const TimeOfDay& time, const Atmosphere& atmosphere) {
-    world::Entity sky = world.create("Himmel");
+    world::Entity sky = world.create("Sky");
     sky.set(time).set(atmosphere);
-    world.create("Sonne")
+    world.create("Sun")
         .set(world::Transform{})
         .set(DirectionalLight{})
         .set(Celestial{.body = CelestialBody::Sun});
-    world.create("Mond")
+    world.create("Moon")
         .set(world::Transform{})
         .set(DirectionalLight{.active = false})
         .set(Celestial{.body = CelestialBody::Moon});

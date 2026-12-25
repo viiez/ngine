@@ -9,7 +9,7 @@ Spielwelt zusammen; Engine-Logik, die mehr als eine Anwendung braucht, liegt heu
 | `apps/sandbox` | `ngine_sandbox`, Module `sandbox.*` | Testanwendung jeder Iteration: Fenster oder `--headless`, Spielplatz (`--playground`), Server und Client (`--server`, `--client`, `--host`), Demos (`--scene-demo`, `--script-demo`, `--jobs-demo`, `--net-demo`), Bild als Datei (`--image`), Stufen (`--quality`, `--baseline`, viele `--no-…`) |
 | `apps/editor` | `ngine_editor`, Module `editor.*` | Editor mit Panels (Szene, Inspektor, Assets, Terrain, Rendering, Audio, Animation, Skripte), Play-in-Editor (`--play`, `--host-play`) |
 | `apps/cook` | `ngine_cook_tool` (Programm `ngine_cook`) | Kommandozeile zum Kochen der Assets ([ADR 0036](../adr/0036-cooked-assets-ktx2-cache.md)) |
-| `apps/benchmark` | `ngine_benchmark` und `ngine_bench`, Bibliothek `ngine_benchmark_core` mit den Modulen `benchmark.*` | Benchmark als eigenständiges Programm (TOOL-09, R7.2): fliegt Szenen aus `assets/benchmark/szenen/` mit fester Kamera ab und misst je Frame. Die Bibliothek braucht weder GPU noch Fenster: Regeln für Läufe und Auswertung (`benchmark.rules`), Bericht als JSON und Markdown samt Punktzahl (`benchmark.report`), Vergleich zweier Berichte (`benchmark.compare`), Kameraflug (`benchmark.path`), Szenen und Vorgaben als Daten (`benchmark.scene`, `benchmark.presets`), Stresstests als Daten samt Auswertung (`benchmark.stress`), Server als Daten (`benchmark.server`), Bericht der Mikrobenchmarks (`benchmark.micro`), Ablauf und Zeitgeber (`benchmark.schedule`), Messung je Frame (`benchmark.record`). Das Programm selbst: Welt der Szene (`benchmark.scene_world`), Lasten der Stresstests (`benchmark.workload`), Anzeige im Fenster (`benchmark.display`), die Läufe einer Szene (`benchmark.runner`), Server mit Bots (`benchmark.server_run`). `ngine_bench` (`micro/`) misst einzelne Funktionen der CPU mit Catch2 |
+| `apps/benchmark` | `ngine_benchmark` und `ngine_bench`, Bibliothek `ngine_benchmark_core` mit den Modulen `benchmark.*` | Benchmark als eigenständiges Programm (TOOL-09, R7.2): fliegt Szenen aus `assets/benchmark/scenes/` mit fester Kamera ab und misst je Frame. Die Bibliothek braucht weder GPU noch Fenster: Regeln für Läufe und Auswertung (`benchmark.rules`), Bericht als JSON und Markdown samt Punktzahl (`benchmark.report`), Vergleich zweier Berichte (`benchmark.compare`), Kameraflug (`benchmark.path`), Szenen und Vorgaben als Daten (`benchmark.scene`, `benchmark.presets`), Stresstests als Daten samt Auswertung (`benchmark.stress`), Server als Daten (`benchmark.server`), Bericht der Mikrobenchmarks (`benchmark.micro`), Ablauf und Zeitgeber (`benchmark.schedule`), Messung je Frame (`benchmark.record`). Das Programm selbst: Welt der Szene (`benchmark.scene_world`), Lasten der Stresstests (`benchmark.workload`), Anzeige im Fenster (`benchmark.display`), die Läufe einer Szene (`benchmark.runner`), Server mit Bots (`benchmark.server_run`). `ngine_bench` (`micro/`) misst einzelne Funktionen der CPU mit Catch2 |
 
 **Abhängigkeiten:** `apps/common` bindet fast alle Laufzeit-Module (`render`, `physics`, `voxel`,
 `script`, `audio`, `animation`, `net`, `replication` …); Sandbox und Editor darüber, der Editor
@@ -101,7 +101,7 @@ sequenceDiagram
   (`ScriptSystem::bind_input()`), sonst die allgemeinen. Figuren ohne Skript steuert
   `GameWorld::steer_players()` in C++.
 - **Figuren:** Der erste Client bekommt die Figur der Szene, weitere eine neue aus
-  `prefabs/spielfigur.prefab` auf einem Kreis um den Startpunkt; geht ein Client, verschwindet
+  `prefabs/player.prefab` auf einem Kreis um den Startpunkt; geht ein Client, verschwindet
   seine neue Figur, die der Szene bleibt stehen.
 - Der Server meldet alle 300 Schritte Spieler, Entities, Körper und Rechenzeit pro Schritt und am
   Ende die Prüfsumme der Lagen.
@@ -165,11 +165,11 @@ wählen, die Szenen laufen nacheinander, am Ende stehen Bericht und Punktzahl.
 ```sh
 ngine_benchmark --list                                  # Vorgaben, Szenen und Stresstests
 ngine_benchmark --preset "1440p Ultra"                  # alle Szenen, Bericht benchmark.json
-ngine_benchmark --width 2560 --height 1080 --quality hoch --scenes tal,nacht --markdown bericht.md
+ngine_benchmark --width 2560 --height 1080 --quality high --scenes valley,night --markdown bericht.md
 ngine_benchmark --headless --realtime --detail          # ohne Fenster, Echtzeit, CPU und GPU je Teil
-ngine_benchmark --stress alle --warmup 120              # alle Stresstests, ohne Szenen
-ngine_benchmark --stress lichter,koerper --scenes nacht # zwei Stresstests und eine Szene
-ngine_benchmark --server alle                           # Server mit 16, 32 und 64 Bots, ohne GPU
+ngine_benchmark --stress all --warmup 120              # alle Stresstests, ohne Szenen
+ngine_benchmark --stress lights,bodies --scenes night # zwei Stresstests und eine Szene
+ngine_benchmark --server all                           # Server mit 16, 32 und 64 Bots, ohne GPU
 ngine_benchmark --compare vorher.json nachher.json      # Rückgabe 1, wenn schlechter
 ngine_bench --json bericht.json                         # alle Mikrobenchmarks
 ngine_bench "[voxel]" --benchmark-samples 20            # Auswahl und Proben wie bei Catch2
@@ -177,8 +177,8 @@ ngine_bench "[voxel]" --benchmark-samples 20            # Auswahl und Proben wie
 
 ```mermaid
 flowchart LR
-    V[vorgaben.json] --> M[main]
-    S[szenen/*.json] --> M
+    V[presets.json] --> M[main]
+    S[scenes/*.json] --> M
     T[stress/*.json] --> M
     N[server/*.json] --> M
     M -->|je Szene oder Stresstest| R[run_scene]
@@ -191,8 +191,8 @@ flowchart LR
     C --> B[Report: JSON, Markdown, Punktzahl]
 ```
 
-- **Vorgaben** (`assets/benchmark/vorgaben.json`): 720p Niedrig, 1080p Hoch (Vorgabe), 1440p
-  Ultra, 4K und 8K Hochskaliert (halbe Auflösung der Szene, hochskaliert). `--width`, `--height`,
+- **Vorgaben** (`assets/benchmark/presets.json`): 720p Low, 1080p High (Vorgabe), 1440p
+  Ultra, 4K und 8K Upscaled (halbe Auflösung der Szene, hochskaliert). `--width`, `--height`,
   `--quality` und `--scene-scale` ändern eine Vorgabe; der Bericht nennt sie dann „Eigene“.
 - **Szene** (`ngine.benchmark-scene`, Version 1): Titel, `heights` (`ground`: Höhen der Kamera
   über dem Boden des Generators, `absolute`: Weltkoordinaten), `world` (eine Szene im Format
@@ -224,14 +224,14 @@ flowchart LR
 
   | Test (`kind`) | Last | Aufbau |
   | --- | --- | --- |
-  | `objekte` (`objects`) | stehende Kisten und Kugeln | jede eine eigene Entity mit Schatten, Raster mit 1 m Abstand |
-  | `lichter` (`lights`) | Punktlichter ohne Schatten | nachts, 4 m Abstand, 8 m Reichweite: rund zwölf Lichter je Fleck Boden, bei jeder Stufe gleich viele |
-  | `pflanzen` (`plants`) | Faktor auf die Zahl der Bäume und Büsche (engeres Raster je Art) | Hügel mit 2 km Sicht; das Ziel zählt die Pflanzen im Bild, als Netz und als Impostor |
-  | `sichtweite` (`view`) | Sichtweite in Metern | dieselben Hügel |
-  | `koerper` (`bodies`) | fallende Kisten und Kugeln | Physik wie in der Spielwelt, zehn Lagen über dem Boden |
-  | `figuren` (`figures`) | animierte Figuren | Puppe der Spielfigur, Stehen, Gehen und Laufen gemischt |
-  | `graben` (`digging`) | Eingriffe ins Terrain je Sekunde | Kugeln von 2 m Radius nahe der Kamera, in Echtzeit; die Kamera bleibt unter 2 m Weg, damit kein Terrain nachlädt |
-  | `flug` (`flight`) | Geschwindigkeit der Kamera in m/s | Terrain lädt in Echtzeit nach |
+  | `objects` | stehende Kisten und Kugeln | jede eine eigene Entity mit Schatten, Raster mit 1 m Abstand |
+  | `lights` | Punktlichter ohne Schatten | nachts, 4 m Abstand, 8 m Reichweite: rund zwölf Lichter je Fleck Boden, bei jeder Stufe gleich viele |
+  | `plants` | Faktor auf die Zahl der Bäume und Büsche (engeres Raster je Art) | Hügel mit 2 km Sicht; das Ziel zählt die Pflanzen im Bild, als Netz und als Impostor |
+  | `view` | Sichtweite in Metern | dieselben Hügel |
+  | `bodies` | fallende Kisten und Kugeln | Physik wie in der Spielwelt, zehn Lagen über dem Boden |
+  | `figures` | animierte Figuren | Puppe der Spielfigur, Stehen, Gehen und Laufen gemischt |
+  | `digging` | Eingriffe ins Terrain je Sekunde | Kugeln von 2 m Radius nahe der Kamera, in Echtzeit; die Kamera bleibt unter 2 m Weg, damit kein Terrain nachlädt |
+  | `flight` | Geschwindigkeit der Kamera in m/s | Terrain lädt in Echtzeit nach |
 
   Felder von `stress`: `kind`, `stages` (Lasten, steigend, höchstens 16), `goal` (Ziel, 0: keins),
   `budget_ms` (Vorgabe 8), `seconds` (gemessene Zeit je Lauf, Vorgabe 5), `spacing` (Abstand im

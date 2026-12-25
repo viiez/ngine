@@ -142,7 +142,7 @@ void write_seeds(const std::filesystem::path& directory) {
     world::World server{c.types};
     replication::SnapshotEncoder encoder{server, c.schema};
     encoder.add_client(1);
-    world::Entity player = server.create("Spieler");
+    world::Entity player = server.create("Player");
     player.set(Position{1.0f, 2.0f});
     world::Entity pet = server.create("Begleiter");
     pet.set(Follow{player.id()}).set_parent(player);

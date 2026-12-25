@@ -6,7 +6,7 @@
 ## Kontext
 
 „Spielen“ im Editor soll die Systeme laufen lassen und beim Stoppen genau den Stand von vorher
-wiederherstellen (EDIT-06, [R2.3](../iterations/R2.3-gizmos-und-spielen.md)). Laut Plan von R2
+wiederherstellen (EDIT-06, [R2.3](../iterations/R2.3-gizmos-and-play-mode.md)). Laut Plan von R2
 sichert der Editor dafür die Welt im Binärformat, statt eine zweite Welt zu kopieren. Offen war,
 wo die Sicherung liegt, was mit Verlauf, Auswahl und stabilen Kennungen geschieht und wie „genau
 wie vorher“ geprüft wird. Wer die Welt am Dokument vorbei ändert, macht laut
