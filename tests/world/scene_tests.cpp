@@ -36,10 +36,10 @@ reflect::TypeRegistry make_types() {
 }
 
 void build_solar_system(world::World& world) {
-    world::Entity sun = world.create("Sonne");
-    world::Entity earth = world.create("Erde");
+    world::Entity sun = world.create("Sun");
+    world::Entity earth = world.create("Earth");
     earth.set(Orbit{1.496e11, 0.01f, 0.5f}).set(Planet{"Gestein", true}).set_parent(sun);
-    world::Entity moon = world.create("Mond");
+    world::Entity moon = world.create("Moon");
     moon.set(Orbit{3.844e8, 0.1f, 1.0f}).set_parent(earth);
     world::Entity mars = world.create("Mars");
     mars.set(Orbit{2.279e11, 0.008f, 2.0f}).set(Planet{"Gestein", false}).set_parent(sun);
@@ -64,11 +64,11 @@ TEST_CASE("Scenes round trip with hierarchy and components", "[world][scene]") {
 
     int moons = 0;
     loaded.each<const world::Name>([&](world::Entity entity, const world::Name& name) {
-        if (name.value == "Mond") {
+        if (name.value == "Moon") {
             ++moons;
             REQUIRE(entity.parent());
-            CHECK(entity.parent().name() == "Erde");
-            CHECK(entity.parent().parent().name() == "Sonne");
+            CHECK(entity.parent().name() == "Earth");
+            CHECK(entity.parent().parent().name() == "Sun");
             CHECK(entity.get<Orbit>()->radius == 3.844e8);
         }
     });
@@ -117,7 +117,7 @@ TEST_CASE("Unknown components survive saving and are adopted once the type exist
     const std::string text = R"({
         "format": "ngine.scene", "version": 1,
         "entities": [
-            {"id": 1, "components": {"Name": {"value": "A"}, "Laterne": {"an": true, "farbe": {"x": 1, "y": 0.5, "z": 0}}}}
+            {"id": 1, "components": {"Name": {"value": "A"}, "Lantern": {"an": true, "farbe": {"x": 1, "y": 0.5, "z": 0}}}}
         ]
     })";
     // Ohne den Typ (z. B. Skript fehlt): Werte bleiben als JSON und kommen beim Speichern zurück.
@@ -126,7 +126,7 @@ TEST_CASE("Unknown components survive saving and are adopted once the type exist
     world::World world{types};
     REQUIRE(world::load_scene(world, text));
     const std::string saved = world::save_scene(world);
-    CHECK(saved.find("\"Laterne\": {") != std::string::npos);
+    CHECK(saved.find("\"Lantern\": {") != std::string::npos);
     CHECK(saved.find("\"an\": true") != std::string::npos);
     CHECK(saved.find("UnknownComponents") == std::string::npos);
     world::World again{types};
@@ -139,7 +139,7 @@ TEST_CASE("Unknown components survive saving and are adopted once the type exist
     REQUIRE(vec3 != nullptr);
     const std::vector<reflect::TypeRegistry::CompositeField> fields{
         {.name = "an", .type = &bool_type}, {.name = "farbe", .type = vec3}};
-    const reflect::TypeInfo& lantern = types.add_composite("Laterne", fields);
+    const reflect::TypeInfo& lantern = types.add_composite("Lantern", fields);
     CHECK(world::adopt_unknown_components(world) == 1);
     usize found = 0;
     world.each<const world::Name>([&](world::Entity entity, const world::Name&) {

@@ -991,11 +991,11 @@ void Renderer::add_passes(RenderGraph& graph, world::World& world, TextureHandle
     detail::DrivenBuffers& buffers = r.driven[slot];
     const bool have_buffers = buffers.counters != nullptr;
     if (have_buffers) {
-        handles.counters = graph.import_buffer("Zähler", *buffers.counters,
+        handles.counters = graph.import_buffer("Counters", *buffers.counters,
                                                ResourceState::Undefined, ResourceState::Undefined);
         if (!mesh_shaders) {
             handles.commands = graph.import_buffer(
-                "Befehle", *buffers.commands, ResourceState::Undefined, ResourceState::Undefined);
+                "Commands", *buffers.commands, ResourceState::Undefined, ResourceState::Undefined);
         }
     }
     if (frame.occlusion) {
@@ -1033,7 +1033,7 @@ void Renderer::add_passes(RenderGraph& graph, world::World& world, TextureHandle
             if (r.pick_requested) {
                 jobs.push_back(detail::Job::Pick);
             }
-            r.add_cull_pass(graph, "Prüfen", frame, jobs, handles.commands, handles.counters,
+            r.add_cull_pass(graph, "Cull", frame, jobs, handles.commands, handles.counters,
                             handles.hiz_previous);
         }
         shadow_maps = r.add_shadow_passes(graph, frame, handles);

@@ -51,7 +51,7 @@ using math::DVec3;
 using math::Vec3;
 
 // Kreisbahn um center mit Auf und Ab, z. B. für die Lichter der Standardszene. Das System
-// „Kreisbahnen“ zählt time weiter und setzt daraus Transform; time gehört zum Zustand, damit
+// „Circular orbits“ zählt time weiter und setzt daraus Transform; time gehört zum Zustand, damit
 // Spielen im Editor und Stoppen ihn mit der Welt sichern und wiederherstellen.
 export struct Orbit {
     // Mittelpunkt der Bahn auf der untersten Höhe.
@@ -117,7 +117,7 @@ export reflect::TypeRegistry make_game_types() {
 export void add_playground_hum(world::World& world, const PlaygroundLayout& layout,
                                const asset::AssetDatabase* database) {
     const asset::AssetInfo* hum =
-        database != nullptr ? database->find_path("klaenge/welt/summen.wav") : nullptr;
+        database != nullptr ? database->find_path("sounds/world/hum.wav") : nullptr;
     if (hum == nullptr) {
         return;
     }
@@ -127,7 +127,7 @@ export void add_playground_hum(world::World& world, const PlaygroundLayout& layo
                       .bob = 1.0f,
                       .speed = 1.4f,
                       .bob_speed = 0.7f};
-    world.create("Summer")
+    world.create("Buzzer")
         .set(world::Transform{.position = orbit_position(orbit), .scale = {0.3f, 0.3f, 0.3f}})
         .set(render::MeshRenderer{.mesh = playground_ref(playground_ball)})
         .set(orbit)
@@ -199,7 +199,7 @@ export struct GameWorldDesc {
 export struct PlaygroundInfo {
     // Fußpunkt der Figur aus der Szene (oder aus Code).
     DVec3 spawn{0.0, 0.0, 0.0};
-    // Aus szenen/spielplatz.json statt aus Code.
+    // Aus scenes/playground.json statt aus Code.
     bool from_scene = false;
 };
 
@@ -224,7 +224,7 @@ public:
         physics_.set_wait_for_rebuilds(false);
         // Feste Simulation mit Interpolation: Kreisbahnen laufen bei jeder Bildrate gleich schnell
         // und ruckeln trotzdem nicht (R4.1).
-        simulation_.add<Orbit, world::Transform>("Kreisbahnen",
+        simulation_.add<Orbit, world::Transform>("Circular orbits",
                                                  [this](Orbit& orbit, world::Transform& transform) {
                                                      orbit.time += world_.time().delta;
                                                      transform.position = orbit_position(orbit);
@@ -234,7 +234,7 @@ public:
         // Tageszeit (R6.4, NAT-03): Die Uhr zählt im festen Schritt, damit Server und Spiel ohne
         // Netz gleich weit kommen. Clients zählen nicht selbst; sie bekommen die Uhr vom Server
         // (set_clock(false), app::TimeOfDayFollower).
-        simulation_.add<render::TimeOfDay>("Tageszeit",
+        simulation_.add<render::TimeOfDay>("Time of day",
                                            [this](render::TimeOfDay& time) {
                                                if (clock_) {
                                                    render::advance_time_of_day(time,
@@ -291,7 +291,7 @@ public:
     GameWorld(const GameWorld&) = delete;
     GameWorld& operator=(const GameWorld&) = delete;
 
-    // Skripte aus assets/skripte (R4.4): bauen, laden, bei Änderungen neu laden. runtime muss die
+    // Skripte aus assets/scripts (R4.4): bauen, laden, bei Änderungen neu laden. runtime muss die
     // Welt überleben. Sie sehen die Welt, actions (alle Skripte, für die keine eigenen Aktionen
     // gebunden sind, siehe bind_player()), die Physik und die Animation. Ohne Asset-Ordner oder
     // Projekt bleibt es bei einer Warnung.
@@ -301,7 +301,7 @@ public:
             log::warn("Skripte: kein Asset-Ordner");
             return;
         }
-        const std::string project = filesystem::join(database_->root(), "skripte/Skripte.csproj");
+        const std::string project = filesystem::join(database_->root(), "scripts/Scripts.csproj");
         if (!filesystem::exists(project)) {
             log::warn("Skripte: {} fehlt", project);
             return;
@@ -310,7 +310,7 @@ public:
             runtime, types_,
             script::ScriptSystemDesc{.project = project,
                                      .cache_dir =
-                                         filesystem::join(database_->root(), ".cache/skripte"),
+                                         filesystem::join(database_->root(), ".cache/scripts"),
                                      .build = options.build,
                                      .watch = options.watch,
                                      .role = options.role});
@@ -356,13 +356,13 @@ public:
         dust_.add(point);
     }
 
-    // Ob ein laufendes Skript Spielersteuerung die Figur steuert.
+    // Ob ein laufendes Skript PlayerController die Figur steuert.
     [[nodiscard]] bool scripted_player(world::Entity player) {
-        // Auf Clients läuft Spielersteuerung nicht (R5.5); die Vorhersage steuert in C++.
+        // Auf Clients läuft PlayerController nicht (R5.5); die Vorhersage steuert in C++.
         if (!scripts_running() || scripts_->role() == script::ScriptRole::Client) {
             return false;
         }
-        const reflect::TypeInfo* type = types_.find("Spielersteuerung");
+        const reflect::TypeInfo* type = types_.find("PlayerController");
         return type != nullptr && !type->retired &&
                world_.has(player.id(), world_.component(*type));
     }
@@ -400,9 +400,9 @@ public:
         after_step_ = std::move(after);
     }
 
-    // Neue Spielfigur aus prefabs/spielfigur.prefab (ohne Asset-Ordner aus Code) an position.
+    // Neue Spielfigur aus prefabs/player.prefab (ohne Asset-Ordner aus Code) an position.
     world::Entity spawn_figure(DVec3 position, std::string_view name = {}) {
-        const asset::AssetId prefab = asset_id("prefabs/spielfigur.prefab");
+        const asset::AssetId prefab = asset_id("prefabs/player.prefab");
         world::Entity figure =
             spawn_player(world_, position, prefab != 0 ? prefabs_.get(prefab) : nullptr, prefab);
         if (!name.empty()) {
@@ -411,7 +411,7 @@ public:
         return figure;
     }
 
-    // Spielplatz (R4.2, R4.3) in einer noch leeren Welt: aus der Szene szenen/spielplatz.json, wenn
+    // Spielplatz (R4.2, R4.3) in einer noch leeren Welt: aus der Szene scenes/playground.json, wenn
     // es sie im Asset-Ordner gibt, sonst aus Code (build_playground()) mit Figur, Laterne und
     // Klängen. origin verschiebt alles, auch die Szene (R7.2; bis dahin entstand der Spielplatz
     // fern vom Ursprung immer aus Code und war ein anderer). extra_bodies weitere Körper regnen für
@@ -419,7 +419,7 @@ public:
     PlaygroundInfo load_playground(DVec3 origin = {}, u32 extra_bodies = 0) {
         PlaygroundInfo info{.spawn = origin};
         const asset::AssetInfo* scene =
-            database_ != nullptr ? database_->find_path("szenen/spielplatz.json") : nullptr;
+            database_ != nullptr ? database_->find_path("scenes/playground.json") : nullptr;
         bool loaded = false;
         if (scene != nullptr) {
             loaded = true;
@@ -434,7 +434,7 @@ public:
         if (!loaded) {
             const PlaygroundLayout layout = build_playground(world_, origin, *jobs_);
             (void)spawn_figure(layout.spawn);
-            const asset::AssetId lantern = asset_id("prefabs/laterne.prefab");
+            const asset::AssetId lantern = asset_id("prefabs/lantern.prefab");
             if (const world::Prefab* prefab = lantern != 0 ? prefabs_.get(lantern) : nullptr) {
                 if (auto placed = world::instantiate(world_, *prefab, lantern)) {
                     world::Transform transform = *placed->get<world::Transform>();
@@ -456,7 +456,7 @@ public:
         return info;
     }
 
-    // Szene aus einer Datei: path relativ zum Asset-Ordner (z. B. szenen/spielplatz.json) oder als
+    // Szene aus einer Datei: path relativ zum Asset-Ordner (z. B. scenes/playground.json) oder als
     // Pfad im Dateisystem. Liefert die Zahl der Einträge.
     [[nodiscard]] std::expected<usize, std::string> load_scene(std::string_view path) {
         std::string file{path};
@@ -554,12 +554,12 @@ private:
     struct PlayerSlot {
         u64 figure = 0;
         input::ActionState* actions = nullptr;
-        // Graben ohne Skript (R5.4), wie Grabpause im Skript.
+        // Graben ohne Skript (R5.4), wie DigPause im Skript.
         DigTimer dig;
     };
 
     // Graben der Figuren mit eigenen Aktionen, die kein Skript steuert (R5.4): wie das Skript
-    // Spielersteuerung nach den festen Schritten eines Bildes, mit fast auftragen.
+    // PlayerController nach den festen Schritten eines Bildes, mit fast auftragen.
     void dig_players(f32 dt) {
         for (PlayerSlot& slot : players_) {
             world::Entity figure = world_.entity(slot.figure);

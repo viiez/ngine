@@ -22,12 +22,12 @@ auto parse(std::string_view text) {
 
 TEST_CASE("Benchmark presets parse size, quality and scene scale", "[benchmark]") {
     const auto presets = parse(R"({"format": "ngine.benchmark-presets", "version": 1, "presets": [
-        {"name": "1080p Hoch", "width": 1920, "height": 1080, "quality": "hoch"},
-        {"name": "4K Hochskaliert", "width": 3840, "height": 2160, "quality": "hoch",
+        {"name": "1080p High", "width": 1920, "height": 1080, "quality": "high"},
+        {"name": "4K Upscaled", "width": 3840, "height": 2160, "quality": "high",
          "scene_scale": 0.5}]})");
     REQUIRE(presets);
     REQUIRE(presets->size() == 2);
-    CHECK((*presets)[0].name == "1080p Hoch");
+    CHECK((*presets)[0].name == "1080p High");
     CHECK((*presets)[0].width == 1920);
     CHECK((*presets)[0].scene_scale == 1.0);
     CHECK((*presets)[1].height == 2160);
@@ -50,7 +50,7 @@ TEST_CASE("Benchmark presets reject bad entries", "[benchmark]") {
 }
 
 TEST_CASE("Benchmark presets shipped with the engine are valid", "[benchmark]") {
-    const auto text = ngine::filesystem::read_text(NGINE_BENCHMARK_ASSETS "/vorgaben.json");
+    const auto text = ngine::filesystem::read_text(NGINE_BENCHMARK_ASSETS "/presets.json");
     REQUIRE(text);
     const auto presets = parse(*text);
     REQUIRE(presets);

@@ -51,7 +51,7 @@ Run measure(asset::ResourceManager& resources, jobs::JobSystem* jobs, u64 graph,
     for (u32 i = 0; i < count; ++i) {
         const f32 phase = static_cast<f32>(i % 17) / 17.0f;
         figures.push_back(
-            world.create(std::format("Figur {}", i + 1))
+            world.create(std::format("Figure {}", i + 1))
                 .set(world::Transform{.position = {static_cast<f64>(i % 20) * 1.5, 0.0,
                                                    static_cast<f64>(i / 20) * 1.5}})
                 .set(animation::Animator{.graph = graph,
@@ -59,8 +59,8 @@ Run measure(asset::ResourceManager& resources, jobs::JobSystem* jobs, u64 graph,
                                          .pose_mode = animation::PoseMode::Always})
                 .id());
         // Stehen, Gehen und Laufen gemischt, damit Mischungen verschieden sind.
-        system.set_float(figures.back(), "Tempo", 7.0f * phase);
-        system.set_bool(figures.back(), "AmBoden", true);
+        system.set_float(figures.back(), "Speed", 7.0f * phase);
+        system.set_bool(figures.back(), "OnGround", true);
     }
     // Bis Automaten und Rig geladen sind, dann messen.
     for (u32 i = 0; i < 600 && system.stats().running < count; ++i) {
@@ -88,9 +88,9 @@ Run measure(asset::ResourceManager& resources, jobs::JobSystem* jobs, u64 graph,
 } // namespace
 
 export int run_animation_bench(u32 count, u64 frames) {
-    const auto root = app::find_upwards("assets", "figuren/spielfigur.animgraph");
+    const auto root = app::find_upwards("assets", "characters/player.animgraph");
     if (!root) {
-        log::error("Animation: kein Asset-Ordner mit figuren/spielfigur.animgraph");
+        log::error("Animation: kein Asset-Ordner mit characters/player.animgraph");
         return 1;
     }
     auto database = asset::AssetDatabase::open(*root);
@@ -98,8 +98,8 @@ export int run_animation_bench(u32 count, u64 frames) {
         log::error("Animation: {}", database.error());
         return 1;
     }
-    const asset::AssetInfo* graph = database->find_path("figuren/spielfigur.animgraph");
-    const asset::AssetInfo* model = database->find_path("figuren/puppe.gltf");
+    const asset::AssetInfo* graph = database->find_path("characters/player.animgraph");
+    const asset::AssetInfo* model = database->find_path("characters/mannequin.gltf");
     if (graph == nullptr || model == nullptr) {
         log::error("Animation: Puppe oder Automat fehlen");
         return 1;

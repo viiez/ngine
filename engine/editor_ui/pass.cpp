@@ -210,7 +210,7 @@ void UiRenderer::add_pass(render::RenderGraph& graph, const UiDrawData& draw_dat
     };
 
     graph.add_pass(
-        "Editor-UI",
+        "Editor UI",
         [&](render::PassBuilder& pass) {
             pass.write(target, rhi::ResourceState::ColorTarget);
             for (const render::TextureHandle read : reads) {

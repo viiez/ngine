@@ -122,7 +122,7 @@ TEST_CASE("Benchmark view distance can be overridden for all terrains", "[benchm
         "format": "ngine.benchmark-scene", "version": 1,
         "world": {"format": "ngine.scene", "version": 1, "entities": [
             {"id": 1, "components": {"Terrain": {"seed": 3, "view_distance": 2000}}},
-            {"id": 2, "components": {"Name": {"value": "Himmel"}}}]},
+            {"id": 2, "components": {"Name": {"value": "Sky"}}}]},
         "path": [{"t": 0, "eye": [0, 0, 0], "target": [1, 0, 0]},
                  {"t": 1, "eye": [1, 0, 0], "target": [2, 0, 0]}]})");
     CHECK(benchmark::override_view_distance(scene, 400.0) == 1);
@@ -135,7 +135,7 @@ TEST_CASE("Benchmark view distance can be overridden for all terrains", "[benchm
 }
 
 TEST_CASE("Benchmark scenes shipped with the engine parse", "[benchmark]") {
-    const std::string folder = NGINE_BENCHMARK_ASSETS "/szenen";
+    const std::string folder = NGINE_BENCHMARK_ASSETS "/scenes";
     const auto entries = ngine::filesystem::list_directory(folder);
     REQUIRE(entries);
     ngine::usize scenes = 0;

@@ -499,7 +499,7 @@ JPH::Ref<JPH::Shape> primitive_shape(ShapeType type, f32 radius, math::Vec3 half
         const f32 r = std::max(
             radius * std::max({std::abs(scale.x), std::abs(scale.y), std::abs(scale.z)}), min_size);
         JPH::SphereShapeSettings settings{r};
-        return created(settings.Create(), "Kugel");
+        return created(settings.Create(), "Ball");
     }
     case ShapeType::Box: {
         const JPH::Vec3 half{std::max(half_extents.x * std::abs(scale.x), min_size),
@@ -633,16 +633,16 @@ JPH::RefConst<JPH::Shape> character_shape(f32 radius, f32 height) {
     const f32 half_cylinder = 0.5f * h - r;
     JPH::Ref<JPH::Shape> capsule;
     if (half_cylinder <= 0.001f) {
-        capsule = created(JPH::SphereShapeSettings{r}.Create(), "Figur");
+        capsule = created(JPH::SphereShapeSettings{r}.Create(), "Figure");
     } else {
-        capsule = created(JPH::CapsuleShapeSettings{half_cylinder, r}.Create(), "Figur");
+        capsule = created(JPH::CapsuleShapeSettings{half_cylinder, r}.Create(), "Figure");
     }
     if (capsule == nullptr) {
         return nullptr;
     }
     JPH::RotatedTranslatedShapeSettings moved{JPH::Vec3{0.0f, 0.5f * h, 0.0f},
                                               JPH::Quat::sIdentity(), capsule};
-    return created(moved.Create(), "Figur");
+    return created(moved.Create(), "Figure");
 }
 
 // Figuren laufen nicht gegen Sensoren. Auf einem Client (R5.3) bremsen Stellvertreter leichter

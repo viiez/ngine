@@ -136,7 +136,7 @@ TEST_CASE("View camera rays and projection agree", "[edit][gizmo]") {
 
 TEST_CASE("Gizmo hit tests find axes, rings and the center", "[edit][gizmo]") {
     Fixture f;
-    const edit::EntityId id = f.add("Kiste");
+    const edit::EntityId id = f.add("Crate");
     const edit::ViewCamera camera = front_camera();
     edit::Gizmo gizmo;
     const auto frame = gizmo.frame(f.document, id, camera);
@@ -177,7 +177,7 @@ TEST_CASE("Gizmo hit tests find axes, rings and the center", "[edit][gizmo]") {
 
 TEST_CASE("Dragging the translate gizmo moves along the axis in one undo step", "[edit][gizmo]") {
     Fixture f;
-    const edit::EntityId id = f.add("Kiste");
+    const edit::EntityId id = f.add("Crate");
     const edit::ViewCamera camera = front_camera();
     edit::Gizmo gizmo;
     const auto frame = gizmo.frame(f.document, id, camera);
@@ -235,7 +235,7 @@ TEST_CASE("Translate gizmo snaps to the world grid and works under a parent", "[
 
 TEST_CASE("Rotate gizmo turns around the ring axis and snaps to the angle step", "[edit][gizmo]") {
     Fixture f;
-    const edit::EntityId id = f.add("Kiste");
+    const edit::EntityId id = f.add("Crate");
     const edit::ViewCamera camera = front_camera();
     edit::Gizmo gizmo;
     gizmo.mode = edit::GizmoMode::Rotate;
@@ -265,7 +265,7 @@ TEST_CASE("Rotate gizmo turns around the ring axis and snaps to the angle step",
 
 TEST_CASE("Scale gizmo scales one axis or all axes", "[edit][gizmo]") {
     Fixture f;
-    const edit::EntityId id = f.add("Kiste");
+    const edit::EntityId id = f.add("Crate");
     const edit::ViewCamera camera = front_camera();
     edit::Gizmo gizmo;
     gizmo.mode = edit::GizmoMode::Scale;
@@ -289,7 +289,7 @@ TEST_CASE("Scale gizmo scales one axis or all axes", "[edit][gizmo]") {
 
 TEST_CASE("Clicks beside the gizmo are left for selection", "[edit][gizmo]") {
     Fixture f;
-    const edit::EntityId id = f.add("Kiste");
+    const edit::EntityId id = f.add("Crate");
     const edit::ViewCamera camera = front_camera();
     edit::Gizmo gizmo;
     CHECK_FALSE(
@@ -337,7 +337,7 @@ TEST_CASE("Reparenting keeps the world transform and undo restores the local one
 
 TEST_CASE("Play and stop restore the world bit for bit", "[edit][play]") {
     Fixture f;
-    const edit::EntityId root = f.add("Wurzel");
+    const edit::EntityId root = f.add("Root");
     const edit::EntityId child = f.add("Kind", root);
     const edit::EntityId other = f.add("Anderes");
     // Kind zuletzt umhängen, damit die Reihenfolge der Kennungen nicht der Hierarchie folgt.
@@ -391,7 +391,7 @@ TEST_CASE("Play and stop restore the world bit for bit", "[edit][play]") {
 
 TEST_CASE("Play state changes are announced and stop without play fails", "[edit][play]") {
     Fixture f;
-    (void)f.add("Lampe");
+    (void)f.add("Lamp");
     std::vector<bool> states;
     const events::Subscription subscription = f.bus.subscribe<edit::PlayStateChanged>(
         [&](const edit::PlayStateChanged& change) { states.push_back(change.playing); });

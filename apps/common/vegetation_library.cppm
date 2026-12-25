@@ -5,7 +5,7 @@ module;
 #include <vector>
 
 // Pflanzenarten der Terrains für Sandbox, Editor und Server (R6.5, ADR 0060):
-// terrain/standard.vegetation aus dem Asset-Ordner, im laufenden Betrieb neu geladen, wenn sich die
+// terrain/default.vegetation aus dem Asset-Ordner, im laufenden Betrieb neu geladen, wenn sich die
 // Datei ändert. Ohne Datei gilt die eingebaute Tabelle (world::standard_vegetation()). Welt,
 // Renderer und Physik sehen dieselbe Tabelle (world::TerrainData::plant_source).
 export module app.vegetation;
@@ -20,7 +20,7 @@ namespace app {
 using namespace ngine;
 
 // Pfad der Standardtabelle im Asset-Ordner.
-export constexpr const char* vegetation_path = "terrain/standard.vegetation";
+export constexpr const char* vegetation_path = "terrain/default.vegetation";
 
 export class VegetationLibrary {
 public:

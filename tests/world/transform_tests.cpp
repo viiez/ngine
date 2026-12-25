@@ -51,7 +51,7 @@ TEST_CASE("Transforms propagate from parents to children", "[world][transform]")
     // Alter der Entities.
     world::Entity grandchild = world.create("Enkel").set(at(DVec3{0.0, 0.0, -1.0}));
     world::Entity child = world.create("Kind").set(at(DVec3{1.0, 0.0, 0.0}));
-    world::Entity root = world.create("Wurzel").set(
+    world::Entity root = world.create("Root").set(
         at(DVec3{100.0, 0.0, 0.0}, math::angle_axis(math::radians(90.0f), Vec3{0, 1, 0}),
            Vec3{2, 2, 2}));
     child.set_parent(root);
@@ -103,7 +103,7 @@ TEST_CASE("Scenes save Transform but not WorldTransform", "[world][transform][sc
     std::string text;
     {
         world::World world{types};
-        world::Entity root = world.create("Wurzel").set(at(DVec3{1.0e7, 0.5, 0.25}));
+        world::Entity root = world.create("Root").set(at(DVec3{1.0e7, 0.5, 0.25}));
         world::Entity child = world.create("Kind").set(at(DVec3{0.0, 1.0, 0.0}));
         child.set_parent(root);
         world::update_transforms(world);

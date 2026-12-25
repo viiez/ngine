@@ -24,7 +24,7 @@ Ein Anker ist kein Beleg: Ein Befund zählt mit Stelle im Code, Messung oder Que
 ## Je Agent
 
 Jeder Agent bekommt nur die Zeile seiner Rolle mit. Die Rollen stehen im
-[Plan von R7](iterations/R7-review-und-evaluation.md#zur-abstimmung).
+[Plan von R7](iterations/R7-review-and-evaluation.md#zur-abstimmung).
 
 | Agent | Anker |
 | --- | --- |

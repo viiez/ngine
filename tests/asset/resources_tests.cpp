@@ -93,15 +93,15 @@ TEST_CASE("Asset meta files round trip", "[asset]") {
 }
 
 TEST_CASE("Asset types follow the file extension", "[asset]") {
-    CHECK(asset::type_of("modelle/kiste.gltf") == asset::AssetType::Model);
+    CHECK(asset::type_of("models/crate.gltf") == asset::AssetType::Model);
     CHECK(asset::type_of("a.GLB") == asset::AssetType::Model);
     CHECK(asset::type_of("holz.png") == asset::AssetType::Texture);
     CHECK(asset::type_of("pbr.slang") == asset::AssetType::Shader);
     CHECK(asset::type_of("level.json") == asset::AssetType::Scene);
-    CHECK(asset::type_of("skripte/Laterne.cs") == asset::AssetType::Script);
-    CHECK(asset::type_of("figuren/spielfigur.animgraph") == asset::AssetType::AnimGraph);
-    CHECK(asset::type_of("kiste.bin") == asset::AssetType::Unknown);
-    CHECK(asset::type_of("kiste.gltf.meta") == asset::AssetType::Unknown);
+    CHECK(asset::type_of("scripts/Lantern.cs") == asset::AssetType::Script);
+    CHECK(asset::type_of("characters/player.animgraph") == asset::AssetType::AnimGraph);
+    CHECK(asset::type_of("crate.bin") == asset::AssetType::Unknown);
+    CHECK(asset::type_of("crate.gltf.meta") == asset::AssetType::Unknown);
     CHECK(asset::generated_id("a") == asset::generated_id("a"));
     CHECK(asset::generated_id("a") != asset::generated_id("b"));
     CHECK(asset::random_id() != 0);
@@ -109,39 +109,39 @@ TEST_CASE("Asset types follow the file extension", "[asset]") {
 
 TEST_CASE("Asset database creates stable ids in meta files", "[asset]") {
     const TempDir dir;
-    REQUIRE(filesystem::write_text(dir.file("modelle/kiste.gltf"), "{}"));
-    REQUIRE(filesystem::write_text(dir.file("modelle/kiste.bin"), "x"));
+    REQUIRE(filesystem::write_text(dir.file("models/crate.gltf"), "{}"));
+    REQUIRE(filesystem::write_text(dir.file("models/crate.bin"), "x"));
     REQUIRE(filesystem::write_text(dir.file("holz.png"), "x"));
 
-    asset::AssetId kiste = 0;
+    asset::AssetId crate = 0;
     {
         auto database = asset::AssetDatabase::open(dir.path());
         REQUIRE(database);
         REQUIRE(database->assets().size() == 2);
         CHECK(database->assets()[0].path == "holz.png");
-        CHECK(database->assets()[1].path == "modelle/kiste.gltf");
-        CHECK(filesystem::exists(dir.file("modelle/kiste.gltf.meta")));
-        CHECK_FALSE(filesystem::exists(dir.file("modelle/kiste.bin.meta")));
-        const auto* info = database->find_path("modelle/kiste.gltf");
+        CHECK(database->assets()[1].path == "models/crate.gltf");
+        CHECK(filesystem::exists(dir.file("models/crate.gltf.meta")));
+        CHECK_FALSE(filesystem::exists(dir.file("models/crate.bin.meta")));
+        const auto* info = database->find_path("models/crate.gltf");
         REQUIRE(info != nullptr);
         CHECK(info->type == asset::AssetType::Model);
-        kiste = info->id;
-        CHECK(database->find(kiste) == info);
-        CHECK(database->find_path(dir.file("modelle/kiste.gltf")) == info);
+        crate = info->id;
+        CHECK(database->find(crate) == info);
+        CHECK(database->find_path(dir.file("models/crate.gltf")) == info);
     }
 
     // Neu geöffnet: dieselbe Kennung. Verschoben samt .meta-Datei: auch.
-    REQUIRE(filesystem::rename(dir.file("modelle/kiste.gltf"), dir.file("kiste.gltf")));
-    REQUIRE(filesystem::rename(dir.file("modelle/kiste.gltf.meta"), dir.file("kiste.gltf.meta")));
+    REQUIRE(filesystem::rename(dir.file("models/crate.gltf"), dir.file("crate.gltf")));
+    REQUIRE(filesystem::rename(dir.file("models/crate.gltf.meta"), dir.file("crate.gltf.meta")));
     auto database = asset::AssetDatabase::open(dir.path());
     REQUIRE(database);
-    const auto* moved = database->find(kiste);
+    const auto* moved = database->find(crate);
     REQUIRE(moved != nullptr);
-    CHECK(moved->path == "kiste.gltf");
+    CHECK(moved->path == "crate.gltf");
 
     // Kopierte .meta-Datei: die Kopie bekommt eine neue Kennung.
     REQUIRE(filesystem::write_text(dir.file("kopie.gltf"), "{}"));
-    const auto meta = filesystem::read_text(dir.file("kiste.gltf.meta"));
+    const auto meta = filesystem::read_text(dir.file("crate.gltf.meta"));
     REQUIRE(meta);
     REQUIRE(filesystem::write_text(dir.file("kopie.gltf.meta"), *meta));
     const auto changes = database->refresh();
@@ -150,8 +150,8 @@ TEST_CASE("Asset database creates stable ids in meta files", "[asset]") {
     CHECK(changes->created_meta == 1);
     const auto* copy = database->find_path("kopie.gltf");
     REQUIRE(copy != nullptr);
-    CHECK(copy->id != kiste);
-    CHECK(database->find(kiste)->path == "kiste.gltf");
+    CHECK(copy->id != crate);
+    CHECK(database->find(crate)->path == "crate.gltf");
 
     REQUIRE(filesystem::remove(dir.file("kopie.gltf")));
     const auto removed = database->refresh();

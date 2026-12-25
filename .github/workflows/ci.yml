@@ -58,15 +58,15 @@ jobs:
       # Läuft auch bei reinen Doku-PRs: Links müssen Ziele haben, jedes Modul eine Seite.
       - name: Doku prüfen
         run: |
-          python3 tools/doku/links_pruefen.py
-          python3 tools/landkarte/erzeugen.py --struktur
+          python3 tools/docs/check_links.py
+          python3 tools/module_map/generate.py --structure
 
       - name: Werkzeuge testen
         run: |
           python3 tools/benchmark/trend_test.py
           python3 tools/benchmark/evaluate_test.py
-          python3 tools/analyse/bilder_vergleichen_test.py
-          python3 tools/analyse/clang_tidy_run_test.py
+          python3 tools/analysis/compare_images_test.py
+          python3 tools/analysis/clang_tidy_run_test.py
 
   build:
     name: ${{ matrix.name }}
@@ -124,7 +124,7 @@ jobs:
           {
             echo "### Bauzeiten ${{ matrix.name }}"
             echo
-            "$py" tools/analyse/ninja_zeiten.py "build/${{ matrix.preset }}/.ninja_log"
+            "$py" tools/analysis/ninja_times.py "build/${{ matrix.preset }}/.ninja_log"
           } | tee -a "$GITHUB_STEP_SUMMARY"
 
       # Parallel über alle Kerne des Runners (R7.1); vorher liefen die Tests nacheinander.
@@ -148,8 +148,8 @@ jobs:
           exe="build/${{ matrix.preset }}/apps/cook/ngine_cook"
           [ "$RUNNER_OS" = "Windows" ] && exe="$exe.exe"
           "$exe"
-          "$exe" | tee "$RUNNER_TEMP/kochen.log"
-          grep -q " 0 gekocht" "$RUNNER_TEMP/kochen.log"
+          "$exe" | tee "$RUNNER_TEMP/cook.log"
+          grep -q " 0 gekocht" "$RUNNER_TEMP/cook.log"
 
       # Benchmark (R7.2) ohne GPU: Vorgaben und Szenen lesen, Server mit 16 und 32 Bots und jeder
       # Mikrobenchmark mit zwei Proben. Zeigt, dass alles auf beiden Systemen läuft; Messwerte aus
@@ -161,10 +161,10 @@ jobs:
           dir="build/${{ matrix.preset }}/apps/benchmark"
           [ "$RUNNER_OS" = "Windows" ] && ext=.exe || ext=
           "$dir/ngine_benchmark$ext" --list
-          "$dir/ngine_benchmark$ext" --server alle --stages 2 --seconds 2 --settle 30 --runs 1 \
+          "$dir/ngine_benchmark$ext" --server all --stages 2 --seconds 2 --settle 30 --runs 1 \
             --warmup 0 --out "$RUNNER_TEMP/benchmark-server.json"
           "$dir/ngine_bench$ext" --benchmark-samples 2 --benchmark-no-analysis \
-            --benchmark-warmup-time 1 --json "$RUNNER_TEMP/mikrobenchmarks.json"
+            --benchmark-warmup-time 1 --json "$RUNNER_TEMP/microbenchmarks.json"
 
       - name: Sandbox ohne Fenster starten
         if: matrix.part != 'tests'
@@ -193,7 +193,7 @@ jobs:
           exe="build/${{ matrix.preset }}/apps/sandbox/ngine_sandbox"
           [ "$RUNNER_OS" = "Windows" ] && exe="$exe.exe"
           log="$RUNNER_TEMP/server.log"
-          "$exe" --server --scene szenen/spielplatz.json --port 27020 --frames 3600 > "$log" 2>&1 &
+          "$exe" --server --scene scenes/playground.json --port 27020 --frames 3600 > "$log" 2>&1 &
           server=$!
           for i in $(seq 1 240); do
             grep -q "Server bereit" "$log" && break
@@ -241,7 +241,7 @@ jobs:
           exe="build/${{ matrix.preset }}/apps/sandbox/ngine_sandbox"
           [ "$RUNNER_OS" = "Windows" ] && exe="$exe.exe"
           "$exe" --headless --playground --frames 420 | tee "$RUNNER_TEMP/headless.log"
-          "$exe" --server --scene szenen/spielplatz.json --track --port 0 --frames 420 \
+          "$exe" --server --scene scenes/playground.json --track --port 0 --frames 420 \
             | tee "$RUNNER_TEMP/track.log"
           a=$(grep -o "Prüfsumme der Lagen: [0-9a-f]*" "$RUNNER_TEMP/headless.log")
           b=$(grep -o "Prüfsumme der Lagen: [0-9a-f]*" "$RUNNER_TEMP/track.log")
@@ -349,7 +349,7 @@ jobs:
           restore-keys: fuzz-corpus-
 
       - name: Fuzzing
-        run: tools/fuzz/laufen.sh build/linux-clang-asan ${{ github.event_name == 'schedule' && 600 || 60 }}
+        run: tools/fuzz/run.sh build/linux-clang-asan ${{ github.event_name == 'schedule' && 600 || 60 }}
 
       - name: Korpus speichern
         if: always() && github.event_name != 'pull_request'
@@ -362,8 +362,8 @@ jobs:
         if: failure()
         uses: actions/upload-artifact@v5
         with:
-          name: fuzzing-funde
-          path: build/linux-clang-asan/fuzz/funde/
+          name: fuzzing-findings
+          path: build/linux-clang-asan/fuzz/findings/
           if-no-files-found: ignore
 
       # Vorerst nur Bericht, kein Fehler: Die Funde des ersten vollen Laufs werden in R7 gesichtet
@@ -374,13 +374,13 @@ jobs:
         run: |
           if [ "${{ github.event_name }}" = "pull_request" ]; then
             git diff --name-only "${{ github.event.pull_request.base.sha }}" "${{ github.sha }}" \
-              > "$RUNNER_TEMP/geaendert.txt"
-            tools/analyse/clang_tidy.sh build/linux-clang-asan "$RUNNER_TEMP/geaendert.txt"
+              > "$RUNNER_TEMP/changed.txt"
+            tools/analysis/clang_tidy.sh build/linux-clang-asan "$RUNNER_TEMP/changed.txt"
             # Ein Fund in einer geänderten Zeile bricht den PR, die Funde im Bestand nicht (TD-105).
-            python3 tools/analyse/neue_funde.py build/linux-clang-asan/clang-tidy-funde.txt \
+            python3 tools/analysis/new_findings.py build/linux-clang-asan/clang-tidy-findings.txt \
               "${{ github.event.pull_request.base.sha }}" "${{ github.sha }}"
           else
-            tools/analyse/clang_tidy.sh build/linux-clang-asan
+            tools/analysis/clang_tidy.sh build/linux-clang-asan
           fi
 
       - name: Bericht von clang-tidy hochladen
@@ -488,11 +488,11 @@ jobs:
           llvm-profdata-20 merge -sparse "$build"/profile/*.profraw -o "$build/ngine.profdata"
           ignore='(vcpkg_installed|/tests/|/build/)'
           llvm-cov-20 export -summary-only -instr-profile="$build/ngine.profdata" \
-            -ignore-filename-regex="$ignore" "$build/tests/ngine_tests" > "$build/abdeckung.json"
+            -ignore-filename-regex="$ignore" "$build/tests/ngine_tests" > "$build/coverage.json"
           {
             echo "### Abdeckung je Modul"
             echo
-            python3 tools/analyse/abdeckung.py "$build/abdeckung.json"
+            python3 tools/analysis/coverage.py "$build/coverage.json"
           } | tee -a "$GITHUB_STEP_SUMMARY"
           llvm-cov-20 show -format=html -output-dir="$build/abdeckung" \
             -instr-profile="$build/ngine.profdata" -ignore-filename-regex="$ignore" \
@@ -502,7 +502,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v5
         with:
-          name: abdeckung
+          name: coverage
           path: build/linux-clang-coverage/abdeckung/
           if-no-files-found: ignore
 
@@ -562,8 +562,8 @@ jobs:
           exe="build/$PRESET/apps/cook/ngine_cook"
           [ "$RUNNER_OS" = "Windows" ] && exe="$exe.exe"
           "$exe"
-          "$exe" | tee "$RUNNER_TEMP/kochen.log"
-          grep -q " 0 gekocht" "$RUNNER_TEMP/kochen.log"
+          "$exe" | tee "$RUNNER_TEMP/cook.log"
+          grep -q " 0 gekocht" "$RUNNER_TEMP/cook.log"
 
       # Unter Linux zeichnet die Sandbox 60 Frames in ein virtuelles Fenster (Xvfb) mit
       # lavapipe. Das prüft Fenster, Swapchain und Validation Layers ohne echte GPU.
@@ -581,8 +581,8 @@ jobs:
         shell: bash
         run: |
           xvfb-run -a build/$PRESET/apps/sandbox/ngine_sandbox --frames 60 --baseline \
-            --dynamic-resolution | tee "$RUNNER_TEMP/dynamisch.log"
-          grep -q "Szene in .* (50 %)" "$RUNNER_TEMP/dynamisch.log"
+            --dynamic-resolution | tee "$RUNNER_TEMP/dynamic.log"
+          grep -q "Szene in .* (50 %)" "$RUNNER_TEMP/dynamic.log"
 
       # Editor (R2.1) im virtuellen Fenster: Docking, Viewport-Textur, UI-Pass über die RHI und
       # Konsole, mit und ohne optionale Stufen, ohne Meldung der Validation Layers. Seit R2.2
@@ -593,19 +593,19 @@ jobs:
         if: matrix.group == 'window'
         run: |
           exe=build/$PRESET/apps/editor/ngine_editor
-          xvfb-run -a "$exe" --frames 60 --no-ini --save "$RUNNER_TEMP/szene-a.json"
-          xvfb-run -a "$exe" --frames 60 --no-ini --baseline --scene "$RUNNER_TEMP/szene-a.json" \
-            --save "$RUNNER_TEMP/szene-b.json"
-          cmp "$RUNNER_TEMP/szene-a.json" "$RUNNER_TEMP/szene-b.json"
+          xvfb-run -a "$exe" --frames 60 --no-ini --save "$RUNNER_TEMP/scene-a.json"
+          xvfb-run -a "$exe" --frames 60 --no-ini --baseline --scene "$RUNNER_TEMP/scene-a.json" \
+            --save "$RUNNER_TEMP/scene-b.json"
+          cmp "$RUNNER_TEMP/scene-a.json" "$RUNNER_TEMP/scene-b.json"
           # Seit R2.3: 30 Frames spielen und stoppen; die Welt muss danach unverändert sein.
-          xvfb-run -a "$exe" --frames 60 --no-ini --play 30 --scene "$RUNNER_TEMP/szene-a.json" \
-            --save "$RUNNER_TEMP/szene-c.json"
-          cmp "$RUNNER_TEMP/szene-a.json" "$RUNNER_TEMP/szene-c.json"
+          xvfb-run -a "$exe" --frames 60 --no-ini --play 30 --scene "$RUNNER_TEMP/scene-a.json" \
+            --save "$RUNNER_TEMP/scene-c.json"
+          cmp "$RUNNER_TEMP/scene-a.json" "$RUNNER_TEMP/scene-c.json"
           # Seit R5.5: als Listen-Server spielen (Server aus der Sicherung, Welt des Dokuments als
           # Spiegel des Clients) und stoppen; die Welt muss danach ebenso unverändert sein.
           xvfb-run -a "$exe" --frames 120 --no-ini --host-play 90 --port 27022 \
-            --scene "$RUNNER_TEMP/szene-a.json" --save "$RUNNER_TEMP/szene-h.json"
-          cmp "$RUNNER_TEMP/szene-a.json" "$RUNNER_TEMP/szene-h.json"
+            --scene "$RUNNER_TEMP/scene-a.json" --save "$RUNNER_TEMP/scene-h.json"
+          cmp "$RUNNER_TEMP/scene-a.json" "$RUNNER_TEMP/scene-h.json"
 
       - name: Editor mit Assets, Prefabs, Terrain und Spielplatz (Linux, Xvfb)
         if: matrix.group == 'editor'
@@ -614,42 +614,42 @@ jobs:
           # Seit R2.4: Modell aus dem Asset-Ordner einfügen (wie Ziehen aus dem Browser) und
           # speichern; die Szene verweist über die Asset-ID darauf und übersteht Öffnen und
           # Speichern textgleich.
-          xvfb-run -a "$exe" --frames 60 --no-ini --insert modelle/kiste.gltf \
-            --save "$RUNNER_TEMP/szene-d.json"
-          id=$(sed -n 's/.*"id": *\([0-9]*\).*/\1/p' assets/modelle/kiste.gltf.meta)
-          grep -q "$id" "$RUNNER_TEMP/szene-d.json"
-          xvfb-run -a "$exe" --frames 60 --no-ini --scene "$RUNNER_TEMP/szene-d.json" \
-            --save "$RUNNER_TEMP/szene-e.json"
-          cmp "$RUNNER_TEMP/szene-d.json" "$RUNNER_TEMP/szene-e.json"
+          xvfb-run -a "$exe" --frames 60 --no-ini --insert models/crate.gltf \
+            --save "$RUNNER_TEMP/scene-d.json"
+          id=$(sed -n 's/.*"id": *\([0-9]*\).*/\1/p' assets/models/crate.gltf.meta)
+          grep -q "$id" "$RUNNER_TEMP/scene-d.json"
+          xvfb-run -a "$exe" --frames 60 --no-ini --scene "$RUNNER_TEMP/scene-d.json" \
+            --save "$RUNNER_TEMP/scene-e.json"
+          cmp "$RUNNER_TEMP/scene-d.json" "$RUNNER_TEMP/scene-e.json"
           # Seit R2.5: Die Standardszene speichert ihre Laternen als Instanzen von
-          # prefabs/laterne.prefab (Kennung und Überschreibungen): vier in der Standardszene, die
+          # prefabs/lantern.prefab (Kennung und Überschreibungen): vier in der Standardszene, die
           # eingefügte Laterne kommt dazu. Über das Binärformat (.nscene) und zurück bleibt alles
           # textgleich.
-          prefab=$(sed -n 's/.*"id": *\([0-9]*\).*/\1/p' assets/prefabs/laterne.prefab.meta)
-          xvfb-run -a "$exe" --frames 60 --no-ini --insert prefabs/laterne.prefab \
-            --save "$RUNNER_TEMP/szene-f.json"
-          test "$(grep -c "\"prefab\": $prefab" "$RUNNER_TEMP/szene-f.json")" -eq 5
-          xvfb-run -a "$exe" --frames 60 --no-ini --scene "$RUNNER_TEMP/szene-f.json" \
-            --save "$RUNNER_TEMP/szene-g.nscene"
-          xvfb-run -a "$exe" --frames 60 --no-ini --scene "$RUNNER_TEMP/szene-g.nscene" \
-            --save "$RUNNER_TEMP/szene-g.json"
-          cmp "$RUNNER_TEMP/szene-f.json" "$RUNNER_TEMP/szene-g.json"
+          prefab=$(sed -n 's/.*"id": *\([0-9]*\).*/\1/p' assets/prefabs/lantern.prefab.meta)
+          xvfb-run -a "$exe" --frames 60 --no-ini --insert prefabs/lantern.prefab \
+            --save "$RUNNER_TEMP/scene-f.json"
+          test "$(grep -c "\"prefab\": $prefab" "$RUNNER_TEMP/scene-f.json")" -eq 5
+          xvfb-run -a "$exe" --frames 60 --no-ini --scene "$RUNNER_TEMP/scene-f.json" \
+            --save "$RUNNER_TEMP/scene-g.nscene"
+          xvfb-run -a "$exe" --frames 60 --no-ini --scene "$RUNNER_TEMP/scene-g.nscene" \
+            --save "$RUNNER_TEMP/scene-g.json"
+          cmp "$RUNNER_TEMP/scene-f.json" "$RUNNER_TEMP/scene-g.json"
           # Seit R3.1: ein eingefügtes Terrain wird gezeichnet und als Beschreibung gespeichert,
           # ohne Chunks; Öffnen und Speichern bleibt textgleich.
-          xvfb-run -a "$exe" --frames 60 --no-ini --terrain --save "$RUNNER_TEMP/szene-i.json"
-          grep -q '"Terrain"' "$RUNNER_TEMP/szene-i.json"
-          ! grep -q 'TerrainState' "$RUNNER_TEMP/szene-i.json"
-          xvfb-run -a "$exe" --frames 60 --no-ini --scene "$RUNNER_TEMP/szene-i.json" \
-            --save "$RUNNER_TEMP/szene-j.json"
-          cmp "$RUNNER_TEMP/szene-i.json" "$RUNNER_TEMP/szene-j.json"
+          xvfb-run -a "$exe" --frames 60 --no-ini --terrain --save "$RUNNER_TEMP/scene-i.json"
+          grep -q '"Terrain"' "$RUNNER_TEMP/scene-i.json"
+          ! grep -q 'TerrainState' "$RUNNER_TEMP/scene-i.json"
+          xvfb-run -a "$exe" --frames 60 --no-ini --scene "$RUNNER_TEMP/scene-i.json" \
+            --save "$RUNNER_TEMP/scene-j.json"
+          cmp "$RUNNER_TEMP/scene-i.json" "$RUNNER_TEMP/scene-j.json"
           # Seit R4.3: Der Spielplatz mit Figur übersteht Öffnen, Spielen und Speichern textgleich,
           # und die Datei im Repository passt zum Code, der sie erzeugt.
-          xvfb-run -a "$exe" --frames 90 --no-ini --play 60 --scene assets/szenen/spielplatz.json \
-            --save "$RUNNER_TEMP/spielplatz.json"
-          cmp assets/szenen/spielplatz.json "$RUNNER_TEMP/spielplatz.json"
+          xvfb-run -a "$exe" --frames 90 --no-ini --play 60 --scene assets/scenes/playground.json \
+            --save "$RUNNER_TEMP/playground.json"
+          cmp assets/scenes/playground.json "$RUNNER_TEMP/playground.json"
           build/$PRESET/apps/sandbox/ngine_sandbox \
-            --save-playground "$RUNNER_TEMP/spielplatz-code.json"
-          cmp assets/szenen/spielplatz.json "$RUNNER_TEMP/spielplatz-code.json"
+            --save-playground "$RUNNER_TEMP/playground-code.json"
+          cmp assets/scenes/playground.json "$RUNNER_TEMP/playground-code.json"
 
       # Kugelraster (R1.3) offscreen: PBR-Materialien, Tone Mapping und Kamera als Komponente.
       # Das Bild muss 10 000 km vom Ursprung bis auf Rundung gleich bleiben (R1.1), auch auf dem
@@ -662,31 +662,31 @@ jobs:
           exe=build/$PRESET/apps/sandbox/ngine_sandbox
           out=build/$PRESET
           # Seit R2.5: Ladezeit der Modelle aus den Quellen und gekocht aus dem Cache (im Log).
-          "$exe" --no-cache --image $out/scene-source.ppm | tee $out/laden-quellen.log
-          "$exe" --image $out/scene.ppm | tee $out/laden-cache.log
-          grep "Modelle der Szene geladen" $out/laden-quellen.log $out/laden-cache.log
-          grep -q "2 aus dem Cache, 0 gekocht, 0 aus Quellen" $out/laden-cache.log
+          "$exe" --no-cache --image $out/scene-source.ppm | tee $out/load-source.log
+          "$exe" --image $out/scene.ppm | tee $out/load-cache.log
+          grep "Modelle der Szene geladen" $out/load-source.log $out/load-cache.log
+          grep -q "2 aus dem Cache, 0 gekocht, 0 aus Quellen" $out/load-cache.log
           "$exe" --far --image $out/scene-far.ppm
           "$exe" --no-raytracing --image $out/scene-noray.ppm
           "$exe" --baseline --image $out/scene-baseline.ppm
           "$exe" --debug-draw --image $out/scene-debug.ppm
-          "$exe" --playground --image $out/spielplatz.ppm
+          "$exe" --playground --image $out/playground.ppm
           # Seit R6.4: Spielplatz am Morgen mit Himmel, Luftperspektive und Nebel in den Senken.
-          "$exe" --playground --time 6:30 --image $out/spielplatz-morgen.ppm
+          "$exe" --playground --time 6:30 --image $out/playground-morning.ppm
           # Seit R6.7: Szene in halber Auflösung, das TAA skaliert auf die Größe des Bilds hoch. Dazu
           # Debug-Zeichnen mit den Grenzen der Chunks (R7.2).
-          "$exe" --playground --resolution 0.5 --debug-draw --image $out/spielplatz-halb.ppm
-          "$exe" --playground --far --image $out/spielplatz-far.ppm
-          vergleich=tools/analyse/bilder_vergleichen.py
+          "$exe" --playground --resolution 0.5 --debug-draw --image $out/playground-half.ppm
+          "$exe" --playground --far --image $out/playground-far.ppm
+          compare=tools/analysis/compare_images.py
           # Fern vom Ursprung rasten die Schattenkarten auf ein anderes Texelgitter ein:
           # Schattenkanten verschieben sich um Bruchteile eines Texels, sonst bleibt das Bild gleich.
-          python3 $vergleich $out/scene.ppm $out/scene-far.ppm --abweichend 0.01 --stark 0.001
+          python3 $compare $out/scene.ppm $out/scene-far.ppm --differing 0.01 --strong 0.001
           # Terrain und Bäume werfen viele Schatten; an deren Kanten weicht mehr ab (1,6 %).
-          python3 $vergleich $out/spielplatz.ppm $out/spielplatz-far.ppm --abweichend 0.05 --stark 0.001
+          python3 $compare $out/playground.ppm $out/playground-far.ppm --differing 0.05 --strong 0.001
           # Ohne optionale Stufen zeichnet der Rückfallpfad (R3.5: indirekte Draws statt Mesh
           # Shader) dieselben Dreiecke; nur ihre Reihenfolge kann bei gleicher Tiefe abweichen.
           # Seit R6.6 ohne Raytracing auf beiden Seiten (--baseline schaltet es mit ab).
-          python3 $vergleich $out/scene-noray.ppm $out/scene-baseline.ppm --abweichend 0.01 --stark 0.001
+          python3 $compare $out/scene-noray.ppm $out/scene-baseline.ppm --differing 0.01 --strong 0.001
 
       - name: Spielplatz bei Nacht und in Gefahr als Bild (Linux)
         if: matrix.group == 'images-night'
@@ -696,16 +696,16 @@ jobs:
           exe=build/$PRESET/apps/sandbox/ngine_sandbox
           out=build/$PRESET
           # Seit R6.3: Spielplatz bei Nacht mit Taschenlampe, Laterne und einem Feld aus Lichtern.
-          "$exe" --playground --night --flashlight --lights 64 --image $out/spielplatz-nacht.ppm
+          "$exe" --playground --night --flashlight --lights 64 --image $out/playground-night.ppm
           # Seit R6.8: Spielplatz in der Nacht mit Lagerfeuer und Fackeln (Partikel mit Licht),
           # Blut und Spuren (Decals), Taschenlampe mit Muster und Nebel; am Tag mit den
           # Kameraeffekten der Gefahr (Tiefenschärfe, Korn, Vignette, Aberration) und Linsenreflexen.
-          "$exe" --playground --night --flashlight --fog 0.03 --image $out/spielplatz-feuer.ppm | tee $out/feuer.log
-          grep -q "Partikel: 7 Emitter" $out/feuer.log
-          grep -q "17 Decals; 1 Lichter mit Maske" $out/feuer.log
-          "$exe" --playground --danger 1 --lens-flare 1 --image $out/spielplatz-gefahr.ppm \
-            | tee $out/gefahr.log
-          grep -q "Kamera: Tiefenschärfe Bewegungsunschärfe Linsenreflexe" $out/gefahr.log
+          "$exe" --playground --night --flashlight --fog 0.03 --image $out/playground-fire.ppm | tee $out/fire.log
+          grep -q "Partikel: 7 Emitter" $out/fire.log
+          grep -q "17 Decals; 1 Lichter mit Maske" $out/fire.log
+          "$exe" --playground --danger 1 --lens-flare 1 --image $out/playground-danger.ppm \
+            | tee $out/danger.log
+          grep -q "Kamera: Tiefenschärfe Bewegungsunschärfe Linsenreflexe" $out/danger.log
 
       # Rückfallpfad mit indirekten Draws gegen den Mesh-Shader-Pfad (R3.5) auf Terrain und
       # Vegetation, beide ohne Raytracing (bis R7.2 mit der Voxel-Demo geprüft). Die TAA trägt
@@ -715,31 +715,31 @@ jobs:
         run: |
           exe=build/$PRESET/apps/sandbox/ngine_sandbox
           out=build/$PRESET
-          "$exe" --playground --no-raytracing --image $out/spielplatz-noray.ppm
-          "$exe" --playground --baseline --image $out/spielplatz-baseline.ppm
-          python3 tools/analyse/bilder_vergleichen.py $out/spielplatz-noray.ppm \
-            $out/spielplatz-baseline.ppm --abweichend 0.05 --stark 0.002
+          "$exe" --playground --no-raytracing --image $out/playground-noray.ppm
+          "$exe" --playground --baseline --image $out/playground-baseline.ppm
+          python3 tools/analysis/compare_images.py $out/playground-noray.ppm \
+            $out/playground-baseline.ppm --differing 0.05 --strong 0.002
 
       - name: Bilder hochladen
         if: matrix.group == 'images'
         uses: actions/upload-artifact@v5
         with:
-          name: bilder-szenen
+          name: images-scenes
           path: |
             build/${{ env.PRESET }}/scene.ppm
             build/${{ env.PRESET }}/scene-debug.ppm
-            build/${{ env.PRESET }}/spielplatz-morgen.ppm
+            build/${{ env.PRESET }}/playground-morning.ppm
           if-no-files-found: error
 
       - name: Bilder bei Nacht und Gefahr hochladen
         if: matrix.group == 'images-night'
         uses: actions/upload-artifact@v5
         with:
-          name: bilder-spielplatz-nacht
+          name: images-playground-night
           path: |
-            build/${{ env.PRESET }}/spielplatz-nacht.ppm
-            build/${{ env.PRESET }}/spielplatz-feuer.ppm
-            build/${{ env.PRESET }}/spielplatz-gefahr.ppm
+            build/${{ env.PRESET }}/playground-night.ppm
+            build/${{ env.PRESET }}/playground-fire.ppm
+            build/${{ env.PRESET }}/playground-danger.ppm
           if-no-files-found: error
 
   # Benchmark (R7.2) im Release-Build, eigenständig und aus seinem Paket gestartet: Server und
@@ -783,19 +783,19 @@ jobs:
       - name: Server und Mikrobenchmarks messen
         shell: bash
         run: |
-          out="$GITHUB_WORKSPACE/build/$PRESET/berichte"
+          out="$GITHUB_WORKSPACE/build/$PRESET/reports"
           mkdir -p "$out"
           cd "$PACKAGE"
-          stdbuf -oL ./ngine_benchmark --server alle --seconds 10 --runs ${{ env.NIGHTLY == 'true' && 3 || 1 }} \
+          stdbuf -oL ./ngine_benchmark --server all --seconds 10 --runs ${{ env.NIGHTLY == 'true' && 3 || 1 }} \
             --warmup 5 --out $out/benchmark-server.json --markdown $out/benchmark-server.md
-          ./ngine_bench --json $out/mikrobenchmarks.json --markdown $out/mikrobenchmarks.md
-          cat $out/benchmark-server.md $out/mikrobenchmarks.md >> "$GITHUB_STEP_SUMMARY"
-          python3 - $out/benchmark-server.json $out/mikrobenchmarks.json <<'PY'
+          ./ngine_bench --json $out/microbenchmarks.json --markdown $out/microbenchmarks.md
+          cat $out/benchmark-server.md $out/microbenchmarks.md >> "$GITHUB_STEP_SUMMARY"
+          python3 - $out/benchmark-server.json $out/microbenchmarks.json <<'PY'
           import json, sys
           server, micro = (json.load(open(path)) for path in sys.argv[1:])
 
           assert not server['scenes'] and not server['hardware']['gpu']['name']
-          assert [test['name'] for test in server['stress']] == ['server-spielplatz'], server['stress']
+          assert [test['name'] for test in server['stress']] == ['server-playground'], server['stress']
           stages = server['stress'][0]['stages']
           assert [stage['load'] for stage in stages] == [16, 32, 64], stages
           for stage in stages:
@@ -832,9 +832,9 @@ jobs:
         shell: bash
         run: |
           out=build/$PRESET
-          python3 tools/benchmark/trend.py $out/trend/verlauf.jsonl \
-            --server $out/berichte/benchmark-server.json --micro $out/berichte/mikrobenchmarks.json \
-            --commit "${GITHUB_SHA::12}" ${{ env.NIGHTLY == 'true' && '--speichern' || '' }} \
+          python3 tools/benchmark/trend.py $out/trend/history.jsonl \
+            --server $out/reports/benchmark-server.json --micro $out/reports/microbenchmarks.json \
+            --commit "${GITHUB_SHA::12}" ${{ env.NIGHTLY == 'true' && '--save' || '' }} \
             | tee -a "$GITHUB_STEP_SUMMARY"
 
       - name: Verlauf speichern
@@ -867,28 +867,28 @@ jobs:
           cd "$PACKAGE"
           exe=./ngine_benchmark
           out="$GITHUB_WORKSPACE/build/$PRESET"
-          kurz="--runs 2 --warmup 0 --step 6 --view 400 --width 640 --height 360 --validation"
-          stdbuf -oL xvfb-run -a "$exe" --preset "720p Niedrig" $kurz --detail \
+          short="--runs 2 --warmup 0 --step 6 --view 400 --width 640 --height 360 --validation"
+          stdbuf -oL xvfb-run -a "$exe" --preset "720p Low" $short --detail \
             --out $out/benchmark.json --markdown $out/benchmark.md
           cat $out/benchmark.md >> "$GITHUB_STEP_SUMMARY"
-          stdbuf -oL "$exe" --headless --scenes hoehle --baseline $kurz --detail \
-            --out $out/benchmark-ohne-fenster.json
+          stdbuf -oL "$exe" --headless --scenes cave --baseline $short --detail \
+            --out $out/benchmark-offscreen.json
           # Mit Raytracing von einer Szene in die nächste: Die zweite bekommt den Speicher der
           # ersten zurück. Mit Validation steht darin zusätzlich ein Muster (docs/modules/rhi.md).
-          stdbuf -oL "$exe" --headless --scenes hoehle,nacht --quality hoch --detail --runs 1 \
+          stdbuf -oL "$exe" --headless --scenes cave,night --quality high --detail --runs 1 \
             --warmup 0 --step 20 --view 400 --width 640 --height 360 --validation \
             --out $out/benchmark-raytracing.json
-          stdbuf -oL "$exe" --headless --scenes tal --realtime --no-mesh-shaders --runs 1 --warmup 0 \
-            --view 400 --width 640 --height 360 --validation --out $out/benchmark-echtzeit.json
+          stdbuf -oL "$exe" --headless --scenes valley --realtime --no-mesh-shaders --runs 1 --warmup 0 \
+            --view 400 --width 640 --height 360 --validation --out $out/benchmark-realtime.json
           # Stresstests: je Last die ersten zwei Stufen, damit auch der Wechsel der Stufe läuft.
-          stdbuf -oL "$exe" --headless --stress alle --stages 2 --settle 4 --runs 1 --warmup 0 \
-            --step 1 --view 400 --quality niedrig --width 320 --height 180 --validation \
+          stdbuf -oL "$exe" --headless --stress all --stages 2 --settle 4 --runs 1 --warmup 0 \
+            --step 1 --view 400 --quality low --width 320 --height 180 --validation \
             --out $out/benchmark-stress.json --markdown $out/benchmark-stress.md
           cat $out/benchmark-stress.md >> "$GITHUB_STEP_SUMMARY"
           # Ein Bericht gegen sich selbst: keine Änderung (Rückgabe 0).
           "$exe" --compare $out/benchmark.json $out/benchmark.json
-          python3 - $out/benchmark.json $out/benchmark-ohne-fenster.json $out/benchmark-raytracing.json \
-            $out/benchmark-echtzeit.json $out/benchmark-stress.json <<'PY'
+          python3 - $out/benchmark.json $out/benchmark-offscreen.json $out/benchmark-raytracing.json \
+            $out/benchmark-realtime.json $out/benchmark-stress.json <<'PY'
           import json, sys
           full, offscreen, rays, realtime, stress = (json.load(open(path)) for path in sys.argv[1:])
 
@@ -903,7 +903,7 @@ jobs:
               for i, frame_ms in enumerate(run['frame_ms']):
                   gpu_ms = sum(gpu[i * width:(i + 1) * width])
                   assert gpu_ms > 0 and frame_ms >= gpu_ms - 0.1, (scene, i, frame_ms, gpu_ms)
-          assert [s['scene'] for s in full['scenes']] == ['hoehle', 'nacht', 'tal'], full['scenes']
+          assert [s['scene'] for s in full['scenes']] == ['cave', 'night', 'valley'], full['scenes']
           for scene in full['scenes'] + offscreen['scenes']:
               runs = scene['runs']
               assert len(runs) == 2 and scene['load_ms'] > 0, scene['scene']
@@ -919,19 +919,19 @@ jobs:
                         f"Warten {run['terrain_wait_ms']:.0f} ms in {run['terrain_wait_frames']} Frames,",
                         f"{len(cpu['names'])} CPU-Abschnitte, {len(gpu['names'])} GPU-Pässe")
                   check_frames(scene['scene'], run)
-          assert [s['scene'] for s in rays['scenes']] == ['hoehle', 'nacht'], rays['scenes']
+          assert [s['scene'] for s in rays['scenes']] == ['cave', 'night'], rays['scenes']
           for scene in rays['scenes']:
               run = scene['runs'][0]
               assert len(run['frame_ms']) == 4, scene['scene']
-              assert 'Strukturen (Raytracing)' in run['gpu']['names'], scene['scene']
+              assert 'Structures (Raytracing)' in run['gpu']['names'], scene['scene']
               check_frames(scene['scene'], run)
           # Echtzeit: Die Zahl der Frames hängt von der Maschine ab, die Prüfsumme fehlt.
           run = realtime['scenes'][0]['runs'][0]
           assert len(run['frame_ms']) >= 2 and run['camera_hash'] == '0' * 16
           # Stresstests: Jede Last kommt an, und mehr Last kommt als mehr an.
           tests = {test['name']: test['stages'] for test in stress['stress']}
-          assert sorted(tests) == ['figuren', 'flug', 'graben', 'koerper', 'lichter', 'objekte',
-                                   'pflanzen', 'sichtweite'], sorted(tests)
+          assert sorted(tests) == ['bodies', 'digging', 'figures', 'flight', 'lights',
+                                   'objects', 'plants', 'view'], sorted(tests)
           for name, stages in tests.items():
               assert len(stages) == 2, name
               runs = [stage['runs'][0] for stage in stages]
@@ -939,13 +939,13 @@ jobs:
                   print(f"{name}: Last {stage['load']}, angekommen {run['reached']},",
                         f"{len(run['frame_ms'])} Frames, Terrain {run['terrain_lag_m']:.1f} m zurück")
                   assert len(run['main_thread_ms']) == len(run['frame_ms']) >= 2, name
-                  if name in ('figuren', 'koerper', 'lichter', 'objekte'):
+                  if name in ('figures', 'bodies', 'lights', 'objects'):
                       assert run['reached'] >= stage['load'], name
-              if name != 'flug':
+              if name != 'flight':
                   assert runs[1]['reached'] > runs[0]['reached'], name
               # Mit fester Zeitbasis wartet der Zeichner aufs Terrain, und beim Graben bleibt die
               # Kamera unter den 2 m, nach denen es neu gewählt wird.
-              if name != 'flug':
+              if name != 'flight':
                   assert all(run['terrain_lag_m'] <= 2.0 for run in runs), name
           PY
 
@@ -953,8 +953,8 @@ jobs:
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v5
         with:
-          name: benchmark-berichte
-          path: build/${{ env.PRESET }}/berichte/
+          name: benchmark-reports
+          path: build/${{ env.PRESET }}/reports/
           if-no-files-found: warn
 
       - name: Stapel nach einem Absturz des Benchmarks

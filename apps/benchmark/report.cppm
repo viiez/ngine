@@ -215,7 +215,7 @@ export [[nodiscard]] std::string version_text(std::string_view commit) {
 
 export struct Report {
     std::string engine_version;
-    // Vorgabe (z. B. „1080p Hoch“) und Zeitbasis („fest“ oder „echtzeit“).
+    // Vorgabe (z. B. „1080p High“) und Zeitbasis („fixed“ oder „realtime“).
     std::string preset;
     std::string time_base;
     // Einstellungen der Vorgabe oder der freien Wahl.

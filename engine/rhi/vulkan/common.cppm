@@ -102,13 +102,13 @@ DeviceType from_vk(VkPhysicalDeviceType type) {
 
 std::string_view to_string(DeviceType type) {
     switch (type) {
-    case DeviceType::Integrated: return "integriert";
-    case DeviceType::Discrete: return "dediziert";
-    case DeviceType::Virtual: return "virtuell";
+    case DeviceType::Integrated: return "integrated";
+    case DeviceType::Discrete: return "discrete";
+    case DeviceType::Virtual: return "virtual";
     case DeviceType::Cpu: return "CPU";
     case DeviceType::Other: break;
     }
-    return "sonstige";
+    return "other";
 }
 
 // --- Zustände ---------------------------------------------------------------------------

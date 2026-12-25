@@ -86,6 +86,6 @@ struct PlantModel {
 inline constexpr u32 max_grass_slots = 8;
 
 // Name des Passes, der das Gras zeichnet (GPU-Zeiten, Fenster „Rendering“).
-inline constexpr std::string_view grass_pass_name = "Gras";
+inline constexpr std::string_view grass_pass_name = "Grass";
 
 } // namespace ngine::render

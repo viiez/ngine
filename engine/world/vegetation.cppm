@@ -7,12 +7,12 @@ module;
 #include <vector>
 
 // Vegetation des Terrains (NAT-01, R6.5, ADR 0060): die Komponente Vegetation an einem Terrain und
-// die Tabelle der Pflanzenarten als Asset (terrain/standard.vegetation), wie die Materialtabelle
+// die Tabelle der Pflanzenarten als Asset (terrain/default.vegetation), wie die Materialtabelle
 // des Terrains. Die Verteilung rechnet voxel::place_plants() je Chunk in update_terrains(); Gras
 // entsteht im Renderer aus den Netzen und steht nur mit seinen Werten in der Tabelle.
 //
 //   { "format": "ngine.vegetation", "version": 1,
-//     "grass": { ... }, "kinds": [ { "name": "Laubbaum", ... }, ... ] }
+//     "grass": { ... }, "kinds": [ { "name": "Broadleaf", ... }, ... ] }
 export module ngine.world:vegetation;
 
 import ngine.core;

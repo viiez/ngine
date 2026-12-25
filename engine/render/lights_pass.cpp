@@ -21,13 +21,12 @@ using rhi::ResourceState;
 BufferHandle RendererCore::add_cluster_pass(RenderGraph& graph, const FrameInfo& frame,
                                             usize slot) {
     const BufferHandle masks = graph.import_buffer(
-        "Zellen", *cluster_buffers[slot], ResourceState::Undefined, ResourceState::Undefined);
+        "Cells", *cluster_buffers[slot], ResourceState::Undefined, ResourceState::Undefined);
     if (frame.cluster_count == 0) {
         return masks;
     }
     graph.add_pass(
-        "Lichter einsortieren",
-        [&](PassBuilder& pass) { pass.write(masks, ResourceState::ShaderWrite); },
+        "Light Binning", [&](PassBuilder& pass) { pass.write(masks, ResourceState::ShaderWrite); },
         [this, frame](PassContext& context) {
             context.commands.bind_pipeline(*cluster);
             context.commands.push_constants(std::as_bytes(std::span{&frame.clusters, 1}));
@@ -43,9 +42,9 @@ TextureHandle RendererCore::add_local_shadow_pass(RenderGraph& graph, const Fram
     }
     const u32 resolution = frame.atlas_resolution;
     const TextureHandle atlas = graph.create_texture(
-        "Schattenatlas", {.extent = {resolution, resolution}, .format = detail::depth_format});
+        "Shadow Atlas", {.extent = {resolution, resolution}, .format = detail::depth_format});
     graph.add_pass(
-        "Schatten (Lichter)",
+        "Shadows (Lights)",
         [&](PassBuilder& pass) {
             pass.write(atlas, ResourceState::DepthTarget);
             if (handles.counters.valid()) {

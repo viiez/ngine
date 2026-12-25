@@ -38,39 +38,39 @@ foreach ($file in $benchmark, $micro) {
 # Name (auch der Dateien), Programm, Schalter, geschätzte Minuten und was der Schritt misst.
 $steps = @(
     @{ Name = '01-server'; Exe = $benchmark; Minutes = 4; Text = 'Server mit 16, 32 und 64 Spielern (ohne Fenster)'
-        Arguments = '--server alle' },
+        Arguments = '--server all' },
     @{ Name = '02-micro'; Exe = $micro; Minutes = 2; Text = 'Einzelne Funktionen der CPU (ohne Fenster)'
         Arguments = '' },
     @{ Name = '03-preheat'; Exe = $benchmark; Minutes = 3; Text = 'Karte vorheizen, zählt nicht'
-        Arguments = '--scenes nacht --warmup 120 --runs 1' },
+        Arguments = '--scenes night --warmup 120 --runs 1' },
     @{ Name = '04-1080p-high-a'; Exe = $benchmark; Minutes = 8; Text = '1080p Hoch, erster Durchgang'
-        Arguments = '--preset "1080p Hoch" --warmup 20' },
+        Arguments = '--preset "1080p High" --warmup 20' },
     @{ Name = '05-1080p-high-b'; Exe = $benchmark; Minutes = 8; Text = '1080p Hoch, zweiter Durchgang'
-        Arguments = '--preset "1080p Hoch" --warmup 20' },
+        Arguments = '--preset "1080p High" --warmup 20' },
     @{ Name = '06-1080p-high-detail'; Exe = $benchmark; Minutes = 8; Text = '1080p Hoch mit Zeiten je Teil'
-        Arguments = '--preset "1080p Hoch" --warmup 20 --detail' },
+        Arguments = '--preset "1080p High" --warmup 20 --detail' },
     @{ Name = '07-1080p-medium'; Exe = $benchmark; Minutes = 4; Text = '1080p Mittel'
-        Arguments = '--preset "1080p Hoch" --quality mittel --warmup 20 --runs 2 --detail' },
+        Arguments = '--preset "1080p High" --quality medium --warmup 20 --runs 2 --detail' },
     @{ Name = '08-1080p-no-raytracing'; Exe = $benchmark; Minutes = 5; Text = '1080p Hoch ohne Raytracing'
-        Arguments = '--preset "1080p Hoch" --no-raytracing --warmup 20 --runs 2 --detail' },
+        Arguments = '--preset "1080p High" --no-raytracing --warmup 20 --runs 2 --detail' },
     @{ Name = '09-720p-low'; Exe = $benchmark; Minutes = 4; Text = '720p Niedrig'
-        Arguments = '--preset "720p Niedrig" --warmup 20 --detail' },
+        Arguments = '--preset "720p Low" --warmup 20 --detail' },
     @{ Name = '10-1440p-ultra'; Exe = $benchmark; Minutes = 10; Text = '1440p Ultra'
         Arguments = '--preset "1440p Ultra" --warmup 20 --runs 2 --detail' },
     @{ Name = '11-4k-upscaled'; Exe = $benchmark; Minutes = 8; Text = '4K Hochskaliert'
-        Arguments = '--preset "4K Hochskaliert" --warmup 20 --runs 2 --detail' },
+        Arguments = '--preset "4K Upscaled" --warmup 20 --runs 2 --detail' },
     @{ Name = '12-8k-upscaled'; Exe = $benchmark; Minutes = 9; Text = '8K Hochskaliert'
-        Arguments = '--preset "8K Hochskaliert" --warmup 20 --runs 1 --detail' },
+        Arguments = '--preset "8K Upscaled" --warmup 20 --runs 1 --detail' },
     @{ Name = '13-stress'; Exe = $benchmark; Minutes = 15; Text = 'Alle Stresstests'
-        Arguments = '--stress alle --warmup 20' },
+        Arguments = '--stress all --warmup 20' },
     @{ Name = '14-flight'; Exe = $benchmark; Minutes = 8; Text = 'Schneller Flug, zehnmal, für seltene Ruckler'
-        Arguments = '--stress flug --warmup 20 --runs 10 --detail' },
+        Arguments = '--stress flight --warmup 20 --runs 10 --detail' },
     @{ Name = '15-realtime'; Exe = $benchmark; Minutes = 6; Text = 'Tal in Echtzeit, fünfmal, für seltene Ruckler'
-        Arguments = '--scenes tal --realtime --warmup 20 --runs 5 --detail' },
+        Arguments = '--scenes valley --realtime --warmup 20 --runs 5 --detail' },
     @{ Name = '16-1080p-ultra'; Exe = $benchmark; Minutes = 8; Text = '1080p Ultra'
-        Arguments = '--preset "1080p Hoch" --quality ultra --warmup 20 --runs 2 --detail' },
+        Arguments = '--preset "1080p High" --quality ultra --warmup 20 --runs 2 --detail' },
     @{ Name = '17-1440p-high-upscaled'; Exe = $benchmark; Minutes = 6; Text = '1440p Hoch, hochskaliert'
-        Arguments = '--preset "1440p Ultra" --quality hoch --scene-scale 0.67 --warmup 20 --runs 2 --detail' }
+        Arguments = '--preset "1440p Ultra" --quality high --scene-scale 0.67 --warmup 20 --runs 2 --detail' }
 )
 $steps = @($steps | Where-Object {
         $name = $_.Name
@@ -103,7 +103,7 @@ try {
 }
 
 Write-Host 'Kurze Probe, ob alles startet ...'
-$probe = Invoke-Step $benchmark ('--scenes tal --runs 1 --warmup 1 --step 1 --settle 5 ' +
+$probe = Invoke-Step $benchmark ('--scenes valley --runs 1 --warmup 1 --step 1 --settle 5 ' +
     "--out `"$label/00-probe.json`"") '00-probe'
 if ($probe -ne 0) {
     Write-Host "Die Probe ist gescheitert (Rückgabe $probe). Bitte den Ordner $label schicken."

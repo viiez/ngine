@@ -6,7 +6,7 @@ Skripte fragen nur Aktionen ab, nie Tasten.
 
 **Schnittstelle**
 
-- `ActionMap`: alle Aktionen mit ihren Quellen, aus einer JSON-Datei (`assets/eingabe/standard.input`)
+- `ActionMap`: alle Aktionen mit ihren Quellen, aus einer JSON-Datei (`assets/input/default.input`)
   oder `ActionMap::standard()`. `Action` mit `ActionKind` und mehreren `Binding`s (Quellen wie
   `Key.W`, `Mouse.Left`, `Mouse.X`, `Gamepad.LeftX`); `source_names()` listet alle gültigen Namen.
 - `ActionState`: Zustand aller Aktionen pro Bild mit `ActionValue` (Wert und Flanken). Läuft ohne
@@ -28,4 +28,4 @@ Skripte fragen nur Aktionen ab, nie Tasten.
 
 Was bis R6 dazukam, aus der früheren Modultabelle der Architektur (Status: vorhanden, ab R4.1).
 
-- Eingabe als Aktionen (R4.1, PLAT-02): `ActionMap` bildet Tasten, Maustasten, Mausachsen, Gamepad-Tasten und -Achsen auf benannte Aktionen ab (`Button`, `Axis`, `Axis2`, tote Zone, Empfindlichkeit, Begrenzung, Raten pro Sekunde), Belegung als JSON über die Reflection (`assets/eingabe/standard.input`, Assets der Art `Input`), `ActionState` mit Wert und Flanken pro Bild und gesammelten Flanken für die feste Simulation (`fixed()`, `end_fixed_step()`); braucht nur die Ereignistypen von `ngine.platform`, kein Fenster.
+- Eingabe als Aktionen (R4.1, PLAT-02): `ActionMap` bildet Tasten, Maustasten, Mausachsen, Gamepad-Tasten und -Achsen auf benannte Aktionen ab (`Button`, `Axis`, `Axis2`, tote Zone, Empfindlichkeit, Begrenzung, Raten pro Sekunde), Belegung als JSON über die Reflection (`assets/input/default.input`, Assets der Art `Input`), `ActionState` mit Wert und Flanken pro Bild und gesammelten Flanken für die feste Simulation (`fixed()`, `end_fixed_step()`); braucht nur die Ereignistypen von `ngine.platform`, kein Fenster.

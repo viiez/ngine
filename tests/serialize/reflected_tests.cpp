@@ -46,7 +46,7 @@ reflect::TypeRegistry make_types() {
 
 Item sample() {
     return Item{
-        .name = "Laterne",
+        .name = "Lantern",
         .position = {1.5f, -2.25f, 1e-7f},
         .small = -100,
         .count = 65535,
@@ -63,7 +63,7 @@ TEST_CASE("Reflected structs round trip through JSON", "[serialize][reflect]") {
     const Item item = sample();
 
     const json::Value value = serialize::to_json(item, types);
-    CHECK(*value.find("name")->string() == "Laterne");
+    CHECK(*value.find("name")->string() == "Lantern");
     CHECK(value.find("position")->find("y")->to_f64() == -2.25);
 
     const auto text = json::write(value);
@@ -175,9 +175,9 @@ struct Forecast {
 reflect::TypeRegistry make_weather_types() {
     reflect::TypeRegistry types;
     types.add<Weather>("Weather")
-        .value("Sonne", Weather::Sun)
+        .value("Sun", Weather::Sun)
         .value("Regen", Weather::Rain)
-        .value("Nebel", Weather::Fog);
+        .value("Fog", Weather::Fog);
     types.add<Forecast>("Forecast")
         .field("today", &Forecast::today)
         .field("tomorrow", &Forecast::tomorrow);
@@ -190,8 +190,7 @@ TEST_CASE("Enums are written as names in JSON and as numbers in binary", "[seria
     const reflect::TypeRegistry types = make_weather_types();
     const Forecast forecast{.today = Weather::Fog, .tomorrow = Weather::Rain};
     const json::Value value = serialize::to_json(forecast, types);
-    CHECK(json::write(value) ==
-          json::write(*json::parse(R"({"today":"Nebel","tomorrow":"Regen"})")));
+    CHECK(json::write(value) == json::write(*json::parse(R"({"today":"Fog","tomorrow":"Regen"})")));
 
     Forecast read;
     REQUIRE(serialize::from_json(value, read, types));

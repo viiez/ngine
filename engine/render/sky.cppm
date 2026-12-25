@@ -143,7 +143,7 @@ struct SkyLights {
 // jedem Rechner, der zeichnet, und auf dem Server.
 void apply_time_of_day(world::World& world);
 
-// Legt einen Himmel an: Entity „Himmel“ mit time und atmosphere, dazu „Sonne“ und „Mond“ als
+// Legt einen Himmel an: Entity „Sky“ mit time und atmosphere, dazu „Sun“ und „Moon“ als
 // DirectionalLight mit Celestial, gleich nach der Uhr ausgerichtet. Liefert den Himmel.
 world::Entity create_sky(world::World& world, const TimeOfDay& time = {},
                          const Atmosphere& atmosphere = {});
@@ -215,8 +215,8 @@ using Sh9 = std::array<math::Vec3, 9>;
 // Namen der Pässe von Himmel und Nebel im Render-Graph und in den GPU-Zeiten (Fenster
 // „Rendering“ des Editors).
 inline constexpr std::array<std::string_view, 8> sky_pass_names{
-    "Atmosphäre (Tabellen)", "Himmel (Ansicht)", "Luftperspektive",   "Umgebungslicht",
-    "Nebel streuen",         "Nebel glätten",    "Nebel integrieren", "Himmel"};
+    "Atmosphere (Tables)", "Sky (View)", "Aerial Perspective", "Ambient Light",
+    "Fog Scatter",         "Fog Filter", "Fog Integrate",      "Sky"};
 [[nodiscard]] bool is_sky_pass(std::string_view name);
 
 } // namespace ngine::render

@@ -86,7 +86,7 @@ TEST_CASE("Render graph plans barriers between passes", "[render]") {
     const auto backbuffer = graph.import_texture("Backbuffer", backbuffer_texture,
                                                  ResourceState::Undefined, ResourceState::Present);
     const auto pattern = graph.create_texture("Muster", small);
-    const auto depth = graph.create_texture("Tiefe", depth_desc);
+    const auto depth = graph.create_texture("Depth", depth_desc);
 
     graph.add_pass(
         "Compute",

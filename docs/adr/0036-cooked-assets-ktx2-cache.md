@@ -45,7 +45,7 @@ aus den Quellen.
 
 - Laden aus dem Cache spart Dekodieren, Mip-Stufen, Tangenten und Umwandeln; BC7 braucht ein
   Viertel des Speichers von RGBA8. Zahlen stehen im Stand von
-  [R2.5](../iterations/R2.5-kochen-ktx2-prefabs.md). Ein erster Versuch, der beim Laden aus UASTC
+  [R2.5](../iterations/R2.5-cooking-ktx2-prefabs.md). Ein erster Versuch, der beim Laden aus UASTC
   nach BC7 umwandelte, war kaum schneller als die Quellen: Das Umwandeln kostete so viel wie
   Dekodieren und Mip-Stufen.
 - Gekochte Modelle sind größer, weil sie jede Textur zweimal enthalten (UASTC für alle GPUs, BC7
@@ -64,7 +64,7 @@ aus den Quellen.
 
 - **DDS mit BC7 direkt:** schnell zu laden, aber nur für GPUs mit BC; Mobilgeräte und manche
   Treiber bräuchten eine zweite Kopie. Basis Universal deckt beides mit einer Datei ab.
-- **Gekochte Dateien neben den Quellen** (z. B. `kiste.gltf.nmodel`): sichtbar im Asset-Browser
+- **Gekochte Dateien neben den Quellen** (z. B. `crate.gltf.nmodel`): sichtbar im Asset-Browser
   und in Git, Konflikte beim Umbenennen. Ein Ordner nach Kennung ist robuster.
 - **Hash des Inhalts als Name im Cache:** jede Änderung legt eine neue Datei an, der Cache wächst
   ohne Aufräumen. Die Kennung als Name mit Stempeln darin überschreibt einfach.

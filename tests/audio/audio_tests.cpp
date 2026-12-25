@@ -552,7 +552,7 @@ TEST_CASE("Looping sources restart with a reloaded sound", "[audio]") {
     audio::AudioEngine engine{manual()};
     audio::AudioSystem system{engine, resources};
     system.set_fallback_listener(math::Affine{});
-    world::Entity hum = world.create("Summer");
+    world::Entity hum = world.create("Buzzer");
     hum.set(audio::AudioSource{.sound = id, .loop = true, .spatial = false});
     system.update(world, 1.0 / 60.0);
     auto* device = engine.manual_device();

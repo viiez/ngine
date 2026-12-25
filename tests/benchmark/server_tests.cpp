@@ -23,7 +23,7 @@ namespace {
 
 constexpr std::string_view valid =
     R"({"format": "ngine.benchmark-server", "version": 1, "title": "Test",
-        "scene": "szenen/test.json",
+        "scene": "scenes/test.json",
         "stress": {"kind": "players", "stages": [2, 8], "goal": 8, "budget_ms": 16.67}})";
 
 std::string error_of(std::string_view from, std::string_view to) {
@@ -65,14 +65,14 @@ TEST_CASE("Benchmark server test parses its scene and players", "[benchmark]") {
     const auto desc = benchmark::parse_server(*value);
     REQUIRE(desc);
     CHECK(desc->title == "Test");
-    CHECK(desc->scene == "szenen/test.json");
+    CHECK(desc->scene == "scenes/test.json");
     CHECK(desc->stress.kind == benchmark::StressKind::Players);
     CHECK(desc->stress.stages == std::vector<f64>{2.0, 8.0});
 
     CHECK(error_of("ngine.benchmark-server", "ngine.scene").find("format") != std::string::npos);
     CHECK(error_of("\"version\": 1", "\"version\": 2").find("version") != std::string::npos);
     CHECK(error_of("\"scene\"", "\"szene\"").find("szene") != std::string::npos);
-    CHECK(error_of("szenen/test.json", "").find("scene") != std::string::npos);
+    CHECK(error_of("scenes/test.json", "").find("scene") != std::string::npos);
     CHECK(error_of("\"players\"", "\"flight\"").find("players") != std::string::npos);
     CHECK(error_of("[2, 8]", "[0, 8]").find("ganze Zahlen") != std::string::npos);
     CHECK(error_of("[2, 8]", "[2, 8.5]").find("ganze Zahlen") != std::string::npos);
@@ -81,7 +81,7 @@ TEST_CASE("Benchmark server test parses its scene and players", "[benchmark]") {
 
 TEST_CASE("Benchmark comes with a server test up to the goal of 64 players", "[benchmark]") {
     const auto text =
-        ngine::filesystem::read_text(NGINE_BENCHMARK_ASSETS "/server/spielplatz.json");
+        ngine::filesystem::read_text(NGINE_BENCHMARK_ASSETS "/server/playground.json");
     REQUIRE(text);
     const auto value = json::parse(*text);
     REQUIRE(value);
@@ -94,7 +94,7 @@ TEST_CASE("Benchmark comes with a server test up to the goal of 64 players", "[b
 }
 
 TEST_CASE("Benchmark scenes do not take the load of a server", "[benchmark]") {
-    auto text = ngine::filesystem::read_text(NGINE_BENCHMARK_ASSETS "/stress/flug.json");
+    auto text = ngine::filesystem::read_text(NGINE_BENCHMARK_ASSETS "/stress/flight.json");
     REQUIRE(text);
     const auto at = text->find("\"flight\"");
     REQUIRE(at != std::string::npos);

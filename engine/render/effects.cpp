@@ -337,7 +337,7 @@ std::pair<usize, f32> locate(const std::vector<f32>& axis, f32 value) {
 asset::Image make_particle_atlas(u32 frame_size) {
     frame_size = std::max(frame_size, 4u);
     const u32 tile = frame_size * flipbook_columns;
-    asset::Image image = blank_image("Partikel (Flipbooks)", tile * particle_shape_count, tile);
+    asset::Image image = blank_image("Particles (Flipbooks)", tile * particle_shape_count, tile);
     for (u32 shape = 0; shape < particle_shape_count; ++shape) {
         for (u32 frame = 0; frame < flipbook_frames; ++frame) {
             const f32 t = static_cast<f32>(frame) / static_cast<f32>(flipbook_frames - 1);
@@ -503,7 +503,7 @@ std::optional<Vec2> decal_uv(const GpuDecal& decal, Vec3 point) {
 
 asset::Image make_light_cookie(LightCookie cookie, u32 size) {
     size = std::max(size, 4u);
-    asset::Image image = blank_image("Lichtmaske", size, size);
+    asset::Image image = blank_image("Light Mask", size, size);
     for (u32 y = 0; y < size; ++y) {
         for (u32 x = 0; x < size; ++x) {
             put(image, x, y, cookie_texel(cookie, tile_point(x, y, size)), 1.0f, false);
@@ -648,7 +648,7 @@ f32 ies_candela(const IesProfile& profile, f32 vertical, f32 horizontal) {
 asset::Image bake_ies(const IesProfile& profile, u32 width, u32 height) {
     width = std::max(width, 1u);
     height = std::max(height, 1u);
-    asset::Image image = blank_image("Lichtprofil", width, height);
+    asset::Image image = blank_image("Light Profile", width, height);
     const f32 scale = profile.peak > 0.0f ? 1.0f / profile.peak : 0.0f;
     for (u32 y = 0; y < height; ++y) {
         const f32 vertical = (static_cast<f32>(y) + 0.5f) / static_cast<f32>(height) * 180.0f;
@@ -705,7 +705,7 @@ math::Vec2 lens_flare_ghost(math::Vec2 uv, u32 index) {
 
 asset::Image make_lens_dirt(u32 size, u32 seed) {
     size = std::max(size, 4u);
-    asset::Image image = blank_image("Linsenschmutz", size, size);
+    asset::Image image = blank_image("Lens Dirt", size, size);
     struct Spot {
         Vec2 center;
         Vec2 axis;

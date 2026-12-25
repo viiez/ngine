@@ -135,7 +135,7 @@ Meadow build_meadow(world::World& world, jobs::JobSystem& jobs) {
                                            render::Atmosphere{.fog = false});
     sky.set(render::Wind{.speed = 9.0f});
     meadow.camera =
-        world.create("Kamera")
+        world.create("Camera")
             .set(world::Transform{.position = {0.0, 5.6, 14.0},
                                   .rotation = math::look_rotation(
                                       math::normalize(Vec3{0.0f, -0.25f, -1.0f}), {0, 1, 0})})

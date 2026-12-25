@@ -25,9 +25,9 @@ runs:
         cd "$package"
         ls -la
         test -f README.txt
-        test -f assets/benchmark/vorgaben.json
+        test -f assets/benchmark/presets.json
         test -n "$(ls assets/.cache/*.ntex)"
-        test "$(ls lizenzen/*.txt | wc -l)" -ge 10
+        test "$(ls licenses/*.txt | wc -l)" -ge 10
         if [ "$RUNNER_OS" = "Windows" ]; then
           # Ohne die Laufzeit von MSVC startet das Programm nur auf Rechnern, die sie schon haben.
           test -f vcruntime140.dll
@@ -54,10 +54,10 @@ runs:
       run: |
         cd "$RUNNER_TEMP/ngine-benchmark"
         ./ngine_benchmark --list
-        ./ngine_benchmark --server alle --stages 1 --seconds 2 --settle 30 --runs 1 --warmup 0 \
-          --out "$RUNNER_TEMP/paket-server.json"
+        ./ngine_benchmark --server all --stages 1 --seconds 2 --settle 30 --runs 1 --warmup 0 \
+          --out "$RUNNER_TEMP/package-server.json"
         ./ngine_bench --benchmark-samples 2 --benchmark-no-analysis --benchmark-warmup-time 1 \
-          --json "$RUNNER_TEMP/paket-mikrobenchmarks.json"
+          --json "$RUNNER_TEMP/package-microbenchmarks.json"
 
     # Unter Linux als Archiv: Das ZIP der Artefakte verliert die Rechte zum Ausführen.
     - name: Archiv packen (Linux)

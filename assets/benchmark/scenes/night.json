@@ -1,0 +1,399 @@
+{
+  "format": "ngine.benchmark-scene",
+  "version": 1,
+  "title": "Night in fog",
+  "heights": "ground",
+  "world": {
+    "format": "ngine.scene",
+    "version": 1,
+    "entities": [
+      {
+        "id": 1,
+        "components": {
+          "Name": {"value": "Terrain"},
+          "Transform": {"position": {"x": 0, "y": 0, "z": 0}},
+          "Terrain": {"size_y": 4, "seed": 1, "streaming": true, "view_distance": 2000.0},
+          "Vegetation": {}
+        }
+      },
+      {
+        "id": 2,
+        "components": {
+          "Name": {"value": "Sky"},
+          "TimeOfDay": {"hours": 23.5},
+          "Atmosphere": {"fog_noise_size": 31.25, "fog_density": 0.012, "fog_height": 26.0, "fog_falloff": 0.08},
+          "Wind": {}
+        }
+      },
+      {
+        "id": 3,
+        "components": {
+          "Name": {"value": "Sun"},
+          "Transform": {},
+          "DirectionalLight": {"cast_shadows": true},
+          "Celestial": {"body": "Sun"}
+        }
+      },
+      {
+        "id": 4,
+        "components": {
+          "Name": {"value": "Moon"},
+          "Transform": {},
+          "DirectionalLight": {"intensity": 0.0, "cast_shadows": true, "active": false},
+          "Celestial": {"body": "Moon"}
+        }
+      },
+      {
+        "id": 5,
+        "components": {
+          "Name": {"value": "Lantern 1"},
+          "Transform": {"position": {"x": -888.0, "y": 20.3, "z": 667.0}},
+          "PointLight": {
+            "color": {"x": 1.0, "y": 0.72, "z": 0.42},
+            "intensity": 40.0,
+            "range": 16.0,
+            "cast_shadows": true,
+            "flicker": 0.0
+          }
+        }
+      },
+      {
+        "id": 6,
+        "components": {
+          "Name": {"value": "Lantern 2"},
+          "Transform": {"position": {"x": -864.0, "y": 25.2, "z": 653.0}},
+          "PointLight": {
+            "color": {"x": 1.0, "y": 0.72, "z": 0.42},
+            "intensity": 40.0,
+            "range": 16.0,
+            "cast_shadows": false,
+            "flicker": 0.15
+          }
+        }
+      },
+      {
+        "id": 7,
+        "components": {
+          "Name": {"value": "Lantern 3"},
+          "Transform": {"position": {"x": -840.0, "y": 23.8, "z": 667.0}},
+          "PointLight": {
+            "color": {"x": 1.0, "y": 0.72, "z": 0.42},
+            "intensity": 40.0,
+            "range": 16.0,
+            "cast_shadows": false,
+            "flicker": 0.0
+          }
+        }
+      },
+      {
+        "id": 8,
+        "components": {
+          "Name": {"value": "Lantern 4"},
+          "Transform": {"position": {"x": -816.0, "y": 23.7, "z": 653.0}},
+          "PointLight": {
+            "color": {"x": 1.0, "y": 0.72, "z": 0.42},
+            "intensity": 40.0,
+            "range": 16.0,
+            "cast_shadows": true,
+            "flicker": 0.0
+          }
+        }
+      },
+      {
+        "id": 9,
+        "components": {
+          "Name": {"value": "Lantern 5"},
+          "Transform": {"position": {"x": -792.0, "y": 23.9, "z": 667.0}},
+          "PointLight": {
+            "color": {"x": 1.0, "y": 0.72, "z": 0.42},
+            "intensity": 40.0,
+            "range": 16.0,
+            "cast_shadows": false,
+            "flicker": 0.0
+          }
+        }
+      },
+      {
+        "id": 10,
+        "components": {
+          "Name": {"value": "Lantern 6"},
+          "Transform": {"position": {"x": -768.0, "y": 24.0, "z": 653.0}},
+          "PointLight": {
+            "color": {"x": 1.0, "y": 0.72, "z": 0.42},
+            "intensity": 40.0,
+            "range": 16.0,
+            "cast_shadows": false,
+            "flicker": 0.15
+          }
+        }
+      },
+      {
+        "id": 11,
+        "components": {
+          "Name": {"value": "Lantern 7"},
+          "Transform": {"position": {"x": -744.0, "y": 23.4, "z": 667.0}},
+          "PointLight": {
+            "color": {"x": 1.0, "y": 0.72, "z": 0.42},
+            "intensity": 40.0,
+            "range": 16.0,
+            "cast_shadows": true,
+            "flicker": 0.0
+          }
+        }
+      },
+      {
+        "id": 12,
+        "components": {
+          "Name": {"value": "Lantern 8"},
+          "Transform": {"position": {"x": -720.0, "y": 23.7, "z": 653.0}},
+          "PointLight": {
+            "color": {"x": 1.0, "y": 0.72, "z": 0.42},
+            "intensity": 40.0,
+            "range": 16.0,
+            "cast_shadows": false,
+            "flicker": 0.0
+          }
+        }
+      },
+      {
+        "id": 13,
+        "components": {
+          "Name": {"value": "Lantern 9"},
+          "Transform": {"position": {"x": -696.0, "y": 23.0, "z": 667.0}},
+          "PointLight": {
+            "color": {"x": 1.0, "y": 0.72, "z": 0.42},
+            "intensity": 40.0,
+            "range": 16.0,
+            "cast_shadows": false,
+            "flicker": 0.0
+          }
+        }
+      },
+      {
+        "id": 14,
+        "components": {
+          "Name": {"value": "Lantern 10"},
+          "Transform": {"position": {"x": -672.0, "y": 24.6, "z": 653.0}},
+          "PointLight": {
+            "color": {"x": 1.0, "y": 0.72, "z": 0.42},
+            "intensity": 40.0,
+            "range": 16.0,
+            "cast_shadows": true,
+            "flicker": 0.15
+          }
+        }
+      },
+      {
+        "id": 15,
+        "components": {
+          "Name": {"value": "Lantern 11"},
+          "Transform": {"position": {"x": -667.0, "y": 22.3, "z": 672.0}},
+          "PointLight": {
+            "color": {"x": 1.0, "y": 0.72, "z": 0.42},
+            "intensity": 40.0,
+            "range": 16.0,
+            "cast_shadows": false,
+            "flicker": 0.0
+          }
+        }
+      },
+      {
+        "id": 16,
+        "components": {
+          "Name": {"value": "Lantern 12"},
+          "Transform": {"position": {"x": -653.0, "y": 21.7, "z": 696.0}},
+          "PointLight": {
+            "color": {"x": 1.0, "y": 0.72, "z": 0.42},
+            "intensity": 40.0,
+            "range": 16.0,
+            "cast_shadows": false,
+            "flicker": 0.0
+          }
+        }
+      },
+      {
+        "id": 17,
+        "components": {
+          "Name": {"value": "Lantern 13"},
+          "Transform": {"position": {"x": -667.0, "y": 25.2, "z": 720.0}},
+          "PointLight": {
+            "color": {"x": 1.0, "y": 0.72, "z": 0.42},
+            "intensity": 40.0,
+            "range": 16.0,
+            "cast_shadows": true,
+            "flicker": 0.0
+          }
+        }
+      },
+      {
+        "id": 18,
+        "components": {
+          "Name": {"value": "Lantern 14"},
+          "Transform": {"position": {"x": -653.0, "y": 24.1, "z": 744.0}},
+          "PointLight": {
+            "color": {"x": 1.0, "y": 0.72, "z": 0.42},
+            "intensity": 40.0,
+            "range": 16.0,
+            "cast_shadows": false,
+            "flicker": 0.15
+          }
+        }
+      },
+      {
+        "id": 19,
+        "components": {
+          "Name": {"value": "Lantern 15"},
+          "Transform": {"position": {"x": -667.0, "y": 25.7, "z": 768.0}},
+          "PointLight": {
+            "color": {"x": 1.0, "y": 0.72, "z": 0.42},
+            "intensity": 40.0,
+            "range": 16.0,
+            "cast_shadows": false,
+            "flicker": 0.0
+          }
+        }
+      },
+      {
+        "id": 20,
+        "components": {
+          "Name": {"value": "Lantern 16"},
+          "Transform": {"position": {"x": -653.0, "y": 24.3, "z": 792.0}},
+          "PointLight": {
+            "color": {"x": 1.0, "y": 0.72, "z": 0.42},
+            "intensity": 40.0,
+            "range": 16.0,
+            "cast_shadows": true,
+            "flicker": 0.0
+          }
+        }
+      },
+      {
+        "id": 21,
+        "components": {
+          "Name": {"value": "Lantern 17"},
+          "Transform": {"position": {"x": -667.0, "y": 21.2, "z": 816.0}},
+          "PointLight": {
+            "color": {"x": 1.0, "y": 0.72, "z": 0.42},
+            "intensity": 40.0,
+            "range": 16.0,
+            "cast_shadows": false,
+            "flicker": 0.0
+          }
+        }
+      },
+      {
+        "id": 22,
+        "components": {
+          "Name": {"value": "Lantern 18"},
+          "Transform": {"position": {"x": -653.0, "y": 21.8, "z": 840.0}},
+          "PointLight": {
+            "color": {"x": 1.0, "y": 0.72, "z": 0.42},
+            "intensity": 40.0,
+            "range": 16.0,
+            "cast_shadows": false,
+            "flicker": 0.15
+          }
+        }
+      },
+      {
+        "id": 23,
+        "components": {
+          "Name": {"value": "Lantern 19"},
+          "Transform": {"position": {"x": -667.0, "y": 21.5, "z": 864.0}},
+          "PointLight": {
+            "color": {"x": 1.0, "y": 0.72, "z": 0.42},
+            "intensity": 40.0,
+            "range": 16.0,
+            "cast_shadows": true,
+            "flicker": 0.0
+          }
+        }
+      },
+      {
+        "id": 24,
+        "components": {
+          "Name": {"value": "Lantern 20"},
+          "Transform": {"position": {"x": -653.0, "y": 22.4, "z": 888.0}},
+          "PointLight": {
+            "color": {"x": 1.0, "y": 0.72, "z": 0.42},
+            "intensity": 40.0,
+            "range": 16.0,
+            "cast_shadows": false,
+            "flicker": 0.0
+          }
+        }
+      },
+      {
+        "id": 25,
+        "components": {
+          "Name": {"value": "Lantern 21"},
+          "Transform": {"position": {"x": -667.0, "y": 23.7, "z": 912.0}},
+          "PointLight": {
+            "color": {"x": 1.0, "y": 0.72, "z": 0.42},
+            "intensity": 40.0,
+            "range": 16.0,
+            "cast_shadows": false,
+            "flicker": 0.0
+          }
+        }
+      },
+      {
+        "id": 26,
+        "components": {
+          "Name": {"value": "Lantern 22"},
+          "Transform": {"position": {"x": -653.0, "y": 21.7, "z": 936.0}},
+          "PointLight": {
+            "color": {"x": 1.0, "y": 0.72, "z": 0.42},
+            "intensity": 40.0,
+            "range": 16.0,
+            "cast_shadows": true,
+            "flicker": 0.15
+          }
+        }
+      },
+      {
+        "id": 27,
+        "components": {
+          "Name": {"value": "Lantern 23"},
+          "Transform": {"position": {"x": -667.0, "y": 23.0, "z": 960.0}},
+          "PointLight": {
+            "color": {"x": 1.0, "y": 0.72, "z": 0.42},
+            "intensity": 40.0,
+            "range": 16.0,
+            "cast_shadows": false,
+            "flicker": 0.0
+          }
+        }
+      },
+      {
+        "id": 28,
+        "components": {
+          "Name": {"value": "Lantern 24"},
+          "Transform": {"position": {"x": -653.0, "y": 22.5, "z": 984.0}},
+          "PointLight": {
+            "color": {"x": 1.0, "y": 0.72, "z": 0.42},
+            "intensity": 40.0,
+            "range": 16.0,
+            "cast_shadows": false,
+            "flicker": 0.0
+          }
+        }
+      }
+    ]
+  },
+  "path": [
+    {"t": 0.0, "eye": [-900.0, 6.0, 660.0], "target": [-865.0, 2.0, 660.0]},
+    {"t": 5.0, "eye": [-851.7, 6.0, 660.0], "target": [-816.7, 2.0, 660.0]},
+    {"t": 10.0, "eye": [-803.3, 6.0, 660.0], "target": [-768.3, 2.0, 660.0]},
+    {"t": 15.0, "eye": [-755.0, 6.0, 660.0], "target": [-720.0, 2.0, 660.0]},
+    {"t": 20.0, "eye": [-706.7, 6.0, 660.0], "target": [-671.7, 2.0, 660.0]},
+    {"t": 25.0, "eye": [-660.0, 6.0, 661.7], "target": [-660.0, 2.0, 696.7]},
+    {"t": 30.0, "eye": [-660.0, 6.0, 710.0], "target": [-660.0, 2.0, 745.0]},
+    {"t": 35.0, "eye": [-660.0, 6.0, 758.3], "target": [-660.0, 2.0, 793.3]},
+    {"t": 40.0, "eye": [-660.0, 6.0, 806.7], "target": [-660.0, 2.0, 841.7]},
+    {"t": 45.0, "eye": [-660.0, 6.0, 855.0], "target": [-660.0, 2.0, 890.0]},
+    {"t": 50.0, "eye": [-660.0, 6.0, 903.3], "target": [-660.0, 2.0, 938.3]},
+    {"t": 55.0, "eye": [-660.0, 9.0, 951.7], "target": [-660.0, 2.0, 986.7]},
+    {"t": 60.0, "eye": [-660.0, 9.0, 1000.0], "target": [-660.0, 2.0, 1035.0]}
+  ]
+}

@@ -34,7 +34,7 @@ die Stämme in die Physik kommen; und woher die Formen der Pflanzen kommen.
   Jobs (`TerrainData::plants`), wenn sein Netz neu entsteht, also auch nach dem Graben und wenn
   ein Nachbar dazukommt. Ändern sich Tabelle, Startwert oder `Vegetation`, entstehen alle neu.
   Jede Liste trägt eine Version wie die Netze.
-- **Arten als Asset:** Die Tabelle der Arten ist eine JSON-Datei (`terrain/standard.vegetation`,
+- **Arten als Asset:** Die Tabelle der Arten ist eine JSON-Datei (`terrain/default.vegetation`,
   `AssetType::Vegetation`) wie die Materialtabelle des Terrains, mit Hot Reload. Die Komponente
   `Vegetation` am Terrain schaltet ein, setzt Dichte, Startwert und eine Lichtung; sie ist
   repliziert und gespeichert. Die Tabelle selbst wird nicht übertragen; Server und Clients lesen

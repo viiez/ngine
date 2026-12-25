@@ -5,7 +5,7 @@
 
 ## Kontext
 
-Der Editor soll jede Änderung rückgängig machen können (EDIT-07, [R2.2](../iterations/R2.2-szenenbaum-inspector-undo.md)):
+Der Editor soll jede Änderung rückgängig machen können (EDIT-07, [R2.2](../iterations/R2.2-scene-tree-inspector-undo.md)):
 Felder im Inspector, Umbenennen, Umhängen, Anlegen und Löschen von Entities, Komponenten hinzu
 und weg. Der Inspector baut seine Felder allein aus der Reflection, ohne Code pro Komponente
 ([ADR 0018](0018-own-reflection.md)); dasselbe soll für Undo gelten. Zwei Dinge machen es schwer:

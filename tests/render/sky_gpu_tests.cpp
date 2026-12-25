@@ -167,7 +167,7 @@ u32 count_points(const std::vector<u8>& pixels) {
 }
 
 world::Entity camera_at(world::World& world, DVec3 eye, Vec3 forward) {
-    return world.create("Kamera")
+    return world.create("Camera")
         .set(world::Transform{.position = eye,
                               .rotation = math::look_rotation(forward, {0.0f, 1.0f, 0.0f})})
         .set(render::Camera{.fov_y = math::radians(60.0f)});
@@ -242,7 +242,7 @@ TEST_CASE("Fog swallows distant ground and shows a flashlight cone", "[render][g
     const auto types = make_types();
     world::World world{types};
     const DVec3 origin{2.0e6, 0.0, -3.0e6};
-    world.create("Boden")
+    world.create("Ground")
         .set(world::Transform{.position = origin + DVec3{0.0, -0.1, 0.0}})
         .set(render::MeshRenderer{.mesh = ground});
     // Dichter Nebel bis 10 m über dem Boden, ohne Schwaden.
@@ -277,7 +277,7 @@ TEST_CASE("Fog swallows distant ground and shows a flashlight cone", "[render][g
             transform.position = origin + DVec3{0.0, 3.0, 0.0};
         });
     REQUIRE(render::set_time_of_day(world, 0.5));
-    world.create("Taschenlampe")
+    world.create("Flashlight")
         .set(world::Transform{
             .position = origin + DVec3{0.0, 3.0, 0.0},
             .rotation = math::look_rotation(math::normalize(Vec3{0.0f, 0.15f, -1.0f}), {0, 1, 0})})
@@ -321,7 +321,7 @@ TEST_CASE("Fog history drops the light of a moved flashlight at once", "[render]
         return math::look_rotation(math::normalize(Vec3{x, 0.1f, -1.0f}), {0.0f, 1.0f, 0.0f});
     };
     world::Entity flashlight =
-        world.create("Taschenlampe")
+        world.create("Flashlight")
             .set(world::Transform{.position = {0.0, 3.0, 0.0}, .rotation = aim(-0.3f)})
             .set(render::SpotLight{
                 .intensity = 200.0f, .range = 40.0f, .inner_angle = 0.15f, .outer_angle = 0.25f});

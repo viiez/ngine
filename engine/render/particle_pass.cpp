@@ -320,13 +320,13 @@ void RendererCore::add_particle_passes(RenderGraph& graph, const FrameInfo& fram
     // Die Puffer leben über Bilder: Der letzte Draw las sie, bevor dieses Bild sie schreibt.
     const bool valid = particles_valid;
     const BufferHandle store = graph.import_buffer(
-        "Partikel", *particle_buffer, valid ? ResourceState::ShaderRead : ResourceState::Undefined,
+        "Particles", *particle_buffer, valid ? ResourceState::ShaderRead : ResourceState::Undefined,
         ResourceState::ShaderRead);
     const BufferHandle sort = graph.import_buffer(
-        "Partikel (Sortierung)", *particle_sort,
+        "Particles (Sorting)", *particle_sort,
         valid ? ResourceState::ShaderRead : ResourceState::Undefined, ResourceState::ShaderRead);
     const BufferHandle command =
-        graph.import_buffer("Partikel (Befehl)", *particle_command,
+        graph.import_buffer("Particles (Command)", *particle_command,
                             valid ? ResourceState::IndirectRead : ResourceState::Undefined,
                             ResourceState::IndirectRead);
     const detail::ParticlePush base{

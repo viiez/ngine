@@ -5,7 +5,7 @@ module;
 
 // Staub beim Graben (R6.8, REND-21): Jeder Pinselstrich wirbelt eine Wolke auf, eine Entity mit
 // ParticleEmitter (Ausbruch beim Erscheinen) an der getroffenen Stelle, die nach einigen Sekunden
-// wieder verschwindet. Wie Spielersteuerung.cs für Figuren ohne Skript; im Netz auf dem Server,
+// wieder verschwindet. Wie PlayerController.cs für Figuren ohne Skript; im Netz auf dem Server,
 // die Clients bekommen die Wolke repliziert.
 export module app.dust;
 
@@ -83,7 +83,7 @@ void DustPuffs::update(world::World& world, f64 dt) {
         return true;
     });
     for (const math::DVec3 point : pending_) {
-        world::Entity entity = world.create("Staub");
+        world::Entity entity = world.create("Dust");
         entity.set(world::Transform{.position = point}).set(dust_emitter());
         clouds_.emplace_back(entity.id(), clock_ + dust_lifetime);
     }

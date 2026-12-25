@@ -86,7 +86,7 @@ export int run_script_demo(u64 frames, const std::string& dotnet_dir) {
     return 0;
 }
 
-// Messung (R4.4): count Entities mit der Skript-Komponente Kreisel (Sandbox.Scripts.dll), frames
+// Messung (R4.4): count Entities mit der Skript-Komponente Spinner (Sandbox.Scripts.dll), frames
 // Bilder lang Update aller Skripte. Meldet Median und 99. Perzentil pro Bild und pro Skript.
 export int run_script_benchmark(u32 count, u64 frames, const std::string& dotnet_dir) {
     if (dotnet_dir.empty()) {
@@ -106,9 +106,9 @@ export int run_script_benchmark(u32 count, u64 frames, const std::string& dotnet
         log::error("{}", loaded.error());
         return 1;
     }
-    const reflect::TypeInfo* spinner = types.find("Kreisel");
+    const reflect::TypeInfo* spinner = types.find("Spinner");
     if (spinner == nullptr) {
-        log::error("Sandbox.Scripts.dll hat kein Skript Kreisel");
+        log::error("Sandbox.Scripts.dll hat kein Skript Spinner");
         return 1;
     }
     world::World world{types};
@@ -128,7 +128,7 @@ export int run_script_benchmark(u32 count, u64 frames, const std::string& dotnet
             .count();
     std::vector<f64> times;
     for (u64 frame = 0; frame < frames; ++frame) {
-        NGINE_PROFILE_ZONE("Skripte");
+        NGINE_PROFILE_ZONE("Scripts");
         const auto start = std::chrono::steady_clock::now();
         (void)rt.run(script::ScriptPhase::Frame, 1.0f / 60.0f);
         times.push_back(
@@ -138,7 +138,7 @@ export int run_script_benchmark(u32 count, u64 frames, const std::string& dotnet
     }
     std::ranges::sort(times);
     const auto at = [&](f64 p) { return profile::percentile_of_sorted(times, p); };
-    log::info("Skripte: {} Kreisel, erstes Bild (mit Start) {:.2f} ms; Update pro Bild Median "
+    log::info("Skripte: {} Spinner, erstes Bild (mit Start) {:.2f} ms; Update pro Bild Median "
               "{:.3f} ms, 99. Perzentil {:.3f} ms, pro Skript {:.0f} ns",
               count, first_ms, at(0.5), at(0.99),
               count > 0 ? at(0.5) * 1.0e6 / static_cast<f64>(count) : 0.0);

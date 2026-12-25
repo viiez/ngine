@@ -3,9 +3,9 @@ module;
 #include <format>
 #include <string>
 
-// Fenster „Skripte“ des Editors (R4.4): Zustand des Baus, Meldungen des Compilers mit Datei und
+// Fenster „Scripts“ des Editors (R4.4): Zustand des Baus, Meldungen des Compilers mit Datei und
 // Zeile und die geladenen Skript-Klassen. „Neu bauen“ startet dotnet build von Hand; sonst baut
-// der Editor, sobald sich eine .cs-Datei in assets/skripte ändert.
+// der Editor, sobald sich eine .cs-Datei in assets/scripts ändert.
 export module editor.scripts;
 
 import ngine.core;
@@ -18,7 +18,7 @@ namespace editor {
 using namespace ngine;
 namespace ui = editor_ui;
 
-export constexpr const char* scripts_window = "Skripte";
+export constexpr const char* scripts_window = "Scripts";
 
 export class ScriptsPanel {
 public:
@@ -28,7 +28,7 @@ public:
         }
         if (ui::begin_window(scripts_window, &open)) {
             if (scripts == nullptr) {
-                ui::text_wrapped("Keine Skripte: .NET fehlt oder assets/skripte/Skripte.csproj "
+                ui::text_wrapped("Keine Skripte: .NET fehlt oder assets/scripts/Scripts.csproj "
                                  "gibt es nicht (siehe Konsole).");
             } else {
                 draw_status(*scripts);

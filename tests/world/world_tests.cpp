@@ -46,9 +46,9 @@ TEST_CASE("Entities hold components", "[world]") {
     const auto types = make_types();
     world::World world{types};
 
-    world::Entity entity = world.create("Spieler");
+    world::Entity entity = world.create("Player");
     CHECK(entity.alive());
-    CHECK(entity.name() == "Spieler");
+    CHECK(entity.name() == "Player");
     CHECK_FALSE(entity.has<Position>());
 
     entity.set(Position{1.0f, 2.0f});
@@ -169,9 +169,9 @@ TEST_CASE("Hierarchy keeps parents and children", "[world]") {
     const auto types = make_types();
     world::World world{types};
 
-    world::Entity sun = world.create("Sonne");
-    world::Entity earth = world.create("Erde");
-    world::Entity moon = world.create("Mond");
+    world::Entity sun = world.create("Sun");
+    world::Entity earth = world.create("Earth");
+    world::Entity moon = world.create("Moon");
     world::Entity mars = world.create("Mars");
     earth.set_parent(sun);
     moon.set_parent(earth);
@@ -202,7 +202,7 @@ TEST_CASE("Hierarchy keeps parents and children", "[world]") {
 TEST_CASE("Components can be visited without knowing their type", "[world]") {
     const auto types = make_types();
     world::World world{types};
-    world::Entity entity = world.create("Kiste");
+    world::Entity entity = world.create("Crate");
     entity.set(Position{1.0f, 2.0f});
     world::Entity child = world.create();
     child.set_parent(entity);
@@ -254,15 +254,15 @@ TEST_CASE("Composite types made at runtime work as components and in scenes", "[
     // Standardwerte über die Vorlage.
     auto* prototype = static_cast<std::byte*>(reflect::TypeRegistry::composite_prototype(lantern));
     *reinterpret_cast<bool*>(prototype + lantern.fields[0].offset) = true;
-    *reinterpret_cast<std::string*>(prototype + lantern.fields[1].offset) = "Laterne";
+    *reinterpret_cast<std::string*>(prototype + lantern.fields[1].offset) = "Lantern";
     *reinterpret_cast<f32*>(prototype + lantern.fields[2].offset) = 2.5f;
 
     world::World w{types};
     const world::ComponentId id = w.component(lantern);
-    world::Entity entity = w.create("Lampe");
+    world::Entity entity = w.create("Lamp");
     auto* data = static_cast<std::byte*>(w.ensure(entity.id(), id));
     CHECK(*reinterpret_cast<bool*>(data + lantern.fields[0].offset));
-    CHECK(*reinterpret_cast<std::string*>(data + lantern.fields[1].offset) == "Laterne");
+    CHECK(*reinterpret_cast<std::string*>(data + lantern.fields[1].offset) == "Lantern");
     *reinterpret_cast<f32*>(data + lantern.fields[2].offset) = 7.0f;
     *reinterpret_cast<std::string*>(data + lantern.fields[1].offset) = "Eine sehr lange Laterne, "
                                                                        "die nicht in SSO passt";
@@ -275,7 +275,7 @@ TEST_CASE("Composite types made at runtime work as components and in scenes", "[
     REQUIRE(world::load_scene(loaded, text));
     bool found = false;
     loaded.each<const world::Name>([&](world::Entity e, const world::Name& name) {
-        if (name.value != "Lampe") {
+        if (name.value != "Lamp") {
             return;
         }
         const auto* values =

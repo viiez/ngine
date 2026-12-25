@@ -72,7 +72,7 @@ struct ViewLight {
 // Namen der Pässe der Lichter im Render-Graph und in den GPU-Zeiten (Fenster „Rendering“ des
 // Editors): Zellen, Atlas der lokalen Schatten und die Vorwärts-Pässe, die die Lichter lesen.
 inline constexpr std::array<std::string_view, 4> light_pass_names{
-    "Lichter einsortieren", "Schatten (Lichter)", "Vorwärts", "Vorwärts (Phase 2)"};
+    "Light Binning", "Shadows (Lights)", "Forward", "Forward (Phase 2)"};
 [[nodiscard]] bool is_light_pass(std::string_view name);
 
 // Bitmasken aller Zellen auf der CPU (Prüfung des Shaders in Tests): cluster_words Wörter je

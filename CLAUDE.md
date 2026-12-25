@@ -51,12 +51,12 @@ Tests in `tests/<name>/` (Catch2) und Seite `docs/modules/<name>.md`.
   [Regeln dafür](docs/process.md#parallel-arbeiten): eigenes Gebiet, zentrale Listen erst im letzten PR.
 - Feature fertig oder neu → Status und ID in [features.md](docs/features.md).
 - Geänderte Schnittstelle → Seite des Moduls; neues Modul auch in
-  [architecture.md](docs/architecture.md) und `MODULES` in `tools/landkarte/erzeugen.py`.
-  Landkarte neu erzeugen: `python3 tools/landkarte/erzeugen.py`.
+  [architecture.md](docs/architecture.md) und `MODULES` in `tools/module_map/generate.py`.
+  Landkarte neu erzeugen: `python3 tools/module_map/generate.py`.
 - Neue oder ersetzte Bibliothek → [third-party.md](docs/third-party.md).
 - Schwer umkehrbare Entscheidung → neues ADR (Vorlage `docs/adr/template.md`) und Eintrag in der
   Liste.
-- Diagramme als Mermaid. Vor dem PR: `python3 tools/doku/links_pruefen.py`.
+- Diagramme als Mermaid. Vor dem PR: `python3 tools/docs/check_links.py`.
 
 ## Bauen und testen
 
@@ -78,15 +78,15 @@ ctest --preset linux-clang-debug --parallel 4
 ```
 
 - Benchmark: `ngine_benchmark` aus `linux-clang-release` bzw. `windows-msvc-release` (`--list`,
-  `--preset "1080p Hoch"`, `--compare vorher.json nachher.json`); Szenen und Vorgaben in
-  `assets/benchmark/`. Server mit Bots: `--server alle`; einzelne CPU-Funktionen: `ngine_bench`
+  `--preset "1080p High"`, `--compare vorher.json nachher.json`); Szenen und Vorgaben in
+  `assets/benchmark/`. Server mit Bots: `--server all`; einzelne CPU-Funktionen: `ngine_bench`
   (Catch2, nicht in `ctest`). Vorher `ngine_cook` ausführen. Paket ohne Entwicklungsumgebung:
   Presets `linux-clang-benchmark` und `windows-msvc-benchmark` oder Artefakt der CI. Einzelheiten in
   [apps.md](docs/modules/apps.md#benchmark-r72).
 - ThreadSanitizer: Preset `linux-clang-tsan`, Tests
   `[jobs],[memory],[profile],[world],[voxel],[physics],[audio],[animation],[game]`.
 - AddressSanitizer und UBSan: Preset `linux-clang-asan` (Tests ohne GPU), auf demselben Build
-  Fuzzing (`tools/fuzz/laufen.sh`) und clang-tidy (`tools/analyse/clang_tidy.sh`; ein Fund in
+  Fuzzing (`tools/fuzz/run.sh`) und clang-tidy (`tools/analysis/clang_tidy.sh`; ein Fund in
   einer geänderten Zeile bricht den PR, Fehlalarm mit `NOLINTNEXTLINE(prüfung)` und Grund);
   Abdeckung mit Preset `linux-clang-coverage`. Befehle in [setup.md](docs/setup.md).
 - `[net]` nur über localhost mit zufälligen Ports. `[gpu]` in der CI über lavapipe, ohne

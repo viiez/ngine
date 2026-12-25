@@ -52,7 +52,7 @@ struct Orbit {
 };
 
 // Eingabe eines Clients: Richtung in Hundertsteln (-100 bis 100). Auf dem Server eine Komponente
-// der Spielfigur, die das System „Spieler“ in der festen Simulation liest (R4.1).
+// der Spielfigur, die das System „Player“ in der festen Simulation liest (R4.1).
 struct Input {
     i8 x = 0;
     i8 z = 0;
@@ -122,14 +122,14 @@ public:
     explicit ServerGame(world::World& world)
         : world_{&world}, jobs_{{.worker_count = 2}}, simulation_{world, jobs_} {
         for (u32 i = 0; i < orbit_count; ++i) {
-            world.create(std::format("Kugel {}", i))
+            world.create(std::format("Ball {}", i))
                 .set(Position{})
                 .set(Orbit{.radius = 3.0f + static_cast<f32>(i % 8),
                            .speed = 0.5f + static_cast<f32>(i % 5) * 0.25f,
                            .angle = static_cast<f32>(i) * 2.0f * std::numbers::pi_v<f32> /
                                     static_cast<f32>(orbit_count)});
         }
-        simulation_.add<Orbit, Position>("Kreisbahnen",
+        simulation_.add<Orbit, Position>("Circular orbits",
                                          [&world](Orbit& orbit, Position& position) {
                                              orbit.angle += orbit.speed * world.time().delta;
                                              position = {orbit.radius * std::cos(orbit.angle), 0.0f,
@@ -137,7 +137,7 @@ public:
                                          },
                                          {.phase = world::Phase::Fixed});
         simulation_.add<const Input, Position>(
-            "Spieler",
+            "Player",
             [&world](const Input& input, Position& position) {
                 const f32 dt = world.time().delta;
                 position.x += static_cast<f32>(input.x) / 100.0f * player_speed * dt;
@@ -151,7 +151,7 @@ public:
         for (const net::ConnectionId client : clients) {
             if (!players_.contains(client)) {
                 players_[client] =
-                    world_->create(std::format("Spieler {}", client)).set(Position{.y = 1.0f}).id();
+                    world_->create(std::format("Player {}", client)).set(Position{.y = 1.0f}).id();
             }
         }
         std::erase_if(players_, [&](const auto& entry) {

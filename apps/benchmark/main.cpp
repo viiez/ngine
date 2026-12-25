@@ -8,13 +8,13 @@
 //   ngine_benchmark --list
 //   ngine_benchmark --compare <vorher.json> <nachher.json> [Regeln] [--out <datei.md>]
 //
-// Vorgabe: --preset <name> (Vorgabe „1080p Hoch“), darüber frei --width, --height, --quality
-// (niedrig, mittel, hoch, ultra) und --scene-scale (0.25 bis 1, Anteil vor dem Hochskalieren).
+// Vorgabe: --preset <name> (Vorgabe „1080p High“), darüber frei --width, --height, --quality
+// (low, medium, high, ultra) und --scene-scale (0.25 bis 1, Anteil vor dem Hochskalieren).
 // Szenen: --scenes <a,b,…> (Namen der Dateien ohne .json), sonst alle; mit --stress oder --server
 // nur die, die --scenes nennt.
-// Stresstests: --stress <a,b,…> oder --stress alle steigern je eine Last in Stufen
+// Stresstests: --stress <a,b,…> oder --stress all steigern je eine Last in Stufen
 // (benchmark.stress). Sie zählen nicht zur Punktzahl.
-// Server: --server <a,b,…> oder --server alle misst Server mit Bots (benchmark.server_run), vor den
+// Server: --server <a,b,…> oder --server all misst Server mit Bots (benchmark.server_run), vor den
 // Szenen. Ohne Szenen und Stresstests braucht das weder GPU noch Fenster.
 // Regeln: die Vorgaben (bzw. beim Vergleich die des Berichts <nachher.json>), darüber eine Datei
 // mit Regeln und darüber die Schalter:
@@ -120,8 +120,8 @@ struct Options {
 
 void print_usage() {
     std::fputs("Aufruf: ngine_benchmark [--preset <name>] [--width <px>] [--height <px>]\n"
-               "        [--quality niedrig|mittel|hoch|ultra] [--scene-scale <0.25..1>]\n"
-               "        [--scenes <a,b,...>] [--stress alle|<a,b,...>] [--server alle|<a,b,...>]\n"
+               "        [--quality low|medium|high|ultra] [--scene-scale <0.25..1>]\n"
+               "        [--scenes <a,b,...>] [--stress all|<a,b,...>] [--server all|<a,b,...>]\n"
                "        [--realtime] [--headless] [--detail]\n"
                "        [--baseline] [--no-mesh-shaders] [--no-raytracing]\n"
                "        [--step <s>] [--view <m>] [--stages <n>] [--seconds <s>] [--settle <n>]\n"
@@ -243,23 +243,23 @@ std::optional<std::vector<SceneFile>> find_scenes(const std::string& folder) {
 }
 
 std::optional<BenchmarkFiles> find_files() {
-    const auto root = app::find_upwards("assets", "benchmark/vorgaben.json");
+    const auto root = app::find_upwards("assets", "benchmark/presets.json");
     if (!root) {
-        log::error("Kein Asset-Ordner mit benchmark/vorgaben.json gefunden");
+        log::error("Kein Asset-Ordner mit benchmark/presets.json gefunden");
         return std::nullopt;
     }
     BenchmarkFiles files{.assets = *root, .presets = {}, .scenes = {}, .stress = {}, .servers = {}};
-    const auto presets = read_json(*root + "/benchmark/vorgaben.json");
+    const auto presets = read_json(*root + "/benchmark/presets.json");
     if (!presets) {
         return std::nullopt;
     }
     auto parsed = benchmark::parse_presets(*presets);
     if (!parsed) {
-        log::error("benchmark/vorgaben.json: {}", parsed.error());
+        log::error("benchmark/presets.json: {}", parsed.error());
         return std::nullopt;
     }
     files.presets = *std::move(parsed);
-    auto scenes = find_scenes(*root + "/benchmark/szenen");
+    auto scenes = find_scenes(*root + "/benchmark/scenes");
     auto stress = find_scenes(*root + "/benchmark/stress");
     auto servers = find_scenes(*root + "/benchmark/server");
     if (!scenes || !stress || !servers) {
@@ -303,7 +303,7 @@ int run_list() {
 // Vorgabe nach Namen, darüber die freien Schalter.
 std::optional<benchmark::Preset> resolve_preset(const Options& options,
                                                 const BenchmarkFiles& files) {
-    const std::string name = options.preset.value_or("1080p Hoch");
+    const std::string name = options.preset.value_or("1080p High");
     const auto found = std::ranges::find(files.presets, name, &benchmark::Preset::name);
     if (found == files.presets.end()) {
         log::error("Vorgabe „{}“ unbekannt (--list zeigt alle)", name);
@@ -356,9 +356,9 @@ std::optional<std::vector<SceneFile>> select_scenes(const Options& options,
         options.scenes                     ? select_files(*options.scenes, files.scenes)
         : options.stress || options.server ? std::vector<SceneFile>{}
                                            : files.scenes;
-    const auto stress = !options.stress            ? std::vector<SceneFile>{}
-                        : options.stress == "alle" ? files.stress
-                                                   : select_files(*options.stress, files.stress);
+    const auto stress = !options.stress           ? std::vector<SceneFile>{}
+                        : options.stress == "all" ? files.stress
+                                                  : select_files(*options.stress, files.stress);
     if (!scenes || !stress) {
         return std::nullopt;
     }
@@ -450,9 +450,9 @@ struct Plan {
 
 std::optional<Plan> make_plan(const Options& options, const BenchmarkFiles& files) {
     auto scenes = select_scenes(options, files);
-    auto servers = !options.server            ? std::vector<SceneFile>{}
-                   : options.server == "alle" ? files.servers
-                                              : select_files(*options.server, files.servers);
+    auto servers = !options.server           ? std::vector<SceneFile>{}
+                   : options.server == "all" ? files.servers
+                                             : select_files(*options.server, files.servers);
     if (!scenes || !servers) {
         return std::nullopt;
     }
@@ -627,7 +627,7 @@ int run_measure(const Options& options) {
     }
     const auto quality = render::parse_quality(preset->quality);
     if (!quality) {
-        log::error("Qualitätsstufe „{}“ unbekannt (niedrig, mittel, hoch, ultra)", preset->quality);
+        log::error("Qualitätsstufe „{}“ unbekannt (low, medium, high, ultra)", preset->quality);
         return exit_error;
     }
     const auto plan = make_plan(options, *files);

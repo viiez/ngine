@@ -62,19 +62,19 @@ void register_terrain_material_types(reflect::TypeRegistry& types) {
 TerrainMaterials standard_terrain_materials() {
     // Farben linear; mit Textur Faktoren darauf (die Texturen bringen die eigentliche Farbe).
     return {.materials = {
-                {.name = "Luft", .friction = 0.0f},
-                {.name = "Gras",
+                {.name = "Air", .friction = 0.0f},
+                {.name = "Grass",
                  .color = {0.045f, 0.13f, 0.02f},
                  .roughness = 0.95f,
                  .scale = 3.0f,
                  .friction = 0.7f},
-                {.name = "Fels",
+                {.name = "Rock",
                  .color = {0.16f, 0.15f, 0.135f},
                  .roughness = 0.85f,
                  .scale = 6.0f,
                  .friction = 0.8f,
                  .restitution = 0.1f},
-                {.name = "Erde",
+                {.name = "Dirt",
                  .color = {0.15f, 0.075f, 0.03f},
                  .roughness = 0.95f,
                  .scale = 3.0f,

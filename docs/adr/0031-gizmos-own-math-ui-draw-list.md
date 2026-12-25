@@ -7,7 +7,7 @@
 
 Im Editor sollen sich Objekte mit Gizmos verschieben, drehen und skalieren lassen, lokal und
 global, mit Raster, und jede Bewegung soll ein Undo-Schritt sein (EDIT-05,
-[R2.3](../iterations/R2.3-gizmos-und-spielen.md)). Im Plan von R2 ist entschieden, die Gizmos
+[R2.3](../iterations/R2.3-gizmos-and-play-mode.md)). Im Plan von R2 ist entschieden, die Gizmos
 selbst zu bauen statt ImGuizmo zu nehmen. Offen war, wo die Logik liegt, wie Treffer erkannt
 werden und womit gezeichnet wird. Der Plan nannte das Debug-Zeichnen; dessen Linien haben aber
 Tiefentest und eine feste Breite, Gizmos müssen über allem liegen und gut zu greifen sein.

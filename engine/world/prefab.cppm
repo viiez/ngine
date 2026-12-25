@@ -134,7 +134,7 @@ usize adopt_unknown_components(World& world);
 // Überschreibungen der Instanz unter root gegenüber prefab als JSON-Array, ein Eintrag pro Knoten:
 //   { "node": 2, "components": { "PointLight": { "color": ... } } }  abweichende Felder und
 //                                                                      neue Komponenten
-//   { "node": 2, "removed_components": ["Laterne"] }                 entfernte Komponenten
+//   { "node": 2, "removed_components": ["Lantern"] }                 entfernte Komponenten
 //   { "node": 3, "removed": true }                                   entfernter Knoten mit Kindern
 //   { "node": 4, "overrides": [ ... ] }                              verschachtelte Instanz mit
 //                                                                      eigenen Überschreibungen

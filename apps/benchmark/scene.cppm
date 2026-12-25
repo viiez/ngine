@@ -16,7 +16,7 @@ module;
 //   {
 //     "format": "ngine.benchmark-scene",
 //     "version": 1,
-//     "title": "Tal am Tag",
+//     "title": "Valley by day",
 //     "heights": "ground",
 //     "world": { "format": "ngine.scene", "version": 1, "entities": [ ... ] },
 //     "edits": [ { "mode": "remove", "from": [x, y, z], "to": [x, y, z], "radius": 4 } ],

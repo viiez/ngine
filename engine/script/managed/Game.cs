@@ -59,7 +59,7 @@ public struct NativeShape
     public float HalfHeight;
 }
 
-// Aktionen der Eingabe (assets/eingabe/*.input). In Update gelten Pressed und Released für das
+// Aktionen der Eingabe (assets/input/*.input). In Update gelten Pressed und Released für das
 // Bild; in FixedUpdate für die Zeit seit dem letzten festen Schritt, damit kein Druck verloren geht
 // oder doppelt zählt. Bewegungen der Maus (look) gehören nach Update.
 public static unsafe class Input
@@ -265,7 +265,7 @@ public static unsafe class Terrains
     }
 
     // Klang oder Klangsatz der Schritte auf einem Material (TerrainMaterial.footstep_sounds in
-    // terrain/standard.terrain-materials), 0 ohne.
+    // terrain/default.terrain-materials), 0 ohne.
     public static ulong FootstepSound(uint material)
     {
         var api = Host.Api;
@@ -393,7 +393,7 @@ public static unsafe class Animation
     }
 }
 
-// Dieselben Aufrufe an der Entity: entity.SetAnimFloat("Tempo", 3.0f).
+// Dieselben Aufrufe an der Entity: entity.SetAnimFloat("Speed", 3.0f).
 public static class AnimationExtensions
 {
     public static bool SetAnimFloat(this Entity entity, string parameter, float value) =>

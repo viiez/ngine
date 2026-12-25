@@ -12,7 +12,7 @@ import trend
 
 
 def entry(value: float, cpu: str = "CPU A", name: str = "a") -> dict:
-    return {"zeit": "", "commit": "", "cpu": cpu, "werte": {name: value}}
+    return {"time": "", "commit": "", "cpu": cpu, "values": {name: value}}
 
 
 def only_row(history: list[dict], value: float, cpu: str = "CPU A") -> trend.Row:
@@ -54,7 +54,7 @@ class ReportTest(unittest.TestCase):
     SERVER = {
         "hardware": {"cpu": {"model": "CPU A"}},
         "stress": [{
-            "name": "server-spielplatz",
+            "name": "server-playground",
             "stages": [{
                 "load": 16.0,
                 "metrics": {"p50_ms": {"value": 2.0, "spread": 0.1},
@@ -71,7 +71,7 @@ class ReportTest(unittest.TestCase):
         (folder / "micro.json").write_text(json.dumps(self.MICRO), encoding="utf-8")
         out, err = io.StringIO(), io.StringIO()
         with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
-            code = trend.main([str(folder / "verlauf" / "trend.jsonl"),
+            code = trend.main([str(folder / "history" / "trend.jsonl"),
                                "--server", str(folder / "server.json"),
                                "--micro", str(folder / "micro.json"), *arguments])
         self.assertEqual(code, 0)
@@ -79,20 +79,20 @@ class ReportTest(unittest.TestCase):
 
     def test_values_of_both_reports(self):
         self.assertEqual(trend.server_values(self.SERVER), {
-            "server-spielplatz, 16 Spieler: p50_ms": 2.0,
-            "server-spielplatz, 16 Spieler: p99_ms": 9.0,
-            "server-spielplatz, 16 Spieler: KiB/s je Spieler": 20.0,
+            "server-playground, 16 Spieler: p50_ms": 2.0,
+            "server-playground, 16 Spieler: p99_ms": 9.0,
+            "server-playground, 16 Spieler: KiB/s je Spieler": 20.0,
         })
         self.assertEqual(trend.micro_values(self.MICRO), {"Jobs: leer (µs)": 1.5})
 
     def test_history_grows_only_when_saving(self):
         with tempfile.TemporaryDirectory() as name:
             folder = Path(name)
-            history = folder / "verlauf" / "trend.jsonl"
+            history = folder / "history" / "trend.jsonl"
             self.run_trend(folder, self.SERVER)
             self.assertFalse(history.exists())
             for _ in range(3):
-                self.run_trend(folder, self.SERVER, "--speichern", "--commit", "abc")
+                self.run_trend(folder, self.SERVER, "--save", "--commit", "abc")
             entries = trend.read_history(history)
             self.assertEqual(len(entries), 3)
             self.assertEqual(entries[0]["commit"], "abc")
@@ -100,7 +100,7 @@ class ReportTest(unittest.TestCase):
             slow = json.loads(json.dumps(self.SERVER))
             slow["stress"][0]["stages"][0]["metrics"]["p99_ms"]["value"] = 18.0
             out, err = self.run_trend(folder, slow)
-            self.assertIn("| server-spielplatz, 16 Spieler: p99_ms | 18 | 9 | +100% ⚠️ |", out)
+            self.assertIn("| server-playground, 16 Spieler: p99_ms | 18 | 9 | +100% ⚠️ |", out)
             self.assertEqual(err.count("::warning"), 1)
 
 

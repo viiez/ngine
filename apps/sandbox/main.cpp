@@ -5,7 +5,7 @@
 // kreisenden Punktlichtern, oder mit --model ein glTF-Modell. Freie Kamera: rechte Maustaste
 // halten und Maus bewegen, W/A/S/D fliegen, E/Q hoch und runter, Shift schneller; mit dem Gamepad
 // linker Stick fliegen, rechter Stick drehen, Schultertasten hoch und runter, rechter Trigger
-// schneller (Belegung in assets/eingabe/standard.input, neu geladen beim Speichern). F1 schaltet
+// schneller (Belegung in assets/input/default.input, neu geladen beim Speichern). F1 schaltet
 // Debug-Zeichnen um, F2 färbt die Kaskaden der Schatten ein, F3 zeigt die Kollisionsformen.
 //
 //

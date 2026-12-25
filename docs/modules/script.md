@@ -70,8 +70,8 @@ Seit R4.4 sind Skripte Komponenten ([ADR 0047](../adr/0047-script-components-bin
 
 ```mermaid
 flowchart LR
-    cs["assets/skripte/*.cs"] -->|"FileWatcher"| sys["ScriptSystem"]
-    sys -->|"dotnet build (Thread)"| dll["assets/.cache/skripte/Skripte.dll"]
+    cs["assets/scripts/*.cs"] -->|"FileWatcher"| sys["ScriptSystem"]
+    sys -->|"dotnet build (Thread)"| dll["assets/.cache/scripts/Scripts.dll"]
     dll -->|"store_fields → unload → load"| rt["ScriptRuntime"]
     rt -->|"Klassen und Felder"| reg["TypeRegistry<br/>(zusammengesetzte Typen)"]
     reg --> world["World: Komponente je Skript"]
@@ -81,7 +81,7 @@ flowchart LR
 ```
 
 - `ngine_bindgen` schreibt beim Bauen `Components.g.cs` für die Typen der Engine; Typen der
-  Anwendung schreibt die Engine beim Start als `Komponenten.g.cs` in den Cache. Beim Laden
+  Anwendung schreibt die Engine beim Start als `AppComponents.g.cs` in den Cache. Beim Laden
   vergleicht die Engine Größe und Offsets mit der Reflection.
 - `FixedUpdate` läuft als feste Stufe vor der Physik, `Update` nach den Systemen von
   `Phase::Frame`; Ereignisse der Physik gehen vor dem nächsten `FixedUpdate` an die Skripte.
@@ -89,18 +89,18 @@ flowchart LR
   über JSON um. Fehlende Klassen bleiben als `UnknownComponents` an der Entity.
 
 - Seit R4.5 erreichen Skripte das Audio über `NativeApi` (`Audio.Play`, `PlaySource`,
-  Lautstärke der Busse, `Terrains.FootstepSound`); `Schritte.cs` spielt bei `OnStep` und
+  Lautstärke der Busse, `Terrains.FootstepSound`); `Footsteps.cs` spielt bei `OnStep` und
   `OnLanded` den Klangsatz des Bodens.
 
 - Seit R4.6 setzen Skripte Parameter der Animation (`entity.SetAnimFloat()`, `SetAnimBool()`,
   `SetAnimTrigger()`, `GetAnimState()`, gesucht an der Entity und ihren Nachkommen) und bekommen
   Ereignisse der Clips als `OnAnimEvent(name, animator)` vor `Update`, an der Entity mit dem
-  Animator und ihren Vorfahren. `Schritte.cs` spielt dann die Schritte aus den Fußereignissen.
+  Animator und ihren Vorfahren. `Footsteps.cs` spielt dann die Schritte aus den Fußereignissen.
 
 ## Verlauf
 
 Was bis R6 dazukam, aus der früheren Modultabelle der Architektur (Status: vorhanden, ab D2).
 
 - C#-Scripting: `ScriptRuntime` (`:runtime`) startet .NET 10 über hostfxr, lädt Skripte in einen entladbaren Kontext, Aufrufe in beide Richtungen ([ADR 0023](../adr/0023-dotnet-hosting-hostfxr.md)); Plattformcode in `native_linux.cpp`/`native_windows.cpp`, verwalteter Teil `NGine.Scripting` unter `engine/script/managed/`.
-- Seit R4.4 C#-Bindings aus der Reflection (`:bindings`, Werkzeug `ngine_bindgen`, Prüfung der Anordnung beim Start), die Tabelle `NativeApi` für Welt, Eingabe, Physik und Terrain, Skript-Klassen als Typen der Registry mit Umzug beim Neuladen, Lauf als feste Stufe vor der Physik und als Stufe des Bildes, Ereignisse der Physik (seit R4.6 auch Parameter, Zustand und Ereignisse der Animation); `ScriptSystem` (`:system`) baut `assets/skripte` mit `dotnet build` im Hintergrund (`ScriptBuilder`, Meldungen als `Diagnostic`), beobachtet den Ordner und lädt neu ([ADR 0047](../adr/0047-script-components-bindings-hot-reload.md)).
+- Seit R4.4 C#-Bindings aus der Reflection (`:bindings`, Werkzeug `ngine_bindgen`, Prüfung der Anordnung beim Start), die Tabelle `NativeApi` für Welt, Eingabe, Physik und Terrain, Skript-Klassen als Typen der Registry mit Umzug beim Neuladen, Lauf als feste Stufe vor der Physik und als Stufe des Bildes, Ereignisse der Physik (seit R4.6 auch Parameter, Zustand und Ereignisse der Animation); `ScriptSystem` (`:system`) baut `assets/scripts` mit `dotnet build` im Hintergrund (`ScriptBuilder`, Meldungen als `Diagnostic`), beobachtet den Ordner und lädt neu ([ADR 0047](../adr/0047-script-components-bindings-hot-reload.md)).
 - Seit R5.5 ist jedes `ScriptSystem` eine Domäne der Laufzeit mit Rolle (`Local`, `Server`, `Client`), Ereignisse vom Server als `OnNetEvent`, `Input.For()` und Warnung beim Schreiben replizierter Komponenten auf Clients ([ADR 0055](../adr/0055-listen-server-script-worlds-net-events.md)).
