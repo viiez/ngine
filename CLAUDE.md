@@ -47,7 +47,8 @@ Tests in `tests/<name>/` (Catch2) und Seite `docs/modules/<name>.md`.
 ## Dokumentation (Docs as Code)
 
 - Doku ändert sich im selben PR wie der Code. Iterationen nach [process.md](docs/process.md) mit
-  Plan und Review unter `docs/iterations/`.
+  Plan und Review unter `docs/iterations/`. Laufen mehrere Threads gleichzeitig, gelten die
+  [Regeln dafür](docs/process.md#parallel-arbeiten): eigenes Gebiet, zentrale Listen erst im letzten PR.
 - Feature fertig oder neu → Status und ID in [features.md](docs/features.md).
 - Geänderte Schnittstelle → Seite des Moduls; neues Modul auch in
   [architecture.md](docs/architecture.md) und `MODULES` in `tools/landkarte/erzeugen.py`.
