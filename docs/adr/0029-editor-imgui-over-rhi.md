@@ -5,7 +5,7 @@
 
 ## Kontext
 
-R2 bringt einen eigenen Editor ([R2](../iterations/R2-welt-und-editor.md)). Für Engine-Werkzeuge ist
+R2 bringt einen eigenen Editor ([R2](../iterations/R2-world-and-editor.md)). Für Engine-Werkzeuge ist
 Dear ImGui der Standard ([third-party.md](../third-party.md)): schnell gebaut, Docking im
 Docking-Zweig, viel Erfahrung im Netz. ImGui bringt eigene Backends für SDL3 und Vulkan mit. Die
 Engine hat aber zwei Regeln, die dagegen stehen: Fremdbibliotheken nur hinter einer

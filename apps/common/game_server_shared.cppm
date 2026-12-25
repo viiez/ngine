@@ -93,14 +93,14 @@ make_client_scripts(script::ScriptRuntime* runtime, reflect::TypeRegistry& types
     if (runtime == nullptr || database == nullptr) {
         return nullptr;
     }
-    const std::string project = filesystem::join(database->root(), "skripte/Skripte.csproj");
+    const std::string project = filesystem::join(database->root(), "scripts/Scripts.csproj");
     if (!filesystem::exists(project)) {
         return nullptr;
     }
     auto scripts = std::make_unique<script::ScriptSystem>(
         *runtime, types,
         script::ScriptSystemDesc{.project = project,
-                                 .cache_dir = filesystem::join(database->root(), ".cache/skripte"),
+                                 .cache_dir = filesystem::join(database->root(), ".cache/scripts"),
                                  .build = false,
                                  .watch = false,
                                  .role = script::ScriptRole::Client});

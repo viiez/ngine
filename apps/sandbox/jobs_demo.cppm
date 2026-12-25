@@ -46,7 +46,7 @@ f32 density_at(u32 chunk, u32 x, u32 y, u32 z, f32 time) {
 }
 
 void generate(Chunk& chunk, u32 index, f32 time) {
-    NGINE_PROFILE_ZONE("Dichte erzeugen");
+    NGINE_PROFILE_ZONE("Generate density");
     usize i = 0;
     for (u32 z = 0; z < chunk_size; ++z) {
         for (u32 y = 0; y < chunk_size; ++y) {
@@ -59,7 +59,7 @@ void generate(Chunk& chunk, u32 index, f32 time) {
 
 // Zählt Zellen, in denen die Dichte das Vorzeichen wechselt: dort läge später die Oberfläche.
 void find_surface(Chunk& chunk) {
-    NGINE_PROFILE_ZONE("Oberfläche suchen");
+    NGINE_PROFILE_ZONE("Find surface");
     const auto at = [&](u32 x, u32 y, u32 z) {
         return chunk.density[(usize{z} * chunk_size + y) * chunk_size + x];
     };
@@ -133,7 +133,7 @@ Result run(std::optional<u32> workers, u64 frames) {
 // Führt die Demo aus und meldet die Zeiten. Liefert den Exit-Code.
 export int run_jobs_demo(ngine::u64 frames) {
     using namespace ngine;
-    profile::set_thread_name("Hauptthread");
+    profile::set_thread_name("Main thread");
     log::info("Job-Demo: {} Chunks mit {}³ Dichtewerten, {} Frames", chunk_count, chunk_size,
               frames);
 

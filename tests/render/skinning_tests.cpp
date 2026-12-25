@@ -46,12 +46,12 @@ bool gpu_required() {
 asset::Model bending_column() {
     asset::Model model;
     model.nodes.resize(3);
-    model.nodes[0] = {.name = "Wurzel", .children = {1}};
+    model.nodes[0] = {.name = "Root", .children = {1}};
     model.nodes[1] = {.name = "Knochen_A", .parent = 0u, .children = {2}};
     model.nodes[2] = {.name = "Knochen_B", .translation = {0.0f, 1.0f, 0.0f}, .parent = 1u};
     model.roots = {0};
     asset::Skin skin;
-    skin.name = "Skelett";
+    skin.name = "Skeleton";
     skin.joints = {1, 2};
     skin.inverse_bind = {
         math::mat4_identity(),
@@ -95,7 +95,7 @@ asset::Model bending_column() {
         const u32 a = row * 2;
         primitive.indices.insert(primitive.indices.end(), {a, a + 1, a + 3, a, a + 3, a + 2});
     }
-    model.meshes.push_back({.name = "Säule", .primitives = {primitive}, .skin = 0u});
+    model.meshes.push_back({.name = "Pillar", .primitives = {primitive}, .skin = 0u});
     model.nodes[0].mesh = 0u;
     model.nodes[0].skin = 0u;
 
@@ -144,8 +144,8 @@ std::optional<Picture> draw_column(bool baseline, bool animate) {
     r.lighting = {.sky_color = {0.0f, 0.0f, 0.0f}, .ground_color = {0.0f, 0.0f, 0.0f}};
 
     const asset::Model model = bending_column();
-    const asset::AssetId model_id = asset::generated_id("test.saeule");
-    const asset::AssetId graph_id = asset::generated_id("test.saeule.automat");
+    const asset::AssetId model_id = asset::generated_id("test.pillar");
+    const asset::AssetId graph_id = asset::generated_id("test.pillar.automat");
     asset::ResourceManager resources;
     auto uploaded = render::upload_model(r, model);
     REQUIRE(uploaded);
@@ -167,13 +167,13 @@ std::optional<Picture> draw_column(bool baseline, bool animate) {
     render::register_types(types);
     animation::register_types(types);
     world::World world{types};
-    world::Entity column = world.create("Säule");
+    world::Entity column = world.create("Pillar");
     column.set(world::Transform{})
         .set(render::MeshRenderer{.mesh = {.asset = model_id, .index = 0}});
     if (animate) {
         column.set(animation::Animator{.graph = graph_id});
     }
-    world.create("Kamera")
+    world.create("Camera")
         .set(world::Transform{.position = {0.0, 1.0, 4.0}})
         .set(render::Camera{.fov_y = math::radians(45.0f)});
     world::update_transforms(world);

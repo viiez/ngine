@@ -85,9 +85,9 @@ private:
 };
 
 struct ScriptSystemDesc {
-    // Projekt der Skripte, z. B. assets/skripte/Skripte.csproj. Leer: keine Skripte.
+    // Projekt der Skripte, z. B. assets/scripts/Scripts.csproj. Leer: keine Skripte.
     std::string project;
-    // Cache, z. B. assets/.cache/skripte. Dort liegt die zuletzt gebaute Assembly.
+    // Cache, z. B. assets/.cache/scripts. Dort liegt die zuletzt gebaute Assembly.
     std::string cache_dir;
     // Mit dem .NET-SDK bauen. Ohne (ausgeliefertes Spiel, Server) lädt das System nur die
     // Assembly aus dem Cache.

@@ -14,7 +14,7 @@ außerhalb des Repositorys sind nur Vorarbeit.
 | [Roadmap](roadmap.md) | Phasen, Meilensteine, Iterationen, Reifegrade | Bei jeder Iterationsplanung und jedem Review |
 | [Feature-Katalog](features.md) | Alle Features nach Engine-Komponente, mit Status | Wenn ein Feature dazukommt, sich ändert oder fertig wird |
 | [Architektur](architecture.md) | Überblick: Schichten, Regeln, Verzeichnisse, Querschnittsthemen | Wenn ein Modul dazukommt oder sich Schichten und Regeln ändern |
-| [Module](modules/README.md) | Landkarte (aus dem Code erzeugt) und eine Seite je Modul: Aufgabe, Schnittstelle, Threading, Fallstricke, Entwurf | Wenn sich ein Modul oder seine Schnittstelle ändert; Landkarte mit `tools/landkarte/erzeugen.py` |
+| [Module](modules/README.md) | Landkarte (aus dem Code erzeugt) und eine Seite je Modul: Aufgabe, Schnittstelle, Threading, Fallstricke, Entwurf | Wenn sich ein Modul oder seine Schnittstelle ändert; Landkarte mit `tools/module_map/generate.py` |
 | [Fremdbibliotheken](third-party.md) | Eingesetzte und geplante Bibliotheken mit Begründung | Wenn eine Bibliothek dazukommt oder ersetzt wird |
 | [Entscheidungen (ADRs)](adr/README.md) | Architekturentscheidungen mit Kontext und Alternativen | Bei jeder Entscheidung, die schwer rückgängig zu machen ist |
 | [Iterationen](iterations/README.md) | Plan und Review jeder Iteration | Zu Beginn und am Ende jeder Iteration |

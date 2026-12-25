@@ -304,7 +304,7 @@ export int run_windowed(const Options& options) {
                 [connection](std::span<const std::byte> data) { connection->send_game(data); });
             prediction->set_terrain(&net->terrain());
         }
-        // Skripte aus assets/skripte, mit Hot Reload (R4.4); als Client nur die des Clients (oben).
+        // Skripte aus assets/scripts, mit Hot Reload (R4.4); als Client nur die des Clients (oben).
         if (script_runtime && !net) {
             scene->enable_scripts(*script_runtime, &actions);
         }

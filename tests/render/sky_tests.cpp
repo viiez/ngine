@@ -388,7 +388,7 @@ TEST_CASE("Clients follow the time of day smoothly between snapshots", "[render]
     const auto types = make_types();
     world::World world{types};
     // Zeitraffer: eine Spielstunde je echter Sekunde, 30 Schnappschüsse je Sekunde.
-    world::Entity sky = world.create("Himmel");
+    world::Entity sky = world.create("Sky");
     sky.set(TimeOfDay{.hours = 10.0, .speed = 3600.0f});
     constexpr f64 rate = 30.0;
     TimeOfDayFollower follower;
@@ -473,8 +473,8 @@ TEST_CASE("Quality levels scale the fog grid", "[render][sky]") {
     CHECK(ultra.fog_x * ultra.fog_y * ultra.fog_z > high.fog_x * high.fog_y * high.fog_z);
     CHECK(low.fog);
     CHECK(low.sky);
-    CHECK(is_sky_pass("Nebel streuen"));
-    CHECK(is_sky_pass("Nebel glätten"));
-    CHECK(is_sky_pass("Himmel"));
+    CHECK(is_sky_pass("Fog Scatter"));
+    CHECK(is_sky_pass("Fog Filter"));
+    CHECK(is_sky_pass("Sky"));
     CHECK_FALSE(is_sky_pass("Bloom"));
 }

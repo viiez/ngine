@@ -61,7 +61,7 @@ public abstract class Script
     // Nur Spielfiguren: aufgesetzt nach einem Fall von height Metern, Schritt am Boden.
     public virtual void OnLanded(float height, uint material) { }
     public virtual void OnStep(DVec3 position, uint material, bool run) { }
-    // Ereignis eines Zustands der Animation (z. B. "Fuss_links") aus dem letzten Bild, vor Update
+    // Ereignis eines Zustands der Animation (z. B. "Foot_left") aus dem letzten Bild, vor Update
     // zugestellt; an den Skripten der Entity mit dem Animator und ihrer Vorfahren.
     public virtual void OnAnimEvent(string name, Entity animator) { }
     // Nur auf Clients (R5.5): Ereignis, das ein Skript auf dem Server mit Net.Broadcast oder

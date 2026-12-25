@@ -109,12 +109,12 @@ RenderSettings quality_settings(Quality quality) {
 
 std::string_view quality_name(Quality quality) {
     switch (quality) {
-    case Quality::Low: return "niedrig";
-    case Quality::Medium: return "mittel";
-    case Quality::High: return "hoch";
+    case Quality::Low: return "low";
+    case Quality::Medium: return "medium";
+    case Quality::High: return "high";
     case Quality::Ultra: return "ultra";
     }
-    return "hoch";
+    return "high";
 }
 
 std::optional<Quality> parse_quality(std::string_view text) {
@@ -123,13 +123,13 @@ std::optional<Quality> parse_quality(std::string_view text) {
     for (const char c : text) {
         lower.push_back(static_cast<char>(std::tolower(static_cast<unsigned char>(c))));
     }
-    if (lower == "niedrig" || lower == "low" || lower == "0") {
+    if (lower == "low" || lower == "0") {
         return Quality::Low;
     }
-    if (lower == "mittel" || lower == "medium" || lower == "1") {
+    if (lower == "medium" || lower == "1") {
         return Quality::Medium;
     }
-    if (lower == "hoch" || lower == "high" || lower == "2") {
+    if (lower == "high" || lower == "2") {
         return Quality::High;
     }
     if (lower == "ultra" || lower == "3") {

@@ -110,7 +110,7 @@ public:
 
     // Kamera bei z = distance, blickt entlang -z auf den Ursprung.
     world::Entity add_camera(f64 distance, std::optional<render::PostProcess> post) {
-        world::Entity camera = world.create("Kamera");
+        world::Entity camera = world.create("Camera");
         camera.set(world::Transform{.position = {0.0, 0.0, distance}})
             .set(render::Camera{.fov_y = math::radians(45.0f)});
         if (post) {
@@ -121,7 +121,7 @@ public:
 
     world::Entity add_sun(f32 intensity) {
         // Von vorn rechts oben, damit die Vorderseiten hell sind.
-        world::Entity sun = world.create("Sonne");
+        world::Entity sun = world.create("Sun");
         sun.set(world::Transform{.rotation = math::look_rotation(
                                      math::normalize(math::Vec3{-0.3f, -0.4f, -1.0f}), {0, 1, 0})})
             .set(render::DirectionalLight{.intensity = intensity, .cast_shadows = false});
@@ -185,8 +185,8 @@ TEST_CASE("Motion vectors follow moving meshes and the camera", "[render][gpu]")
     }
     render::Renderer& r = *scene->renderer;
     const asset::AssetRef box =
-        scene->add_mesh(asset::make_box({0.6f, 0.6f, 0.6f}), {.roughness = 0.8f}, "test.kiste");
-    world::Entity entity = scene->world.create("Kiste");
+        scene->add_mesh(asset::make_box({0.6f, 0.6f, 0.6f}), {.roughness = 0.8f}, "test.crate");
+    world::Entity entity = scene->world.create("Crate");
     entity.set(world::Transform{}).set(render::MeshRenderer{.mesh = box});
     world::Entity camera = scene->add_camera(4.0, std::nullopt);
     scene->add_sun(3.0f);
@@ -240,7 +240,7 @@ TEST_CASE("TAA smooths a diagonal edge without flicker", "[render][gpu]") {
     r.lighting = {.sky_color = {0.0f, 0.0f, 0.0f}, .ground_color = {0.0f, 0.0f, 0.0f}};
     const asset::AssetRef box = scene->add_mesh(
         asset::make_box({0.8f, 0.8f, 0.1f}),
-        {.base_color = {0.0f, 0.0f, 0.0f, 1.0f}, .emissive = {0.8f, 0.8f, 0.8f}}, "test.platte");
+        {.base_color = {0.0f, 0.0f, 0.0f, 1.0f}, .emissive = {0.8f, 0.8f, 0.8f}}, "test.slab");
     scene->world.create("Platte")
         .set(world::Transform{.rotation = math::angle_axis(math::radians(30.0f), {0, 0, 1})})
         .set(render::MeshRenderer{.mesh = box});
@@ -295,8 +295,8 @@ TEST_CASE("Bloom spreads light around an emissive sphere", "[render][gpu]") {
     r.lighting = {.sky_color = {0.0f, 0.0f, 0.0f}, .ground_color = {0.0f, 0.0f, 0.0f}};
     const asset::AssetRef sphere = scene->add_mesh(
         asset::make_sphere(0.15f, 16, 8),
-        {.base_color = {0.0f, 0.0f, 0.0f, 1.0f}, .emissive = {40.0f, 30.0f, 10.0f}}, "test.licht");
-    scene->world.create("Leuchtkugel")
+        {.base_color = {0.0f, 0.0f, 0.0f, 1.0f}, .emissive = {40.0f, 30.0f, 10.0f}}, "test.light");
+    scene->world.create("Glowing ball")
         .set(world::Transform{})
         .set(render::MeshRenderer{.mesh = sphere});
     scene->add_camera(4.0, render::PostProcess{.auto_exposure = false, .bloom_intensity = 0.1f});
@@ -326,7 +326,7 @@ TEST_CASE("Auto exposure lights a pit but keeps the night dark", "[render][gpu]"
     r.temporal_aa = false;
     r.lighting = {.sky_color = {0.01f, 0.01f, 0.01f}, .ground_color = {0.01f, 0.01f, 0.01f}};
     const asset::AssetRef wall =
-        scene->add_mesh(asset::make_box({3.0f, 3.0f, 0.1f}), {.roughness = 1.0f}, "test.wand");
+        scene->add_mesh(asset::make_box({3.0f, 3.0f, 0.1f}), {.roughness = 1.0f}, "test.wall");
     scene->world.create("Wand").set(world::Transform{}).set(render::MeshRenderer{.mesh = wall});
     world::Entity camera = scene->add_camera(4.0, render::PostProcess{.auto_exposure = false});
     world::Entity sun = scene->add_sun(0.05f);
@@ -377,8 +377,8 @@ TEST_CASE("Color grading of the camera desaturates the image", "[render][gpu]") 
     render::Renderer& r = *scene->renderer;
     r.temporal_aa = false;
     const asset::AssetRef sphere = scene->add_mesh(
-        asset::make_sphere(1.0f, 32, 16), {.base_color = {0.8f, 0.1f, 0.1f, 1.0f}}, "test.kugel");
-    scene->world.create("Kugel").set(world::Transform{}).set(render::MeshRenderer{.mesh = sphere});
+        asset::make_sphere(1.0f, 32, 16), {.base_color = {0.8f, 0.1f, 0.1f, 1.0f}}, "test.ball");
+    scene->world.create("Ball").set(world::Transform{}).set(render::MeshRenderer{.mesh = sphere});
     world::Entity camera = scene->add_camera(
         4.0, render::PostProcess{.auto_exposure = false, .bloom_intensity = 0.0f});
     scene->add_sun(3.0f);

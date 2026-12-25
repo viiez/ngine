@@ -238,12 +238,13 @@ RendererCore::add_sky_passes(RenderGraph& graph, const FrameInfo& frame,
         return valid ? ResourceState::ShaderRead : ResourceState::Undefined;
     };
     handles.transmittance = graph.import_texture(
-        "Durchlässigkeit", *transmittance_lut, read_state(tables_valid), ResourceState::ShaderRead);
-    const TextureHandle multiscatter_lut_handle = graph.import_texture(
-        "Mehrfachstreuung", *multiscatter_lut, read_state(tables_valid), ResourceState::ShaderRead);
-    handles.sky_view = graph.import_texture("Himmelsansicht", *sky_view_lut,
-                                            ResourceState::Undefined, ResourceState::ShaderRead);
-    handles.sh = graph.import_buffer("Umgebungslicht", *sky_sh_buffer, ResourceState::Undefined,
+        "Transmittance", *transmittance_lut, read_state(tables_valid), ResourceState::ShaderRead);
+    const TextureHandle multiscatter_lut_handle =
+        graph.import_texture("Multiple Scattering", *multiscatter_lut, read_state(tables_valid),
+                             ResourceState::ShaderRead);
+    handles.sky_view = graph.import_texture("Sky View", *sky_view_lut, ResourceState::Undefined,
+                                            ResourceState::ShaderRead);
+    handles.sh = graph.import_buffer("Ambient Light", *sky_sh_buffer, ResourceState::Undefined,
                                      ResourceState::ShaderRead);
 
     const auto dispatch = [frame_address](rhi::CommandList& commands, const rhi::Pipeline& pipeline,
@@ -263,7 +264,7 @@ RendererCore::add_sky_passes(RenderGraph& graph, const FrameInfo& frame,
     if (sky.tables) {
         const TextureHandle transmittance_target = handles.transmittance;
         graph.add_pass(
-            "Atmosphäre (Tabellen)",
+            "Atmosphere (Tables)",
             [&](PassBuilder& pass) {
                 pass.write(transmittance_target, ResourceState::ShaderWrite);
             },
@@ -274,7 +275,7 @@ RendererCore::add_sky_passes(RenderGraph& graph, const FrameInfo& frame,
                          groups_for(size.width, 8), groups_for(size.height, 8), 1);
             });
         graph.add_pass(
-            "Atmosphäre (Tabellen)",
+            "Atmosphere (Tables)",
             [&](PassBuilder& pass) {
                 pass.read(transmittance_target, ResourceState::ShaderRead);
                 pass.write(multiscatter_lut_handle, ResourceState::ShaderWrite);
@@ -293,7 +294,7 @@ RendererCore::add_sky_passes(RenderGraph& graph, const FrameInfo& frame,
         const TextureHandle transmittance_lut_handle = handles.transmittance;
         const TextureHandle view = handles.sky_view;
         graph.add_pass(
-            "Himmel (Ansicht)",
+            "Sky (View)",
             [&](PassBuilder& pass) {
                 pass.read(transmittance_lut_handle, ResourceState::ShaderRead);
                 pass.read(multiscatter_lut_handle, ResourceState::ShaderRead);
@@ -308,12 +309,12 @@ RendererCore::add_sky_passes(RenderGraph& graph, const FrameInfo& frame,
 
     // Luftperspektive: ein Thread je Spalte des Gitters, 32 Schichten.
     if (sky.aerial) {
-        handles.aerial = graph.import_texture("Luftperspektive", *aerial_volume,
+        handles.aerial = graph.import_texture("Aerial Perspective", *aerial_volume,
                                               ResourceState::Undefined, ResourceState::ShaderRead);
         const TextureHandle transmittance_lut_handle = handles.transmittance;
         const TextureHandle target = handles.aerial;
         graph.add_pass(
-            "Luftperspektive",
+            "Aerial Perspective",
             [&](PassBuilder& pass) {
                 pass.read(transmittance_lut_handle, ResourceState::ShaderRead);
                 pass.read(multiscatter_lut_handle, ResourceState::ShaderRead);
@@ -332,7 +333,7 @@ RendererCore::add_sky_passes(RenderGraph& graph, const FrameInfo& frame,
         const TextureHandle view = handles.sky_view;
         const BufferHandle sh = handles.sh;
         graph.add_pass(
-            "Umgebungslicht",
+            "Ambient Light",
             [&](PassBuilder& pass) {
                 pass.read(transmittance_lut_handle, ResourceState::ShaderRead);
                 pass.read(view, ResourceState::ShaderRead);
@@ -346,24 +347,24 @@ RendererCore::add_sky_passes(RenderGraph& graph, const FrameInfo& frame,
     // Nebel: streuen, mit dem letzten Bild mischen, dann entlang der Strahlen summieren.
     if (sky.fog) {
         const TextureHandle fresh = graph.import_texture(
-            "Nebel (Streuung)", *fog_fresh, ResourceState::Undefined, ResourceState::ShaderRead);
+            "Fog (Scattering)", *fog_fresh, ResourceState::Undefined, ResourceState::ShaderRead);
         const u32 current = sky.fog_current;
         const TextureHandle scatter =
             sky.fog_temporal
-                ? graph.import_texture("Nebel (geglättet)", *fog_scatter[current],
+                ? graph.import_texture("Fog (Filtered)", *fog_scatter[current],
                                        ResourceState::Undefined, ResourceState::ShaderRead)
                 : fresh;
         const bool use_history = sky.fog_history;
         const TextureHandle previous =
-            use_history ? graph.import_texture("Nebel (letztes Bild)", *fog_scatter[1 - current],
+            use_history ? graph.import_texture("Fog (Previous)", *fog_scatter[1 - current],
                                                ResourceState::ShaderRead, ResourceState::ShaderRead)
                         : TextureHandle{};
-        handles.fog = graph.import_texture("Nebel", *fog_volume, ResourceState::Undefined,
+        handles.fog = graph.import_texture("Fog", *fog_volume, ResourceState::Undefined,
                                            ResourceState::ShaderRead);
         const BufferHandle sh = handles.sh;
         const std::array<u32, 3> cells{sky.fog_cells[0], sky.fog_cells[1], sky.fog_cells[2]};
         graph.add_pass(
-            "Nebel streuen",
+            "Fog Scatter",
             [&](PassBuilder& pass) {
                 pass.read(sh, ResourceState::ShaderRead);
                 if (frame.shadows_on) {
@@ -402,7 +403,7 @@ RendererCore::add_sky_passes(RenderGraph& graph, const FrameInfo& frame,
         // Auch ohne gültiges letztes Bild, damit das nächste eines hat.
         if (sky.fog_temporal) {
             graph.add_pass(
-                "Nebel glätten",
+                "Fog Filter",
                 [&](PassBuilder& pass) {
                     pass.read(fresh, ResourceState::ShaderRead);
                     if (use_history) {
@@ -421,7 +422,7 @@ RendererCore::add_sky_passes(RenderGraph& graph, const FrameInfo& frame,
         }
         const TextureHandle volume = handles.fog;
         graph.add_pass(
-            "Nebel integrieren",
+            "Fog Integrate",
             [&](PassBuilder& pass) {
                 pass.read(scatter, ResourceState::ShaderRead);
                 pass.write(volume, ResourceState::ShaderWrite);
@@ -442,7 +443,7 @@ RendererCore::add_sky_passes(RenderGraph& graph, const FrameInfo& frame,
 void RendererCore::add_sky_draw(RenderGraph& graph, const FrameInfo& frame, const SkyHandles& sky,
                                 TextureHandle hdr) {
     graph.add_pass(
-        "Himmel",
+        "Sky",
         [&](PassBuilder& pass) {
             pass.read(sky.transmittance, ResourceState::ShaderRead);
             pass.read(sky.sky_view, ResourceState::ShaderRead);

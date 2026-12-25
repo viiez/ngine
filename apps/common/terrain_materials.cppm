@@ -4,7 +4,7 @@ module;
 #include <string>
 #include <vector>
 
-// Materialtabelle des Terrains für Sandbox und Editor (R4.3): terrain/standard.terrain-materials
+// Materialtabelle des Terrains für Sandbox und Editor (R4.3): terrain/default.terrain-materials
 // aus dem Asset-Ordner, im laufenden Betrieb neu geladen, wenn sich die Datei ändert (auch wenn
 // der Editor sie speichert). Ohne Datei gilt die eingebaute Tabelle
 // (world::standard_terrain_materials()). Renderer und Physik bekommen dieselbe Tabelle.
@@ -20,7 +20,7 @@ namespace app {
 using namespace ngine;
 
 // Pfad der Standardtabelle im Asset-Ordner.
-export constexpr const char* terrain_materials_path = "terrain/standard.terrain-materials";
+export constexpr const char* terrain_materials_path = "terrain/default.terrain-materials";
 
 export class TerrainMaterialLibrary {
 public:

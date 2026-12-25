@@ -180,7 +180,7 @@ TEST_CASE("Schema takes replicated types and skips local fields", "[replication]
 
 TEST_CASE("Snapshots mirror replicated entities into another world", "[replication]") {
     Link link;
-    world::Entity player = link.server.create("Spieler");
+    world::Entity player = link.server.create("Player");
     player.set(Position{1.0f, 2.0f}).set(Health{80, 5}).set(Secret{7});
     world::Entity tree = link.server.create("Baum");
     tree.set(Position{5.0f, 0.0f});
@@ -188,7 +188,7 @@ TEST_CASE("Snapshots mirror replicated entities into another world", "[replicati
     world::Entity hidden = link.server.create();
     hidden.set(Secret{1});
     // Eine eigene Entity des Clients bleibt unberührt.
-    world::Entity local = link.client.create("Kamera");
+    world::Entity local = link.client.create("Camera");
 
     link.step();
     CHECK(link.mirror.entity_count() == 2);
@@ -198,7 +198,7 @@ TEST_CASE("Snapshots mirror replicated entities into another world", "[replicati
 
     world::Entity mirrored = link.on_client(player);
     REQUIRE(mirrored.alive());
-    CHECK(mirrored.name() == "Spieler");
+    CHECK(mirrored.name() == "Player");
     CHECK(mirrored.get<Position>()->x == 1.0f);
     CHECK(mirrored.get<Position>()->y == 2.0f);
     CHECK(mirrored.get<Health>()->value == 80);
@@ -212,7 +212,7 @@ TEST_CASE("Snapshots mirror replicated entities into another world", "[replicati
     player.set(Position{3.0f, 4.0f});
     player.remove<Health>();
     tree.destroy();
-    world::Entity rock = link.server.create("Stein");
+    world::Entity rock = link.server.create("Stone");
     rock.set(Health{1});
     link.step();
     CHECK(link.mirror.entity_count() == 2);
@@ -230,7 +230,7 @@ TEST_CASE("Snapshots mirror replicated entities into another world", "[replicati
 
 TEST_CASE("Deltas send only changed parts", "[replication]") {
     Link link;
-    world::Entity player = link.server.create("Spieler");
+    world::Entity player = link.server.create("Player");
     player.set(Position{1.0f, 2.0f}).set(Health{80}).set(at(10.0, 2.0, 3.0));
     const usize full = link.step();
 
@@ -253,7 +253,7 @@ TEST_CASE("Deltas send only changed parts", "[replication]") {
 
 TEST_CASE("Mirror drops snapshots with unknown base or out of order", "[replication]") {
     Link link;
-    world::Entity player = link.server.create("Spieler");
+    world::Entity player = link.server.create("Player");
     player.set(Position{1.0f, 2.0f});
     world::update_transforms(link.server);
     link.encoder.capture(1);
@@ -288,7 +288,7 @@ TEST_CASE("Mirror drops snapshots with unknown base or out of order", "[replicat
 
 TEST_CASE("Mirror rejects broken snapshots", "[replication]") {
     Link link;
-    link.server.create("Spieler").set(Position{1.0f, 2.0f}).set(at(1.0));
+    link.server.create("Player").set(Position{1.0f, 2.0f}).set(at(1.0));
     link.encoder.capture(1);
     const auto snapshot = payload(link.encoder.encode(1));
 
@@ -381,7 +381,7 @@ TEST_CASE("Relevance limits entities to the area around the focus", "[replicatio
     link.encoder.set_focus(1, math::DVec3{0.0, 0.0, 0.0});
     world::Entity close = link.server.create("Nah");
     close.set(at(10.0));
-    world::Entity distant = link.server.create("Mittel");
+    world::Entity distant = link.server.create("Medium");
     distant.set(at(100.0));
     world::Entity outside = link.server.create("Weit weg");
     outside.set(at(500.0));
@@ -424,7 +424,7 @@ TEST_CASE("Budget spreads a large world over several snapshots", "[replication]"
     Link link{settings};
     std::vector<world::Entity> entities;
     for (int i = 0; i < 100; ++i) {
-        entities.push_back(link.server.create(std::format("Kiste {}", i)));
+        entities.push_back(link.server.create(std::format("Crate {}", i)));
         entities.back().set(at(i * 0.5));
     }
     // Ohne Bestätigung kommt immer dieselbe Auswahl, und die Welt wächst nicht.
@@ -499,7 +499,7 @@ TEST_CASE("Parents follow the server hierarchy", "[replication]") {
 
 TEST_CASE("Mirror interpolates and briefly extrapolates transforms", "[replication]") {
     Link link;
-    world::Entity box = link.server.create("Kiste");
+    world::Entity box = link.server.create("Crate");
     for (int tick = 1; tick <= 5; ++tick) {
         box.set(at(static_cast<f64>(tick)));
         link.step();
@@ -651,7 +651,7 @@ TEST_CASE("Server replicates a component to a client over localhost", "[replicat
     world::World server_world{types};
     world::World client_world{types};
     Session session{schema, schema, server_world, client_world};
-    world::Entity player = server_world.create("Spieler");
+    world::Entity player = server_world.create("Player");
     player.set(Position{0.0f, 0.0f});
 
     REQUIRE(
@@ -707,7 +707,7 @@ TEST_CASE("Client heals to the server world despite lag and loss", "[replication
     world::World client_world{types};
     std::vector<world::Entity> boxes;
     for (int i = 0; i < 40; ++i) {
-        boxes.push_back(server_world.create(std::format("Kiste {}", i)));
+        boxes.push_back(server_world.create(std::format("Crate {}", i)));
         boxes.back().set(at(i * 2.0)).set(Health{i});
     }
     Session session{schema, schema, server_world, client_world};

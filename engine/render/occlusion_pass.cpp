@@ -85,8 +85,8 @@ TextureHandle RendererCore::add_occlusion_passes(RenderGraph& graph, const Frame
         .samples = frame.rays.occlusion_samples,
     };
     if (occlusion) {
-        raw = graph.create_texture("Verdeckung",
-                                   {.extent = extent, .format = rhi::Format::RG16Float});
+        raw =
+            graph.create_texture("Occlusion", {.extent = extent, .format = rhi::Format::RG16Float});
         graph.add_pass(
             mode == 2 ? ray_pass_names[3] : ray_pass_names[4],
             [&](PassBuilder& pass) {
@@ -107,7 +107,7 @@ TextureHandle RendererCore::add_occlusion_passes(RenderGraph& graph, const Frame
         return add_denoise_passes(graph, frame, hdr, depth, motion, raw);
     }
     const TextureHandle result =
-        graph.create_texture("HDR (verdeckt)", {.extent = extent, .format = detail::hdr_format});
+        graph.create_texture("HDR (Occluded)", {.extent = extent, .format = detail::hdr_format});
 
     // Verlauf über Bilder (TD-85): in den einen schreiben, den anderen vom letzten Bild lesen.
     TextureHandle history_target;
@@ -117,12 +117,12 @@ TextureHandle RendererCore::add_occlusion_passes(RenderGraph& graph, const Frame
     if (keep_history) {
         const u32 current = occlusion_history_next;
         const u32 previous = 1 - current;
-        history_target = graph.import_texture("Verlauf der Verdeckung", *occlusion_history[current],
+        history_target = graph.import_texture("Occlusion History", *occlusion_history[current],
                                               ResourceState::Undefined, ResourceState::ShaderRead);
         if (valid) {
-            history_before = graph.import_texture(
-                "Verlauf der Verdeckung (letzter)", *occlusion_history[previous],
-                ResourceState::ShaderRead, ResourceState::ShaderRead);
+            history_before =
+                graph.import_texture("Occlusion History (Previous)", *occlusion_history[previous],
+                                     ResourceState::ShaderRead, ResourceState::ShaderRead);
         }
         occlusion_history_next = previous;
     }
@@ -225,7 +225,7 @@ TextureHandle RendererCore::add_denoise_passes(RenderGraph& graph, const FrameIn
 
     // Bewegung je Kachel.
     const TextureHandle tiles = graph.create_texture(
-        "Bewegung je Kachel", {.extent = tiles_extent, .format = rhi::Format::RG16Float});
+        "Motion per Tile", {.extent = tiles_extent, .format = rhi::Format::RG16Float});
     graph.add_pass(
         denoise_pass_names[0],
         [&](PassBuilder& pass) {
@@ -250,24 +250,24 @@ TextureHandle RendererCore::add_denoise_passes(RenderGraph& graph, const FrameIn
     denoise_history_next = previous;
     denoise_history_valid = true;
     const TextureHandle target_a =
-        graph.import_texture("Verlauf des Denoisers A", *denoise_history_a[current],
+        graph.import_texture("Denoiser History A", *denoise_history_a[current],
                              ResourceState::Undefined, ResourceState::ShaderRead);
     const TextureHandle target_b =
-        graph.import_texture("Verlauf des Denoisers B", *denoise_history_b[current],
+        graph.import_texture("Denoiser History B", *denoise_history_b[current],
                              ResourceState::Undefined, ResourceState::ShaderRead);
     TextureHandle before_a;
     TextureHandle before_b;
     if (valid) {
         before_a =
-            graph.import_texture("Verlauf des Denoisers A (letzter)", *denoise_history_a[previous],
+            graph.import_texture("Denoiser History A (Previous)", *denoise_history_a[previous],
                                  ResourceState::ShaderRead, ResourceState::ShaderRead);
         before_b =
-            graph.import_texture("Verlauf des Denoisers B (letzter)", *denoise_history_b[previous],
+            graph.import_texture("Denoiser History B (Previous)", *denoise_history_b[previous],
                                  ResourceState::ShaderRead, ResourceState::ShaderRead);
     }
     const auto signal_desc =
         TransientTextureDesc{.extent = extent, .format = rhi::Format::RGBA16Float};
-    TextureHandle signal = graph.create_texture("Signal des Denoisers", signal_desc);
+    TextureHandle signal = graph.create_texture("Denoiser Signal", signal_desc);
     graph.add_pass(
         denoise_pass_names[1],
         [&](PassBuilder& pass) {
@@ -309,12 +309,12 @@ TextureHandle RendererCore::add_denoise_passes(RenderGraph& graph, const FrameIn
     // Filter im Bild mit wachsendem Abstand; die letzte Stufe trägt auf das HDR-Bild auf.
     const u32 passes = std::clamp(frame.rays.denoise_passes, 1u, 5u);
     const TextureHandle result =
-        graph.create_texture("HDR (entrauscht)", {.extent = extent, .format = detail::hdr_format});
+        graph.create_texture("HDR (Denoised)", {.extent = extent, .format = detail::hdr_format});
     for (u32 i = 0; i < passes; ++i) {
         const bool last = i + 1 == passes;
         const TextureHandle source = signal;
         const TextureHandle target =
-            last ? result : graph.create_texture("Signal des Denoisers", signal_desc);
+            last ? result : graph.create_texture("Denoiser Signal", signal_desc);
         const u32 step = 1u << i;
         graph.add_pass(
             denoise_pass_names[2],

@@ -28,7 +28,7 @@
 // Pinselstrich ist ein Schritt im Verlauf. Änderungen am Terrain speichert der Editor als Deltas in
 // Regionen-Dateien neben der Szene. „Alles kochen“ läuft im Hintergrund (TD-34).
 //
-// Seit R4.3: Hat die Szene eine Spielfigur (Komponente PlayerInput, z. B. szenen/spielplatz.json),
+// Seit R4.3: Hat die Szene eine Spielfigur (Komponente PlayerInput, z. B. scenes/playground.json),
 // steuert man sie beim Spielen: Ein Klick ins Bild fängt die Maus, Esc gibt sie frei, das Bild
 // zeigt die Kamera der Figur, F4 schaltet in den Flugmodus. Ohne Figur fliegt die Kamera wie
 // bisher. Das Fenster „Terrain-Materialien“ (Menü Ansicht) bearbeitet die Materialtabelle.
@@ -375,7 +375,7 @@ int run(const Options& options, const std::shared_ptr<log::RingSink>& log_ring) 
         // Eingabe als Aktionen (R4.1): Tastatur und Maus nur beim Fliegen, das Gamepad immer.
         app::InputBindings bindings{database ? std::optional{database->root()} : std::nullopt};
         input::ActionState actions{bindings.load()};
-        // Skripte aus assets/skripte: Bau im Hintergrund, Hot Reload; laufen beim Spielen. Vor dem
+        // Skripte aus assets/scripts: Bau im Hintergrund, Hot Reload; laufen beim Spielen. Vor dem
         // Öffnen der Szene, damit die Skript-Typen aus dem Cache schon bekannt sind.
         if (script_runtime) {
             (*scene)->enable_scripts(*script_runtime, &actions);

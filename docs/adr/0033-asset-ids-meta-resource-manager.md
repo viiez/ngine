@@ -7,7 +7,7 @@
 
 Bis R2.3 verwiesen `MeshRenderer` über Indizes in die Speicher des Renderers. Szenen mit Modellen
 ließen sich deshalb nicht vollständig speichern; der Editor brauchte beim Öffnen den Modellpfad
-(Plan von [R2](../iterations/R2-welt-und-editor.md)). R2.4 soll Szenen mit Modellen speicherbar
+(Plan von [R2](../iterations/R2-world-and-editor.md)). R2.4 soll Szenen mit Modellen speicherbar
 machen, Modelle im Hintergrund laden und zur Laufzeit neu laden (ASSET-04, ASSET-05). Die Kennung
 muss Umbenennen und Verschieben überstehen, in Git gut aussehen und später für gekochte Daten
 (R2.5) taugen.

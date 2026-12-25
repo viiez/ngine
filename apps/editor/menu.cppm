@@ -308,7 +308,7 @@ public:
             ui::menu_item(stats_window, {}, &panels.stats);
             ui::menu_item(assets_window, {}, &panels.assets);
             ui::menu_item("Terrain-Materialien", {}, &panels.terrain_materials);
-            ui::menu_item("Skripte", {}, &panels.scripts);
+            ui::menu_item("Scripts", {}, &panels.scripts);
             ui::menu_item("Audio", {}, &panels.audio);
             ui::menu_item("Animation", {}, &panels.animation);
             ui::menu_item("Rendering", {}, &panels.rendering);

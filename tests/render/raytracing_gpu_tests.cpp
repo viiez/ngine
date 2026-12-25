@@ -141,14 +141,14 @@ int red_at(const std::vector<u8>& pixels, world::World& world, DVec3 point) {
 
 world::Entity look_at(world::World& world, DVec3 eye, DVec3 target) {
     const Vec3 forward = math::to_f32(target - eye);
-    return world.create("Kamera")
+    return world.create("Camera")
         .set(world::Transform{.position = eye,
                               .rotation = math::look_rotation(forward, {0.0f, 1.0f, 0.0f})})
         .set(render::Camera{.fov_y = math::radians(60.0f)});
 }
 
 world::Entity sun_from_above(world::World& world, f32 intensity = 3.0f) {
-    return world.create("Sonne")
+    return world.create("Sun")
         .set(world::Transform{.rotation = math::look_rotation({0, -1, 0}, {0, 0, -1})})
         .set(render::DirectionalLight{.intensity = intensity});
 }
@@ -169,7 +169,7 @@ TEST_CASE("Ray tracing builds structures and falls back without the tier", "[ren
     const auto types = make_types();
     world::World world{types};
     const DVec3 origin{-2.0e6, 20.0, 5.0e6};
-    world.create("Boden")
+    world.create("Ground")
         .set(world::Transform{.position = origin + DVec3{0.0, -0.1, 0.0}})
         .set(render::MeshRenderer{.mesh = ground});
     world.create("Würfel")
@@ -258,7 +258,7 @@ TEST_CASE("Rays trace a scene without any instance", "[render][gpu][rays]") {
 
     // Kommt etwas dazu, treffen es die Strahlen im selben Bild.
     const render::Material grey{.base_color = {0.8f, 0.8f, 0.8f, 1.0f}, .roughness = 0.9f};
-    world.create("Boden")
+    world.create("Ground")
         .set(world::Transform{.position = origin + DVec3{0.0, -0.1, 0.0}})
         .set(
             render::MeshRenderer{.mesh = scene->mesh(asset::make_box({10.0f, 0.1f, 10.0f}), grey)});
@@ -289,10 +289,10 @@ TEST_CASE("Ambient occlusion darkens the corner next to a box", "[render][gpu][r
     const auto types = make_types();
     world::World world{types};
     const DVec3 origin{1.0e6, 0.0, 1.0e6};
-    world.create("Boden")
+    world.create("Ground")
         .set(world::Transform{.position = origin + DVec3{0.0, -0.1, 0.0}})
         .set(render::MeshRenderer{.mesh = ground});
-    world.create("Kiste")
+    world.create("Crate")
         .set(world::Transform{.position = origin + DVec3{0.0, 1.0, 0.0}})
         .set(render::MeshRenderer{.mesh = cube});
     look_at(world, origin + DVec3{2.5, 3.5, 5.0}, origin + DVec3{0.0, 0.5, 1.0});
@@ -335,10 +335,10 @@ TEST_CASE("Ambient occlusion settles over frames with temporal AA", "[render][gp
     const auto types = make_types();
     world::World world{types};
     const DVec3 origin{-2.0e6, 0.0, 3.0e6};
-    world.create("Boden")
+    world.create("Ground")
         .set(world::Transform{.position = origin + DVec3{0.0, -0.1, 0.0}})
         .set(render::MeshRenderer{.mesh = ground});
-    world.create("Kiste")
+    world.create("Crate")
         .set(world::Transform{.position = origin + DVec3{0.0, 1.0, 0.0}})
         .set(render::MeshRenderer{.mesh = cube});
     look_at(world, origin + DVec3{2.5, 3.5, 5.0}, origin + DVec3{0.0, 0.5, 1.0});
@@ -390,7 +390,7 @@ TEST_CASE("Light through an opening brightens a closed room indirectly", "[rende
             .set(world::Transform{.position = origin + at})
             .set(render::MeshRenderer{.mesh = mesh});
     };
-    place("Boden", floor, {0.0, -0.1, 0.0});
+    place("Ground", floor, {0.0, -0.1, 0.0});
     place("Westwand", side, {-2.1, 1.5, 0.0});
     place("Ostwand", side, {2.1, 1.5, 0.0});
     place("Nordwand", end, {0.0, 1.5, -2.1});
@@ -459,7 +459,7 @@ TEST_CASE("Structures are built over several frames within the budget", "[render
     const DVec3 origin{0.0, 0.0, 0.0};
     for (int i = 0; i < 4; ++i) {
         const f32 half = 0.2f + 0.1f * static_cast<f32>(i);
-        world.create("Kiste")
+        world.create("Crate")
             .set(world::Transform{.position = origin + DVec3{-3.0 + 2.0 * i, half, -2.0 * i}})
             .set(render::MeshRenderer{.mesh =
                                           scene->mesh(asset::make_box({half, half, half}), grey)});

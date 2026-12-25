@@ -361,13 +361,13 @@ TEST_CASE("Script classes become components with fields and a life cycle", "[scr
     // Standardwerte aus den Feldinitialisierern in C#.
     void* prototype = reflect::TypeRegistry::composite_prototype(*spinner);
     CHECK(field<f32>(prototype, *spinner, "Speed") == 2.0f);
-    CHECK(field<std::string>(prototype, *spinner, "Label") == "Kreisel");
+    CHECK(field<std::string>(prototype, *spinner, "Label") == "Spinner");
     CHECK(field<math::Vec3>(prototype, *spinner, "Tint").y == 0.5f);
     CHECK(field<physics::MotionType>(prototype, *spinner, "Motion") ==
           physics::MotionType::Kinematic);
 
     world::World w{types};
-    world::Entity entity = w.create("Kreisel");
+    world::Entity entity = w.create("Spinner");
     entity.set(world::Transform{});
     const world::ComponentId spinner_id = w.component(*spinner);
     field<std::string>(w.ensure(entity.id(), spinner_id), *spinner, "Label") = "Erster";
@@ -442,11 +442,11 @@ TEST_CASE("Scripts read input, query physics and get physics events", "[script]"
 
     // Physik: Abfragen wie in C++.
     world::World w{types};
-    world::Entity box = w.create("Kiste");
+    world::Entity box = w.create("Crate");
     box.set(world::Transform{.position = {0.0, 1.0, -5.0}})
         .set(physics::RigidBody{.motion = physics::MotionType::Static})
         .set(physics::Collider{.shape = physics::ShapeType::Box});
-    world::Entity ball = w.create("Kugel");
+    world::Entity ball = w.create("Ball");
     ball.set(world::Transform{.position = {5.0, 1.0, 0.0}});
     (void)w.ensure(ball.id(), w.component(*types.find("Bumper")));
     jobs::JobSystem jobs{{.worker_count = 1}};
@@ -457,7 +457,7 @@ TEST_CASE("Scripts read input, query physics and get physics events", "[script]"
     rt.bind_physics(&physics, &bus);
     REQUIRE(rt.invoke("Tests.Scripts.GameTests.CheckPhysics"));
     CHECK(capture()->contains(
-        "GameTests: Treffer Kiste bei 4.50, ohne False, Kugel 4.00, Overlap 1"));
+        "GameTests: Treffer Crate bei 4.50, ohne False, Kugel 4.00, Overlap 1"));
 
     // Ereignisse: gesammelt und vor FixedUpdate an die Skripte der beteiligten Entities.
     REQUIRE(rt.run(script::ScriptPhase::Fixed, 0.02f)); // Start
@@ -527,7 +527,7 @@ TEST_CASE("Scripts drive an animator and get its clip events", "[script]") {
     // Ein Knoten, ein Clip von einer Sekunde; der Automat geht ab Tempo 0,5 von Stehen zu Gehen,
     // und Gehen meldet zur Hälfte „Fuss“.
     asset::Model model;
-    model.nodes.push_back({.name = "Wurzel"});
+    model.nodes.push_back({.name = "Root"});
     model.roots = {0};
     asset::Animation clip;
     clip.name = "Wippen";
@@ -541,25 +541,25 @@ TEST_CASE("Scripts drive an animator and get its clip events", "[script]") {
     auto rig = animation::make_rig(model);
     REQUIRE(rig);
     auto graph = animation::parse_anim_graph(R"({
-      "format": "ngine.animgraph", "version": 1, "model": 31, "initial": "Stehen",
-      "parameters": [ { "name": "Tempo", "type": "float", "value": 0 } ],
-      "states": [ { "name": "Stehen", "clip": "Wippen" },
-                  { "name": "Gehen", "clip": "Wippen",
-                    "events": [ { "time": 0.5, "name": "Fuss" } ] } ],
-      "transitions": [ { "from": "Stehen", "to": "Gehen", "duration": 0.1,
-                         "conditions": [ { "parameter": "Tempo", "op": "gt", "value": 0.5 } ] } ] })");
+      "format": "ngine.animgraph", "version": 1, "model": 31, "initial": "Idle",
+      "parameters": [ { "name": "Speed", "type": "float", "value": 0 } ],
+      "states": [ { "name": "Idle", "clip": "Wippen" },
+                  { "name": "Walk", "clip": "Wippen",
+                    "events": [ { "time": 0.5, "name": "Foot" } ] } ],
+      "transitions": [ { "from": "Idle", "to": "Walk", "duration": 0.1,
+                         "conditions": [ { "parameter": "Speed", "op": "gt", "value": 0.5 } ] } ] })");
     REQUIRE(graph);
     asset::ResourceManager resources;
     resources.add<animation::Rig>(31, *rig);
     resources.add<animation::AnimGraph>(32, *graph);
 
     world::World w{types};
-    world::Entity dancer = w.create("Figur");
+    world::Entity dancer = w.create("Figure");
     dancer.set(world::Transform{});
     const reflect::TypeInfo* type = types.find("Taenzer");
     REQUIRE(type != nullptr);
     (void)w.ensure(dancer.id(), w.component(*type));
-    world::Entity body = w.create("Puppe");
+    world::Entity body = w.create("Mannequin");
     body.set(world::Transform{}).set(animation::Animator{.graph = 32}).set_parent(dancer);
 
     events::EventBus bus;
@@ -575,10 +575,10 @@ TEST_CASE("Scripts drive an animator and get its clip events", "[script]") {
         REQUIRE(rt.run(script::ScriptPhase::Frame, 1.0f / 60.0f));
         system.update(w, 1.0 / 60.0);
     }
-    CHECK(system.state(body.id()) == "Gehen");
+    CHECK(system.state(body.id()) == "Walk");
     rt.store_fields();
     void* data = w.get_mut(dancer.id(), w.component(*type));
-    CHECK(field<i32>(data, *type, "Gehen") == 1);
+    CHECK(field<i32>(data, *type, "Walk") == 1);
     CHECK(field<i32>(data, *type, "Unbekannt") == 0);
     CHECK(field<i32>(data, *type, "Ereignisse") >= 1);
     CHECK(field<i32>(data, *type, "Ereignisse") <= 2);
@@ -625,15 +625,15 @@ TEST_CASE("Script values from a scene loaded before the scripts are kept and ado
 
 TEST_CASE("Compiler messages become diagnostics with file and line", "[script]") {
     const std::string output =
-        "/spiel/Laterne.cs(12,5): error CS1002: ; expected [/spiel/Skripte.csproj]\n"
-        "/spiel/Laterne.cs(12,5): error CS1002: ; expected [/spiel/Skripte.csproj]\n"
+        "/spiel/Lantern.cs(12,5): error CS1002: ; expected [/spiel/Scripts.csproj]\n"
+        "/spiel/Lantern.cs(12,5): error CS1002: ; expected [/spiel/Scripts.csproj]\n"
         "C:\\spiel\\Tuer.cs(3,17): warning CS0168: Die Variable \"x\" ist deklariert, wird aber "
-        "nie verwendet. [C:\\spiel\\Skripte.csproj]\n"
+        "nie verwendet. [C:\\spiel\\Scripts.csproj]\n"
         "MSBUILD : error MSB1009: Projektdatei ist nicht vorhanden.\n"
         "Erstellen erfolgreich.\n";
     const auto diagnostics = script::parse_diagnostics(output);
     REQUIRE(diagnostics.size() == 3);
-    CHECK(diagnostics[0].file == "/spiel/Laterne.cs");
+    CHECK(diagnostics[0].file == "/spiel/Lantern.cs");
     CHECK(diagnostics[0].line == 12);
     CHECK(diagnostics[0].column == 5);
     CHECK(diagnostics[0].code == "CS1002");
@@ -649,7 +649,7 @@ TEST_CASE("Compiler messages become diagnostics with file and line", "[script]")
 
 namespace {
 
-// Eigenes Skript-Projekt in einem leeren Ordner, wie assets/skripte.
+// Eigenes Skript-Projekt in einem leeren Ordner, wie assets/scripts.
 struct ScriptProject {
     std::filesystem::path dir = std::filesystem::temp_directory_path() /
                                 std::format("ngine_skripte_{}", std::random_device{}());
@@ -816,7 +816,7 @@ TEST_CASE("Scripts build in the background and reload with their field values", 
 
 namespace {
 
-// Stellvertreter für app::PlayerInput (apps/common): dieselben Namen, die Spielersteuerung.cs
+// Stellvertreter für app::PlayerInput (apps/common): dieselben Namen, die PlayerController.cs
 // benutzt. Die Tests bauen ohne die Anwendungen.
 enum class TestCameraView : u8 { FirstPerson, Shoulder };
 struct TestPlayerInput {
@@ -859,7 +859,7 @@ TEST_CASE("Game scripts steer the player and switch the lantern", "[script]") {
     input::ActionState actions{input::ActionMap::standard()};
     auto system = std::make_unique<script::ScriptSystem>(
         rt, types,
-        script::ScriptSystemDesc{.project = NGINE_ASSET_SOURCE_DIR "/skripte/Skripte.csproj",
+        script::ScriptSystemDesc{.project = NGINE_ASSET_SOURCE_DIR "/scripts/Scripts.csproj",
                                  .cache_dir = cache.string(),
                                  .watch = false});
     events::EventBus bus;
@@ -885,34 +885,34 @@ TEST_CASE("Game scripts steer the player and switch the lantern", "[script]") {
     }
     INFO(status.last_build->output);
     REQUIRE(status.last_build->ok);
-    CHECK(status.classes == std::vector<std::string>{"Gefahr", "Laterne", "Schritte", "Spaziergang",
-                                                     "Spielersteuerung", "Taschenlampe"});
+    CHECK(status.classes == std::vector<std::string>{"Danger", "FlashlightSwitch", "Footsteps",
+                                                     "Lantern", "PlayerController", "Stroll"});
     system->add_to(simulation);
     simulation.set_after_fixed_step([&] { actions.end_fixed_step(); });
 
-    // Laterne mit Licht als Kind wie prefabs/laterne.prefab, Figur einen Meter daneben.
-    world::Entity lantern = w.create("Laterne");
+    // Laterne mit Licht als Kind wie prefabs/lantern.prefab, Figur einen Meter daneben.
+    world::Entity lantern = w.create("Lantern");
     lantern.set(world::Transform{});
-    (void)w.ensure(lantern.id(), w.component(*types.find("Laterne")));
-    world::Entity light = w.create("Leuchte");
+    (void)w.ensure(lantern.id(), w.component(*types.find("Lantern")));
+    world::Entity light = w.create("Light");
     light.set(world::Transform{.position = {0.0, 3.0, 0.0}})
         .set(render::PointLight{.intensity = 6.0f});
     w.set_parent(light.id(), lantern.id());
-    world::Entity player = w.create("Spielfigur");
+    world::Entity player = w.create("Player");
     player.set(world::Transform{.position = {1.0, 0.0, 0.0}})
         .set(TestPlayerInput{})
         .set(physics::CharacterController{})
         .set(physics::CharacterMotion{});
-    (void)w.ensure(player.id(), w.component(*types.find("Spielersteuerung")));
-    // Taschenlampe (R6.3) als Kind wie in prefabs/spielfigur.prefab, aus.
-    (void)w.ensure(player.id(), w.component(*types.find("Taschenlampe")));
-    world::Entity flashlight = w.create("Taschenlampe");
+    (void)w.ensure(player.id(), w.component(*types.find("PlayerController")));
+    // Taschenlampe (R6.3) als Kind wie in prefabs/player.prefab, aus.
+    (void)w.ensure(player.id(), w.component(*types.find("FlashlightSwitch")));
+    world::Entity flashlight = w.create("Flashlight");
     flashlight.set(world::Transform{.position = {0.3, 1.35, -0.4}})
         .set(render::SpotLight{.active = false, .cast_shadows = true, .shadow_priority = true});
     w.set_parent(flashlight.id(), player.id());
-    const reflect::TypeInfo* steps = types.find("Schritte");
+    const reflect::TypeInfo* steps = types.find("Footsteps");
     REQUIRE(steps != nullptr);
-    field<u64>(w.ensure(player.id(), w.component(*steps)), *steps, "AufKoerpern") = 4343;
+    field<u64>(w.ensure(player.id(), w.component(*steps)), *steps, "OnBodies") = 4343;
 
     const auto frame = [&](std::vector<platform::Event> events = {}) {
         actions.begin_frame();
@@ -937,7 +937,7 @@ TEST_CASE("Game scripts steer the player and switch the lantern", "[script]") {
     frame({platform::event::KeyPressed{platform::Key::F}});
     CHECK_FALSE(light.get<render::PointLight>()->active);
     frame({platform::event::KeyReleased{platform::Key::F}});
-    CHECK(capture()->contains("Laterne: aus"));
+    CHECK(capture()->contains("Lantern: aus"));
 
     // T schaltet die Taschenlampe an und wieder aus.
     CHECK_FALSE(flashlight.get<render::SpotLight>()->active);
@@ -945,7 +945,7 @@ TEST_CASE("Game scripts steer the player and switch the lantern", "[script]") {
     CHECK(flashlight.get<render::SpotLight>()->active);
     frame({platform::event::KeyReleased{platform::Key::T}});
     CHECK(flashlight.get<render::SpotLight>()->active);
-    CHECK(capture()->contains("Spielfigur: Taschenlampe an"));
+    CHECK(capture()->contains("Player: Taschenlampe an"));
     frame({platform::event::KeyPressed{platform::Key::T}});
     frame({platform::event::KeyReleased{platform::Key::T}});
     CHECK_FALSE(flashlight.get<render::SpotLight>()->active);
@@ -976,22 +976,22 @@ TEST_CASE("Game scripts steer the player and switch the lantern", "[script]") {
     CHECK(sounds.stats().one_shots == 2);
 
     // Ohne das Skript bleibt das Licht, wie es war.
-    w.remove(lantern.id(), w.component(*types.find("Laterne")));
+    w.remove(lantern.id(), w.component(*types.find("Lantern")));
     frame();
     CHECK(light.get<render::PointLight>()->intensity == 6.0f);
     CHECK_FALSE(light.get<render::PointLight>()->active);
 
     // Gefahr (R6.8): Die Figur steht in der Zone, das Bild der Kamera wird unscharf, körnig und
     // dunkel am Rand; ohne die Zone kommt das alte PostProcess zurück.
-    world::Entity camera = w.create("Kamera");
+    world::Entity camera = w.create("Camera");
     camera.set(world::Transform{.position = {0.0, 2.0, 5.0}})
         .set(render::Camera{})
         .set(render::PostProcess{.vignette = 0.2f});
-    world::Entity danger = w.create("Gefahr");
+    world::Entity danger = w.create("Danger");
     danger.set(world::Transform{.position = {1.0, 0.0, 0.5}});
-    const reflect::TypeInfo* zone = types.find("Gefahr");
+    const reflect::TypeInfo* zone = types.find("Danger");
     REQUIRE(zone != nullptr);
-    field<f32>(w.ensure(danger.id(), w.component(*zone)), *zone, "Tempo") = 20.0f;
+    field<f32>(w.ensure(danger.id(), w.component(*zone)), *zone, "Speed") = 20.0f;
     for (int i = 0; i < 20; ++i) {
         frame();
     }
@@ -1015,7 +1015,7 @@ TEST_CASE("Game scripts steer the player and switch the lantern", "[script]") {
     system->bind_audio(nullptr, nullptr);
     system->bind(nullptr);
     system.reset();
-    CHECK_FALSE(capture()->contains("Fehler in Gefahr"));
+    CHECK_FALSE(capture()->contains("Fehler in Danger"));
     std::error_code ignored;
     std::filesystem::remove_all(cache, ignored);
 }

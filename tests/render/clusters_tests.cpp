@@ -433,10 +433,10 @@ TEST_CASE("Collected lights flicker and ask for shadows", "[render][lights]") {
     world::World world{types};
     const DVec3 origin{5.0e5, 0.0, 0.0};
     const DVec3 lamp_at = origin + DVec3{0.0, 3.0, -4.0};
-    world.create("Laterne")
+    world.create("Lantern")
         .set(world::Transform{.position = lamp_at})
         .set(PointLight{.intensity = 6.0f, .range = 7.0f, .cast_shadows = true, .flicker = 0.15f});
-    world.create("Taschenlampe")
+    world.create("Flashlight")
         .set(world::Transform{.position = origin + DVec3{0.0, 1.5, 0.0},
                               .rotation = math::look_rotation({0, 0, -1}, {0, 1, 0})})
         .set(SpotLight{.intensity = 60.0f,
@@ -498,7 +498,7 @@ TEST_CASE("Quality levels scale clusters and local shadows", "[render][lights]")
         CHECK(settings.spot_shadows <= atlas_spot_tiles);
         CHECK(settings.point_shadows <= atlas_point_lights);
     }
-    CHECK(is_light_pass("Lichter einsortieren"));
-    CHECK(is_light_pass("Schatten (Lichter)"));
+    CHECK(is_light_pass("Light Binning"));
+    CHECK(is_light_pass("Shadows (Lights)"));
     CHECK_FALSE(is_light_pass("Bloom"));
 }

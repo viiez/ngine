@@ -71,7 +71,7 @@ asset::CookedModel sample_model() {
     model.textures.push_back({.image = 0, .sampler = {.wrap_u = asset::Wrap::ClampToEdge}});
     model.images.push_back({.name = "farbe", .width = 4, .height = 2, .pixels = {}});
     asset::Node node;
-    node.name = "Wurzel";
+    node.name = "Root";
     node.translation = {1.0f, 2.0f, 3.0f};
     node.mesh = 0;
     model.nodes.push_back(node);
@@ -228,7 +228,7 @@ TEST_CASE("Asset cache returns cooked models only while sources are unchanged", 
 
 TEST_CASE("Asset folders keep their cooked files when they move", "[asset]") {
     const TempDir dir;
-    const std::string source = dir.file("alt/assets/modelle/kiste.gltf");
+    const std::string source = dir.file("alt/assets/models/crate.gltf");
     const std::string outside = dir.file("anderswo/holz.png");
     REQUIRE(filesystem::write_text(source, "{}"));
     REQUIRE(filesystem::write_text(outside, "bild"));
@@ -254,14 +254,14 @@ TEST_CASE("Asset folders keep their cooked files when they move", "[asset]") {
     // Nach dem Laden wieder absolut, am neuen Ort; Quellen außerhalb bleiben, wo sie waren.
     REQUIRE((*loaded)->sources.size() == 2);
     CHECK((*loaded)->sources[0].path ==
-          filesystem::normalize(dir.file("neu/assets/modelle/kiste.gltf")));
+          filesystem::normalize(dir.file("neu/assets/models/crate.gltf")));
     CHECK((*loaded)->sources[1].path == filesystem::normalize(outside));
     const auto texture = cache.load_texture(id, true);
     REQUIRE(texture);
     CHECK(texture->has_value());
 
     // Auch am neuen Ort zählt der Inhalt.
-    REQUIRE(filesystem::write_text(dir.file("neu/assets/modelle/kiste.gltf"), "{ }"));
+    REQUIRE(filesystem::write_text(dir.file("neu/assets/models/crate.gltf"), "{ }"));
     CHECK_FALSE(cache.model_current(id));
 }
 

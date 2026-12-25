@@ -339,20 +339,19 @@ asset::Mesh mesh_of(std::string name, asset::Primitive primitive, u32 material) 
 export asset::Model playground_model() {
     asset::Model model;
     model.meshes.push_back(
-        mesh_of("Boden", asset::make_box({40.0f, 0.5f, 40.0f}), ground_material));
-    model.meshes.push_back(mesh_of("Kiste", asset::make_box({0.5f, 0.5f, 0.5f}), wood_material));
-    model.meshes.push_back(
-        mesh_of("Kugel", asset::make_sphere(ball_radius, 24, 12), ball_material));
-    model.meshes.push_back(mesh_of("Rampe", make_ramp(), ramp_material));
-    model.meshes.push_back(mesh_of("Plattform", asset::make_box(platform_half), ramp_material));
+        mesh_of("Ground", asset::make_box({40.0f, 0.5f, 40.0f}), ground_material));
+    model.meshes.push_back(mesh_of("Crate", asset::make_box({0.5f, 0.5f, 0.5f}), wood_material));
+    model.meshes.push_back(mesh_of("Ball", asset::make_sphere(ball_radius, 24, 12), ball_material));
+    model.meshes.push_back(mesh_of("Ramp", make_ramp(), ramp_material));
+    model.meshes.push_back(mesh_of("Platform", asset::make_box(platform_half), ramp_material));
     const physics::CharacterController figure;
     model.meshes.push_back(
-        mesh_of("Figur", make_capsule(figure.radius, figure.height), figure_material));
-    model.materials.push_back(plain_material("Boden", {0.45f, 0.47f, 0.45f, 1.0f}, 0.9f));
-    model.materials.push_back(plain_material("Holz", {0.62f, 0.42f, 0.24f, 1.0f}, 0.7f));
-    model.materials.push_back(plain_material("Kugel", {0.85f, 0.2f, 0.15f, 1.0f}, 0.35f));
-    model.materials.push_back(plain_material("Rampe", {0.55f, 0.55f, 0.6f, 1.0f}, 0.6f));
-    model.materials.push_back(plain_material("Figur", {0.2f, 0.45f, 0.85f, 1.0f}, 0.5f));
+        mesh_of("Figure", make_capsule(figure.radius, figure.height), figure_material));
+    model.materials.push_back(plain_material("Ground", {0.45f, 0.47f, 0.45f, 1.0f}, 0.9f));
+    model.materials.push_back(plain_material("Wood", {0.62f, 0.42f, 0.24f, 1.0f}, 0.7f));
+    model.materials.push_back(plain_material("Ball", {0.85f, 0.2f, 0.15f, 1.0f}, 0.35f));
+    model.materials.push_back(plain_material("Ramp", {0.55f, 0.55f, 0.6f, 1.0f}, 0.6f));
+    model.materials.push_back(plain_material("Figure", {0.2f, 0.45f, 0.85f, 1.0f}, 0.5f));
     return model;
 }
 
@@ -401,7 +400,7 @@ export struct PlaygroundLayout {
     DVec3 spawn{0.0, 0.0, 0.0};
     // Lose Kisten auf dem Terrain (zum Graben).
     std::vector<world::Entity> loose_boxes;
-    // Fußpunkt einer Laterne neben dem Start (R4.4, Prefab prefabs/laterne.prefab).
+    // Fußpunkt einer Laterne neben dem Start (R4.4, Prefab prefabs/lantern.prefab).
     DVec3 lantern{0.0, 0.0, 0.0};
 };
 
@@ -414,7 +413,7 @@ export void add_playground_audio(world::World& world, const PlaygroundLayout& la
         const asset::AssetInfo* info = database != nullptr ? database->find_path(path) : nullptr;
         return info != nullptr ? info->id : 0;
     };
-    if (const u64 radio = find("klaenge/welt/radio.ogg"); radio != 0) {
+    if (const u64 radio = find("sounds/world/radio.ogg"); radio != 0) {
         world.create("Radio")
             .set(world::Transform{.position = layout.platform + DVec3{-3.0, 0.2, 3.0},
                                   .scale = {0.6f, 0.4f, 0.4f}})
@@ -427,7 +426,7 @@ export void add_playground_audio(world::World& world, const PlaygroundLayout& la
                                     .min_distance = 1.5f,
                                     .max_distance = 40.0f});
     }
-    if (const u64 wind = find("klaenge/welt/wind.ogg"); wind != 0) {
+    if (const u64 wind = find("sounds/world/wind.ogg"); wind != 0) {
         world.create("Wind").set(audio::AudioSource{.sound = wind,
                                                     .bus = audio::AudioBus::Ambient,
                                                     .volume = 0.35f,
@@ -437,21 +436,21 @@ export void add_playground_audio(world::World& world, const PlaygroundLayout& la
 }
 
 // Spielfigur aus Code: Kapsel mit CharacterController, PlayerInput und TerrainObserver, Körper und
-// Taschenlampe als Kinder. Dasselbe steht im Prefab prefabs/spielfigur.prefab, das Szenen
+// Taschenlampe als Kinder. Dasselbe steht im Prefab prefabs/player.prefab, das Szenen
 // verwenden.
 export world::Entity add_player(world::World& world, DVec3 position, f32 yaw = 0.0f) {
-    world::Entity player = world.create("Spielfigur");
+    world::Entity player = world.create("Player");
     player.set(world::Transform{.position = position})
         .set(physics::CharacterController{})
         .set(PlayerInput{.yaw = yaw})
         .set(world::TerrainObserver{})
         .set(world::Interpolated{});
-    world::Entity body = world.create("Körper");
+    world::Entity body = world.create("Body");
     body.set(world::Transform{})
         .set(render::MeshRenderer{.mesh = playground_ref(playground_figure)});
     body.set_parent(player);
     // Taschenlampe (R6.3), aus wie im Prefab; dort schaltet sie das Skript Taschenlampe.
-    world::Entity lamp = world.create("Taschenlampe");
+    world::Entity lamp = world.create("Flashlight");
     lamp.set(world::Transform{})
         .set(Flashlight{})
         .set(render::SpotLight{.color = {1.0f, 0.9f, 0.75f},
@@ -562,18 +561,18 @@ export PlaygroundLayout build_playground(world::World& world, DVec3 origin, jobs
     render::Atmosphere atmosphere = *sky.get<render::Atmosphere>();
     atmosphere.fog_height = static_cast<f32>(best.y - 4.0);
     sky.set(atmosphere);
-    world.create("Plattform")
+    world.create("Platform")
         .set(world::Transform{.position = best - DVec3{0.0, platform_half.y, 0.0}})
         .set(physics::RigidBody{.motion = physics::MotionType::Static, .friction = 0.8f})
         .set(physics::Collider{.shape = physics::ShapeType::Box, .half_extents = platform_half})
         .set(render::MeshRenderer{.mesh = playground_ref(playground_platform)});
-    world.create("Rampe")
+    world.create("Ramp")
         .set(world::Transform{.position = best + DVec3{-8.0, 0.0, 0.0}})
         .set(physics::RigidBody{.motion = physics::MotionType::Static})
         .set(physics::Collider{
             .shape = physics::ShapeType::Mesh, .model = playground_id, .mesh = playground_ramp})
         .set(render::MeshRenderer{.mesh = playground_ref(playground_ramp)});
-    world::Entity stack = world.create("Stapel");
+    world::Entity stack = world.create("Stack");
     stack.set(world::Transform{.position = best + DVec3{2.0, 0.0, -2.0}});
     for (i32 tower = 0; tower < 4; ++tower) {
         for (i32 level = 0; level < 5; ++level) {
@@ -581,7 +580,7 @@ export PlaygroundLayout build_playground(world::World& world, DVec3 origin, jobs
                               0.5 + static_cast<f64>(level) * 1.0,
                               static_cast<f64>(tower / 2) * 1.05};
             add_box(world, best + DVec3{2.0, 0.0, -2.0} + place,
-                    std::format("Kiste {}", tower * 5 + level + 1));
+                    std::format("Crate {}", tower * 5 + level + 1));
         }
     }
     // Ein schiefer Turm daneben fällt von selbst um, sobald die Physik läuft.
@@ -589,12 +588,12 @@ export PlaygroundLayout build_playground(world::World& world, DVec3 origin, jobs
         add_box(world,
                 best + DVec3{6.0 + static_cast<f64>(level) * 0.22,
                              0.5 + static_cast<f64>(level) * 1.0, -2.0},
-                std::format("Schiefer Turm {}", level + 1));
+                std::format("Leaning tower {}", level + 1));
     }
     for (i32 i = 0; i < 3; ++i) {
         world::Entity ball =
             add_ball(world, best + DVec3{-8.5 + static_cast<f64>(i) * 0.8, 2.0, -2.5}, {});
-        ball.set(world::Name{std::format("Kugel {}", i + 1)});
+        ball.set(world::Name{std::format("Ball {}", i + 1)});
     }
 
     // Vor der Ebene im Gelände: Startpunkt der Figur und lose Kisten.
@@ -611,7 +610,7 @@ export PlaygroundLayout build_playground(world::World& world, DVec3 origin, jobs
         const f64 z = front + 4.0;
         const f64 y = surface_height(layout.terrain, x, z, top).value_or(best.y);
         layout.loose_boxes.push_back(
-            add_box(world, {x, y + 0.55, z}, std::format("Lose Kiste {}", i + 1)));
+            add_box(world, {x, y + 0.55, z}, std::format("Loose crate {}", i + 1)));
     }
     // Wiese und Wald (R6.5): Gras überall, Bäume und Büsche erst außerhalb einer Lichtung um den
     // Startpunkt, damit die Spur der Figur frei bleibt.

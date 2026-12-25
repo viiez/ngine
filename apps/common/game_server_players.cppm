@@ -18,7 +18,7 @@ module;
 #include <vector>
 
 // GameServer verwaltet die Spieler: Der erste Client übernimmt die Figur aus der Szene, jeder
-// weitere bekommt eine neue aus prefabs/spielfigur.prefab neben dem Startpunkt; geht er, endet
+// weitere bekommt eine neue aus prefabs/player.prefab neben dem Startpunkt; geht er, endet
 // seine Figur (die aus der Szene bleibt stehen). Jeder Client schickt pro festem Schritt einen
 // nummerierten Befehl mit Aktionen und Blick (R5.3); der Server prüft ihn und arbeitet pro Bild
 // genau einen aus der Warteschlange ab. Mit jedem Schnappschuss bekommt jeder Client den Stand
@@ -257,7 +257,7 @@ public:
             transform->position() + math::DVec3{0.0, static_cast<f64>(eye), 0.0};
         world::Entity ball =
             add_ball(world, origin + math::to_f64(forward * 0.8f), forward * 18.0f);
-        ball.set(world::Name{"Wurf"});
+        ball.set(world::Name{"Throw"});
     }
 
     // Mittelpunkt der Relevanz jedes Clients: seine Figur.
@@ -327,7 +327,7 @@ private:
             const math::DVec3 position =
                 spawn_ + math::DVec3{std::cos(angle) * 2.5, 0.5, std::sin(angle) * 2.5};
             const world::Entity figure =
-                game_->spawn_figure(position, std::format("Spieler {}", client));
+                game_->spawn_figure(position, std::format("Player {}", client));
             player.figure = figure.id();
             player.spawned = true;
         }

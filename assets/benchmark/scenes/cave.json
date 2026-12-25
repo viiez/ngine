@@ -1,0 +1,230 @@
+{
+  "format": "ngine.benchmark-scene",
+  "version": 1,
+  "title": "Cave with raytracing",
+  "heights": "absolute",
+  "world": {
+    "format": "ngine.scene",
+    "version": 1,
+    "entities": [
+      {
+        "id": 1,
+        "components": {
+          "Name": {"value": "Terrain"},
+          "Transform": {"position": {"x": 0, "y": 0, "z": 0}},
+          "Terrain": {"size_y": 4, "seed": 1, "streaming": true, "view_distance": 2000.0},
+          "Vegetation": {}
+        }
+      },
+      {
+        "id": 2,
+        "components": {
+          "Name": {"value": "Sky"},
+          "TimeOfDay": {"hours": 16.0},
+          "Atmosphere": {"fog_noise_size": 31.25, "fog_height": 15.0},
+          "Wind": {}
+        }
+      },
+      {
+        "id": 3,
+        "components": {
+          "Name": {"value": "Sun"},
+          "Transform": {},
+          "DirectionalLight": {"cast_shadows": true},
+          "Celestial": {"body": "Sun"}
+        }
+      },
+      {
+        "id": 4,
+        "components": {
+          "Name": {"value": "Moon"},
+          "Transform": {},
+          "DirectionalLight": {"intensity": 0.0, "cast_shadows": true, "active": false},
+          "Celestial": {"body": "Moon"}
+        }
+      },
+      {
+        "id": 5,
+        "components": {
+          "Name": {"value": "Lamp 1"},
+          "Transform": {"position": {"x": 420.5, "y": 24.8, "z": -851.0}},
+          "PointLight": {
+            "color": {"x": 1.0, "y": 0.78, "z": 0.5},
+            "intensity": 25.0,
+            "range": 12.0,
+            "cast_shadows": true,
+            "flicker": 0.1
+          }
+        }
+      },
+      {
+        "id": 6,
+        "components": {
+          "Name": {"value": "Lamp 2"},
+          "Transform": {"position": {"x": 421.5, "y": 24.7, "z": -863.0}},
+          "PointLight": {
+            "color": {"x": 0.6, "y": 0.8, "z": 1.0},
+            "intensity": 25.0,
+            "range": 12.0,
+            "cast_shadows": true,
+            "flicker": 0.0
+          }
+        }
+      },
+      {
+        "id": 7,
+        "components": {
+          "Name": {"value": "Lamp 3"},
+          "Transform": {"position": {"x": 422.5, "y": 24.6, "z": -875.0}},
+          "PointLight": {
+            "color": {"x": 1.0, "y": 0.78, "z": 0.5},
+            "intensity": 25.0,
+            "range": 12.0,
+            "cast_shadows": true,
+            "flicker": 0.1
+          }
+        }
+      },
+      {
+        "id": 8,
+        "components": {
+          "Name": {"value": "Lamp 4"},
+          "Transform": {"position": {"x": 423.5, "y": 24.4, "z": -887.0}},
+          "PointLight": {
+            "color": {"x": 0.6, "y": 0.8, "z": 1.0},
+            "intensity": 25.0,
+            "range": 12.0,
+            "cast_shadows": true,
+            "flicker": 0.0
+          }
+        }
+      },
+      {
+        "id": 9,
+        "components": {
+          "Name": {"value": "Lamp 5"},
+          "Transform": {"position": {"x": 424.5, "y": 24.4, "z": -899.0}},
+          "PointLight": {
+            "color": {"x": 1.0, "y": 0.78, "z": 0.5},
+            "intensity": 25.0,
+            "range": 12.0,
+            "cast_shadows": true,
+            "flicker": 0.1
+          }
+        }
+      },
+      {
+        "id": 10,
+        "components": {
+          "Name": {"value": "Lamp 6"},
+          "Transform": {"position": {"x": 423.9, "y": 24.4, "z": -913.7}},
+          "PointLight": {
+            "color": {"x": 0.6, "y": 0.8, "z": 1.0},
+            "intensity": 25.0,
+            "range": 12.0,
+            "cast_shadows": true,
+            "flicker": 0.0
+          }
+        }
+      },
+      {
+        "id": 11,
+        "components": {
+          "Name": {"value": "Lamp 7"},
+          "Transform": {"position": {"x": 421.7, "y": 24.8, "z": -931.1}},
+          "PointLight": {
+            "color": {"x": 1.0, "y": 0.78, "z": 0.5},
+            "intensity": 25.0,
+            "range": 12.0,
+            "cast_shadows": true,
+            "flicker": 0.1
+          }
+        }
+      },
+      {
+        "id": 12,
+        "components": {
+          "Name": {"value": "Lamp 8"},
+          "Transform": {"position": {"x": 419.5, "y": 25.1, "z": -948.5}},
+          "PointLight": {
+            "color": {"x": 0.6, "y": 0.8, "z": 1.0},
+            "intensity": 25.0,
+            "range": 12.0,
+            "cast_shadows": true,
+            "flicker": 0.0
+          }
+        }
+      },
+      {
+        "id": 13,
+        "components": {
+          "Name": {"value": "Lamp 9"},
+          "Transform": {"position": {"x": 417.3, "y": 25.4, "z": -965.9}},
+          "PointLight": {
+            "color": {"x": 1.0, "y": 0.78, "z": 0.5},
+            "intensity": 25.0,
+            "range": 12.0,
+            "cast_shadows": true,
+            "flicker": 0.1
+          }
+        }
+      },
+      {
+        "id": 14,
+        "components": {
+          "Name": {"value": "Lamp 10"},
+          "Transform": {"position": {"x": 415.1, "y": 25.7, "z": -983.3}},
+          "PointLight": {
+            "color": {"x": 0.6, "y": 0.8, "z": 1.0},
+            "intensity": 25.0,
+            "range": 12.0,
+            "cast_shadows": true,
+            "flicker": 0.0
+          }
+        }
+      },
+      {
+        "id": 15,
+        "components": {
+          "Name": {"value": "Lamp 11"},
+          "Transform": {"position": {"x": 425.0, "y": 30.0, "z": -905.0}},
+          "PointLight": {
+            "color": {"x": 1.0, "y": 0.78, "z": 0.5},
+            "intensity": 60.0,
+            "range": 20.0,
+            "cast_shadows": true,
+            "flicker": 0.1
+          }
+        }
+      }
+    ]
+  },
+  "edits": [
+    {
+      "mode": "remove",
+      "from": [420.0, 22.0, -845.0],
+      "to": [425.0, 21.5, -905.0],
+      "radius": 4.5,
+      "spacing": 1.5
+    },
+    {
+      "mode": "remove",
+      "from": [425.0, 21.5, -905.0],
+      "to": [414.0, 23.0, -992.0],
+      "radius": 4.5,
+      "spacing": 1.5
+    },
+    {"mode": "remove", "at": [425.0, 25.0, -905.0], "radius": 9.0}
+  ],
+  "path": [
+    {"t": 0, "eye": [420, 32, -780], "target": [420, 23, -845]},
+    {"t": 8, "eye": [420, 26, -822], "target": [420, 22, -860]},
+    {"t": 14, "eye": [420, 22.5, -846], "target": [421, 22, -870]},
+    {"t": 22, "eye": [422, 22, -875], "target": [424, 22, -900]},
+    {"t": 30, "eye": [425, 24, -902], "target": [423, 26, -915]},
+    {"t": 38, "eye": [422, 22, -930], "target": [418, 22, -955]},
+    {"t": 46, "eye": [416, 22.5, -962], "target": [414, 23, -990]},
+    {"t": 53, "eye": [414, 26.5, -993], "target": [413, 26, -1020]},
+    {"t": 60, "eye": [412, 40, -1020], "target": [418, 28, -950]}
+  ]
+}

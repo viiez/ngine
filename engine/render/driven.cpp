@@ -148,13 +148,13 @@ bool RendererCore::write_driven(usize slot, std::span<const GpuView> views, bool
     const rhi::Buffer* old_instances = b.instances.get();
     const rhi::Buffer* old_groups = b.groups.get();
     if (!ensure_buffer(*device, b.instances, instance_bytes, storage, rhi::MemoryUsage::CpuWrite,
-                       "Instanzen") ||
+                       "Instances") ||
         !ensure_buffer(*device, b.groups, group_bytes, storage, rhi::MemoryUsage::CpuWrite,
-                       "Gruppen") ||
+                       "Groups") ||
         !ensure_buffer(*device, b.views, sizeof(GpuView) * views.size(), storage,
                        rhi::MemoryUsage::CpuWrite, "Sichten") ||
         !ensure_buffer(*device, b.counters, counter_bytes, indirect, rhi::MemoryUsage::Gpu,
-                       "Zähler") ||
+                       "Counters") ||
         !ensure_buffer(*device, b.readback, detail::stat_bytes, storage, rhi::MemoryUsage::CpuRead,
                        "Statistik")) {
         instance_table.invalidate(static_cast<u32>(slot));
@@ -165,7 +165,7 @@ bool RendererCore::write_driven(usize slot, std::span<const GpuView> views, bool
         const u64 command_bytes =
             u64{job_total} * std::max<u32>(commands_per_job, 1) * sizeof(rhi::DrawIndexedCommand);
         if (!ensure_buffer(*device, b.commands, command_bytes, indirect, rhi::MemoryUsage::Gpu,
-                           "Befehle")) {
+                           "Commands")) {
             return false;
         }
     }
@@ -268,7 +268,7 @@ void RendererCore::add_clear_pass(RenderGraph& graph, const FrameInfo& frame,
                                   BufferHandle counters) {
     static_cast<void>(frame);
     graph.add_pass(
-        "Zähler leeren",
+        "Counters Clear",
         [&](PassBuilder& pass) { pass.write(counters, ResourceState::TransferDst); },
         [counters](PassContext& context) {
             rhi::Buffer& buffer = context.buffer(counters);
@@ -342,9 +342,9 @@ void RendererCore::add_stats_pass(RenderGraph& graph, const FrameInfo& frame,
                                   BufferHandle counters) {
     DrivenBuffers& b = *frame.driven;
     const BufferHandle readback = graph.import_buffer(
-        "Statistik lesen", *b.readback, ResourceState::Undefined, ResourceState::HostRead);
+        "Statistics Readback", *b.readback, ResourceState::Undefined, ResourceState::HostRead);
     graph.add_pass(
-        "Statistik lesen",
+        "Statistics Readback",
         [&](PassBuilder& pass) {
             pass.read(counters, ResourceState::TransferSrc);
             pass.write(readback, ResourceState::TransferDst);

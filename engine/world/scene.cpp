@@ -240,7 +240,7 @@ Result<usize> create_entries(World& world, std::span<const LoadEntry> entries,
                     parent = node->second;
                 } else {
                     log::warn("Szene, Entity {}: Knoten {} der Instanz fehlt, sie hängt an deren "
-                              "Wurzel",
+                              "Root",
                               entry.id, entry.parent_node);
                 }
             }

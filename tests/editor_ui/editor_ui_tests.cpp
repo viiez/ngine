@@ -221,7 +221,7 @@ TEST_CASE("Console filter checks level and text", "[editor_ui]") {
     filter = {};
     filter.text = "TEXTUR";
     CHECK(ui::matches(warn, filter));
-    filter.text = "Holz";
+    filter.text = "Wood";
     CHECK_FALSE(ui::matches(warn, filter));
 
     const log::RingSink::Entry fatal{log::Level::Fatal, {}, "Absturz"};

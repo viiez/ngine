@@ -80,5 +80,5 @@ file(GLOB licenses "${VCPKG_INSTALLED_DIR}/${VCPKG_TARGET_TRIPLET}/share/*/copyr
 foreach(license IN LISTS licenses)
     cmake_path(GET license PARENT_PATH port)
     cmake_path(GET port FILENAME port)
-    install(FILES "${license}" DESTINATION lizenzen RENAME "${port}.txt" ${package})
+    install(FILES "${license}" DESTINATION licenses RENAME "${port}.txt" ${package})
 endforeach()

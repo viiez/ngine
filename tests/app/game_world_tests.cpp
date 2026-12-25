@@ -19,7 +19,7 @@ namespace {
 
 // Boden als unbewegte Box, damit die Figuren ohne Terrain stehen.
 void add_ground(world::World& world) {
-    world.create("Boden")
+    world.create("Ground")
         .set(world::Transform{.position = {0.0, -0.5, 0.0}})
         .set(physics::RigidBody{.motion = physics::MotionType::Static})
         .set(physics::Collider{.shape = physics::ShapeType::Box,
@@ -122,7 +122,7 @@ TEST_CASE("Playground scene moves as a whole", "[game]") {
 TEST_CASE("Orbit moves along its path in fixed steps", "[game]") {
     app::GameWorld game{{.worker_count = 1}};
     const app::Orbit orbit{.radius_x = 2.0f, .radius_z = 2.0f, .speed = 1.0f};
-    world::Entity moon = game.world().create("Mond");
+    world::Entity moon = game.world().create("Moon");
     moon.set(world::Transform{.position = app::orbit_position(orbit)}).set(orbit);
     for (int i = 0; i < 60; ++i) {
         (void)game.update(1.0 / 60.0);

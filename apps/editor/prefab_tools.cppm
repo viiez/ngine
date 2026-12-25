@@ -55,7 +55,7 @@ public:
         }
         const auto* name = world.entity(entity).get<world::Name>();
         const std::string stem = file_stem(name != nullptr ? name->value : std::string_view{});
-        // Freien Dateinamen suchen: laterne.prefab, laterne_2.prefab, …
+        // Freien Dateinamen suchen: lantern.prefab, lantern_2.prefab, …
         std::string relative;
         for (u32 n = 1;; ++n) {
             relative = n == 1 ? std::format("{}/{}.prefab", prefab_dir, stem)

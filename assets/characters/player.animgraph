@@ -1,0 +1,175 @@
+{
+  "format": "ngine.animgraph",
+  "version": 1,
+  "model": 8199018642793815721,
+  "initial": "Ground",
+  "parameters": [
+    {
+      "name": "Speed",
+      "type": "float",
+      "value": 0.0
+    },
+    {
+      "name": "OnGround",
+      "type": "bool",
+      "value": true
+    },
+    {
+      "name": "Crouched",
+      "type": "bool",
+      "value": false
+    },
+    {
+      "name": "Jump",
+      "type": "trigger"
+    }
+  ],
+  "states": [
+    {
+      "name": "Ground",
+      "parameter": "Speed",
+      "blend": [
+        {
+          "clip": "Idle",
+          "value": 0.0
+        },
+        {
+          "clip": "Walk",
+          "value": 4.0
+        },
+        {
+          "clip": "Run",
+          "value": 7.0
+        }
+      ],
+      "events": [
+        {
+          "time": 0.25,
+          "name": "Foot_left"
+        },
+        {
+          "time": 0.75,
+          "name": "Foot_right"
+        }
+      ]
+    },
+    {
+      "name": "Crouched",
+      "parameter": "Speed",
+      "blend": [
+        {
+          "clip": "Crouch",
+          "value": 0.0
+        },
+        {
+          "clip": "Sneak",
+          "value": 2.0
+        }
+      ],
+      "events": [
+        {
+          "time": 0.25,
+          "name": "Foot_left"
+        },
+        {
+          "time": 0.75,
+          "name": "Foot_right"
+        }
+      ]
+    },
+    {
+      "name": "Jump",
+      "clip": "Jump",
+      "loop": false
+    },
+    {
+      "name": "Fall",
+      "clip": "Fall"
+    },
+    {
+      "name": "Land",
+      "clip": "Land",
+      "loop": false
+    }
+  ],
+  "transitions": [
+    {
+      "from": "*",
+      "to": "Jump",
+      "duration": 0.08,
+      "conditions": [
+        {
+          "parameter": "Jump",
+          "op": "trigger"
+        }
+      ]
+    },
+    {
+      "from": "Jump",
+      "to": "Fall",
+      "duration": 0.2,
+      "after_end": true
+    },
+    {
+      "from": "Ground",
+      "to": "Fall",
+      "duration": 0.25,
+      "conditions": [
+        {
+          "parameter": "OnGround",
+          "op": "false"
+        }
+      ]
+    },
+    {
+      "from": "Crouched",
+      "to": "Fall",
+      "duration": 0.25,
+      "conditions": [
+        {
+          "parameter": "OnGround",
+          "op": "false"
+        }
+      ]
+    },
+    {
+      "from": "Fall",
+      "to": "Land",
+      "duration": 0.08,
+      "conditions": [
+        {
+          "parameter": "OnGround",
+          "op": "true"
+        }
+      ]
+    },
+    {
+      "from": "Land",
+      "to": "Ground",
+      "duration": 0.2,
+      "after_end": true
+    },
+    {
+      "from": "Ground",
+      "to": "Crouched",
+      "duration": 0.2,
+      "conditions": [
+        {
+          "parameter": "Crouched",
+          "op": "true"
+        }
+      ]
+    },
+    {
+      "from": "Crouched",
+      "to": "Ground",
+      "duration": 0.2,
+      "conditions": [
+        {
+          "parameter": "Crouched",
+          "op": "false"
+        }
+      ]
+    }
+  ]
+}

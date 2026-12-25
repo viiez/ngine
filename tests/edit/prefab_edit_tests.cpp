@@ -41,7 +41,7 @@ struct Fixture {
 
 // Lampe mit Schirm darunter.
 edit::EntityId build_lamp(Fixture& f) {
-    world::Entity lamp = f.world.create("Lampe");
+    world::Entity lamp = f.world.create("Lamp");
     lamp.set(world::Transform{.position = {2.0, 0.0, 0.0}}).set(Glow{3.0f});
     f.world.create("Schirm").set(world::Transform{}).set_parent(lamp);
     return f.document.id_of(lamp.id());

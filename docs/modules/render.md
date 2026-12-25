@@ -323,9 +323,9 @@ flowchart LR
   und die 3D-Texturen der Luftperspektive und des Nebels (Streuung des Bilds, zwei geglättete im
   Wechsel, eine integriert). Die ersten beiden rechnet er nur neu, wenn sich die Werte der Luft ändern
   (`table_source`). Ein Sampler wiederholt in u (Azimut der Himmelsansicht).
-- **Pässe:** „Atmosphäre (Tabellen)“, „Himmel (Ansicht)“, „Luftperspektive“, „Umgebungslicht“,
-  „Nebel streuen“, „Nebel glätten“ (nur mit `fog_temporal`; Verlauf begrenzt auf die
-  Nachbarzellen), „Nebel integrieren“ nach dem Einsortieren der Lichter, „Himmel“ vor dem
+- **Pässe:** „Atmosphere (Tables)“, „Sky (View)“, „Aerial Perspective“, „Ambient Light“,
+  „Fog Scatter“, „Fog Filter“ (nur mit `fog_temporal`; Verlauf begrenzt auf die
+  Nachbarzellen), „Fog Integrate“ nach dem Einsortieren der Lichter, „Sky“ vor dem
   Vorwärts-Pass; `sky_pass_names` und `is_sky_pass()` für Fenster und Messungen.
 - **Schwaden:** `fog_noise_offset()` verankert das Rauschen in der Welt und schiebt es mit
   `Atmosphere::fog_wind`; der Versatz rastet auf eine Periode des Rauschens ein (256 Schwaden),
@@ -344,7 +344,7 @@ Formen und Rechnungen ohne GPU in `ngine.render:vegetation` (`vegetation.cpp`), 
 
 ```mermaid
 flowchart LR
-    asset["terrain/standard.vegetation<br/>VegetationLibrary"] -->|"TerrainUpdate::vegetation"| update["update_terrains()"]
+    asset["terrain/default.vegetation<br/>VegetationLibrary"] -->|"TerrainUpdate::vegetation"| update["update_terrains()"]
     comp["Vegetation am Terrain"] --> update
     update -->|"place_plants()<br/>Jobs, Stufe 0 bis 2"| plants["TerrainData::plants<br/>ChunkPlants mit Version"]
     plants -->|"start_build()<br/>Jobs"| physics["Kollision Stufe 0<br/>Netz + Kapseln"]
@@ -363,7 +363,7 @@ flowchart LR
 - **Arten:** `VegetationTable` mit `GrassDesc` und `VegetationKind` (Form oder Modell, Raster,
   Dichte, Materialien, Neigung, Gruppen, Größe, Stufe, Höhe, Stamm, Ausschlag, Farben), als JSON
   über die Reflection; `AssetType::Vegetation` für `.vegetation`. `app.vegetation`
-  (`VegetationLibrary`) lädt `terrain/standard.vegetation` mit Hot Reload; `GameWorld` und die
+  (`VegetationLibrary`) lädt `terrain/default.vegetation` mit Hot Reload; `GameWorld` und die
   Szenen mit Renderer geben die Tabelle in `TerrainUpdate::vegetation` mit (sonst gilt
   `standard_vegetation()`).
 - **Instanzen:** `RendererCore::plant_set()` baut je Tabelle die Formen (`build_plant_model()`,
@@ -377,7 +377,7 @@ flowchart LR
   Kugel der Meshlets um die Reichweite und lässt dort den Kegeltest aus.
 - **Gras:** `collect_vegetation()` legt je Chunk der Stufen 0 und 1 im Bild einen `GrassDraw` an
   (Push Constants `GrassPush`, Werte je Tabelle in `GpuGrass`), `draw_grass()` zeichnet im Pass
-  „Gras“ (`grass_pass_name`) nach dem Vorwärts-Pass mit `draw(Dreiecke × 9, Plätze)`.
+  „Grass“ (`grass_pass_name`) nach dem Vorwärts-Pass mit `draw(Dreiecke × 9, Plätze)`.
 - **Wind:** `render::Wind` ist reflektiert, repliziert und steht in `app::global_components()`.
   `wind_frame()` rechnet Richtung, Stärke und den Versatz des Felds (kamerarelativ, eingerastet auf
   acht Böen, Zeit auf 600 s) für diesen und den letzten Frame; `wind_bend()` und `wind_gust()` sind
@@ -422,7 +422,7 @@ flowchart LR
   liefert verformte BLAS und nach Vorrang so viele neue, bis `blas_budget` Dreiecke erreicht sind.
   Bis dahin zeigt ein Platz die alte Fassung (`ray_record_stale`). `end_frame()` gibt ungenutzte
   BLAS nach einigen Bildern frei. Geänderte `GpuRayRecord` gehen je Frame im Flug in einen Puffer.
-- **TLAS:** Der Pass „Strukturen (Raytracing)“ baut die BLAS, schreibt mit `raytracing.slang` je
+- **TLAS:** Der Pass „Structures (Raytracing)“ baut die BLAS, schreibt mit `raytracing.slang` je
   Platz eine `AccelerationInstance` (Lage aus der `GpuInstance` relativ zum Anker; leere Plätze auf
   eine winzige BLAS weit unten mit Maske `ray_mask_none`) und baut die TLAS. `GpuFrame` trägt
   `tlas`, `ray_records`, `ray_instances`, `ray_materials`, `ray_params` und `ray_options`.
@@ -431,13 +431,13 @@ flowchart LR
   den Nebel.
 - **Probes:** `probe_cascades()` rastet die Kaskaden auf das Gitter der Welt (Probes in der Mitte
   der Zellen), `probe_storage()` legt sie ringförmig ab, `probe_update()` wählt je Bild einen Teil.
-  „Probes (Strahlen)“ schießt `gi_rays` Strahlen je Probe auf einer gedrehten Fibonacci-Kugel,
-  „Probes (aktualisieren)“ mischt Bestrahlung (`RGBA16Float`, 8 × 8) und Abstand (`RG16Float`,
+  „Probes (Rays)“ schießt `gi_rays` Strahlen je Probe auf einer gedrehten Fibonacci-Kugel,
+  „Probes (Update)“ mischt Bestrahlung (`RGBA16Float`, 8 × 8) und Abstand (`RG16Float`,
   12 × 12) und klassifiziert Probes in Geometrie. `gi.slang` liest sie mit Gewichten nach Richtung
   und Tschebyschow.
 - **Verdeckung:** Der Vorwärts-Pass schreibt den Anteil des Umgebungslichts in Alpha des HDR-Ziels
-  (`frame_ambient_alpha`). Danach rechnet „Verdeckung (Strahlen)“ bzw. „Verdeckung (Bildraum)“ die
-  Verdeckung mit der Tiefe entlang der Blickrichtung (`RG16Float`), „Verdeckung auftragen“ glättet
+  (`frame_ambient_alpha`). Danach rechnet „Occlusion (Rays)“ bzw. „Occlusion (Screen Space)“ die
+  Verdeckung mit der Tiefe entlang der Blickrichtung (`RG16Float`), „Occlusion Apply“ glättet
   im Bild, mischt mit dem Verlauf (`RendererCore::occlusion_history`, zwei Texturen im Wechsel,
   über die Bewegungsvektoren) und zieht ab; Durchsichtiges kommt danach.
 - **Rückfall:** Ohne Stufe, mit `disabled_features`, `Renderer::ray_tracing = false` oder auf
@@ -533,9 +533,9 @@ flowchart LR
   Frame im Flug. Der Puffer der Partikel (`detail::GpuParticle`, 96 Bytes), der Puffer der
   Sortierung (Fächer, Zähler, Liste, sortierte Plätze) und der indirekte Befehl bleiben über die
   Bilder; die Indizes der Rechtecke stehen fest. `add_particle_passes()` hängt nach dem
-  Vorwärts-Pass zwei Pässe ein: „Partikel (Simulation)“ (Compute: `particle_clear`, je Emitter
+  Vorwärts-Pass zwei Pässe ein: „Particles (Simulation)“ (Compute: `particle_clear`, je Emitter
   `particle_simulate`, `particle_prefix` mit einem Thread, `particle_scatter`, Barrieren
-  dazwischen) und „Partikel“ (Grafik ohne Tiefe, `BlendMode::Premultiplied`,
+  dazwischen) und „Particles“ (Grafik ohne Tiefe, `BlendMode::Premultiplied`,
   `draw_indexed_indirect_count`). Verschiebt sich der Anker der Instanzen, verschiebt die
   Simulation alle Lagen. Licht von Emittern mit `light_intensity` sammelt `collect_lights()` als
   flackernde Punktlichter.
@@ -558,7 +558,7 @@ flowchart LR
   Compute-Pässe in der Größe des Ziels ein (`camera.slang`, `detail::CameraPush`); Aberration,
   Linsenschmutz (Textur aus `make_lens_dirt()`, nur mit Bloom), Vignette und Korn rechnet
   `tonemap.slang` (`TonemapPush` 96 Bytes). Linsenreflexe: Nach Bloom und Belichtung liest der
-  Pass „Linsenreflexe“ (`flare.slang`, `detail::FlarePush`) die Stufe des Bloom in einem Viertel
+  Pass „Lens Flare“ (`flare.slang`, `detail::FlarePush`) die Stufe des Bloom in einem Viertel
   der Größe und schreibt Geisterbilder und Ring in ein eigenes Ziel, das das Tone Mapping addiert;
   `lens_flare_scale()` und `lens_flare_ghost()` beschreiben die Geister wie der Shader (um die
   Bildmitte skalierte Kopien), `lens_flare_threshold` und `lens_flare_cap` Schwelle und Obergrenze. `RenderStats::depth_of_field`,
@@ -577,9 +577,9 @@ Was bis R6 dazukam, aus der früheren Modultabelle der Architektur (Status: vorh
 - Seit R4.6 Skinning auf der GPU (`skinning.cpp`, Shader `skinning.slang`): Netze mit Skin und einem Animator mit Pose verformt ein Compute-Pass vor allen anderen in eigene Bereiche des `GeometryBuffer` (einer je Instanz und Frame im Flug), `set_animation()`, Zähler `skinned` und `skinned_vertices` in `RenderStats`.
 - Seit R6.1 dauerhafte Instanzen (`InstanceTable` in `:instances`, feste Plätze, Änderungen je Frame im Flug, Gruppen nur bei neuer Struktur, Lage relativ zum Anker `next_anchor()` mit `GpuFrame::anchor_offset`), durchsichtige Netze als Kategorien `Blend` im GPU-getriebenen Weg (`draw_blend()`, je Teilnetz sortiert, Schatten mit Alpha-Maske) und Qualitätsstufen (`Quality`, `RenderSettings` in `:settings`, `apply_settings()`) ([ADR 0056](../adr/0056-persistent-instances-anchor-quality-levels.md)).
 - Seit R6.2 Bildaufbau ([ADR 0057](../adr/0057-taa-motion-vectors-post-chain.md)): Bewegungsvektoren als zweites Farbziel des Vorwärts-Passes (`GpuInstance` mit Lage und Eckpunkten des letzten Bildes, `GpuFrame` mit Sicht des letzten Bildes und Jitter), TAA, Bloom und automatische Belichtung als Compute-Passes in `post_pass.cpp`, Farbkorrektur über eine 3D-LUT im Tone Mapping, Partition `:post` (Jitter nach Halton, Belichtung aus EV, LUT ohne GPU, Namen der Passes), Komponente `PostProcess` an der Kamera und Schalter `temporal_aa`, `sharpen`, `bloom`, `bloom_levels`, `auto_exposure`, `show_motion` am `Renderer`.
-- Seit R6.3 Lichter im Dunkeln ([ADR 0058](../adr/0058-froxel-grid-shadow-atlas.md)): Partition `:clusters` (`ClusterGrid`, Zellen, `light_touches()`, `assign_lights()`), Partition `:local_shadows` (`GpuShadowView`, `LocalShadowSettings`, Kacheln im Atlas, `select_shadow_lights()`, Matrizen, `flicker_factor()`), Pässe „Lichter einsortieren“ und „Schatten (Lichter)“ in `lights_pass.cpp`, Felder `cast_shadows`, `shadow_priority` und `flicker` an `PointLight` und `SpotLight`, `MeshRenderer::cast_shadows`, Schalter `clustered_lights`, `show_light_count`, `local_shadows` und `world_time` am `Renderer`, Mittelwerte im `GpuProfiler`.
+- Seit R6.3 Lichter im Dunkeln ([ADR 0058](../adr/0058-froxel-grid-shadow-atlas.md)): Partition `:clusters` (`ClusterGrid`, Zellen, `light_touches()`, `assign_lights()`), Partition `:local_shadows` (`GpuShadowView`, `LocalShadowSettings`, Kacheln im Atlas, `select_shadow_lights()`, Matrizen, `flicker_factor()`), Pässe „Light Binning“ und „Shadows (Lights)“ in `lights_pass.cpp`, Felder `cast_shadows`, `shadow_priority` und `flicker` an `PointLight` und `SpotLight`, `MeshRenderer::cast_shadows`, Schalter `clustered_lights`, `show_light_count`, `local_shadows` und `world_time` am `Renderer`, Mittelwerte im `GpuProfiler`.
 - Seit R6.4 Himmel, Tag-Nacht und Nebel ([ADR 0059](../adr/0059-atmosphere-time-of-day-volumetric-fog.md)): Partition `:sky` (Komponenten `TimeOfDay`, `Atmosphere`, `Celestial`, Sonne und Mond, `apply_time_of_day()`, `create_sky()`, `set_time_of_day()`, `TimeOfDayFollower`, Nebel und sphärische Harmonische ohne GPU), Pässe der Atmosphäre und des Nebels in `sky_pass.cpp`, Schalter `sky`, `fog`, `fog_cells`, `fog_temporal`, `fog_local_lights` am `Renderer`.
-- Seit R6.5 Vegetation und Wind ([ADR 0060](../adr/0060-vegetation-deterministic-distribution.md)): Partition `:vegetation` (Komponente `Wind`, `wind_frame()`, `wind_bend()`, `build_plant_model()`, `plant_distance()`, `grass_slots()`), Instanzen der Pflanzen und Pass „Gras“ in `vegetation_pass.cpp`, Flags `instance_wind` und `instance_fade`, Schalter `vegetation`, `grass`, `wind` mit Weiten und Dichten am `Renderer`, seit R6.6 Pflanzen in Blöcken je Chunk (`InstanceTable::keep_block()`, `begin_block()`, `end_block()`; TD-70).
+- Seit R6.5 Vegetation und Wind ([ADR 0060](../adr/0060-vegetation-deterministic-distribution.md)): Partition `:vegetation` (Komponente `Wind`, `wind_frame()`, `wind_bend()`, `build_plant_model()`, `plant_distance()`, `grass_slots()`), Instanzen der Pflanzen und Pass „Grass“ in `vegetation_pass.cpp`, Flags `instance_wind` und `instance_fade`, Schalter `vegetation`, `grass`, `wind` mit Weiten und Dichten am `Renderer`, seit R6.6 Pflanzen in Blöcken je Chunk (`InstanceTable::keep_block()`, `begin_block()`, `end_block()`; TD-70).
 - Seit R6.6 Raytracing und globale Beleuchtung ([ADR 0061](../adr/0061-raytracing-rhi-global-illumination.md)): Partition `:raytracing` (`RayTable` mit BLAS je Teilnetz, Chunk und Figur, Budget und alten Fassungen, `GpuRayRecord`, Masken, Rechnungen der Probes ohne GPU, `ray_pass_names`, `is_ray_pass()`), Strukturen, TLAS und Probes in `raytracing_pass.cpp`, Verdeckung in `occlusion_pass.cpp`, Shader `rt.slang`, `raytracing.slang`, `gi.slang`, `probes.slang`, `occlusion.slang` und die Varianten `*_rt.slang`, Schalter `ray_tracing`, `ray_distance`, `blas_budget`, `soft_shadows`, `soft_shadow_distance`, `soft_shadow_rays`, `sun_angle`, `ambient_occlusion`, `ao_*`, `global_illumination`, `gi_*`, `show_occlusion`, `show_indirect` am `Renderer`, Zähler in `RenderStats`.
 - Seit R6.7 ruhiges Bild und Auflösung ([ADR 0062](../adr/0062-denoiser-upscaling-impostors.md)): Denoiser für Verdeckung und indirektes Licht (`denoise.slang`, Pässe in `occlusion_pass.cpp`, `denoise_pass_names`, `is_denoise_pass()`), geschichtete Strahlen der Probes (`stratified_direction()`, `stratified_offset()`), Hochskalieren im TAA mit `scene_extent()`, `upscale_jitter_phases()` und `DynamicResolution` in `:post`, Partition `:impostors` (`bake_impostor()`, schrittweise mit `begin_impostor()` und `bake_impostor_view()`, `ImpostorAtlas`, halb-oktaedrische Richtungen) mit Backen in Jobs und Pass „Impostors“ in `impostor_pass.cpp` und `impostor.slang`, Schalter `denoise`, `denoise_passes`, `denoise_history`, `resolution_scale`, `dynamic_resolution`, `gpu_target_ms`, `min_resolution_scale`, `gpu_time`, `impostors`, `impostor_distance` am `Renderer`.
 - Seit R6.8 Feuer, Spuren und Kamera ([ADR 0063](../adr/0063-gpu-particles-decals-light-masks-camera-effects.md)): Komponenten `ParticleEmitter` und `Decal` (repliziert), `SpotLight::cookie`, `cookie_texture` und `ies`, `PointLight::ies`, Felder der Kameraeffekte in `PostProcess`; Partition `:effects` (Flipbooks, Atlas der Decals, Lichtmasken, Linsenschmutz, `ParticleAllocator`, `particles_emitted()`, Fächer der Tiefe, `GpuDecal`, `parse_ies()`, `bake_ies()`, `circle_of_confusion()`, Namen der Pässe), Partikel in `particle_pass.cpp` und `particles.slang`, Decals, Lichtmasken und Kameraeffekte in `effects_pass.cpp`, `lighting.slang` und `camera.slang`, Lader `LightProfileTexture` für `.ies`-Dateien (darum hängt `ngine.render` an `ngine.filesystem`), Schalter `particles`, `particle_budget`, `soft_particles`, `decals`, `light_masks`, `camera_effects`, `dof_samples`, `motion_blur_samples` am `Renderer`.

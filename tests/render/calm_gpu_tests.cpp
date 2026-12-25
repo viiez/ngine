@@ -188,14 +188,14 @@ f64 roughness(const std::vector<u8>& pixels, usize x0, usize y0, usize x1, usize
 
 world::Entity look_at(world::World& world, DVec3 eye, DVec3 target) {
     const Vec3 forward = math::to_f32(target - eye);
-    return world.create("Kamera")
+    return world.create("Camera")
         .set(world::Transform{.position = eye,
                               .rotation = math::look_rotation(forward, {0.0f, 1.0f, 0.0f})})
         .set(render::Camera{.fov_y = math::radians(60.0f)});
 }
 
 world::Entity sun_from_above(world::World& world, f32 intensity = 3.0f) {
-    return world.create("Sonne")
+    return world.create("Sun")
         .set(world::Transform{.rotation = math::look_rotation({0, -1, 0}, {0, 0, -1})})
         .set(render::DirectionalLight{.intensity = intensity});
 }
@@ -222,10 +222,10 @@ TEST_CASE("Occlusion leaves no trail behind a moving box", "[render][gpu][rays]"
     const auto types = make_types();
     world::World world{types};
     const DVec3 origin{4.0e6, 0.0, -1.0e6};
-    world.create("Boden")
+    world.create("Ground")
         .set(world::Transform{.position = origin + DVec3{0.0, -0.1, 0.0}})
         .set(render::MeshRenderer{.mesh = ground});
-    world::Entity box = world.create("Kiste");
+    world::Entity box = world.create("Crate");
     box.set(render::MeshRenderer{.mesh = cube});
     look_at(world, origin + DVec3{0.0, 4.0, 5.5}, origin + DVec3{0.0, 0.0, 0.5});
     const DVec3 start_corner = origin + DVec3{-1.5, 0.0, 0.83};
@@ -317,14 +317,14 @@ TEST_CASE("Indirect light is smooth on a flat wall and steady over frames", "[re
     const auto types = make_types();
     world::World world{types};
     const DVec3 origin{-3.0e6, 10.0, 2.0e6};
-    world.create("Boden")
+    world.create("Ground")
         .set(world::Transform{.position = origin + DVec3{0.0, -0.1, 0.0}})
         .set(render::MeshRenderer{.mesh = floor});
     // Die Wand steht im Schatten ihrer selbst und sieht nur den hellen Boden.
     world.create("Wand")
         .set(world::Transform{.position = origin + DVec3{0.0, 1.5, -1.0}})
         .set(render::MeshRenderer{.mesh = wall});
-    world.create("Sonne")
+    world.create("Sun")
         .set(world::Transform{
             .rotation = math::look_rotation(math::normalize(Vec3{0.0f, -1.0f, -0.6f}), {0, 0, -1})})
         .set(render::DirectionalLight{.intensity = 6.0f});
@@ -378,10 +378,10 @@ TEST_CASE("Upscaled frames fill the target and picking still hits", "[render][gp
     const auto types = make_types();
     world::World world{types};
     const DVec3 origin{0.0, 0.0, 0.0};
-    world.create("Boden")
+    world.create("Ground")
         .set(world::Transform{.position = origin + DVec3{0.0, -0.1, 0.0}})
         .set(render::MeshRenderer{.mesh = ground});
-    const world::Entity box = world.create("Kiste")
+    const world::Entity box = world.create("Crate")
                                   .set(world::Transform{.position = origin + DVec3{0.0, 0.5, 0.0}})
                                   .set(render::MeshRenderer{.mesh = cube});
     sun_from_above(world);
@@ -440,7 +440,7 @@ TEST_CASE("Dynamic resolution follows the GPU time", "[render][gpu]") {
     const asset::AssetRef ground = scene->mesh(asset::make_box({10.0f, 0.1f, 10.0f}), grey);
     const auto types = make_types();
     world::World world{types};
-    world.create("Boden")
+    world.create("Ground")
         .set(world::Transform{.position = {0.0, -0.1, 0.0}})
         .set(render::MeshRenderer{.mesh = ground});
     sun_from_above(world);
@@ -501,7 +501,7 @@ TEST_CASE("Far trees and bushes are drawn as impostors", "[render][gpu]") {
     (void)world::update_terrains(world, jobs, {.vegetation = &table});
     (void)render::create_sky(world, render::TimeOfDay{.hours = 13.0},
                              render::Atmosphere{.fog = false});
-    world.create("Kamera")
+    world.create("Camera")
         .set(world::Transform{
             .position = {0.0, 30.0, 40.0},
             .rotation = math::look_rotation(math::normalize(Vec3{0.0f, -0.6f, -1.0f}), {0, 1, 0})})

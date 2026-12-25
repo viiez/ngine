@@ -1,0 +1,8 @@
+<Project>
+  <!-- Zwischendateien gehören in den Cache, nicht neben die Quellen im Asset-Ordner. -->
+  <PropertyGroup>
+    <ArtifactsPath>$(MSBuildThisFileDirectory)../.cache/scripts/artifacts</ArtifactsPath>
+  </PropertyGroup>
+  <Import Project="$(MSBuildThisFileDirectory)../.cache/scripts/ngine.props"
+          Condition="Exists('$(MSBuildThisFileDirectory)../.cache/scripts/ngine.props')" />
+</Project>

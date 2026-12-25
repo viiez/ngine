@@ -13,7 +13,7 @@ import ngine.core;
 import :image;
 
 // Stabile Kennungen für Quelldateien (ASSET-05, ADR 0033). Jede Datei bekommt eine zufällige
-// 64-Bit-Kennung, die in einer .meta-Datei daneben steht (kiste.gltf → kiste.gltf.meta). Die
+// 64-Bit-Kennung, die in einer .meta-Datei daneben steht (crate.gltf → crate.gltf.meta). Die
 // Kennung folgt der Datei, wenn man beide zusammen verschiebt oder umbenennt; Szenen verweisen
 // nur über sie auf Assets, nie über Pfade.
 export namespace ngine::asset {

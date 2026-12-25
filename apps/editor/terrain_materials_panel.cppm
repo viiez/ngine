@@ -7,7 +7,7 @@ module;
 #include <utility>
 
 // Fenster „Terrain-Materialien“ des Editors (VOX-07, R4.3): Liste der Materialien der Tabelle
-// terrain/standard.terrain-materials, Hinzufügen und Entfernen am Ende (die Reihenfolge ist die
+// terrain/default.terrain-materials, Hinzufügen und Entfernen am Ende (die Reihenfolge ist die
 // Materialnummer der Voxel) und die Felder des gewählten Materials. Jede Änderung gilt sofort in
 // Renderer und Physik; „Speichern“ schreibt die Datei. Texturen kommen per Ziehen aus dem
 // Asset-Browser.
@@ -117,7 +117,7 @@ private:
                   changed;
         number("Reibung", material.friction, 0.0, 2.0, 0.01f);
         number("Rückprall", material.restitution, 0.0, 1.0, 0.01f);
-        changed = asset_field("Schritte", material.footstep_sounds, database,
+        changed = asset_field("Footsteps", material.footstep_sounds, database,
                               {asset::AssetType::Sound, asset::AssetType::SoundSet}) ||
                   changed;
         return changed;

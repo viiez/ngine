@@ -32,7 +32,7 @@ reflect::TypeRegistry vegetation_types() {
 VegetationTable make_standard() {
     VegetationTable table;
     table.kinds = {
-        {.name = "Busch",
+        {.name = "Bush",
          .shape = PlantShape::Bush,
          .spacing = 3.0f,
          .density = 0.35f,
@@ -45,7 +45,7 @@ VegetationTable make_standard() {
          .height = 1.1f,
          .sway = 0.12f,
          .color = {0.035f, 0.11f, 0.025f}},
-        {.name = "Laubbaum",
+        {.name = "Broadleaf",
          .shape = PlantShape::Broadleaf,
          .spacing = 7.0f,
          .density = 0.55f,
@@ -60,7 +60,7 @@ VegetationTable make_standard() {
          .trunk_height = 4.0f,
          .sway = 0.35f,
          .color = {0.045f, 0.13f, 0.025f}},
-        {.name = "Nadelbaum",
+        {.name = "Conifer",
          .shape = PlantShape::Conifer,
          .spacing = 6.0f,
          .density = 0.6f,

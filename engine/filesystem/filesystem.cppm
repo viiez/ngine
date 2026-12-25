@@ -46,7 +46,7 @@ using Result = std::expected<T, std::string>;
 // Absoluter Pfad ohne „.“ und „..“, mit „/“ als Trenner auf allen Plattformen. So lassen sich
 // Pfade aus verschiedenen Quellen (Asset-Datenbank, glTF, Dateibeobachter) vergleichen.
 [[nodiscard]] std::string normalize(std::string_view path);
-// path relativ zu base mit „/“ als Trenner, z. B. „modelle/kiste.gltf“; leer, wenn path nicht
+// path relativ zu base mit „/“ als Trenner, z. B. „models/crate.gltf“; leer, wenn path nicht
 // unter base liegt.
 [[nodiscard]] std::string relative(std::string_view path, std::string_view base);
 // Ordner, Dateiname und Endung (klein geschrieben, mit Punkt, z. B. „.gltf“) eines Pfads.

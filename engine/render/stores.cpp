@@ -159,7 +159,7 @@ void MaterialStore::flush() {
             device_->create_buffer({.size = std::max<u64>(size * 2, 64 * sizeof(GpuMaterial)),
                                     .usage = rhi::BufferUsage::Storage,
                                     .memory = rhi::MemoryUsage::Gpu});
-        verify(created.has_value(), "Puffer für Materialien");
+        verify(created.has_value(), "Material buffer");
         buffer_ = *std::move(created);
     }
     device_->upload(*buffer_, 0, std::as_bytes(std::span{data}));

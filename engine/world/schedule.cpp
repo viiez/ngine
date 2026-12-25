@@ -192,7 +192,7 @@ void Schedule::run(jobs::JobSystem& jobs, Phase phase) {
     impl_->jobs = nullptr;
 
     // Befehle in fester Reihenfolge: System (Reihenfolge von add()), Chunk, Zeile.
-    NGINE_PROFILE_ZONE("Befehlspuffer");
+    NGINE_PROFILE_ZONE("Command buffer");
     for (const usize index : graph.systems) {
         for (Commands& commands : impl_->entries[index].commands) {
             if (!commands.empty()) {

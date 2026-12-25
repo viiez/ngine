@@ -36,7 +36,7 @@ inline constexpr u32 jitter_phases = 8;
 // Namen der Pässe des Denoisers (R6.7, denoise.slang): Bewegung je Kachel, Verlauf, Filter im
 // Bild (eine je Stufe, die letzte trägt auf).
 inline constexpr std::array<std::string_view, 3> denoise_pass_names{
-    "Entrauschen (Bewegung)", "Entrauschen (Verlauf)", "Entrauschen (Filter)"};
+    "Denoise (Motion)", "Denoise (History)", "Denoise (Filter)"};
 [[nodiscard]] bool is_denoise_pass(std::string_view name);
 // Name des Passes, der das Bild hochskaliert und glättet (TAA bzw. TAAU).
 inline constexpr std::string_view taa_pass_name = "TAA";
@@ -89,8 +89,8 @@ inline constexpr u32 lut_size = 32;
 // Namen der Pässe des Bildaufbaus im Render-Graph und in den GPU-Zeiten (für das Fenster
 // „Rendering“ des Editors).
 inline constexpr std::array<std::string_view, 7> post_pass_names{
-    "TAA",        "Bloom abwärts", "Bloom aufwärts", "Histogramm leeren",
-    "Histogramm", "Belichtung",    "Tone Mapping"};
+    "TAA",       "Bloom Downsample", "Bloom Upsample", "Histogram Clear",
+    "Histogram", "Exposure",         "Tone Mapping"};
 [[nodiscard]] bool is_post_pass(std::string_view name);
 
 } // namespace ngine::render

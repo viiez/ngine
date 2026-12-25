@@ -6,11 +6,11 @@ module;
 #include <vector>
 
 // Materialtabelle des Terrains als Asset (VOX-07, R4.3, TD-37): eine Datei
-// (terrain/standard.terrain-materials) für Renderer, Physik und Spiel. Die Reihenfolge in der Datei
+// (terrain/default.terrain-materials) für Renderer, Physik und Spiel. Die Reihenfolge in der Datei
 // ist die Materialnummer der Voxel (voxel::Material); Eintrag 0 ist Luft und wird nie gezeichnet.
 //
 //   { "format": "ngine.terrain-materials", "version": 1,
-//     "materials": [ { "name": "Luft", ... }, { "name": "Gras", "color": {...}, ... }, ... ] }
+//     "materials": [ { "name": "Air", ... }, { "name": "Grass", "color": {...}, ... }, ... ] }
 //
 // Jedes Material steht über die Reflection in der Datei (wie die Aktionen der Eingabe, R4.1); die
 // Liste liest und schreibt dieser Teil selbst, weil die Reflection keine Listen kennt.

@@ -110,12 +110,12 @@ TEST_CASE("Renderer draws terrain chunks from shared geometry buffers", "[render
                                .size_z = 2,
                                .shape = world::TerrainShape::Hills,
                                .ground = 8.0f});
-    world.create("Kamera")
+    world.create("Camera")
         .set(world::Transform{.position = {0.0, 30.0, 30.0},
                               .rotation = math::look_rotation(
                                   math::normalize(math::Vec3{0.0f, -1.0f, -1.0f}), {0, 1, 0})})
         .set(render::Camera{});
-    world.create("Sonne")
+    world.create("Sun")
         .set(world::Transform{.rotation = math::look_rotation(
                                   math::normalize(math::Vec3{0.3f, -1.0f, -0.2f}), {0, 1, 0})})
         .set(render::DirectionalLight{});

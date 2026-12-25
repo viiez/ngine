@@ -1,0 +1,11 @@
+{
+    "format": "ngine.benchmark-presets",
+    "version": 1,
+    "presets": [
+        {"name": "720p Low", "width": 1280, "height": 720, "quality": "low"},
+        {"name": "1080p High", "width": 1920, "height": 1080, "quality": "high"},
+        {"name": "1440p Ultra", "width": 2560, "height": 1440, "quality": "ultra"},
+        {"name": "4K Upscaled", "width": 3840, "height": 2160, "quality": "high", "scene_scale": 0.5},
+        {"name": "8K Upscaled", "width": 7680, "height": 4320, "quality": "high", "scene_scale": 0.5}
+    ]
+}

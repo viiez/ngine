@@ -53,7 +53,7 @@ TEST_CASE("Benchmark changes count only above threshold and spread", "[benchmark
 
 TEST_CASE("Benchmark comparison of identical reports reports no change", "[benchmark]") {
     benchmark::Report report;
-    report.scenes = {scene("tal", {10.0, 10.1, 9.9}), scene("nacht", {16.0, 16.2, 15.9})};
+    report.scenes = {scene("valley", {10.0, 10.1, 9.9}), scene("night", {16.0, 16.2, 15.9})};
     const auto comparison = benchmark::compare(report, report, report.rules);
     CHECK(comparison.count(benchmark::Change::Better) == 0);
     CHECK(comparison.count(benchmark::Change::Worse) == 0);
@@ -64,18 +64,18 @@ TEST_CASE("Benchmark comparison of identical reports reports no change", "[bench
 
 TEST_CASE("Benchmark comparison finds a known change", "[benchmark]") {
     benchmark::Report base;
-    base.scenes = {scene("tal", {10.0, 10.1, 9.9}), scene("nur-vorher", {5.0})};
+    base.scenes = {scene("valley", {10.0, 10.1, 9.9}), scene("nur-vorher", {5.0})};
     benchmark::Report current;
     // Tal 25 % langsamer; die Streuung der Läufe ist klein dagegen.
-    current.scenes = {scene("tal", {12.5, 12.6, 12.4}), scene("nur-nachher", {5.0})};
+    current.scenes = {scene("valley", {12.5, 12.6, 12.4}), scene("nur-nachher", {5.0})};
     const auto comparison = benchmark::compare(base, current, current.rules);
 
-    const auto& fps = find(comparison, "tal", benchmark::Metric::AverageFps);
+    const auto& fps = find(comparison, "valley", benchmark::Metric::AverageFps);
     CHECK(fps.base == Approx(100.0));
     CHECK(fps.current == Approx(80.0));
     CHECK(fps.relative == Approx(-0.2));
     CHECK(fps.change == benchmark::Change::Worse);
-    CHECK(find(comparison, "tal", benchmark::Metric::P50Ms).change == benchmark::Change::Worse);
+    CHECK(find(comparison, "valley", benchmark::Metric::P50Ms).change == benchmark::Change::Worse);
     // Punktzahl nur über gemeinsame Szenen.
     CHECK(comparison.base_score == Approx(1000.0));
     CHECK(comparison.current_score == Approx(800.0));
@@ -88,7 +88,7 @@ TEST_CASE("Benchmark comparison finds a known change", "[benchmark]") {
 
     const std::string text = benchmark::to_markdown(comparison);
     CHECK(text.find("Punktzahl 1000 → 800") != std::string::npos);
-    CHECK(text.find("| tal | fps | 100.00 | 80.00 | -20.0 % |") != std::string::npos);
+    CHECK(text.find("| valley | fps | 100.00 | 80.00 | -20.0 % |") != std::string::npos);
     CHECK(text.find("**schlechter**") != std::string::npos);
     CHECK(text.find("Nur in einem der Berichte: nur-nachher nur-vorher") != std::string::npos);
 }

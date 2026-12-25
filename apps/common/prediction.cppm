@@ -20,7 +20,7 @@ module;
 //
 // - Vor der Physik wird aus den Aktionen (fixed_values()) und dem Blick der Figur ein nummerierter
 //   Befehl, und apply_motion() setzt daraus die Wünsche an die Physik, wie auf dem Server das
-//   Skript Spielersteuerung (ohne .NET derselbe C++-Code).
+//   Skript PlayerController (ohne .NET derselbe C++-Code).
 // - Nach dem Schritt merkt sich replication::Predictor Befehl und Zustand; die neuesten drei
 // Befehle
 //   gehen an den Server.
@@ -328,10 +328,10 @@ public:
                                             motion->velocity.z * motion->velocity.z);
                 tempo_ += (speed - tempo_) * std::min(10.0f * dt, 1.0f);
                 animation::AnimationSystem& animation = game_->animation();
-                (void)animation.set_float(animated_, "Tempo", tempo_);
-                (void)animation.set_bool(animated_, "AmBoden",
+                (void)animation.set_float(animated_, "Speed", tempo_);
+                (void)animation.set_bool(animated_, "OnGround",
                                          motion->ground != physics::GroundState::Air);
-                (void)animation.set_bool(animated_, "Geduckt", motion->crouched);
+                (void)animation.set_bool(animated_, "Crouched", motion->crouched);
             }
         }
     }
@@ -484,7 +484,7 @@ private:
             const auto jump = map.find("jump");
             if (motion != nullptr && motion->ground != physics::GroundState::Air && jump &&
                 *jump < command.actions.size() && command.actions[*jump].pressed) {
-                (void)game_->animation().set_trigger(animated_, "Springen");
+                (void)game_->animation().set_trigger(animated_, "Jump");
             }
         }
         pending_ = std::move(command);
@@ -515,7 +515,7 @@ private:
     }
 
     // Graben wie auf dem Server nach dem Schritt des Befehls (R5.4): mit dig im Takt der
-    // Grabpause, mit fast auftragen. Ohne Empfänger gräbt es nur lokal.
+    // DigPause, mit fast auftragen. Ohne Empfänger gräbt es nur lokal.
     void predict_dig(const replication::Command& command) {
         const PlayerControls controls = player_controls(actions_->map(), command.actions);
         const f32 dt = game_->world().time().fixed_delta;

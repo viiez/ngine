@@ -25,8 +25,7 @@ void frame(input::ActionState& state, f32 dt, Events&&... events) {
 } // namespace
 
 TEST_CASE("Standard map parses from the asset file", "[input]") {
-    const auto loaded =
-        input::ActionMap::load_file(NGINE_ASSET_SOURCE_DIR "/eingabe/standard.input");
+    const auto loaded = input::ActionMap::load_file(NGINE_ASSET_SOURCE_DIR "/input/default.input");
     REQUIRE(loaded.has_value());
     const input::ActionMap standard = input::ActionMap::standard();
     REQUIRE(loaded->actions().size() == standard.actions().size());

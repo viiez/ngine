@@ -137,7 +137,7 @@ private:
     }
 
     // Himmel und Nebel (R6.4): Schalter und Gitter des Renderers; Uhrzeit, Luft und Nebel stehen
-    // in TimeOfDay und Atmosphere der Szene (Inspector, Entity „Himmel“).
+    // in TimeOfDay und Atmosphere der Szene (Inspector, Entity „Sky“).
     static void draw_sky(render::Renderer& renderer, world::World& world) {
         ui::text("Himmel und Nebel");
         ui::checkbox("Atmosphäre und Tageszeit", renderer.sky);
@@ -171,7 +171,7 @@ private:
     }
 
     // Vegetation und Wind (R6.5): Schalter und Weiten des Renderers; Verteilung und Lichtung
-    // stehen in Vegetation am Terrain, Stärke und Böen in Wind (Inspector, Entity „Himmel“).
+    // stehen in Vegetation am Terrain, Stärke und Böen in Wind (Inspector, Entity „Sky“).
     static void draw_vegetation(render::Renderer& renderer, world::World& world) {
         ui::text("Vegetation und Wind");
         const auto drag_float = [](std::string_view label, f32& value, f32 speed, f64 min,
@@ -179,7 +179,7 @@ private:
             (void)ui::drag_scalars(label, ui::DataType::F32, &value, 1, speed, &min, &max);
         };
         constexpr f32 drag = 0.5f;
-        ui::checkbox("Bäume und Büsche", renderer.vegetation);
+        ui::checkbox("Trees and bushes", renderer.vegetation);
         ui::begin_disabled(!renderer.vegetation);
         ui::set_next_item_width(160.0f);
         drag_float("Weite der Pflanzen (m)", renderer.vegetation_distance, drag, 10.0f, 1000.0f);
@@ -188,7 +188,7 @@ private:
         ui::set_next_item_width(160.0f);
         drag_float("Anteil der Pflanzen", renderer.vegetation_density, 0.01f, 0.0f, 1.0f);
         ui::end_disabled();
-        ui::checkbox("Gras", renderer.grass);
+        ui::checkbox("Grass", renderer.grass);
         ui::begin_disabled(!renderer.grass);
         ui::set_next_item_width(160.0f);
         drag_float("Weite des Grases (m)", renderer.grass_distance, drag, 5.0f, 200.0f);

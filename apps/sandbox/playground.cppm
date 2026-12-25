@@ -23,7 +23,7 @@ module;
 // viele Figuren im Kreis laufen und misst sie; --save-playground schreibt die Szene.
 //
 // Seit R5.1 rechnet app::GameWorld die Welt wie in Sandbox, Editor und auf dem Server, aus der
-// Szene szenen/spielplatz.json mit allen Figuren und Skripten. Die Spur kommt als Aktionen der
+// Szene scenes/playground.json mit allen Figuren und Skripten. Die Spur kommt als Aktionen der
 // Figur (PlaygroundTrack), so wie die Eingabe eines Spielers auf dem Server; --server --track
 // rechnet dieselbe Spur und kommt auf dieselbe Prüfsumme.
 export module sandbox.playground;
@@ -115,7 +115,7 @@ private:
             }
         });
         world.each<const world::Name>([&](world::Entity entity, const world::Name& name) {
-            if (name.value == "Lose Kiste 1") {
+            if (name.value == "Loose crate 1") {
                 box = entity;
             }
         });
@@ -151,7 +151,7 @@ export int run_playground_headless(u64 frames, math::DVec3 origin, u32 extra_bod
     // Ohne Renderer laufen nur die Automaten; Posen rechnet das System nur für pose_mode Always.
     // Es schreibt nichts in die Welt, die Prüfsumme bleibt.
     animation.set_rendering(false);
-    // Skripte (R4.4): Gibt es .NET und assets/skripte, steuert Spielersteuerung.cs die Figur mit
+    // Skripte (R4.4): Gibt es .NET und assets/scripts, steuert PlayerController.cs die Figur mit
     // der Spur als Eingabe; sonst die Steuerung in C++. Auf den Bau wird gewartet, damit die Spur
     // ab dem ersten Bild gilt und die Szene die Skript-Komponenten kennt.
     if (runtime) {
@@ -174,7 +174,7 @@ export int run_playground_headless(u64 frames, math::DVec3 origin, u32 extra_bod
     for (u32 i = 0; i < characters; ++i) {
         const f64 angle = static_cast<f64>(i) * 2.399963;
         const f64 radius = 3.0 + 1.5 * std::sqrt(static_cast<f64>(i));
-        world::Entity figure = world.create(std::format("Figur {}", i + 1));
+        world::Entity figure = world.create(std::format("Figure {}", i + 1));
         figure
             .set(
                 world::Transform{.position = info.spawn + math::DVec3{std::cos(angle) * radius, 3.0,
@@ -189,7 +189,7 @@ export int run_playground_headless(u64 frames, math::DVec3 origin, u32 extra_bod
         log::warn("Spielplatz: keine Spielfigur in der Szene");
     }
     log::info("Spielplatz: {}, Steuerung {}", info.from_scene ? "aus der Szene" : "aus Code",
-              player && game.scripted_player(player) ? "aus C# (Spielersteuerung.cs)" : "in C++");
+              player && game.scripted_player(player) ? "aus C# (PlayerController.cs)" : "in C++");
     u64 landed = 0;
     u64 steps = 0;
     events::EventBus& bus = game.events();
@@ -286,30 +286,30 @@ export int run_playground_headless(u64 frames, math::DVec3 origin, u32 extra_bod
     return 0;
 }
 
-// Spielplatz aus Code als Szene (R4.3): mit der Figur aus prefabs/spielfigur.prefab, wenn es den
-// Asset-Ordner gibt. So entsteht assets/szenen/spielplatz.json. Seit R4.5 mit Radio, Wind und
+// Spielplatz aus Code als Szene (R4.3): mit der Figur aus prefabs/player.prefab, wenn es den
+// Asset-Ordner gibt. So entsteht assets/scenes/playground.json. Seit R4.5 mit Radio, Wind und
 // kreisendem Summen, seit R6.8 mit Feuer, Spuren und der Zone der Gefahr; die Typen stehen in
 // derselben Reihenfolge wie in der Szene der App.
-// Felder von Spaziergang.cs für save_playground(), das ohne C# läuft: Mit diesem Stellvertreter
+// Felder von Stroll.cs für save_playground(), das ohne C# läuft: Mit diesem Stellvertreter
 // stehen die Werte jeder Figur als Abweichung vom Prefab in der Szene. Namen und Typen wie im
 // Skript.
 struct WalkFields {
     f32 radius = 2.0f;
-    f32 tempo = 1.6f;
-    f32 richtung = 1.0f;
-    f32 glaettung = 10.0f;
+    f32 speed = 1.6f;
+    f32 direction = 1.0f;
+    f32 smoothing = 10.0f;
 };
 
 namespace {
 
-// Ebenso die Felder von Gefahr.cs (R6.8): Die Zone am Zeichen steht mit allen Feldern in der Szene.
+// Ebenso die Felder von Danger.cs (R6.8): Die Zone am Zeichen steht mit allen Feldern in der Szene.
 struct DangerFields {
     f32 radius = 8.0f;
-    f32 kern = 2.0f;
-    f32 tempo = 1.5f;
-    f32 unschaerfe = 0.012f;
-    f32 schaerfe = 1.5f;
-    f32 korn = 0.6f;
+    f32 core = 2.0f;
+    f32 speed = 1.5f;
+    f32 blur = 0.012f;
+    f32 focus = 1.5f;
+    f32 grain = 0.6f;
     f32 vignette = 0.75f;
     f32 aberration = 0.7f;
 };
@@ -364,12 +364,12 @@ void add_fire_and_traces(world::World& world, const app::PlaygroundLayout& layou
     // Seite −x und projiziert auf sie.
     world::Entity first_box;
     world.each<const world::Name>([&](world::Entity entity, const world::Name& name) {
-        if (name.value == "Kiste 1") {
+        if (name.value == "Crate 1") {
             first_box = entity;
         }
     });
     if (first_box) {
-        world.create("Blut an der Kiste")
+        world.create("Blood on crate")
             .set(world::Transform{
                 .position = {-0.5, -0.05, 0.0},
                 .rotation = math::angle_axis(0.5f * std::numbers::pi_v<f32>, {0.0f, 0.0f, 1.0f})})
@@ -383,7 +383,7 @@ void add_fire_and_traces(world::World& world, const app::PlaygroundLayout& layou
     }
     const DVec3 drops[] = {{1.3, 0.0, -1.1}, {0.6, 0.0, -0.3}, {-0.1, 0.0, 0.5}, {-0.8, 0.0, 1.1}};
     for (usize i = 0; i < std::size(drops); ++i) {
-        world.create(std::format("Blutstropfen {}", i + 1))
+        world.create(std::format("Blood drop {}", i + 1))
             .set(world::Transform{.position = layout.platform + drops[i],
                                   .rotation = yaw(0.7f * static_cast<f32>(i))})
             .set(render::Decal{.shape = render::DecalShape::BloodDrops,
@@ -393,7 +393,7 @@ void add_fire_and_traces(world::World& world, const app::PlaygroundLayout& layou
                                .roughness = 0.3f});
     }
     const DVec3 sign = layout.platform + DVec3{-4.5, 0.0, -1.5};
-    world.create("Zeichen")
+    world.create("Symbol")
         .set(world::Transform{.position = sign, .rotation = yaw(0.3f)})
         .set(render::Decal{.shape = render::DecalShape::Symbol,
                            .size = {1.8f, 0.6f, 1.8f},
@@ -413,7 +413,7 @@ void add_fire_and_traces(world::World& world, const app::PlaygroundLayout& layou
         if (!on_platform) {
             position.y -= 0.4;
         }
-        world.create(std::format("Fußspur {}", i + 1))
+        world.create(std::format("Footprint {}", i + 1))
             .set(world::Transform{.position = position,
                                   .rotation =
                                       yaw(static_cast<f32>(heading) + std::numbers::pi_v<f32>)})
@@ -424,9 +424,9 @@ void add_fire_and_traces(world::World& world, const app::PlaygroundLayout& layou
                                .opacity = 0.8f,
                                .roughness = 0.9f});
     }
-    world.create("Gefahr")
+    world.create("Danger")
         .set(world::Transform{.position = sign})
-        .set(DangerFields{.radius = 7.0f, .kern = 1.5f});
+        .set(DangerFields{.radius = 7.0f, .core = 1.5f});
 }
 
 } // namespace
@@ -441,18 +441,18 @@ export int save_playground(const std::string& path, const asset::AssetDatabase* 
     audio::register_types(types);
     animation::register_types(types);
     // Wie die Skripte in der App nach den Typen der Engine.
-    types.add<WalkFields>("Spaziergang")
+    types.add<WalkFields>("Stroll")
         .field("Radius", &WalkFields::radius)
-        .field("Tempo", &WalkFields::tempo)
-        .field("Richtung", &WalkFields::richtung)
-        .field("Glaettung", &WalkFields::glaettung);
-    types.add<DangerFields>("Gefahr")
+        .field("Speed", &WalkFields::speed)
+        .field("Direction", &WalkFields::direction)
+        .field("Smoothing", &WalkFields::smoothing);
+    types.add<DangerFields>("Danger")
         .field("Radius", &DangerFields::radius)
-        .field("Kern", &DangerFields::kern)
-        .field("Tempo", &DangerFields::tempo)
-        .field("Unschaerfe", &DangerFields::unschaerfe)
-        .field("Schaerfe", &DangerFields::schaerfe)
-        .field("Korn", &DangerFields::korn)
+        .field("Core", &DangerFields::core)
+        .field("Speed", &DangerFields::speed)
+        .field("Blur", &DangerFields::blur)
+        .field("Focus", &DangerFields::focus)
+        .field("Grain", &DangerFields::grain)
         .field("Vignette", &DangerFields::vignette)
         .field("Aberration", &DangerFields::aberration);
     world::World world{types};
@@ -461,7 +461,7 @@ export int save_playground(const std::string& path, const asset::AssetDatabase* 
     app::add_playground_audio(world, layout, database);
     app::add_playground_hum(world, layout, database);
     const asset::AssetInfo* info =
-        database != nullptr ? database->find_path("prefabs/spielfigur.prefab") : nullptr;
+        database != nullptr ? database->find_path("prefabs/player.prefab") : nullptr;
     std::optional<world::Prefab> prefab;
     if (info != nullptr) {
         if (auto loaded = world::load_prefab_file(info->file)) {
@@ -472,9 +472,9 @@ export int save_playground(const std::string& path, const asset::AssetDatabase* 
     }
     const u64 prefab_id = info != nullptr ? info->id : 0;
     (void)app::spawn_player(world, layout.spawn, prefab ? &*prefab : nullptr, prefab_id);
-    // Laterne neben dem Start (R4.4), schaltbar mit light (Laterne.cs).
+    // Laterne neben dem Start (R4.4), schaltbar mit light (Lantern.cs).
     const asset::AssetInfo* lantern_info =
-        database != nullptr ? database->find_path("prefabs/laterne.prefab") : nullptr;
+        database != nullptr ? database->find_path("prefabs/lantern.prefab") : nullptr;
     std::optional<world::Prefab> lantern;
     if (lantern_info != nullptr) {
         if (auto loaded = world::load_prefab_file(lantern_info->file)) {
@@ -490,17 +490,17 @@ export int save_playground(const std::string& path, const asset::AssetDatabase* 
             log::warn("Laterne: {}", loaded.error());
         }
     }
-    // Drei Figuren auf der Ebene (R4.6, prefabs/spaziergaenger.prefab mit Spaziergang.cs): eine
+    // Drei Figuren auf der Ebene (R4.6, prefabs/walker.prefab mit Stroll.cs): eine
     // geht, eine rennt im Kreis, eine steht. Position ist der Startpunkt auf dem Kreis.
     const asset::AssetInfo* walker_info =
-        database != nullptr ? database->find_path("prefabs/spaziergaenger.prefab") : nullptr;
+        database != nullptr ? database->find_path("prefabs/walker.prefab") : nullptr;
     std::optional<world::Prefab> walker;
     if (walker_info != nullptr) {
         if (auto loaded = world::load_prefab_file(walker_info->file)) {
             walker = *std::move(loaded);
             struct Walk {
                 math::DVec3 start;
-                f32 tempo;
+                f32 speed;
                 f32 radius;
             };
             const Walk walks[] = {{{7.8, 0.0, 2.3}, 1.6f, 1.8f},
@@ -517,7 +517,7 @@ export int save_playground(const std::string& path, const asset::AssetDatabase* 
                 placed->set(transform);
                 auto* fields = placed->get_mut<WalkFields>();
                 if (fields != nullptr) {
-                    fields->tempo = walk.tempo;
+                    fields->speed = walk.speed;
                     fields->radius = walk.radius;
                     placed->modified<WalkFields>();
                 }
@@ -526,8 +526,8 @@ export int save_playground(const std::string& path, const asset::AssetDatabase* 
             log::warn("Spaziergänger: {}", loaded.error());
         }
     }
-    const LoadedPrefab campfire = load_prefab(database, "prefabs/lagerfeuer.prefab");
-    const LoadedPrefab torch = load_prefab(database, "prefabs/fackel.prefab");
+    const LoadedPrefab campfire = load_prefab(database, "prefabs/campfire.prefab");
+    const LoadedPrefab torch = load_prefab(database, "prefabs/torch.prefab");
     add_fire_and_traces(world, layout, campfire, torch);
     const world::PrefabLookup lookup = [&](u64 id) -> const world::Prefab* {
         if (prefab && id == prefab_id) {

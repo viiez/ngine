@@ -66,7 +66,7 @@ struct Action {
 void register_types(reflect::TypeRegistry& types);
 
 // Belegung: alle Aktionen mit ihren Quellen. Kommt aus einer JSON-Datei
-// (assets/eingabe/standard.input):
+// (assets/input/default.input):
 //
 //   { "actions": [ { "name": "jump", "kind": "Button",
 //                    "bindings": [ { "source": "Key.Space" }, { "source": "Gamepad.South" } ] } ] }
@@ -79,7 +79,7 @@ public:
 
     [[nodiscard]] static Result<ActionMap> parse(std::string_view text);
     [[nodiscard]] static Result<ActionMap> load_file(std::string_view path);
-    // Die eingebaute Belegung (gleich assets/eingabe/standard.input), wenn keine Datei da ist.
+    // Die eingebaute Belegung (gleich assets/input/default.input), wenn keine Datei da ist.
     [[nodiscard]] static ActionMap standard();
 
     // Fügt eine Aktion hinzu; eine gleichnamige wird ersetzt. Unbekannte Quellen sind ein Fehler.
