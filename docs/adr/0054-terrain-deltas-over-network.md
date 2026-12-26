@@ -32,14 +32,15 @@ Bis R5.3 baut jeder Client sein Terrain aus der replizierten Komponente `Terrain
   geänderten Chunks bei allen Clients vor; ein neuer Client hat alle vorgemerkt. Mit jedem
   Schnappschuss (30 Hz) geht pro Client und Terrain höchstens eine Nachricht.
 - **Vorrang und Budget:** Vorgemerkte Chunks gehen nach Abstand zur Figur. In der Relevanz (150 m)
-  gehen sie sofort und ohne Budget, alles andere teilt sich 128 KB/s pro Client (mindestens ein
-  Chunk pro Nachricht) neben den 64 KB/s der Schnappschüsse
+  gehen sie sofort, höchstens 64 KB pro Nachricht (Nachtrag R7.3), alles andere teilt sich 128 KB/s
+  pro Client (mindestens ein Chunk pro Nachricht) neben den 64 KB/s der Schnappschüsse
   ([ADR 0052](0052-replication-deltas-relevance.md)). Die erste Nachricht, nach der in der
   Relevanz nichts mehr fehlt, trägt „Umgebung vollständig“; bis dahin rechnet der Client seine
   Figur nicht voraus und zeigt sie wie fremde Figuren.
 - **Bestätigung:** Jede Nachricht trägt die Nummer des letzten Befehls des Empfängers, die der
-  Server verarbeitet hatte. Weil sie zuverlässig und geordnet ist und Änderungen in der Relevanz nie
-  warten, sind alle Änderungen bis zu diesem Befehl beim Client, wenn die Bestätigung ankommt. Hat
+  Server verarbeitet hatte. Weil sie zuverlässig und geordnet ist, sind alle Änderungen bis zu diesem
+  Befehl beim Client, wenn die Bestätigung ankommt. Passen die Änderungen in der Relevanz nicht in
+  eine Nachricht, trägt diese noch die vorige Bestätigung und erst die letzte die neue. Hat
   der Client seit der letzten Nachricht gegraben, schickt der Server die Bestätigung auch ohne
   Chunks.
 - **`replication::TerrainReceiver`:** hält Nachrichten zurück, bis der Spiegel das Terrain kennt und
@@ -59,6 +60,12 @@ Bis R5.3 baut jeder Client sein Terrain aus der replizierten Komponente `Terrain
   `CoarseDeltas`-Index mit den geänderten Samples auf dem Raster jeder Stufe 1 bis 10, nach grobem
   Chunk und Herkunft; Tabelle und Index sind zusammen unveränderlich (`DeltaState`) und werden mit
   den Jobs geteilt. `apply_deltas()` über den Index ist bitgleich zum Weg über alle Deltas.
+
+**Nachtrag R7.3:** Bis dahin gingen die Chunks in der Relevanz ohne Grenze in eine Nachricht, und der
+Sender hielt sie für geschickt, auch wenn der Transport sie abwies. Das tut er ab 512 KiB
+(`net::max_message_size`): Ein Beitritt neben viel umgegrabenem Terrain blieb für immer bei „Umgebung
+unvollständig“ stehen. Jetzt teilt der Sender auf 64 KB je Nachricht auf (rund 2 MB/s bei 30 Hz) und
+merkt sich nur, was die Verbindung angenommen hat; der Rest kommt mit dem nächsten Schnappschuss.
 
 ## Konsequenzen
 

@@ -73,6 +73,9 @@ enum class ListenOn : u8 {
     Localhost,
 };
 
+// Größte Nachricht in Bytes.
+inline constexpr usize max_message_size = usize{512} << 10;
+
 // Ein Endpunkt: Server (listen) oder Client (connect), auch beides. Mehrere Transporte im selben
 // Prozess sind erlaubt (Listen-Server, Tests). Gehört einem Thread.
 class Transport {
@@ -101,7 +104,9 @@ public:
     // Transports.
     [[nodiscard]] Result<ConnectionId> connect_local(Transport& server, bool loopback = false);
 
-    // Höchstens 512 KiB pro Nachricht. false, wenn die Verbindung nicht (mehr) besteht.
+    // Höchstens max_message_size Bytes pro Nachricht. false, wenn die Verbindung nicht (mehr)
+    // besteht, die Nachricht zu groß ist (steht im Log) oder zu viel auf das Senden wartet: Dann
+    // später wieder versuchen, auch eine zuverlässige Nachricht ist sonst verloren.
     bool send(ConnectionId connection, std::span<const std::byte> data, Delivery delivery);
     void disconnect(ConnectionId connection);
 

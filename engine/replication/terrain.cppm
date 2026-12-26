@@ -14,7 +14,7 @@ module;
 
 // Terrain übers Netz (R5.4, NET-06, VOX-06, ADR 0054). Der Server ist die Wahrheit: Er gräbt, wenn
 // ein Befehl es verlangt, und schickt die geänderten Deltas der Chunks (ADR 0042) zuverlässig an
-// die Clients, die in der Relevanz sofort, den Rest nach Abstand mit eigenem Budget. Der Client
+// die Clients, die in der Relevanz zuerst, den Rest nach Abstand mit eigenem Budget. Der Client
 // setzt sie in sein Terrain und zeigt seinen eigenen Pinsel sofort, bis der Server den Befehl
 // bestätigt.
 //
@@ -41,8 +41,8 @@ struct TerrainChunk {
 struct TerrainMessage {
     // Kennung der Terrain-Entity auf dem Server.
     u64 terrain = 0;
-    // Letzter Befehl des Empfängers, den der Server verarbeitet hatte, als er die Nachricht
-    // schrieb: Alle Änderungen bis dahin sind mit dieser oder einer früheren Nachricht gekommen.
+    // Letzter verarbeiteter Befehl des Empfängers, dessen Änderungen mit dieser oder einer
+    // früheren Nachricht alle gekommen sind.
     u32 acknowledged = 0;
     // In der Relevanz um die Figur des Empfängers fehlt nichts mehr.
     bool complete = false;
@@ -56,9 +56,13 @@ struct TerrainMessage {
 // --- Server ---------------------------------------------------------------------------------
 
 struct TerrainSenderSettings {
-    // Chunks näher an der Figur (Mittelpunkt, m) gehen sofort und ohne Budget.
+    // Chunks näher an der Figur (Mittelpunkt, m) gehen vor allen anderen und mit größerem Budget.
     f64 relevance = 150.0;
-    // Bytes pro Aufruf von encode() für alles außerhalb der Relevanz (128 KB/s bei 30 Hz).
+    // Bytes pro Aufruf von send() in der Relevanz. Ein Pinselstrich braucht wenige KB und passt
+    // immer hinein; beim Beitritt an einer stark umgegrabenen Stelle verteilt es die Deltas auf
+    // mehrere Nachrichten, weit unter net::max_message_size.
+    usize near_budget = usize{64} << 10;
+    // Bytes pro Aufruf von send() für alles außerhalb der Relevanz (128 KB/s bei 30 Hz).
     usize budget = 131072 / 30;
 };
 
@@ -71,6 +75,8 @@ struct TerrainClientStats {
     bool complete = false;
     // Noch vorgemerkte Chunks über alle Terrains.
     usize pending = 0;
+    // Nachrichten, die die Verbindung nicht annahm (Sendepuffer voll); ihr Inhalt ging später.
+    u64 rejected = 0;
 };
 
 // Merkt sich pro Client und Terrain, welches Delta jedes Chunks er zuletzt bekam (Zeiger: Deltas
@@ -92,11 +98,14 @@ public:
     // Terrains, die nicht in keep stehen, vergisst der Sender.
     void retain_terrains(std::span<const u64> keep);
 
-    // Nachrichten für einen Client, eine pro Terrain mit etwas zu schicken: vorgemerkte Chunks
-    // (in der Relevanz alle, sonst nach Abstand im Budget), das erste „Umgebung vollständig“ oder,
-    // mit force, nur die Bestätigung acknowledged (der Client hat gegraben).
-    [[nodiscard]] std::vector<std::vector<std::byte>> encode(u32 client, u32 acknowledged,
-                                                             bool force = false);
+    // Schickt eine Nachricht zuverlässig; false, wenn die Verbindung sie nicht annimmt.
+    using SendFunction = std::function<bool(std::span<const std::byte>)>;
+
+    // Gibt send die Nachrichten für einen Client, höchstens eine pro Terrain: vorgemerkte Chunks
+    // nach Abstand, soweit die Budgets reichen, das erste „Umgebung vollständig“ oder, mit
+    // acknowledge, nur die Bestätigung acknowledged (der Client hat gegraben). Als geschickt gilt
+    // nur, was send annimmt; alles andere kommt mit dem nächsten Aufruf wieder.
+    void send(u32 client, u32 acknowledged, bool acknowledge, const SendFunction& send);
 
     [[nodiscard]] TerrainClientStats stats(u32 client) const;
     [[nodiscard]] const TerrainSenderSettings& settings() const noexcept {
@@ -114,6 +123,10 @@ private:
             sent;
         std::unordered_set<voxel::ChunkCoord, voxel::ChunkCoordHash> pending;
         bool complete = false;
+        // Letzter Befehl, dessen Änderungen der Client alle hat, und ob er auf eine neue
+        // Bestätigung wartet.
+        u32 acknowledged = 0;
+        bool acknowledge = false;
     };
     struct ClientEntry {
         std::optional<math::DVec3> focus;

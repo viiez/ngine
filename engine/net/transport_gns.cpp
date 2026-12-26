@@ -172,6 +172,8 @@ void on_status_changed(SteamNetConnectionStatusChangedCallback_t* info) {
     }
 }
 
+static_assert(max_message_size <= k_cbMaxSteamNetworkingSocketsMessageSizeSend);
+
 std::array<SteamNetworkingConfigValue_t, 2> connection_options(Transport::Impl* impl) {
     std::array<SteamNetworkingConfigValue_t, 2> values{};
     values[0].SetInt64(k_ESteamNetworkingConfig_ConnectionUserData,
@@ -306,6 +308,11 @@ Result<ConnectionId> Transport::connect_local(Transport& server, bool loopback) 
 
 bool Transport::send(ConnectionId connection, std::span<const std::byte> data, Delivery delivery) {
     if (!impl_->connected.contains(connection)) {
+        return false;
+    }
+    if (data.size() > max_message_size) {
+        log::error("Network: message of {} bytes exceeds the limit of {}", data.size(),
+                   max_message_size);
         return false;
     }
     const int flags = delivery == Delivery::Reliable ? k_nSteamNetworkingSend_Reliable

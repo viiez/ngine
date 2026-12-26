@@ -18,7 +18,8 @@ erlaubt (Listen-Server, Tests).
 
 **Fallstricke**
 
-- Höchstens 512 KiB je Nachricht.
+- Höchstens 512 KiB je Nachricht (`max_message_size`); `send()` weist größere mit einer Fehlermeldung ab
+  und liefert `false`.
 - Alles, was ankommt, ist ungeprüfte Eingabe von außen; prüfen muss die Replikation (Fuzzing ab
   R7.1, Review der Sicherheit in R7.10).
 - Netztests nutzen nur localhost mit zufälligen Ports.

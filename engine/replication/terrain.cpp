@@ -242,115 +242,113 @@ void TerrainSender::retain_terrains(std::span<const u64> keep) {
     }
 }
 
-std::vector<std::vector<std::byte>> TerrainSender::encode(u32 client, u32 acknowledged,
-                                                          bool force) {
-    std::vector<std::vector<std::byte>> out;
+void TerrainSender::send(u32 client, u32 acknowledged, bool acknowledge, const SendFunction& send) {
     const auto found = clients_.find(client);
     if (found == clients_.end()) {
-        return out;
+        return;
     }
-    NGINE_PROFILE_ZONE("replication::TerrainSender::encode");
+    NGINE_PROFILE_ZONE("replication::TerrainSender::send");
     ClientEntry& entry = found->second;
-    usize budget = settings_.budget;
+    if (acknowledge) {
+        // Gilt, bis sie wirklich gegangen ist, auch wenn die Verbindung gerade nichts annimmt.
+        for (const auto& [id, terrain] : terrains_) {
+            entry.terrains[id].acknowledge = true;
+        }
+    }
+    usize near_budget = settings_.near_budget;
+    usize far_budget = settings_.budget;
     const f64 relevance_squared = settings_.relevance * settings_.relevance;
-    for (auto& [id, terrain] : terrains_) {
+    for (const auto& [id, terrain] : terrains_) {
         ClientTerrain& state = entry.terrains[id];
         // Vorgemerkte Chunks nach Abstand; was der Client schon so kennt, fällt weg.
         struct Candidate {
-            voxel::ChunkCoord coord;
-            std::shared_ptr<const voxel::ChunkDelta> delta;
+            TerrainChunk chunk;
             f64 distance = 0.0;
         };
         std::vector<Candidate> candidates;
         candidates.reserve(state.pending.size());
-        for (const voxel::ChunkCoord coord : state.pending) {
+        std::erase_if(state.pending, [&](voxel::ChunkCoord coord) {
             const auto current = terrain.deltas->find(coord);
+            const auto sent = state.sent.find(coord);
             std::shared_ptr<const voxel::ChunkDelta> delta =
                 current != terrain.deltas->end() ? current->second : nullptr;
-            const auto sent = state.sent.find(coord);
-            const std::shared_ptr<const voxel::ChunkDelta> known =
-                sent != state.sent.end() ? sent->second : nullptr;
-            if (delta == known) {
-                continue;
+            if (delta == (sent != state.sent.end() ? sent->second : nullptr)) {
+                return true;
             }
             const f64 distance =
                 entry.focus ? math::length_squared(chunk_center(terrain.origin, coord) - *entry.focus)
                             : relevance_squared * 4.0 + 1.0;
-            candidates.push_back({coord, std::move(delta), distance});
-        }
+            candidates.push_back({{coord, std::move(delta)}, distance});
+            return false;
+        });
         std::ranges::sort(candidates, [](const Candidate& a, const Candidate& b) {
             if (a.distance != b.distance) {
                 return a.distance < b.distance;
             }
-            return std::tie(a.coord.x, a.coord.y, a.coord.z) < std::tie(b.coord.x, b.coord.y, b.coord.z);
+            const voxel::ChunkCoord& x = a.chunk.coord;
+            const voxel::ChunkCoord& y = b.chunk.coord;
+            return std::tie(x.x, x.y, x.z) < std::tie(y.x, y.y, y.z);
         });
+
         TerrainMessage message{.terrain = id, .acknowledged = acknowledged, .complete = false,
                                .chunks = {}};
+        // Nahe Chunks stehen vorn. Reicht ihr Budget nicht, warten sie und alle fernen auf den
+        // nächsten Aufruf.
         bool near_left = false;
-        bool budget_spent = false;
         for (Candidate& candidate : candidates) {
             const bool near = entry.focus && candidate.distance <= relevance_squared;
-            const usize size = chunk_bytes(candidate.delta);
-            if (!near) {
-                // Mindestens ein Chunk pro Aufruf, damit große Deltas nicht ewig warten.
-                if (budget_spent || (size > budget && budget < settings_.budget)) {
-                    budget_spent = true;
-                    continue;
-                }
-                budget = size >= budget ? 0 : budget - size;
+            const usize limit = near ? settings_.near_budget : settings_.budget;
+            usize& budget = near ? near_budget : far_budget;
+            const usize size = chunk_bytes(candidate.chunk.delta);
+            // Mindestens ein Chunk pro Aufruf, damit große Deltas nicht ewig warten.
+            if (size > budget && budget < limit) {
+                near_left = near;
+                break;
             }
-            state.pending.erase(candidate.coord);
-            if (candidate.delta) {
-                state.sent.insert_or_assign(candidate.coord, candidate.delta);
-            } else {
-                state.sent.erase(candidate.coord);
-            }
-            message.chunks.push_back({candidate.coord, std::move(candidate.delta)});
-        }
-        // Unveränderte Vormerkungen fallen weg, damit pending nur echte Arbeit zählt.
-        std::erase_if(state.pending, [&](voxel::ChunkCoord coord) {
-            const auto current = terrain.deltas->find(coord);
-            const auto sent = state.sent.find(coord);
-            const auto* delta = current != terrain.deltas->end() ? current->second.get() : nullptr;
-            const auto* known = sent != state.sent.end() ? sent->second.get() : nullptr;
-            return delta == known;
-        });
-        if (entry.focus) {
-            for (const voxel::ChunkCoord coord : state.pending) {
-                const f64 distance =
-                    math::length_squared(chunk_center(terrain.origin, coord) - *entry.focus);
-                if (distance <= relevance_squared) {
-                    near_left = true;
-                    break;
-                }
-            }
+            budget -= std::min(size, budget);
+            message.chunks.push_back(std::move(candidate.chunk));
         }
         const bool announce = entry.focus && !near_left && !state.complete;
-        if (announce) {
-            state.complete = true;
-            message.complete = true;
-        } else {
-            message.complete = state.complete && !near_left;
+        message.complete = announce || (state.complete && !near_left);
+        if (near_left) {
+            // Es fehlen noch Änderungen aus der Nähe: Der Client darf seine Pinsel nicht verwerfen.
+            message.acknowledged = state.acknowledged;
         }
-        if (message.chunks.empty() && !announce && !force) {
+        if (message.chunks.empty() && !announce && (near_left || !state.acknowledge)) {
             continue;
         }
+        const std::vector<std::byte> bytes = encode_terrain(message);
+        if (!send(bytes)) {
+            // Nichts gilt als geschickt; der nächste Aufruf versucht es wieder.
+            ++entry.stats.rejected;
+            break;
+        }
+        for (TerrainChunk& chunk : message.chunks) {
+            state.pending.erase(chunk.coord);
+            if (chunk.delta) {
+                state.sent.insert_or_assign(chunk.coord, std::move(chunk.delta));
+            } else {
+                state.sent.erase(chunk.coord);
+            }
+        }
+        if (!near_left) {
+            state.acknowledged = acknowledged;
+            state.acknowledge = false;
+        }
         entry.stats.chunks += message.chunks.size();
-        std::vector<std::byte> bytes = encode_terrain(message);
         entry.stats.bytes += bytes.size();
         if (!entry.stats.complete) {
             entry.stats.join_bytes += bytes.size();
         }
         if (announce) {
+            state.complete = true;
             entry.stats.complete = true;
         }
-        out.push_back(std::move(bytes));
     }
     entry.stats.pending = 0;
     for (const auto& [id, state] : entry.terrains) {
         entry.stats.pending += state.pending.size();
     }
-    return out;
 }
 
 TerrainClientStats TerrainSender::stats(u32 client) const {
