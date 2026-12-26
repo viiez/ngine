@@ -6,6 +6,7 @@
 #include <cstring>
 #include <filesystem>
 #include <random>
+#include <span>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -475,6 +476,49 @@ TEST_CASE("Images with huge dimensions are rejected before decoding", "[asset]")
     const auto huge = asset::decode_image(tga(12000, 12000));
     REQUIRE_FALSE(huge.has_value());
     CHECK(huge.error().find("12000x12000") != std::string::npos);
+}
+
+TEST_CASE("Images whose data is too short for their dimensions are truncated", "[asset]") {
+    // Fund des Fuzzers: ein Kopf und wenige Bytes ergaben ein Bild voller Nullen.
+    const auto put = [](Bytes& file, usize offset, const auto& value) {
+        std::memcpy(file.data() + offset, &value, sizeof(value));
+    };
+    Bytes tga(100, std::byte{0});
+    tga[2] = std::byte{10}; // Echtfarben, Lauflängen
+    put(tga, 12, u16{6384});
+    put(tga, 14, u16{6168});
+    tga[16] = std::byte{24}; // Bits je Pixel
+    const auto short_tga = asset::decode_image(tga);
+    REQUIRE_FALSE(short_tga.has_value());
+    CHECK(short_tga.error().find("truncated (100 bytes for 6384x6168") != std::string::npos);
+
+    Bytes bmp(58, std::byte{0});
+    bmp[0] = std::byte{'B'};
+    bmp[1] = std::byte{'M'};
+    put(bmp, 10, u32{54}); // Anfang der Pixel
+    put(bmp, 14, u32{40}); // Größe des Infokopfs
+    put(bmp, 18, i32{8192});
+    put(bmp, 22, i32{8192});
+    put(bmp, 26, u16{1});  // Ebenen
+    put(bmp, 28, u16{24}); // Bits je Pixel
+    const auto short_bmp = asset::decode_image(bmp);
+    REQUIRE_FALSE(short_bmp.has_value());
+    CHECK(short_bmp.error().find("truncated") != std::string::npos);
+
+    // Einfarbig und 1 Bit je Pixel: So dicht wie dieses PNG (512x512) packt kein anderes Format.
+    constexpr std::array<u8, 111> flat{
+        0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0x00, 0x00, 0x00, 0x0D, 0x49, 0x48,
+        0x44, 0x52, 0x00, 0x00, 0x02, 0x00, 0x00, 0x00, 0x02, 0x00, 0x01, 0x00, 0x00, 0x00,
+        0x00, 0xDC, 0x03, 0xE9, 0x57, 0x00, 0x00, 0x00, 0x36, 0x49, 0x44, 0x41, 0x54, 0x78,
+        0xDA, 0xED, 0xC1, 0x01, 0x01, 0x00, 0x00, 0x00, 0x82, 0x20, 0xFF, 0xAF, 0x6E, 0x48,
+        0x40, 0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+        0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+        0x00, 0x00, 0x00, 0x00, 0x00, 0x7C, 0x1B, 0x82, 0x00, 0x00, 0x01, 0x63, 0x75, 0x50,
+        0xA4, 0x00, 0x00, 0x00, 0x00, 0x49, 0x45, 0x4E, 0x44, 0xAE, 0x42, 0x60, 0x82};
+    const auto flat_png = asset::decode_image(std::as_bytes(std::span{flat}));
+    REQUIRE(flat_png.has_value());
+    CHECK(flat_png->width == 512);
+    CHECK(flat_png->height == 512);
 }
 
 TEST_CASE("Generated tangents follow the texture coordinates", "[asset]") {
