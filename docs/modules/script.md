@@ -22,7 +22,10 @@ Bindungen beim Bauen erzeugt).
 **Abhängigkeiten:** `reflect`, `world`, `input`, `physics`, `math`, `audio`, `animation`; privat
 `serialize`, `filesystem`, `platform`. Das Werkzeug `ngine_bindgen` hängt zusätzlich am Renderer.
 
-**Threading:** Skripte laufen im Thread der Welt. Gebaut wird im Hintergrund.
+**Threading:** Skripte laufen im Thread der Welt; das ist der, der die Laufzeit gestartet hat. Jeder
+Zugriff auf die Engine aus einem anderen Thread wirft eine Ausnahme, also auch nach einem `await`
+und in `Task.Run`; nur `Log` geht überall. Fehler, die dort niemand fängt, stehen im Log. Gebaut wird
+im Hintergrund.
 
 **Fallstricke**
 
@@ -31,7 +34,7 @@ Bindungen beim Bauen erzeugt).
 - Ohne .NET-SDK schaltet sich `NGINE_WITH_DOTNET` ab und `[script]`-Tests werden übersprungen;
   die CI verlangt sie mit `NGINE_REQUIRE_DOTNET`.
 
-**Tests:** `tests/script/` (16 Testfälle, `[script]`) mit eigenen Test-Skripten.
+**Tests:** `tests/script/` (17 Testfälle, `[script]`) mit eigenen Test-Skripten.
 
 ## Im Detail
 

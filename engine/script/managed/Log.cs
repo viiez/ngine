@@ -5,7 +5,7 @@ using System.Text;
 namespace NGine;
 
 // Log der Engine für Skripte. Schreibt über die Engine, damit C#-Ausgaben in denselben Sinks
-// landen wie die aus C++ (Konsole, später Editor).
+// landen wie die aus C++ (Konsole, später Editor). Aus jedem Thread erlaubt.
 public static unsafe class Log
 {
     public enum Level { Trace, Debug, Info, Warn, Error, Fatal }
@@ -18,7 +18,7 @@ public static unsafe class Log
 
     public static void Write(Level level, string message)
     {
-        var api = Host.Api;
+        var api = Host.ApiFromAnyThread;
         if (api == null || api->Log == null)
         {
             return;
