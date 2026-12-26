@@ -4,6 +4,7 @@ module;
 #include <memory>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <variant>
 #include <vector>
 
@@ -59,11 +60,12 @@ export class Bot {
 public:
     // Mit runtime und database kennt der Bot die Skript-Typen des Servers (make_client_scripts()):
     // Läuft der Server mit Skripten, passt sonst das Schema nicht. offset: Versatz auf der Spur,
-    // damit nicht alle Bots zugleich springen.
-    Bot(script::ScriptRuntime* runtime, const asset::AssetDatabase* database, u64 offset)
+    // damit nicht alle Bots zugleich springen. actions: dieselben Aktionen wie auf dem Server.
+    Bot(script::ScriptRuntime* runtime, const asset::AssetDatabase* database, u64 offset,
+        input::ActionMap actions = input::ActionMap::standard())
         : types_{make_game_types()}, scripts_{make_client_scripts(runtime, types_, database)},
           world_{(replication::register_types(types_), std::make_unique<world::World>(types_))},
-          schema_{std::make_unique<replication::Schema>(types_)},
+          schema_{std::make_unique<replication::Schema>(types_)}, actions_{std::move(actions)},
           track_frame_{offset % track_length} {}
     Bot(const Bot&) = delete;
     Bot& operator=(const Bot&) = delete;
@@ -134,7 +136,7 @@ private:
     std::unique_ptr<world::World> world_;
     std::unique_ptr<replication::Schema> schema_;
     std::unique_ptr<NetClient> net_;
-    input::ActionState actions_{input::ActionMap::standard()};
+    input::ActionState actions_;
     u64 track_frame_;
     bool started_ = false;
 };

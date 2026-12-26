@@ -20,6 +20,8 @@ Skripte fragen nur Aktionen ab, nie Tasten.
 - Mehrere Quellen einer Achse addieren sich; zwei gedrückte Tasten derselben Aktion zählen nicht
   doppelt.
 - Eine neue Belegung zur Laufzeit lässt gehaltene Tasten gehalten.
+- Im Netz gehen die Aktionen nach ihrem Index an den Server: `ActionMap::hash()` muss auf beiden Seiten
+  gleich sein ([apps.md](apps.md)).
 - Aktionen gehen über das Netz als Eingaben der Clients (`ngine.replication`), nicht als Tasten.
 
 **Tests:** `tests/input/` (9 Testfälle, `[input]`), auch mit der Belegung aus den Assets.

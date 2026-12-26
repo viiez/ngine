@@ -73,7 +73,8 @@ public:
                  const auto* transform = player ? player.get<world::Transform>() : nullptr;
                  return transform != nullptr ? transform->position : math::DVec3{};
              },
-             .port = desc.port});
+             .port = desc.port,
+             .actions = actions.map()});
         if (!hosted) {
             play->restore_scene();
             return std::unexpected(hosted.error());

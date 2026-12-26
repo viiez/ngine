@@ -15,6 +15,7 @@ module;
 #include <span>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 // GameServer verwaltet die Spieler: Der erste Client übernimmt die Figur aus der Szene, jeder
@@ -76,10 +77,11 @@ struct ConnectedPlayer {
 
 export class GameServer {
 public:
+    // actions: die Aktionen, die Clients schicken; ihre Belegung muss dieselben enthalten.
     GameServer(GameWorld& game, replication::Server& server, world::Entity scene_figure,
-               math::DVec3 spawn)
+               math::DVec3 spawn, input::ActionMap actions)
         : game_{&game}, server_{&server}, scene_figure_{scene_figure}, spawn_{spawn},
-          map_{input::ActionMap::standard()}, map_hash_{map_.hash()}, look_{map_.find("look")},
+          map_{std::move(actions)}, map_hash_{map_.hash()}, look_{map_.find("look")},
           dig_{map_.find("dig")}, throw_{map_.find("throw")} {}
 
     // Die Figur der Szene gehört der Spur (--track) und keinem Client.
@@ -333,7 +335,7 @@ private:
             player.figure = figure.id();
             player.spawned = true;
         }
-        player.actions = std::make_unique<input::ActionState>(input::ActionMap::standard());
+        player.actions = std::make_unique<input::ActionState>(map_);
         game_->bind_player(world.entity(player.figure), *player.actions);
         (void)server_->send(client, replication::encode_possess(player.figure),
                             net::Delivery::Reliable);

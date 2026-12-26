@@ -130,7 +130,7 @@ public:
     PlayerPrediction(GameWorld& game, input::ActionState& actions, Send send,
                      PredictionSettings settings = {})
         : game_{&game}, actions_{&actions}, send_{std::move(send)}, settings_{settings},
-          predictor_{settings.predictor}, map_hash_{actions.map().hash()} {
+          predictor_{settings.predictor} {
         game.physics().set_remote(true);
         game.set_fixed_hooks([this] { before_physics(); }, [this] { after_step(); });
     }
@@ -504,7 +504,9 @@ private:
             }
             const std::vector<replication::Command> sent(outgoing_.begin(), outgoing_.end());
             if (send_) {
-                send_(replication::encode_commands(map_hash_, sent));
+                // Die Belegung kann im Spiel neu laden; passt sie nicht mehr zum Server, lehnt er
+                // ab, statt Werte falsch zuzuordnen.
+                send_(replication::encode_commands(actions_->map().hash(), sent));
             }
             ++commands_;
             pending_.reset();
@@ -545,7 +547,6 @@ private:
     Send send_;
     PredictionSettings settings_;
     replication::Predictor predictor_;
-    u32 map_hash_ = 0;
     u64 figure_ = 0;
     u64 animated_ = 0;
     u32 next_number_ = 1;

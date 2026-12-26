@@ -26,6 +26,10 @@ verbindet sich der Host über eine Verbindung im Speicher wie jeder andere Clien
 - `app.game_world` rechnet ohne Fenster und GPU; der dedizierte Server, `--headless --playground`,
   Sandbox und Editor nutzen sie, damit alle dieselbe Welt auf demselben Weg rechnen. Änderungen an
   der Simulation gehören dorthin, nicht in `ModelScene`.
+- Server und Clients brauchen dieselben Aktionen in derselben Reihenfolge, die Tasten dürfen abweichen.
+  Der Server bekommt sie bei `ServerSession::create()` aus der Belegung des Projekts
+  (`InputBindings::load()`); Befehle mit anderen Aktionen lehnt er ab und meldet das einmal je Client.
+  Wer im laufenden Spiel eine Aktion ergänzt, startet den Server neu.
 - Rund 5 500 Zeilen in `apps/common` sind Engine-Code ohne eigenes Modul unter `engine/`
   (Auffälligkeit 3 der [Landkarte](README.md)); R7.3 entscheidet, was davon in die Engine wandert.
 - `ngine_benchmark` lädt Modelle und Texturen gekocht aus `assets/.cache`, wie ein fertiges Spiel.

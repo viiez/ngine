@@ -15,6 +15,7 @@ module;
 #include <span>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 // ServerSession setzt Transport, Replikation (ADR 0052) und GameServer über einer app::GameWorld
@@ -76,15 +77,17 @@ export class ServerSession {
 public:
     // game muss die Sitzung überleben und ihre Szene schon geladen haben; Skripte sind dann schon
     // angemeldet, die Typen der Replikation kommen hier dazu (Schema wie beim Client). spawn ist
-    // der Startpunkt neuer Figuren.
+    // der Startpunkt neuer Figuren. actions sind die Aktionen der Clients (InputBindings::load()):
+    // Befehle einer Belegung mit anderen Aktionen lehnt der Server ab.
     [[nodiscard]] static std::expected<std::unique_ptr<ServerSession>, std::string>
-    create(GameWorld& game, math::DVec3 spawn) {
+    create(GameWorld& game, math::DVec3 spawn,
+           input::ActionMap actions = input::ActionMap::standard()) {
         auto transport = net::Transport::create();
         if (!transport) {
             return std::unexpected(transport.error());
         }
         return std::unique_ptr<ServerSession>{
-            new ServerSession{game, std::move(*transport), spawn}};
+            new ServerSession{game, std::move(*transport), spawn, std::move(actions)}};
     }
 
     ServerSession(const ServerSession&) = delete;
@@ -261,12 +264,13 @@ public:
     }
 
 private:
-    ServerSession(GameWorld& game, std::unique_ptr<net::Transport> transport, math::DVec3 spawn)
+    ServerSession(GameWorld& game, std::unique_ptr<net::Transport> transport, math::DVec3 spawn,
+                  input::ActionMap actions)
         : game_{&game}, transport_{std::move(transport)},
           schema_{(replication::register_types(game.types()),
                    std::make_unique<replication::Schema>(game.types()))},
           server_{*transport_, game.world(), *schema_}, scene_figure_{find_player(game.world())},
-          players_{game, server_, scene_figure_, spawn} {
+          players_{game, server_, scene_figure_, spawn, std::move(actions)} {
         server_.set_global(global_components(game.types()));
         net_.event = [this](u64 entity, u64 player, std::string_view name, f32 value) {
             send_event(entity, player, name, value);
