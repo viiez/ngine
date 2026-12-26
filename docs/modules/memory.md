@@ -22,6 +22,8 @@ bei Überschreitung), `record_allocation()` und `record_deallocation()` (threads
 
 **Fallstricke**
 
+- Im Code der Engine nutzen heute nur `jobs` (`ObjectPool`) und `world` (Verbuchung) dieses Modul. Die übrigen
+  Allokatoren haben außer Tests und einer Demo keinen Nutzer; R7.4 entscheidet, was bleibt (TD-119).
 - `LinearAllocator` und `PoolAllocator` sind nicht threadsicher.
 - Speicher aus einem `FrameAllocator` ist nach `frames_in_flight` Aufrufen von `next_frame()`
   wieder vergeben; Zeiger darauf dürfen nicht länger leben.
@@ -32,7 +34,7 @@ bei Überschreitung), `record_allocation()` und `record_deallocation()` (threads
 
 ### Speicher
 
-CPU-Speicher, der häufig oder in großen Mengen angefordert wird, kommt aus den Allokatoren von
+Für CPU-Speicher, der häufig oder in großen Mengen angefordert wird, gibt es die Allokatoren von
 `ngine.memory`. Sie erben von `std::pmr::memory_resource`, damit Standardcontainer wie
 `std::pmr::vector` sie direkt nutzen können.
 

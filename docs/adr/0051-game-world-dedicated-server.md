@@ -37,7 +37,8 @@ nur eine Eingabe für alle.
 ## Konsequenzen
 
 - Netzwerk-Stufen kommen an genau eine Stelle; Sandbox, Editor, `--headless` und Server rechnen
-  dieselbe Welt in derselben Reihenfolge.
+  dieselbe Welt in derselben Reihenfolge. (Nachtrag R7.3: Das gilt nicht ganz. `--headless` und Server
+  rechnen das Terrain vor der Simulation, Sandbox und Editor danach; TD-112.)
 - Die Prüfsumme von `--headless --playground` rechnet seit R5.1 die Szene `scenes/playground.json`
   mit Laterne, Spaziergängern und deren Skripten, nicht mehr die Welt aus Code; sie ist deshalb
   eine andere als bis R4.6.

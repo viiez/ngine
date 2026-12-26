@@ -7,18 +7,24 @@ Jedes System ist ein C++-Modul (`ngine.<system>`) mit eigenem CMake-Ziel (`ngine
 
 ```mermaid
 flowchart TB
-    Game["Spiel<br/>Gameplay-Code in C++ und C#"]
-    Tools["Werkzeuge<br/>Editor, Asset-Pipeline"]
-    World["Welt<br/>ECS, Szene, Voxel-Terrain, Scripting"]
-    Runtime["Laufzeit-Systeme<br/>Rendering, Physik, Audio, Animation, Netzwerk"]
-    Res["Ressourcen<br/>Ressourcen-Manager, Streaming"]
-    Core["Core<br/>Typen, Log, Speicher, Jobs, Reflection"]
-    Plat["Plattform und RHI<br/>Fenster, Eingabe, Dateien, Vulkan"]
-    Game --> Tools --> World --> Runtime --> Res --> Core --> Plat
+    Apps["Anwendungen<br/>Spiel, Sandbox, Editor, Benchmark, Kochen"]
+    Tools["Werkzeuge<br/>edit, editor_ui, cook"]
+    Frame["Spielrahmen<br/>script, game"]
+    Runtime["Laufzeit<br/>render, physics, audio, animation, net, replication"]
+    World["Welt<br/>world (ECS), terrain, scene"]
+    Data["Daten<br/>meshlet, asset, voxel"]
+    Plat["Plattform und RHI<br/>platform, input, filesystem, rhi, shaders, shader_compiler"]
+    Core["Core<br/>core, math, memory, jobs, profile, reflect, serialize"]
+    Apps --> Tools --> Frame --> Runtime --> World --> Data --> Plat --> Core
 ```
 
-Die Pfeile zeigen „darf benutzen“. Die Werkzeuge stehen über der Welt, weil der Editor die Welt
-bearbeitet; das Spiel nutzt die Werkzeuge nur im Editor-Build.
+Die Pfeile zeigen „darf benutzen“, auch über mehrere Schichten hinweg. Innerhalb einer Schicht sind
+Importe ohne Zyklus erlaubt, z. B. `replication` → `net` oder `scene` → `terrain` → `world`
+([ADR 0064](adr/0064-layers-and-module-cut.md)).
+
+**Stand:** Das Bild ist das Ziel aus [R7.3](iterations/R7.3-architecture-review.md#zielbild). `terrain` und
+`scene` stecken heute noch in `ngine.world`, `game` in `apps/common`; der Umzug folgt direkt nach R7.3.
+Alle anderen Module stehen schon so im Code.
 
 ## Module
 
@@ -29,18 +35,14 @@ wie sie heute sind.
 
 | Schicht | Module |
 | --- | --- |
+| Anwendungen | [Sandbox, Editor, `ngine_cook`, Benchmark und gemeinsamer Code](modules/apps.md) |
 | Werkzeuge | [`ngine.edit`](modules/edit.md), [`ngine.editor_ui`](modules/editor_ui.md), [`ngine.cook`](modules/cook.md) |
-| Welt | [`ngine.world`](modules/world.md), [`ngine.voxel`](modules/voxel.md), [`ngine.script`](modules/script.md) |
-| Laufzeit-Systeme | [`ngine.render`](modules/render.md), [`ngine.physics`](modules/physics.md), [`ngine.audio`](modules/audio.md), [`ngine.animation`](modules/animation.md), [`ngine.net`](modules/net.md), [`ngine.replication`](modules/replication.md) |
-| Ressourcen | [`ngine.asset`](modules/asset.md), [`ngine.meshlet`](modules/meshlet.md) |
-| Core | [`ngine.core`](modules/core.md), [`ngine.math`](modules/math.md), [`ngine.memory`](modules/memory.md), [`ngine.jobs`](modules/jobs.md), [`ngine.profile`](modules/profile.md), [`ngine.reflect`](modules/reflect.md), [`ngine.serialize`](modules/serialize.md) |
+| Spielrahmen | [`ngine.script`](modules/script.md); `ngine.game` (kommt): Spielwelt, Server, Client, Vorhersage, Spielfigur, ohne Renderer |
+| Laufzeit | [`ngine.render`](modules/render.md), [`ngine.physics`](modules/physics.md), [`ngine.audio`](modules/audio.md), [`ngine.animation`](modules/animation.md), [`ngine.net`](modules/net.md), [`ngine.replication`](modules/replication.md) |
+| Welt | [`ngine.world`](modules/world.md): ECS, Transforms, Simulation; `ngine.terrain` (kommt): Terrain, Vegetation; `ngine.scene` (kommt): Szenen, Prefabs und was sie zeigen (Netze, Lichter, Partikel, Tageszeit) |
+| Daten | [`ngine.asset`](modules/asset.md), [`ngine.meshlet`](modules/meshlet.md), [`ngine.voxel`](modules/voxel.md) |
 | Plattform und RHI | [`ngine.platform`](modules/platform.md), [`ngine.input`](modules/input.md), [`ngine.filesystem`](modules/filesystem.md), [`ngine.rhi`](modules/rhi.md), [`ngine.shaders`](modules/shaders.md), [`ngine.shader_compiler`](modules/shader_compiler.md) |
-| Anwendungen | [Sandbox, Editor, `ngine_cook` und gemeinsamer Code](modules/apps.md) |
-
-Der Code weicht heute an einigen Stellen vom Bild der Schichten ab: Core liegt ganz unten, und
-Laufzeit-Systeme wie Renderer, Physik und Animation hängen an der Welt (Auffälligkeiten der
-[Landkarte](modules/README.md#auffälligkeiten)). Ob sich der Code oder das Bild ändert, entscheidet
-das Architektur-Review in R7.3.
+| Core | [`ngine.core`](modules/core.md), [`ngine.math`](modules/math.md), [`ngine.memory`](modules/memory.md), [`ngine.jobs`](modules/jobs.md), [`ngine.profile`](modules/profile.md), [`ngine.reflect`](modules/reflect.md), [`ngine.serialize`](modules/serialize.md) |
 
 Plattform und RHI kennen sich nicht. Sandbox und Editor verbinden sie: Sie übergeben der RHI eine
 `SurfaceDesc`, deren Funktionen das Fenster bereitstellt ([ADR 0013](adr/0013-rhi-design.md)).
@@ -60,6 +62,58 @@ Eingaben der UI (`apps/editor/input.cppm`).
 - **Große Module teilen.** Was nur das Modul selbst braucht, steht in internen Partitionen
   (`module ngine.<system>:<teil>;` ohne `export`). CMake führt sie in einem privaten
   `CXX_MODULES`-File-Set; außerhalb des Moduls sind sie unsichtbar. Eine Datei soll eine Aufgabe haben.
+- **Fehler sichtbar machen.** An Grenzen zu Dateien, Netz und GPU geben Funktionen `std::expected` mit
+  einem Text zurück, und der Aufrufer behandelt oder meldet ihn. Fehler im Programm fängt `verify()`.
+- **Ein Wert, eine Stelle.** Jede Einstellung steht in einem Struct, feste Grenzen in einer Konstante, die
+  auch der Shader bekommt.
+
+## Ein Bild und seine Threads
+
+```mermaid
+flowchart LR
+    in["Eingaben,<br/>Netz empfangen"] --> fixed["Feste Schritte (60 Hz)<br/>Skripte, Steuerung,<br/>Physik"]
+    fixed --> frame["Systeme je Bild<br/>Skripte, Animation"]
+    frame --> tf["Lagen<br/>Interpolation,<br/>update_transforms()"]
+    tf --> terrain["Terrain<br/>Streaming"]
+    terrain --> out["Zeichnen, Klang<br/>bzw. Schnappschuss"]
+```
+
+- **Der Hauptthread besitzt** Welt, GPU-Gerät, Ressourcen und Transport. Teure Schleifen verteilt er auf Jobs
+  und wartet, bevor es weitergeht. Kein Job hält eine Referenz in die Welt über das Ende seiner Phase hinaus.
+- **Hintergrundarbeit** (Meshing, Laden, Backen) läuft in Jobs mit eigener Schlange und liefert ein fertiges
+  Ergebnis, das der Hauptthread übernimmt. Kein Bild wartet darauf
+  ([ADR 0066](adr/0066-background-jobs.md), kommt mit R7.4).
+- **Simulation und Zeichnen gehören zum selben Bild.** Beides gleichzeitig zu rechnen, kostet ein Bild Latenz
+  und eine Kopie der Welt; bei 1,1 ms auf dem Hauptthread gibt es dafür keinen Anlass.
+- **Unverändertes kostet nichts.** Die Welt sagt je Tabelle, was sich geändert hat; Renderer, Physik und
+  Replikation rechnen nur damit (kommt ab R7.5).
+- **Speicher:** Die Zahl der Anforderungen auf dem Heap je Bild wächst nicht mit der Zahl der Entities.
+- **Vorhersage:** Was der Client vorhersagt, steht einmal in C++ und läuft auf Server und Client gleich; C#
+  stellt es ein ([ADR 0065](adr/0065-predicted-actions-in-cpp.md), kommt mit R7.10).
+
+## Qualitätsziele
+
+Woran wir Entwurf und Umbauten messen. Leistung gilt auf dem Referenz-PC (RTX 3060 Ti, i7-11700F, 16 GB) im
+Release-Build; Ist-Werte vom 25.12.2026 (`66c4e4a`, [R7.2](iterations/R7.2-benchmark.md)). Bei drei Werten:
+Höhle, Nacht, Tal.
+
+| ID | Szenario | Ziel | Ist | Weg |
+| --- | --- | --- | --- | --- |
+| Q1 | Benchmark, 1080p High | Mittel unter 8 ms, 1 % Low über 100 FPS | 11,8 / 12,4 / 10,4 ms; 70 / 68 / 82 FPS | R7.6 |
+| Q2 | Benchmark, 1080p Ultra | 1 % Low mindestens 60 FPS | 45 / 46 / 52 FPS | R7.6 |
+| Q3 | Benchmark, 1440p High hochskaliert | Mittel unter 8 ms | 10,7 / 11,2 / 9,6 ms | R7.6 |
+| Q4 | Benchmark, Hauptthread | unter 4 ms, kein Bild über 33 ms | 1,1 ms; längstes Bild 21,7 ms | erreicht |
+| Q5 | Spielen als Host mit Skripten, Klang und Netz | Hauptthread unter 4 ms | nicht gemessen | Lauf nach dem Umzug |
+| Q6 | Je eine Last: 100 000 Objekte; 5 000 bewegte Körper; 500 Figuren; 60 Eingriffe ins Terrain je Sekunde; 1 024 Lichter | Bild unter 16,6 ms, Hauptthread unter 4 ms | 16,4 / 14,9; 14,9 / 14,9; 10,8 / 6,3; 11,2 / 5,6; bis 256 Lichter 7,4 / 0,7 ms | R7.5 bis R7.8 |
+| Q7 | 75 000 Bäume und Büsche im Bild | Bild unter 16,6 ms | 29,6 ms | R7.6 |
+| Q8 | 4 km Sichtweite | Bild unter 8 ms | 6,3 ms | erreicht |
+| Q9 | Server mit 64 Spielern | 99 % der Ticks unter 16,7 ms, keiner über 33 ms | 25,6 ms; längster 59 ms | R7.7 |
+| Q10 | Szene aus dem Cache laden | unter 3 s | 2,3 s | erreicht |
+| Q11 | Neues Spiel mit Fenster, Host und Client | Start und Ablauf unter 200 Zeilen, nichts aus der Sandbox | rund 300 Zeilen Kopie, Spielplatz fest eingebaut | Umzug |
+| Q12 | Neue Eigenschaft der Bewegung, z. B. langsamer unter Last | Änderung nur in C#, höchstens eine Korrektur der Vorhersage je Änderung | Tempo so möglich, Graben nicht | R7.10 |
+| Q13 | Änderung an den Szenen | unter 100 Übersetzungseinheiten neu | 249 von 516 | Umzug |
+| Q14 | Defekte Datei in einem Spielstand | Alles andere bleibt erhalten, auch nach dem Speichern | erfüllt für Terrain (Test zu F1); Spielstände gibt es noch nicht | erreicht, dann mit TD-121 |
+| Q15 | Beitritt an einer beliebig umgegrabenen Stelle | Spieler steht nach höchstens 10 s in der Welt | hängt nicht mehr (Test zu F2); rund 2 MB/s, gerechnet. Zeit nicht gemessen | R7.10 |
 
 ## Verzeichnisse
 
