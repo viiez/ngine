@@ -46,6 +46,8 @@ dem Start nicht wachsen.
 
 - Wer `Transform` über `get_mut()` ändert, ruft danach `modified()`; `set()`, Befehle und Systeme
   im Schedule tun das selbst.
+- `WorldTransform` geht mit `Transform`: Wer `Transform` entfernt, nimmt die Entity aus der Kette, und
+  ihre Kinder folgen dem nächsten Vorfahren mit `Transform`.
 - Terrain-Änderungen sind nicht neu zu erzeugen. `load_terrain_deltas()` überspringt beschädigte
   Regionen mit einem Fehler im Log und scheitert nur, wenn eine Datei nicht zu lesen ist; dann lädt
   auch die Szene nicht. `save_terrain_deltas()` überschreibt oder löscht nie eine Datei, die es nicht

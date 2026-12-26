@@ -83,6 +83,35 @@ TEST_CASE("Ancestors without Transform are skipped", "[world][transform]") {
     CHECK(math::near(world_position(leaf), DVec3{10.0, 1.0, 0.0}, 1e-9));
 }
 
+TEST_CASE("Children follow the next ancestor once a Transform is removed", "[world][transform]") {
+    const auto types = make_types();
+    world::World world{types};
+    world::Entity root = world.create().set(at(DVec3{10.0, 0.0, 0.0}));
+    world::Entity group = world.create().set(at(DVec3{0.0, 5.0, 0.0}));
+    world::Entity leaf = world.create().set(at(DVec3{0.0, 1.0, 0.0}));
+    world::Entity grandchild = world.create().set(at(DVec3{0.0, 0.0, 1.0}));
+    group.set_parent(root);
+    leaf.set_parent(group);
+    grandchild.set_parent(leaf);
+    (void)world::update_transforms(world);
+    CHECK(math::near(world_position(grandchild), DVec3{10.0, 6.0, 1.0}, 1e-9));
+
+    group.remove<world::Transform>();
+    CHECK_FALSE(group.has<world::WorldTransform>());
+    (void)world::update_transforms(world);
+    CHECK(math::near(world_position(leaf), DVec3{10.0, 1.0, 0.0}, 1e-9));
+    CHECK(math::near(world_position(grandchild), DVec3{10.0, 1.0, 1.0}, 1e-9));
+
+    // Ohne Vorfahren mit Transform zählt nur die eigene Lage.
+    root.remove<world::Transform>();
+    (void)world::update_transforms(world);
+    CHECK(math::near(world_position(leaf), DVec3{0.0, 1.0, 0.0}, 1e-9));
+
+    group.set(at(DVec3{0.0, 5.0, 0.0}));
+    (void)world::update_transforms(world);
+    CHECK(math::near(world_position(grandchild), DVec3{0.0, 6.0, 1.0}, 1e-9));
+}
+
 TEST_CASE("Deep hierarchies keep 64 bit precision far from the origin", "[world][transform]") {
     const auto types = make_types();
     world::World world{types};
