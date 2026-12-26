@@ -293,11 +293,9 @@ public:
         return fly_;
     }
 
-    // Bewegt die freie Kamera: W/S vor und zurück, A/D seitwärts, E/Q hoch und runter, Shift
-    // schneller; die Maus dreht (oder das Gamepad, siehe fly_input()). Gibt es eine aktive
-    // Spielfigur (R4.3) und ist der Flugmodus aus, steuert controls stattdessen die Figur, und die
-    // Kamera folgt ihr. Im Spiel rechnet danach die Spielschleife ein Bild (simulate()).
-    void update(f32 dt, const FlyInput& input, const PlayerControls& controls = {}) {
+    // Gibt die Eingaben dieses Bildes an Figur und Skripte, vor der Spielschleife. Im Spiel ruft
+    // update() es auf, im Editor die Hauptschleife vor simulate().
+    void control(const PlayerControls& controls) {
         world::Entity player = active_player();
         // Steuert ein Skript die Figur (PlayerController.cs, R4.4), entfällt die Steuerung in C++;
         // im Flugmodus bekommen die Skripte keine Eingabe.
@@ -309,6 +307,18 @@ public:
         if (player && !scripted) {
             app::apply_controls(player, fly_ ? PlayerControls{} : controls);
         }
+    }
+
+    // Bewegt die freie Kamera: W/S vor und zurück, A/D seitwärts, E/Q hoch und runter, Shift
+    // schneller; die Maus dreht (oder das Gamepad, siehe fly_input()). Gibt es eine aktive
+    // Spielfigur (R4.3) und ist der Flugmodus aus, steuert controls stattdessen die Figur, und die
+    // Kamera folgt ihr. Im Spiel rechnet danach die Spielschleife ein Bild (simulate()).
+    void update(f32 dt, const FlyInput& input, const PlayerControls& controls = {}) {
+        if (mode_ == SceneMode::Game) {
+            control(controls);
+        }
+        world::Entity player = active_player();
+        const bool scripted = player && scripted_player(player);
         const bool fly = !player || fly_;
         if (fly) {
             free_camera_.update(dt, input);

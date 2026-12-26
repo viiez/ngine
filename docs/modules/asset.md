@@ -40,6 +40,8 @@ Hintergrund laden. Läuft ohne GPU; den Upload macht der Renderer.
   `decode_image()` lehnt deshalb Dateien ab, die für ihre Maße zu kurz sind: Jedes Format hat eine
   Obergrenze für die Pixel je Byte (`max_pixels_per_byte()`). Fehlt nur ein Teil der Daten, bleibt
   der Rest des Bildes weiterhin leer.
+- stb_image kopiert bei einem leeren IDAT-Block 0 Bytes nach `nullptr` (harmlos): Unter UBSan läuft
+  `image_stb.cpp` deshalb ohne die Prüfung `nonnull-attribute`.
 - KTX-Software 4.4.2 verliert Speicher, wenn ein KTX2-Kopf kaputt ist: `decode_ktx2()` prüft die
   Kennung deshalb selbst, den Rest unterdrückt `cmake/lsan.supp` (TD-104).
 

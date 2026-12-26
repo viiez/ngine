@@ -721,6 +721,12 @@ int run(const Options& options, const std::shared_ptr<log::RingSink>& log_ring) 
                 document.notify(edit::EntityChanged{});
             }
 
+            // Eingaben dieses Bildes gelten schon in den Schritten darunter, wie in der Sandbox.
+            actions.end_frame(dt);
+            if (!play.hosting()) {
+                (*scene)->control(app::player_controls(actions));
+            }
+
             // Spielen: Systeme der Szene laufen lassen. Danach Weltlagen und Hilfslinien samt
             // Texten in der Welt, damit die UI die Texte dieses Frames zeichnet.
             if (document.playing() && play.hosting()) {
@@ -778,7 +784,6 @@ int run(const Options& options, const std::shared_ptr<log::RingSink>& log_ring) 
             }
             window->set_text_input(context.wants_text_input());
 
-            actions.end_frame(dt);
             (*scene)->set_player_enabled(document.playing() && !play.hosting());
             (*scene)->set_audio_active(document.playing());
             if (!play.hosting()) {
