@@ -75,7 +75,7 @@ TEST_CASE("Linux meminfo and os-release are parsed", "[platform]") {
               "PRETTY_NAME=\"Ubuntu 24.04.1 LTS\"\nID=ubuntu\n") == "Ubuntu 24.04.1 LTS");
     CHECK(platform::detail::parse_os_release_name("NAME=Arch\nVERSION='rolling'\n") ==
           "Arch rolling");
-    CHECK(platform::detail::parse_os_release_name("ID=leer\n").empty());
+    CHECK(platform::detail::parse_os_release_name("ID=empty\n").empty());
 }
 
 // Auf jedem Rechner der Tests gibt es mindestens einen Thread, Speicher und einen Namen des

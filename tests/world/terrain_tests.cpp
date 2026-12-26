@@ -282,7 +282,7 @@ TEST_CASE("Terrain material table round-trips and matches the asset file", "[wor
     // Version 1 mit dem Namen der Schritte liest sich weiter.
     const auto v1 = world::parse_terrain_materials(
         R"({"format": "ngine.terrain-materials", "version": 1,
-            "materials": [{"name": "Air"}, {"name": "Grass", "footsteps": "gras"}]})");
+            "materials": [{"name": "Air"}, {"name": "Grass", "footsteps": "grass"}]})");
     REQUIRE(v1.has_value());
     CHECK(v1->materials[1].name == "Grass");
     CHECK(v1->materials[1].footstep_sounds == 0);

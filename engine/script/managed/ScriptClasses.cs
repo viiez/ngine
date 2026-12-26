@@ -51,7 +51,7 @@ internal sealed unsafe class ScriptField
         string? name = RegistryName(type);
         if (name == null)
         {
-            Log.Warn($"Skript {info.DeclaringType?.Name}: Feld {info.Name} hat einen Typ, den die Engine nicht kennt ({type.Name}), und wird nicht gespeichert");
+            Log.Warn($"Script {info.DeclaringType?.Name}: field {info.Name} has a type that the engine does not know ({type.Name}) and is not saved");
             return null;
         }
         var field = new ScriptField { Info = info, TypeName = name };

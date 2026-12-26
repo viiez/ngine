@@ -36,7 +36,7 @@ RangeAllocator::RangeAllocator(u64 capacity) : capacity_{capacity} {
 
 std::optional<u64> RangeAllocator::allocate(u64 size, u64 alignment) {
     verify(alignment > 0 && (alignment & (alignment - 1)) == 0,
-           "RangeAllocator: Ausrichtung muss eine Zweierpotenz sein");
+           "RangeAllocator: alignment must be a power of two");
     if (size == 0) {
         return std::nullopt;
     }
@@ -64,13 +64,13 @@ void RangeAllocator::free(u64 offset, u64 size) {
     if (size == 0) {
         return;
     }
-    verify(offset + size <= capacity_, "RangeAllocator::free: Bereich außerhalb");
+    verify(offset + size <= capacity_, "RangeAllocator::free: range out of bounds");
     auto [it, inserted] = free_.emplace(offset, size);
-    verify(inserted, "RangeAllocator::free: Bereich ist schon frei");
+    verify(inserted, "RangeAllocator::free: range is already free");
     used_ -= size;
     // Mit dem Nachfolger verschmelzen.
     if (const auto next = std::next(it); next != free_.end()) {
-        verify(offset + size <= next->first, "RangeAllocator::free: Bereich überlappt");
+        verify(offset + size <= next->first, "RangeAllocator::free: range overlaps");
         if (offset + size == next->first) {
             it->second += next->second;
             free_.erase(next);
@@ -80,7 +80,7 @@ void RangeAllocator::free(u64 offset, u64 size) {
     if (it != free_.begin()) {
         const auto previous = std::prev(it);
         verify(previous->first + previous->second <= offset,
-               "RangeAllocator::free: Bereich überlappt");
+               "RangeAllocator::free: range overlaps");
         if (previous->first + previous->second == offset) {
             previous->second += it->second;
             free_.erase(it);
@@ -114,11 +114,11 @@ rhi::Result<GeometryRange> GeometryBuffer::allocate(u64 size, u64 alignment) {
                                 .usage = rhi::BufferUsage::Storage | rhi::BufferUsage::Index,
                                 .memory = rhi::MemoryUsage::Gpu});
     if (!buffer) {
-        return std::unexpected(std::string{"Geometriepuffer: "} + buffer.error());
+        return std::unexpected(std::string{"Geometry buffer: "} + buffer.error());
     }
     blocks_.push_back({*std::move(buffer), RangeAllocator{capacity}});
     const auto offset = blocks_.back().ranges.allocate(size, alignment);
-    verify(offset.has_value(), "GeometryBuffer: neuer Block zu klein");
+    verify(offset.has_value(), "GeometryBuffer: new block too small");
     return GeometryRange{
         .block = static_cast<u32>(blocks_.size() - 1), .offset = *offset, .size = size};
 }
@@ -144,19 +144,19 @@ void GeometryBuffer::end_frame() {
 }
 
 void GeometryBuffer::upload(GeometryRange range, std::span<const std::byte> data) {
-    verify(range.valid() && data.size() <= range.size, "GeometryBuffer::upload: Bereich zu klein");
+    verify(range.valid() && data.size() <= range.size, "GeometryBuffer::upload: range too small");
     device_->upload(*blocks_[range.block].buffer, range.offset, data);
 }
 
 rhi::UploadTicket GeometryBuffer::upload_async(GeometryRange range,
                                                std::span<const std::byte> data) {
     verify(range.valid() && data.size() <= range.size,
-           "GeometryBuffer::upload_async: Bereich zu klein");
+           "GeometryBuffer::upload_async: range too small");
     return device_->upload_async(*blocks_[range.block].buffer, range.offset, data);
 }
 
 rhi::Buffer& GeometryBuffer::buffer(GeometryRange range) const {
-    verify(range.valid() && range.block < blocks_.size(), "GeometryBuffer: ungültiger Bereich");
+    verify(range.valid() && range.block < blocks_.size(), "GeometryBuffer: invalid range");
     return *blocks_[range.block].buffer;
 }
 

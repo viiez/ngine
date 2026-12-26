@@ -57,13 +57,13 @@ public:
     create(const SceneDesc& desc) {
         auto scene = std::make_unique<SceneWorld>(Key{});
         if (auto loaded = world::load_scene(scene->world_, json::write(desc.world)); !loaded) {
-            return std::unexpected("Welt der Szene: " + loaded.error());
+            return std::unexpected("World of the scene: " + loaded.error());
         }
         bool camera = false;
         scene->world_.each<render::Camera>([&](render::Camera&) { camera = true; });
         if (camera) {
-            return std::unexpected("Welt der Szene: enthält eine Kamera; der Benchmark setzt "
-                                   "seine eigene");
+            return std::unexpected(
+                "World of the scene: contains a camera; the benchmark sets its own");
         }
         scene->world_.each<world::Terrain>([&](world::Entity entity, world::Terrain& terrain) {
             if (!scene->terrain_) {

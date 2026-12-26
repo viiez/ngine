@@ -29,7 +29,7 @@ void* load_library(const std::string& path, std::string& error) {
     const std::filesystem::path native{std::u8string{path.begin(), path.end()}};
     HMODULE library = LoadLibraryW(native.c_str());
     if (library == nullptr) {
-        error = std::format("LoadLibraryW fehlgeschlagen (Fehler {})", GetLastError());
+        error = std::format("LoadLibraryW failed (error {})", GetLastError());
     }
     return static_cast<void*>(library);
 }

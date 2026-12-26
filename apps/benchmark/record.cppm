@@ -84,7 +84,7 @@ public:
 
     // Bildzeit des Frames frame (Index in diesem Lauf).
     void set_frame_time(u32 frame, f64 ms) {
-        verify(frame < frame_ms_.size(), "RunRecorder: Bildzeit für einen unbekannten Frame");
+        verify(frame < frame_ms_.size(), "RunRecorder: frame time for an unknown frame");
         frame_ms_[frame] = ms;
     }
 

@@ -206,10 +206,10 @@ void log_stats(const net::Transport& transport, net::ConnectionId connection,
     const net::ConnectionStats stats = transport.stats(connection);
     if (stats.quality < 0.0f) {
         // GameNetworkingSockets misst Qualität und Datenraten in Intervallen von einigen Sekunden.
-        log::info("{}: Ping {} ms, Datenraten noch nicht gemessen", who, stats.ping_ms);
+        log::info("{}: ping {} ms, data rates not measured yet", who, stats.ping_ms);
         return;
     }
-    log::info("{}: Ping {} ms, Qualität {:.2f}, senden {:.0f} B/s, empfangen {:.0f} B/s", who,
+    log::info("{}: ping {} ms, quality {:.2f}, sending {:.0f} B/s, receiving {:.0f} B/s", who,
               stats.ping_ms, stats.quality, stats.send_rate_bytes, stats.receive_rate_bytes);
 }
 
@@ -277,7 +277,7 @@ export int run_net_demo(u64 frames) {
         dt = clock.wait();
     }
     if (client.state() != replication::ClientState::Ready) {
-        log::error("Der Client hat keine Verbindung bekommen");
+        log::error("The client got no connection");
         return 1;
     }
 
@@ -311,22 +311,22 @@ export int run_net_demo(u64 frames) {
     const u64 mirrored_player = client.mirror().local_id(player);
     if (mirrored_player != 0) {
         const Position* position = client_world.entity(mirrored_player).get<Position>();
-        log::info("Spielfigur beim Client: {} bei ({:.2f}, {:.2f}, {:.2f})",
+        log::info("Character on the client: {} at ({:.2f}, {:.2f}, {:.2f})",
                   client_world.entity(mirrored_player).name(), position->x, position->y,
                   position->z);
     }
     const usize average = snapshots == 0 ? 0 : snapshot_bytes / snapshots;
-    log::info("{} Schnappschüsse gesendet, {} angewendet, im Mittel {} Bytes für {} Entities "
-              "(etwa {:.1f} KB/s pro Client bei {} Hz)",
+    log::info("{} snapshots sent, {} applied, on average {} bytes for {} entities (about {:.1f} "
+              "KB/s per client at {} Hz)",
               snapshots, client.snapshots_applied(), average, client.mirror().entity_count(),
               static_cast<f64>(average) * 60.0 / snapshot_interval / 1000.0,
               60 / snapshot_interval);
     log_stats(*client_transport, client.connection(), "Client");
     if (mismatches != 0 || mirrored_player == 0) {
-        log::error("{} Entities stimmen beim Client nicht mit dem Server überein", mismatches);
+        log::error("{} entities on the client do not match the server", mismatches);
         return 1;
     }
-    log::info("Server und Client stimmen überein");
+    log::info("Server and client match");
     return 0;
 }
 

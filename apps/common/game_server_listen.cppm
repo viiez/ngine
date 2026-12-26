@@ -101,10 +101,10 @@ public:
                 return std::unexpected(bound.error());
             }
         }
-        log::info("Listen-Server bereit{}: {} Entities, Skripte {}",
-                  server->session_->port() ? std::format(" auf Port {}", *server->session_->port())
-                                           : std::string{" (nur im Speicher)"},
-                  game.world().entity_count(), game.scripts_running() ? "laufen" : "aus");
+        log::info("Listen server ready{}: {} entities, scripts {}",
+                  server->session_->port() ? std::format(" on port {}", *server->session_->port())
+                                           : std::string{" (only in memory)"},
+                  game.world().entity_count(), game.scripts_running() ? "running" : "off");
         return server;
     }
 

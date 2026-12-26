@@ -39,9 +39,9 @@ std::unique_ptr<rhi::Device> make_device(rhi::Features disabled = {}) {
                                               .disabled_features = disabled});
     if (!device) {
         if (gpu_required()) {
-            FAIL("Kein nutzbares Vulkan-Gerät: " + device.error());
+            FAIL("No usable Vulkan device: " + device.error());
         }
-        SKIP("Kein nutzbares Vulkan-Gerät: " + device.error());
+        SKIP("No usable Vulkan device: " + device.error());
     }
     return std::move(*device);
 }
@@ -55,9 +55,9 @@ u64 align_up(u64 value, u64 alignment) {
 TEST_CASE("Vulkan builds bottom and top level acceleration structures", "[rhi][vulkan][gpu]") {
     const auto device = make_device();
     if (!device->capabilities().features.ray_tracing) {
-        SKIP("Das Gerät hat die Stufe Raytracing nicht");
+        SKIP("The device does not have the raytracing feature");
     }
-    INFO("Gerät: " << device->capabilities().device_name);
+    INFO("Device: " << device->capabilities().device_name);
 
     // Ein Quadrat aus zwei Dreiecken, Eckpunkte mit 12 Bytes, Indizes direkt dahinter.
     constexpr std::array<f32, 12> positions{-1.0f, 0.0f, -1.0f, 1.0f,  0.0f, -1.0f,

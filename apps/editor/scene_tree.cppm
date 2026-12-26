@@ -23,7 +23,7 @@ constexpr std::string_view payload_type = "NGINE_ENTITY";
 
 void run(edit::SceneDocument& document, std::unique_ptr<edit::Command> command) {
     if (document.read_only()) {
-        log::info("Während des Spielens lässt sich die Szene nicht ändern");
+        log::info("The scene cannot be changed while playing");
         return;
     }
     if (auto result = document.execute(std::move(command)); !result) {
@@ -62,13 +62,13 @@ public:
             renaming_ = 0;
         }
         ui::begin_disabled(document.read_only());
-        if (ui::button("Neue Entity")) {
+        if (ui::button("New entity")) {
             create(document, selection, 0);
         }
         ui::end_disabled();
         ui::separator();
 
-        if (ui::begin_child("Baum")) {
+        if (ui::begin_child("tree")) {
             draw_rows(document, selection);
             // Freie Fläche unter den Zeilen: Ablegen macht zur Wurzel, Rechtsklick legt an.
             const ui::Size rest = ui::content_region_available();
@@ -79,8 +79,8 @@ public:
             if (ui::is_item_clicked()) {
                 selection.clear();
             }
-            if (ui::begin_popup_context_window("Baum-Kontext")) {
-                if (ui::menu_item("Neue Entity")) {
+            if (ui::begin_popup_context_window("tree context")) {
+                if (ui::menu_item("New entity")) {
                     create(document, selection, 0);
                 }
                 ui::end_popup();
@@ -100,7 +100,7 @@ public:
 private:
     void reparent(edit::SceneDocument& document, edit::EntityId child, edit::EntityId parent) {
         if (!edit::can_reparent(document, child, parent)) {
-            log::warn("{} lässt sich dort nicht einhängen", child);
+            log::warn("Cannot attach {} there", child);
             return;
         }
         run(document, edit::reparent(child, parent));
@@ -145,7 +145,7 @@ private:
                     reparent(document, *dropped, row.id);
                 }
                 ui::push_id(row.id);
-                if (ui::begin_popup_context_item("Kontext")) {
+                if (ui::begin_popup_context_item("context")) {
                     selection.select(row.id);
                     draw_context_menu(document, selection, row.id);
                     ui::end_popup();
@@ -172,17 +172,17 @@ private:
 
     void draw_context_menu(edit::SceneDocument& document, edit::Selection& selection,
                            edit::EntityId id) {
-        if (ui::menu_item("Kind anlegen")) {
+        if (ui::menu_item("Create child")) {
             create(document, selection, id);
         }
-        if (ui::menu_item("Umbenennen", "F2")) {
+        if (ui::menu_item("Rename", "F2")) {
             start_rename(document, id);
         }
-        if (ui::menu_item("Zur Wurzel machen")) {
+        if (ui::menu_item("Make root")) {
             reparent(document, id, 0);
         }
         ui::separator();
-        if (ui::menu_item("Löschen", "Entf")) {
+        if (ui::menu_item("Delete", "Del")) {
             run(document, edit::destroy_entity(id));
         }
     }

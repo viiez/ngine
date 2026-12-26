@@ -46,28 +46,28 @@ parse_presets(const json::Value& value) {
     const json::Value* format = value.find("format");
     if (format == nullptr || format->string() == nullptr ||
         *format->string() != presets_file_format) {
-        return std::unexpected(std::format("Vorgaben: format muss {} sein", presets_file_format));
+        return std::unexpected(std::format("Presets: format must be {}", presets_file_format));
     }
     const json::Value* version = value.find("version");
     if (version == nullptr || version->to_i64() != presets_file_version) {
-        return std::unexpected(std::format("Vorgaben: version {} erwartet", presets_file_version));
+        return std::unexpected(std::format("Presets: version {} expected", presets_file_version));
     }
     const json::Value* list = value.find("presets");
     if (list == nullptr || list->array() == nullptr || list->array()->empty()) {
-        return std::unexpected("Vorgaben: presets fehlt oder ist leer");
+        return std::unexpected("Presets: presets is missing or empty");
     }
     std::vector<Preset> presets;
     for (const json::Value& entry : *list->array()) {
         Preset preset;
         const json::Value* name = entry.find("name");
         if (name == nullptr || name->string() == nullptr || name->string()->empty()) {
-            return std::unexpected("Vorgaben: jede Vorgabe braucht einen Namen");
+            return std::unexpected("Presets: every preset needs a name");
         }
         preset.name = *name->string();
-        const std::string where = "Vorgabe " + preset.name;
+        const std::string where = "Preset " + preset.name;
         for (const Preset& other : presets) {
             if (other.name == preset.name) {
-                return std::unexpected(where + ": Name doppelt");
+                return std::unexpected(where + ": duplicate name");
             }
         }
         const std::array<std::pair<std::string_view, u32*>, 2> sizes{
@@ -77,20 +77,20 @@ parse_presets(const json::Value& value) {
             const auto pixels = size != nullptr ? size->to_u64() : std::nullopt;
             if (!pixels || *pixels < 64 || *pixels > 16384) {
                 return std::unexpected(
-                    std::format("{}: {} muss eine ganze Zahl von 64 bis 16384 sein", where, key));
+                    std::format("{}: {} must be an integer from 64 to 16384", where, key));
             }
             *target = static_cast<u32>(*pixels);
         }
         if (const json::Value* quality = entry.find("quality")) {
             if (quality->string() == nullptr) {
-                return std::unexpected(where + ": quality muss Text sein");
+                return std::unexpected(where + ": quality must be a text");
             }
             preset.quality = *quality->string();
         }
         if (const json::Value* scale = entry.find("scene_scale")) {
             const auto number = scale->to_f64();
             if (!number || !(*number >= 0.25 && *number <= 1.0)) {
-                return std::unexpected(where + ": scene_scale muss zwischen 0.25 und 1 liegen");
+                return std::unexpected(where + ": scene_scale must be between 0.25 and 1");
             }
             preset.scene_scale = *number;
         }

@@ -90,8 +90,7 @@ TEST_CASE("Plants on generated terrain have a fixed checksum on every platform",
     }
     REQUIRE(all.size() > 20);
     const u64 sum = voxel::checksum(all);
-    UNSCOPED_INFO("Pruefsumme: " << std::hex << sum << std::dec << ", " << all.size()
-                                 << " Pflanzen");
+    UNSCOPED_INFO("Checksum: " << std::hex << sum << std::dec << ", " << all.size() << " plants");
     CHECK(sum == 0xe9a9b5511c45ceb3ull);
 
     // Anderer Startwert, andere Pflanzen.

@@ -37,8 +37,8 @@ asset::Model two_bones() {
     asset::Model model;
     model.nodes.resize(3);
     model.nodes[0] = {.name = "Root", .children = {1}};
-    model.nodes[1] = {.name = "Knochen_A", .parent = 0u, .children = {2}};
-    model.nodes[2] = {.name = "Knochen_B", .translation = {0.0f, 1.0f, 0.0f}, .parent = 1u};
+    model.nodes[1] = {.name = "Bone_A", .parent = 0u, .children = {2}};
+    model.nodes[2] = {.name = "Bone_B", .translation = {0.0f, 1.0f, 0.0f}, .parent = 1u};
     model.roots = {0};
 
     asset::Skin skin;
@@ -74,10 +74,10 @@ asset::Model two_bones() {
         }
     }
     primitive.indices = {0, 1, 3, 0, 3, 2, 2, 3, 5, 2, 5, 4};
-    model.meshes.push_back({.name = "Streifen", .primitives = {primitive}, .skin = 0u});
+    model.meshes.push_back({.name = "Strip", .primitives = {primitive}, .skin = 0u});
 
     asset::Animation bend;
-    bend.name = "Beugen";
+    bend.name = "Bend";
     bend.duration = 1.0f;
     const math::Quat quarter = math::angle_axis(pi / 2.0f, {0.0f, 0.0f, 1.0f});
     bend.channels.push_back(
@@ -89,7 +89,7 @@ asset::Model two_bones() {
     model.animations.push_back(bend);
 
     asset::Animation push;
-    push.name = "Schieben";
+    push.name = "Slide";
     push.duration = 1.0f;
     push.channels.push_back({.node = 1,
                              .path = asset::AnimationPath::Translation,
@@ -123,17 +123,17 @@ animation::AnimGraph walk_graph(u64 model) {
       "initial": "Ground",
       "parameters": [ { "name": "Speed", "type": "float", "value": 0 },
                       { "name": "Halt", "type": "bool", "value": false },
-                      { "name": "Los", "type": "trigger" } ],
+                      { "name": "Go", "type": "trigger" } ],
       "states": [
         { "name": "Ground", "parameter": "Speed",
-          "blend": [ { "clip": "Beugen", "value": 0 }, { "clip": "Schieben", "value": 2 } ],
-          "events": [ { "time": 0.5, "name": "Mitte" } ] },
-        { "name": "Sprung", "clip": "Beugen", "loop": false },
-        { "name": "Stand", "clip": "Gibt es nicht" } ],
+          "blend": [ { "clip": "Bend", "value": 0 }, { "clip": "Slide", "value": 2 } ],
+          "events": [ { "time": 0.5, "name": "Middle" } ] },
+        { "name": "Leap", "clip": "Bend", "loop": false },
+        { "name": "Stand", "clip": "Does not exist" } ],
       "transitions": [
-        { "from": "*", "to": "Sprung", "duration": 0.2,
-          "conditions": [ { "parameter": "Los", "op": "trigger" } ] },
-        { "from": "Sprung", "to": "Ground", "duration": 0.1, "after_end": true },
+        { "from": "*", "to": "Leap", "duration": 0.2,
+          "conditions": [ { "parameter": "Go", "op": "trigger" } ] },
+        { "from": "Leap", "to": "Ground", "duration": 0.1, "after_end": true },
         { "from": "Ground", "to": "Stand", "duration": 0.0,
           "conditions": [ { "parameter": "Halt", "op": "true" } ] } ] })");
     REQUIRE(graph);
@@ -236,14 +236,14 @@ std::string skinned_gltf() {
   "asset": { "version": "2.0" },
   "scene": 0, "scenes": [ { "nodes": [ 0 ] } ],
   "nodes": [ { "name": "Root", "children": [ 1, 3 ] },
-             { "name": "Knochen_A", "children": [ 2 ] },
-             { "name": "Knochen_B", "translation": [ 0, 1, 0 ] },
-             { "name": "Netz", "mesh": 0, "skin": 0 } ],
-  "meshes": [ { "name": "Streifen", "primitives": [ { "attributes": {
+             { "name": "Bone_A", "children": [ 2 ] },
+             { "name": "Bone_B", "translation": [ 0, 1, 0 ] },
+             { "name": "Mesh", "mesh": 0, "skin": 0 } ],
+  "meshes": [ { "name": "Strip", "primitives": [ { "attributes": {
       "POSITION": 0, "JOINTS_0": 1, "JOINTS_1": 2, "WEIGHTS_0": 3, "WEIGHTS_1": 4 },
       "indices": 5 } ] } ],
   "skins": [ { "joints": [ 1, 2 ], "inverseBindMatrices": 6 } ],
-  "animations": [ { "name": "Beugen",
+  "animations": [ { "name": "Bend",
       "samplers": [ { "input": 7, "output": 8, "interpolation": "CUBICSPLINE" } ],
       "channels": [ { "sampler": 0, "target": { "node": 2, "path": "rotation" } } ] } ],
   "buffers": [ { "byteLength": 400, "uri": ")" +
@@ -275,7 +275,7 @@ std::string skinned_gltf() {
 
 TEST_CASE("glTF skins and clips are imported", "[animation]") {
     TempDir dir;
-    const std::string path = dir.file("knochen.gltf");
+    const std::string path = dir.file("bones.gltf");
     REQUIRE(filesystem::write_text(path, skinned_gltf()));
     auto model = asset::load_gltf(path);
     REQUIRE(model);
@@ -301,7 +301,7 @@ TEST_CASE("glTF skins and clips are imported", "[animation]") {
 
     REQUIRE(model->animations.size() == 1);
     const asset::Animation& clip = model->animations[0];
-    CHECK(clip.name == "Beugen");
+    CHECK(clip.name == "Bend");
     CHECK_THAT(clip.duration, WithinAbs(1.0, 1e-6));
     REQUIRE(clip.channels.size() == 1);
     // CUBICSPLINE wird auf 30 Hz linear abgetastet.
@@ -369,8 +369,8 @@ TEST_CASE("Sampling, blending and palettes", "[animation]") {
     auto rig = animation::make_rig(two_bones());
     REQUIRE(rig);
     CHECK(rig->order.front() == 0);
-    CHECK(rig->find_clip("Schieben") == 1u);
-    CHECK_FALSE(rig->find_clip("Fehlt"));
+    CHECK(rig->find_clip("Slide") == 1u);
+    CHECK_FALSE(rig->find_clip("Missing"));
 
     animation::Pose pose;
     animation::sample(*rig, 0, 1.0f, pose);
@@ -414,7 +414,7 @@ TEST_CASE("Animation graphs parse and write", "[animation]") {
     REQUIRE(again);
     CHECK(*again == graph);
     CHECK_FALSE(animation::parse_anim_graph(R"({"format": "ngine.animgraph", "states": []})"));
-    CHECK_FALSE(animation::parse_anim_graph(R"({"format": "anders", "states": [{"name": "a"}]})"));
+    CHECK_FALSE(animation::parse_anim_graph(R"({"format": "other", "states": [{"name": "a"}]})"));
 }
 
 TEST_CASE("State machine blends, transitions without jumps and fires events", "[animation]") {
@@ -430,19 +430,19 @@ TEST_CASE("State machine blends, transitions without jumps and fires events", "[
 
     // Tempo 1 mischt „Beugen“ und „Schieben“ halb.
     CHECK(machine.set_float("Speed", 1.0f));
-    CHECK_FALSE(machine.set_float("Unbekannt", 1.0f));
+    CHECK_FALSE(machine.set_float("Unknown", 1.0f));
     std::vector<const std::string*> events;
     machine.update(0.25f, &events);
     CHECK(events.empty());
     machine.update(0.3f, &events);
     REQUIRE(events.size() == 1);
-    CHECK(*events[0] == "Mitte");
+    CHECK(*events[0] == "Middle");
 
     // Übergang mit Auslöser: Die Pose ändert sich in kleinen Schritten stetig.
     animation::Pose before;
     animation::Pose after;
     machine.evaluate(*rig, before);
-    CHECK(machine.set_trigger("Los"));
+    CHECK(machine.set_trigger("Go"));
     f32 largest = 0.0f;
     for (int i = 0; i < 60; ++i) {
         machine.update(1.0f / 120.0f);
@@ -450,8 +450,8 @@ TEST_CASE("State machine blends, transitions without jumps and fires events", "[
         largest = std::max(largest, pose_distance(before, after));
         before = after;
     }
-    CHECK(machine.state() == "Sprung");
-    CHECK(machine.parameter("Los") == 0.0f);
+    CHECK(machine.state() == "Leap");
+    CHECK(machine.parameter("Go") == 0.0f);
     CHECK(largest < 0.05f);
 
     // Mitten in einer Überblendung ein neuer Übergang: auch dann kein Sprung. „Sprung“ endet und
@@ -462,7 +462,7 @@ TEST_CASE("State machine blends, transitions without jumps and fires events", "[
     }
     REQUIRE(machine.state() == "Ground");
     CHECK(machine.fade() < 1.0f);
-    machine.set_trigger("Los");
+    machine.set_trigger("Go");
     largest = 0.0f;
     for (int i = 0; i < 30; ++i) {
         machine.update(1.0f / 120.0f);
@@ -470,7 +470,7 @@ TEST_CASE("State machine blends, transitions without jumps and fires events", "[
         largest = std::max(largest, pose_distance(before, after));
         before = after;
     }
-    CHECK(machine.state() == "Sprung");
+    CHECK(machine.state() == "Leap");
     CHECK(largest < 0.05f);
 
     // Nach dem Ende von „Sprung“ (ohne Schleife) zurück auf den Boden.
@@ -495,8 +495,8 @@ TEST_CASE("Animation system poses animators where they are needed", "[animation]
     asset::ResourceManager resources;
     animation::register_loaders(resources);
     animation::register_graph_loader(resources);
-    const u64 model_id = asset::generated_id("test-knochen");
-    const u64 graph_id = asset::generated_id("test-automat");
+    const u64 model_id = asset::generated_id("test-bones");
+    const u64 graph_id = asset::generated_id("test-graph");
     auto rig = animation::make_rig(two_bones());
     REQUIRE(rig);
     resources.add<animation::Rig>(model_id, *rig);
@@ -533,7 +533,7 @@ TEST_CASE("Animation system poses animators where they are needed", "[animation]
     }
     REQUIRE_FALSE(received.empty());
     CHECK(received[0].entity == figure.id());
-    CHECK(received[0].name == "Mitte");
+    CHECK(received[0].name == "Middle");
 
     // Ohne Renderer: Visible rechnet keine Pose mehr, Always schon; der Automat läuft weiter.
     system.set_rendering(false);
@@ -563,8 +563,8 @@ TEST_CASE("Many animators run in parallel jobs", "[animation][jobs]") {
     world::World world{types};
     jobs::JobSystem jobs{{.worker_count = 3}};
     asset::ResourceManager resources;
-    const u64 model_id = asset::generated_id("test-knochen");
-    const u64 graph_id = asset::generated_id("test-automat");
+    const u64 model_id = asset::generated_id("test-bones");
+    const u64 graph_id = asset::generated_id("test-graph");
     auto rig = animation::make_rig(two_bones());
     REQUIRE(rig);
     resources.add<animation::Rig>(model_id, *rig);
@@ -605,8 +605,8 @@ TEST_CASE("Trigger counters reach followers between snapshots", "[animation]") {
     asset::ResourceManager resources;
     animation::register_loaders(resources);
     animation::register_graph_loader(resources);
-    const u64 model_id = asset::generated_id("test-knochen");
-    const u64 graph_id = asset::generated_id("test-automat");
+    const u64 model_id = asset::generated_id("test-bones");
+    const u64 graph_id = asset::generated_id("test-graph");
     auto rig = animation::make_rig(two_bones());
     REQUIRE(rig);
     resources.add<animation::Rig>(model_id, *rig);
@@ -637,15 +637,15 @@ TEST_CASE("Trigger counters reach followers between snapshots", "[animation]") {
 
     // Ausgelöst zwischen zwei Schnappschüssen: Auf dem Server ist der Auslöser im nächsten Bild
     // verbraucht, der Zähler auf Platz 2 (Los) bleibt.
-    CHECK(server.set_trigger(on_server.id(), "Los"));
+    CHECK(server.set_trigger(on_server.id(), "Go"));
     frame(false);
     frame(false);
     CHECK(on_server.get<animation::AnimatorParameters>()->triggers == (1u << 16));
     for (int i = 0; i < 40; ++i) {
         frame(true);
     }
-    CHECK(server.state(on_server.id()) == "Sprung");
-    CHECK(client.state(on_client.id()) == "Sprung");
+    CHECK(server.state(on_server.id()) == "Leap");
+    CHECK(client.state(on_client.id()) == "Leap");
 
     // Ein neuer Folger übernimmt den Stand, ohne alte Auslöser noch einmal auszulösen.
     animation::AnimationSystem late{resources};
@@ -662,7 +662,7 @@ TEST_CASE("Trigger counters reach followers between snapshots", "[animation]") {
 
     // Der Zähler läuft nach 255 über, ohne die anderen Plätze zu berühren.
     for (int i = 0; i < 256; ++i) {
-        CHECK(server.set_trigger(on_server.id(), "Los"));
+        CHECK(server.set_trigger(on_server.id(), "Go"));
     }
     frame(false);
     CHECK(on_server.get<animation::AnimatorParameters>()->triggers == (1u << 16));

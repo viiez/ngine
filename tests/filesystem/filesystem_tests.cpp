@@ -44,18 +44,18 @@ private:
 
 TEST_CASE("Text files round trip and create missing directories", "[filesystem]") {
     const TempDir dir;
-    const auto path = dir.file("unter/ordner/szene.json");
-    REQUIRE(filesystem::write_text(path, "{\"hallo\": \"Welt\"}"));
+    const auto path = dir.file("sub/folder/scene.json");
+    REQUIRE(filesystem::write_text(path, "{\"hello\": \"world\"}"));
     CHECK(filesystem::exists(path));
 
     const auto text = filesystem::read_text(path);
     REQUIRE(text);
-    CHECK(*text == "{\"hallo\": \"Welt\"}");
+    CHECK(*text == "{\"hello\": \"world\"}");
 }
 
 TEST_CASE("Binary files keep every byte", "[filesystem]") {
     const TempDir dir;
-    const auto path = dir.file("daten.bin");
+    const auto path = dir.file("data.bin");
     std::vector<std::byte> data;
     for (int i = 0; i < 512; ++i) {
         data.push_back(static_cast<std::byte>(i % 256));
@@ -69,16 +69,16 @@ TEST_CASE("Binary files keep every byte", "[filesystem]") {
 
 TEST_CASE("Writing replaces an existing file and leaves no temporary file", "[filesystem]") {
     const TempDir dir;
-    const auto path = dir.file("datei.txt");
-    REQUIRE(filesystem::write_text(path, "alt und lang"));
-    REQUIRE(filesystem::write_text(path, "neu"));
-    CHECK(filesystem::read_text(path).value_or("") == "neu");
+    const auto path = dir.file("file.txt");
+    REQUIRE(filesystem::write_text(path, "old and long"));
+    REQUIRE(filesystem::write_text(path, "new"));
+    CHECK(filesystem::read_text(path).value_or("") == "new");
     CHECK_FALSE(filesystem::exists(path + ".tmp"));
 }
 
 TEST_CASE("Empty files can be written and read", "[filesystem]") {
     const TempDir dir;
-    const auto path = dir.file("leer");
+    const auto path = dir.file("empty");
     REQUIRE(filesystem::write_text(path, ""));
     const auto text = filesystem::read_text(path);
     REQUIRE(text);
@@ -87,9 +87,9 @@ TEST_CASE("Empty files can be written and read", "[filesystem]") {
 
 TEST_CASE("Reading a missing file reports an error", "[filesystem]") {
     const TempDir dir;
-    const auto result = filesystem::read_text(dir.file("gibt-es-nicht.txt"));
+    const auto result = filesystem::read_text(dir.file("does-not-exist.txt"));
     REQUIRE_FALSE(result);
-    CHECK(result.error().find("gibt-es-nicht.txt") != std::string::npos);
+    CHECK(result.error().find("does-not-exist.txt") != std::string::npos);
 }
 
 TEST_CASE("Paths with non-ASCII characters work", "[filesystem]") {
@@ -104,7 +104,7 @@ TEST_CASE("Paths with non-ASCII characters work", "[filesystem]") {
 
 TEST_CASE("Removing deletes directories with content", "[filesystem]") {
     const TempDir dir;
-    const auto folder = dir.file("weg");
+    const auto folder = dir.file("gone");
     REQUIRE(filesystem::write_text(filesystem::join(folder, "a.txt"), "a"));
     REQUIRE(filesystem::remove(folder));
     CHECK_FALSE(filesystem::exists(folder));
@@ -134,7 +134,7 @@ TEST_CASE("Directories list recursively, sorted and without hidden entries", "[f
     REQUIRE(filesystem::write_text(dir.file("b.txt"), "bb"));
     REQUIRE(filesystem::write_text(dir.file("a/c.txt"), "c"));
     REQUIRE(filesystem::write_text(dir.file(".git/config"), "x"));
-    REQUIRE(filesystem::write_text(dir.file(".versteckt"), "x"));
+    REQUIRE(filesystem::write_text(dir.file(".hidden"), "x"));
 
     const auto entries = filesystem::list_directory(dir.path(), true);
     REQUIRE(entries);
@@ -144,7 +144,7 @@ TEST_CASE("Directories list recursively, sorted and without hidden entries", "[f
     CHECK((*entries)[1].path == "a/c.txt");
     CHECK((*entries)[2].path == "b.txt");
     CHECK((*entries)[2].size == 2);
-    CHECK_FALSE(filesystem::list_directory(dir.file("fehlt"), true));
+    CHECK_FALSE(filesystem::list_directory(dir.file("missing"), true));
 }
 
 TEST_CASE("Executable directory exists", "[filesystem]") {
@@ -185,7 +185,7 @@ TEST_CASE("File watcher reports settled changes once", "[filesystem]") {
 
 TEST_CASE("File watcher on a missing directory stays quiet", "[filesystem]") {
     const TempDir dir;
-    filesystem::FileWatcher watcher{dir.file("fehlt")};
+    filesystem::FileWatcher watcher{dir.file("missing")};
     CHECK(watcher.scan().empty());
     CHECK(watcher.scan().empty());
 }

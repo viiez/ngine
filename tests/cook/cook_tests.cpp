@@ -55,7 +55,7 @@ private:
 
 // Bild mit Verlauf, damit die Kodierung etwas zu tun hat.
 asset::Image gradient(u32 width, u32 height) {
-    asset::Image image{.name = "verlauf", .width = width, .height = height, .pixels = {}};
+    asset::Image image{.name = "gradient", .width = width, .height = height, .pixels = {}};
     for (u32 y = 0; y < height; ++y) {
         for (u32 x = 0; x < width; ++x) {
             image.pixels.push_back(static_cast<std::byte>(x * 255 / (width - 1)));
@@ -231,7 +231,7 @@ TEST_CASE("Cooking a glTF model stores geometry, KTX2 textures and stamps", "[co
     // Stempel für glTF, Puffer und Bild.
     CHECK(cooked->sources.size() == 3);
     CHECK(asset::stamps_current(cooked->sources));
-    CHECK_FALSE(cook::cook_model(dir.file("fehlt.gltf")));
+    CHECK_FALSE(cook::cook_model(dir.file("missing.gltf")));
 }
 
 TEST_CASE("Cooking a folder only regenerates what changed", "[cook]") {
@@ -336,8 +336,8 @@ TEST_CASE("Cooking everything includes the textures of terrain material tables",
 
 TEST_CASE("Cooking a single texture stores KTX2, BC7 and a stamp in the cache", "[cook]") {
     const TempDir dir;
-    copy(NGINE_ASSET_SOURCE_DIR "/models/crate.png", dir.file("bild.png"));
-    auto cooked = cook::cook_image(dir.file("bild.png"), false, {.textures = {.uastc_level = 0}});
+    copy(NGINE_ASSET_SOURCE_DIR "/models/crate.png", dir.file("image.png"));
+    auto cooked = cook::cook_image(dir.file("image.png"), false, {.textures = {.uastc_level = 0}});
     REQUIRE(cooked);
     CHECK_FALSE(cooked->texture.srgb);
     CHECK(asset::decode_ktx2(cooked->texture.ktx2, asset::TextureFormat::RGBA8));
@@ -357,9 +357,9 @@ TEST_CASE("Cooking a single texture stores KTX2, BC7 and a stamp in the cache", 
     auto other = cache.load_texture(42, true);
     REQUIRE(other);
     CHECK_FALSE(other->has_value());
-    copy(NGINE_ASSET_SOURCE_DIR "/textures/terrain/sand_color.jpg", dir.file("bild.png"));
+    copy(NGINE_ASSET_SOURCE_DIR "/textures/terrain/sand_color.jpg", dir.file("image.png"));
     auto stale = cache.load_texture(42, false);
     REQUIRE(stale);
     CHECK_FALSE(stale->has_value());
-    CHECK_FALSE(cook::cook_image(dir.file("fehlt.png"), true));
+    CHECK_FALSE(cook::cook_image(dir.file("missing.png"), true));
 }

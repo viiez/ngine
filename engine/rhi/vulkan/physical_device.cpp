@@ -147,7 +147,7 @@ DeviceSupport query_support(VkPhysicalDevice device, const VkPhysicalDevicePrope
     VkPhysicalDeviceProperties2 properties2{.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PROPERTIES_2,
                                             .pNext = &v11_properties};
     vkGetPhysicalDeviceProperties2(device, &properties2);
-    support.required_features.push_back({.name = "Subgroup Arithmetic im Fragment-Shader",
+    support.required_features.push_back({.name = "subgroup arithmetic in the fragment shader",
                                          .supported = (v11_properties.subgroupSupportedStages &
                                                        VK_SHADER_STAGE_FRAGMENT_BIT) != 0 &&
                                                       (v11_properties.subgroupSupportedOperations &
@@ -312,7 +312,7 @@ pick_physical_device(VkInstance instance, VkSurfaceKHR surface, const Features& 
             for (const auto& name : evaluation.missing) {
                 list += list.empty() ? name : ", " + name;
             }
-            log::info("GPU {} übersprungen, es fehlt: {}", properties.deviceName, list);
+            log::info("GPU {} skipped, missing: {}", properties.deviceName, list);
             continue;
         }
 
@@ -376,8 +376,9 @@ pick_physical_device(VkInstance instance, VkSurfaceKHR surface, const Features& 
         }
     }
     if (!best) {
-        return std::unexpected("Keine GPU erfüllt die Mindestanforderung (Vulkan 1.3 mit Dynamic "
-                               "Rendering, Synchronization2 und Bindless); Details stehen im Log");
+        return std::unexpected(
+            "No GPU meets the minimum requirements (Vulkan 1.3 with Dynamic Rendering, "
+            "Synchronization2 and bindless); see the log for details");
     }
     return *std::move(best);
 }

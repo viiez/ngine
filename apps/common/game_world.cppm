@@ -298,12 +298,12 @@ public:
     void enable_scripts(script::ScriptRuntime& runtime, input::ActionState* actions,
                         ScriptOptions options = {}) {
         if (database_ == nullptr) {
-            log::warn("Skripte: kein Asset-Ordner");
+            log::warn("Scripts: no asset folder");
             return;
         }
         const std::string project = filesystem::join(database_->root(), "scripts/Scripts.csproj");
         if (!filesystem::exists(project)) {
-            log::warn("Skripte: {} fehlt", project);
+            log::warn("Scripts: {} is missing", project);
             return;
         }
         scripts_ = std::make_unique<script::ScriptSystem>(
@@ -424,11 +424,11 @@ public:
         if (scene != nullptr) {
             loaded = true;
             if (auto result = world::load_scene_file(world_, scene->file, prefabs_.lookup())) {
-                log::info("Spielplatz aus {} ({} Einträge)", scene->path, *result);
+                log::info("Playground from {} ({} entries)", scene->path, *result);
                 info.from_scene = true;
                 move_everything(world_, origin);
             } else {
-                log::error("Spielplatz: {}", result.error());
+                log::error("Playground: {}", result.error());
             }
         }
         if (!loaded) {

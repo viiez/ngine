@@ -85,7 +85,7 @@ TEST_CASE("Render graph plans barriers between passes", "[render]") {
     render::RenderGraph graph;
     const auto backbuffer = graph.import_texture("Backbuffer", backbuffer_texture,
                                                  ResourceState::Undefined, ResourceState::Present);
-    const auto pattern = graph.create_texture("Muster", small);
+    const auto pattern = graph.create_texture("Pattern", small);
     const auto depth = graph.create_texture("Depth", depth_desc);
 
     graph.add_pass(
@@ -131,16 +131,16 @@ TEST_CASE("Render graph culls passes whose results nobody uses", "[render]") {
                                                  ResourceState::Undefined, ResourceState::Present);
     const auto a = graph.create_texture("A", small);
     const auto b = graph.create_texture("B", small);
-    const auto unused = graph.create_texture("Ungenutzt", small);
+    const auto unused = graph.create_texture("Unused", small);
     const auto debug = graph.create_texture("Debug", small);
 
-    graph.add_pass("Erzeuge A",
+    graph.add_pass("Create A",
                    [&](render::PassBuilder& pass) { pass.write(a, ResourceState::ColorTarget); },
                    {});
     graph.add_pass(
-        "Ungenutzt",
+        "Unused",
         [&](render::PassBuilder& pass) { pass.write(unused, ResourceState::ShaderWrite); }, {});
-    graph.add_pass("A nach B",
+    graph.add_pass("A to B",
                    [&](render::PassBuilder& pass) {
                        pass.read(a, ResourceState::ShaderRead);
                        pass.write(b, ResourceState::ShaderWrite);
@@ -152,7 +152,7 @@ TEST_CASE("Render graph culls passes whose results nobody uses", "[render]") {
                        pass.side_effect();
                    },
                    {});
-    graph.add_pass("B nach Backbuffer",
+    graph.add_pass("B to backbuffer",
                    [&](render::PassBuilder& pass) {
                        pass.read(b, ResourceState::ShaderRead);
                        pass.write(backbuffer, ResourceState::ColorTarget);
@@ -163,7 +163,7 @@ TEST_CASE("Render graph culls passes whose results nobody uses", "[render]") {
 
     CHECK(executed(plan) == std::vector<u32>{0, 2, 3, 4});
     CHECK(plan.culled == std::vector<u32>{1});
-    CHECK(graph.pass_name(plan.culled[0]) == "Ungenutzt");
+    CHECK(graph.pass_name(plan.culled[0]) == "Unused");
     // Eine Textur, die nur verworfene Passes benutzen, wird nie angelegt.
     CHECK_FALSE(plan.lifetimes[unused.index].used());
     CHECK(plan.lifetimes[a.index].first == 0);
@@ -175,20 +175,20 @@ TEST_CASE("Render graph culls passes whose results nobody uses", "[render]") {
 TEST_CASE("Render graph orders writes in the same state with barriers", "[render]") {
     FakeTexture target_texture;
     render::RenderGraph graph;
-    const auto target = graph.import_texture("Ziel", target_texture, ResourceState::ColorTarget,
+    const auto target = graph.import_texture("Target", target_texture, ResourceState::ColorTarget,
                                              ResourceState::ShaderRead);
-    const auto lookup = graph.create_texture("Tabelle", small);
+    const auto lookup = graph.create_texture("Table", small);
 
     graph.add_pass(
-        "Tabelle",
-        [&](render::PassBuilder& pass) { pass.write(lookup, ResourceState::ColorTarget); }, {});
-    graph.add_pass("Erster",
+        "Table", [&](render::PassBuilder& pass) { pass.write(lookup, ResourceState::ColorTarget); },
+        {});
+    graph.add_pass("First",
                    [&](render::PassBuilder& pass) {
                        pass.read(lookup, ResourceState::ShaderRead);
                        pass.write(target, ResourceState::ColorTarget);
                    },
                    {});
-    graph.add_pass("Zweiter",
+    graph.add_pass("Second",
                    [&](render::PassBuilder& pass) {
                        pass.read(lookup, ResourceState::ShaderRead);
                        pass.write(target, ResourceState::ColorTarget);
@@ -216,7 +216,7 @@ TEST_CASE("Render graph tracks buffers", "[render]") {
     FakeBuffer indices_buffer;
     FakeTexture backbuffer_texture;
     render::RenderGraph graph;
-    const auto indices = graph.import_buffer("Indizes", indices_buffer, ResourceState::IndexRead,
+    const auto indices = graph.import_buffer("Indices", indices_buffer, ResourceState::IndexRead,
                                              ResourceState::IndexRead);
     const auto backbuffer = graph.import_texture("Backbuffer", backbuffer_texture,
                                                  ResourceState::Undefined, ResourceState::Present);
@@ -262,20 +262,20 @@ TEST_CASE("Render graph reports invalid declarations", "[render]") {
 
     SECTION("write with a reading state") {
         render::RenderGraph graph;
-        const auto target = graph.import_texture("Ziel", backbuffer_texture,
+        const auto target = graph.import_texture("Target", backbuffer_texture,
                                                  ResourceState::Undefined, ResourceState::Present);
         graph.add_pass(
-            "Falsch",
+            "Wrong",
             [&](render::PassBuilder& pass) { pass.write(target, ResourceState::ShaderRead); }, {});
         const auto result = graph.compile();
         REQUIRE_FALSE(result);
-        CHECK(result.error().find("Falsch") != std::string::npos);
+        CHECK(result.error().find("Wrong") != std::string::npos);
     }
 
     SECTION("two states in one pass") {
         render::RenderGraph graph;
         const auto texture = graph.create_texture("T", small);
-        graph.add_pass("Doppelt",
+        graph.add_pass("Duplicate",
                        [&](render::PassBuilder& pass) {
                            pass.write(texture, ResourceState::ShaderWrite);
                            pass.write(texture, ResourceState::ColorTarget);
@@ -287,10 +287,10 @@ TEST_CASE("Render graph reports invalid declarations", "[render]") {
 
     SECTION("reading a transient texture before any pass writes it") {
         render::RenderGraph graph;
-        const auto target = graph.import_texture("Ziel", backbuffer_texture,
+        const auto target = graph.import_texture("Target", backbuffer_texture,
                                                  ResourceState::Undefined, ResourceState::Present);
-        const auto never_written = graph.create_texture("Leer", small);
-        graph.add_pass("Liest",
+        const auto never_written = graph.create_texture("Empty", small);
+        graph.add_pass("Reads",
                        [&](render::PassBuilder& pass) {
                            pass.read(never_written, ResourceState::ShaderRead);
                            pass.write(target, ResourceState::ColorTarget);
@@ -298,6 +298,6 @@ TEST_CASE("Render graph reports invalid declarations", "[render]") {
                        {});
         const auto result = graph.compile();
         REQUIRE_FALSE(result);
-        CHECK(result.error().find("Leer") != std::string::npos);
+        CHECK(result.error().find("Empty") != std::string::npos);
     }
 }

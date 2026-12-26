@@ -19,8 +19,7 @@ i8 quantize(f32 distance) noexcept {
 }
 
 Grid::Grid(Extent3 size) : size_{size}, samples_(size.count()) {
-    verify(size.x >= 2 && size.y >= 2 && size.z >= 2,
-           "Ein Gitter braucht mindestens 2 Samples pro Achse");
+    verify(size.x >= 2 && size.y >= 2 && size.z >= 2, "A grid needs at least 2 samples per axis");
 }
 
 namespace {

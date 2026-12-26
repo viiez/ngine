@@ -30,7 +30,7 @@ public:
         if (!failed_) {
             skip_whitespace();
             if (pos_ != text_.size()) {
-                fail("Unerwartete Zeichen nach dem Ende");
+                fail("Unexpected characters after the end");
             }
         }
         if (failed_) {
@@ -85,7 +85,7 @@ private:
 
     Value parse_value(u32 depth) {
         if (depth > max_depth) {
-            fail("Zu tief verschachtelt");
+            fail("Nested too deeply");
             return {};
         }
         switch (peek()) {
@@ -117,7 +117,7 @@ private:
             }
             break;
         }
-        fail(at_end() ? "Unerwartetes Ende, Wert erwartet" : "Wert erwartet");
+        fail(at_end() ? "Unexpected end, value expected" : "Value expected");
         return {};
     }
 
@@ -132,14 +132,14 @@ private:
         while (!failed_) {
             skip_whitespace();
             if (peek() != '"') {
-                fail("Schlüssel in Anführungszeichen erwartet");
+                fail("Key in quotation marks expected");
                 break;
             }
             Member member;
             parse_string(member.key);
             skip_whitespace();
             if (peek() != ':') {
-                fail("':' erwartet");
+                fail("':' expected");
                 break;
             }
             ++pos_;
@@ -155,7 +155,7 @@ private:
                 ++pos_;
                 break;
             }
-            fail("',' oder '}' erwartet");
+            fail("',' or '}' expected");
         }
         return Value{std::move(members)};
     }
@@ -180,7 +180,7 @@ private:
                 ++pos_;
                 break;
             }
-            fail("',' oder ']' erwartet");
+            fail("',' or ']' expected");
         }
         return Value{std::move(elements)};
     }
@@ -205,7 +205,7 @@ private:
 
     bool parse_hex4(u32& out) {
         if (pos_ + 4 > text_.size()) {
-            fail("Unvollständige \\u-Sequenz");
+            fail("Incomplete \\u sequence");
             return false;
         }
         out = 0;
@@ -219,7 +219,7 @@ private:
             } else if (c >= 'A' && c <= 'F') {
                 out |= static_cast<u32>(c - 'A' + 10);
             } else {
-                fail("Ungültige Hex-Ziffer in \\u-Sequenz");
+                fail("Invalid hex digit in \\u sequence");
                 return false;
             }
         }
@@ -230,7 +230,7 @@ private:
         ++pos_; // "
         while (true) {
             if (at_end()) {
-                fail("Text ohne schließendes Anführungszeichen");
+                fail("Text without a closing quotation mark");
                 return;
             }
             const char c = text_[pos_++];
@@ -238,7 +238,7 @@ private:
                 return;
             }
             if (static_cast<unsigned char>(c) < 0x20) {
-                fail("Steuerzeichen im Text müssen maskiert sein");
+                fail("Control characters in text must be escaped");
                 return;
             }
             if (c != '\\') {
@@ -246,7 +246,7 @@ private:
                 continue;
             }
             if (at_end()) {
-                fail("Unvollständige Escape-Sequenz");
+                fail("Incomplete escape sequence");
                 return;
             }
             const char escape = text_[pos_++];
@@ -268,18 +268,18 @@ private:
                 if (code_point >= 0xD800 && code_point <= 0xDBFF) {
                     u32 low = 0;
                     if (!consume("\\u") || !parse_hex4(low) || low < 0xDC00 || low > 0xDFFF) {
-                        fail("Unvollständiges Surrogat-Paar");
+                        fail("Incomplete surrogate pair");
                         return;
                     }
                     code_point = 0x10000 + ((code_point - 0xD800) << 10) + (low - 0xDC00);
                 } else if (code_point >= 0xDC00 && code_point <= 0xDFFF) {
-                    fail("Einzelnes Surrogat");
+                    fail("Lone surrogate");
                     return;
                 }
                 append_utf8(out, code_point);
                 break;
             }
-            default: fail("Unbekannte Escape-Sequenz"); return;
+            default: fail("Unknown escape sequence"); return;
             }
         }
     }
@@ -298,14 +298,14 @@ private:
                 ++pos_;
             }
         } else {
-            fail("Ziffer erwartet");
+            fail("Digit expected");
             return {};
         }
         if (peek() == '.') {
             integral = false;
             ++pos_;
             if (!(peek() >= '0' && peek() <= '9')) {
-                fail("Ziffer nach dem Dezimalpunkt erwartet");
+                fail("Digit expected after the decimal point");
                 return {};
             }
             while (peek() >= '0' && peek() <= '9') {
@@ -319,7 +319,7 @@ private:
                 ++pos_;
             }
             if (!(peek() >= '0' && peek() <= '9')) {
-                fail("Ziffer im Exponenten erwartet");
+                fail("Digit expected in the exponent");
                 return {};
             }
             while (peek() >= '0' && peek() <= '9') {
@@ -346,11 +346,11 @@ private:
         f64 value = 0.0;
         const auto result = std::from_chars(first, last, value);
         if (result.ec == std::errc::result_out_of_range) {
-            fail("Zahl außerhalb des Bereichs von f64");
+            fail("Number out of the range of f64");
             return {};
         }
         if (result.ec != std::errc{}) {
-            fail("Ungültige Zahl");
+            fail("Invalid number");
             return {};
         }
         return Value{value};

@@ -11,8 +11,8 @@ import ngine.core;
 namespace ngine::jobs {
 
 void TaskGraph::precede(TaskId before, TaskId after) {
-    verify(before < nodes_.size() && after < nodes_.size(), "TaskGraph: unbekannte Aufgabe");
-    verify(before != after, "TaskGraph: Aufgabe kann nicht von sich selbst abhängen");
+    verify(before < nodes_.size() && after < nodes_.size(), "TaskGraph: unknown task");
+    verify(before != after, "TaskGraph: a task cannot depend on itself");
     nodes_[before].successors.push_back(after);
     ++nodes_[after].predecessors;
     validated_ = false;
@@ -39,7 +39,7 @@ void TaskGraph::validate() const {
             }
         }
     }
-    verify(visited == nodes_.size(), "TaskGraph enthält einen Zyklus");
+    verify(visited == nodes_.size(), "TaskGraph contains a cycle");
 }
 
 void TaskGraph::run(JobSystem& jobs, Counter& counter) {

@@ -51,27 +51,27 @@ class EvaluateTest(unittest.TestCase):
         text = evaluate.evaluate(self.folder)
         self.assertNotIn("preheat", text)
         # Im Mittel 10 ms und 1 % Low 90 verfehlen ihr Ziel, Hauptthread 3 ms und 12 ms halten es.
-        self.assertIn("| 04-1080p-high-a, valley | 100,0 | **10,00** | 0,5 % | **90,0** | 11,00 | 12,0 "
-                      "| 3,00 | 1,00 | 2,5 | 1000 |", text)
-        self.assertIn("| Hoch zweimal gleich, valley | 10,00 | 7,50 | -25,0 % |", text)
+        self.assertIn("| 04-1080p-high-a, valley | 100.0 | **10.00** | 0.5 % | **90.0** | 11.00 | 12.0 "
+                      "| 3.00 | 1.00 | 2.5 | 1000 |", text)
+        self.assertIn("| High, same twice, valley | 10.00 | 7.50 | -25.0 % |", text)
 
     def test_outliers_with_cause(self) -> None:
         self.write("14-flight.json", report(scene(10.0, run(10.0, [SPIKE, NORMAL]))))
         text = evaluate.evaluate(self.folder)
-        self.assertIn("| world::update | 1 | 40,0 |", text)
-        self.assertIn("| 14-flight, valley | 1 | 7 | 40,0 | world::update +27,5, Fog +5,0 |", text)
+        self.assertIn("| world::update | 1 | 40.0 |", text)
+        self.assertIn("| 14-flight, valley | 1 | 7 | 40.0 | world::update +27.5, Fog +5.0 |", text)
 
     def test_names_invalid_measurements(self) -> None:
         broken = report(scene(10.0, run(10.0, [NORMAL]), run(10.0, [NORMAL], camera="b")))
         broken["settings"]["assets_from_source"] = 3
         self.write("04-1080p-high-a.json", broken)
         text = evaluate.evaluate(self.folder)
-        self.assertIn("3 Assets aus den Quellen", text)
-        self.assertIn("verschiedene Frames", text)
+        self.assertIn("3 assets from their sources", text)
+        self.assertIn("different frames", text)
 
     def test_load_and_gpu_per_step(self) -> None:
         self.write("01-server.json", report())
-        self.write("01-server.md", "## Stresstest: Server (bots)\n\n17 ms reichen. Ziel: 64.\n\n| x |\n")
+        self.write("01-server.md", "## Stress test: Server (bots)\n\n17 ms is enough. Target: 64.\n\n| x |\n")
         self.write("steps.csv", "step;begin;end;exit_code\n"
                    "01-server;2026-12-24 12:00:00;2026-12-24 12:01:00;0\n")
         self.write("gpu.csv", "timestamp, pstate, clocks.current.graphics [MHz], temperature.gpu, "
@@ -80,8 +80,8 @@ class EvaluateTest(unittest.TestCase):
                    "2026/12/24 12:00:11.100, P2, 1700 MHz, 70, 200.00 W, 700 MiB\n"
                    "2026/12/24 12:05:00.100, P8, 210 MHz, 40, 20.00 W, 300 MiB\n2026/12/")
         text = evaluate.evaluate(self.folder)
-        self.assertIn("- **Server:** 17 ms reichen. Ziel: 64.", text)
-        self.assertIn("| 01-server | 1,0 | 1750 | 65 | 150 | 600 | 0 |", text)
+        self.assertIn("- **Server:** 17 ms is enough. Target: 64.", text)
+        self.assertIn("| 01-server | 1.0 | 1750 | 65 | 150 | 600 | 0 |", text)
 
 
 if __name__ == "__main__":

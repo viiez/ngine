@@ -31,9 +31,9 @@ public:
     void emplace(F&& function) {
         using Stored = std::decay_t<F>;
         static_assert(sizeof(Stored) <= job_function_capacity,
-                      "Job-Funktion zu groß: größere Daten per Zeiger übergeben");
+                      "Job function too large: pass larger data by pointer");
         static_assert(alignof(Stored) <= alignof(std::max_align_t),
-                      "Job-Funktion braucht mehr Ausrichtung als vorgesehen");
+                      "Job function needs more alignment than provided");
         reset();
         std::construct_at(reinterpret_cast<Stored*>(storage_), std::forward<F>(function));
         invoke_ = [](std::byte* storage) { (*std::launder(reinterpret_cast<Stored*>(storage)))(); };

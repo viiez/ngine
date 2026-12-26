@@ -49,7 +49,7 @@ TEST_CASE("Transforms propagate from parents to children", "[world][transform]")
 
     // Kinder zuerst anlegen: Die Reihenfolge der Berechnung folgt der Hierarchie, nicht dem
     // Alter der Entities.
-    world::Entity grandchild = world.create("Enkel").set(at(DVec3{0.0, 0.0, -1.0}));
+    world::Entity grandchild = world.create("Grandchild").set(at(DVec3{0.0, 0.0, -1.0}));
     world::Entity child = world.create("Kind").set(at(DVec3{1.0, 0.0, 0.0}));
     world::Entity root = world.create("Root").set(
         at(DVec3{100.0, 0.0, 0.0}, math::angle_axis(math::radians(90.0f), Vec3{0, 1, 0}),
@@ -74,7 +74,7 @@ TEST_CASE("Ancestors without Transform are skipped", "[world][transform]") {
     const auto types = make_types();
     world::World world{types};
     world::Entity root = world.create().set(at(DVec3{10.0, 0.0, 0.0}));
-    world::Entity group = world.create("Gruppe");
+    world::Entity group = world.create("Group");
     world::Entity leaf = world.create().set(at(DVec3{0.0, 1.0, 0.0}));
     group.set_parent(root);
     leaf.set_parent(group);
@@ -131,7 +131,7 @@ TEST_CASE("Scenes save Transform but not WorldTransform", "[world][transform][sc
 TEST_CASE("update_transforms recomputes only changed subtrees", "[world][transform]") {
     const auto types = make_types();
     world::World world{types};
-    world::Entity moving = world.create("Bewegt").set(at(DVec3{1.0, 0.0, 0.0}));
+    world::Entity moving = world.create("Moved").set(at(DVec3{1.0, 0.0, 0.0}));
     // Ohne Name liegt sie in einer anderen Tabelle als "Bewegt": Die Erkennung arbeitet pro
     // Tabelle.
     world::Entity still = world.create().set(at(DVec3{0.0, 5.0, 0.0}));
@@ -199,7 +199,7 @@ TEST_CASE("update_transforms sees Transform written by systems", "[world][transf
 
     jobs::JobSystem jobs{{.worker_count = 1}};
     world::Schedule schedule{world};
-    schedule.add<world::Transform>("Steigen", [](world::Entity entity, world::Transform& t) {
+    schedule.add<world::Transform>("Climb", [](world::Entity entity, world::Transform& t) {
         if (entity.parent() == world::Entity{}) {
             t.position.y += 1.0;
         }
@@ -215,7 +215,7 @@ TEST_CASE("world_affine follows the hierarchy without WorldTransform", "[world][
     world::Entity root = world.create().set(
         at(DVec3{100.0, 0.0, 0.0}, math::angle_axis(math::radians(90.0f), Vec3{0, 1, 0}),
            Vec3{2, 2, 2}));
-    world::Entity group = world.create("Gruppe");
+    world::Entity group = world.create("Group");
     world::Entity leaf = world.create().set(at(DVec3{1.0, 0.0, 0.0}));
     group.set_parent(root);
     leaf.set_parent(group);

@@ -119,20 +119,20 @@ struct Options {
 };
 
 void print_usage() {
-    std::fputs("Aufruf: ngine_benchmark [--preset <name>] [--width <px>] [--height <px>]\n"
+    std::fputs("Usage: ngine_benchmark [--preset <name>] [--width <px>] [--height <px>]\n"
                "        [--quality low|medium|high|ultra] [--scene-scale <0.25..1>]\n"
                "        [--scenes <a,b,...>] [--stress all|<a,b,...>] [--server all|<a,b,...>]\n"
                "        [--realtime] [--headless] [--detail]\n"
                "        [--baseline] [--no-mesh-shaders] [--no-raytracing]\n"
                "        [--step <s>] [--view <m>] [--stages <n>] [--seconds <s>] [--settle <n>]\n"
                "        [--validation]\n"
-               "        [Regeln] [--out <bericht.json>] [--markdown <bericht.md>]\n"
-               "    oder ngine_benchmark --list\n"
-               "    oder ngine_benchmark --compare <vorher.json> <nachher.json> [Regeln]\n"
-               "        [--out <datei.md>]\n"
-               "Regeln: [--rules <datei>] [--warmup <s>] [--runs <n>]\n"
-               "        [--aggregate median|mean|best] [--threshold <anteil>]\n"
-               "        [--spread-factor <faktor>]\n",
+               "        [rules] [--out <report.json>] [--markdown <report.md>]\n"
+               "    or ngine_benchmark --list\n"
+               "    or ngine_benchmark --compare <before.json> <after.json> [rules]\n"
+               "        [--out <file.md>]\n"
+               "Rules: [--rules <file>] [--warmup <s>] [--runs <n>]\n"
+               "        [--aggregate median|mean|best] [--threshold <fraction>]\n"
+               "        [--spread-factor <factor>]\n",
                stdout);
 }
 
@@ -168,7 +168,7 @@ std::optional<benchmark::Rules> resolve_rules(const Options& options, benchmark:
     if (options.aggregate) {
         const auto aggregate = benchmark::parse_aggregate(*options.aggregate);
         if (!aggregate) {
-            log::error("--aggregate erwartet median, mean oder best");
+            log::error("--aggregate expects median, mean or best");
             return std::nullopt;
         }
         rules.aggregate = *aggregate;
@@ -179,7 +179,7 @@ std::optional<benchmark::Rules> resolve_rules(const Options& options, benchmark:
     rules.spread_factor = options.spread_factor.value_or(rules.spread_factor);
     // Gleiche Prüfung wie beim Lesen einer Datei mit Regeln.
     if (const auto checked = benchmark::rules_from_json(benchmark::to_json(rules)); !checked) {
-        log::error("Regeln: {}", checked.error());
+        log::error("Rules: {}", checked.error());
         return std::nullopt;
     }
     return rules;
@@ -189,7 +189,7 @@ int run_compare(const Options& options) {
     const auto base = benchmark::read_report(options.compare[0]);
     const auto current = benchmark::read_report(options.compare[1]);
     if (!base || !current) {
-        log::error("Bericht nicht lesbar: {}", !base ? base.error() : current.error());
+        log::error("Cannot read report: {}", !base ? base.error() : current.error());
         return exit_error;
     }
     const auto rules = resolve_rules(options, current->rules);
@@ -245,7 +245,7 @@ std::optional<std::vector<SceneFile>> find_scenes(const std::string& folder) {
 std::optional<BenchmarkFiles> find_files() {
     const auto root = app::find_upwards("assets", "benchmark/presets.json");
     if (!root) {
-        log::error("Kein Asset-Ordner mit benchmark/presets.json gefunden");
+        log::error("No asset folder with benchmark/presets.json found");
         return std::nullopt;
     }
     BenchmarkFiles files{.assets = *root, .presets = {}, .scenes = {}, .stress = {}, .servers = {}};
@@ -276,19 +276,19 @@ int run_list() {
     if (!files) {
         return exit_error;
     }
-    std::string text = "Vorgaben:\n";
+    std::string text = "Presets:\n";
     for (const benchmark::Preset& preset : files->presets) {
         text += std::format("  {:<18} {} × {}, {}{}\n", preset.name, preset.width, preset.height,
                             preset.quality,
                             preset.scene_scale < 1.0
-                                ? std::format(", Szene in {:.0f} %", preset.scene_scale * 100.0)
+                                ? std::format(", scene at {:.0f} %", preset.scene_scale * 100.0)
                                 : std::string{});
     }
-    text += "Szenen:\n";
+    text += "Scenes:\n";
     for (const SceneFile& scene : files->scenes) {
         text += std::format("  {}\n", scene.name);
     }
-    text += "Stresstests:\n";
+    text += "Stress tests:\n";
     for (const SceneFile& stress : files->stress) {
         text += std::format("  {}\n", stress.name);
     }
@@ -306,7 +306,7 @@ std::optional<benchmark::Preset> resolve_preset(const Options& options,
     const std::string name = options.preset.value_or("1080p High");
     const auto found = std::ranges::find(files.presets, name, &benchmark::Preset::name);
     if (found == files.presets.end()) {
-        log::error("Vorgabe „{}“ unbekannt (--list zeigt alle)", name);
+        log::error("Unknown preset '{}' (--list shows all)", name);
         return std::nullopt;
     }
     benchmark::Preset preset = *found;
@@ -317,14 +317,14 @@ std::optional<benchmark::Preset> resolve_preset(const Options& options,
     preset.scene_scale = options.scene_scale.value_or(preset.scene_scale);
     if (custom) {
         preset.name =
-            std::format("Eigene ({} × {}, {})", preset.width, preset.height, preset.quality);
+            std::format("Custom ({} × {}, {})", preset.width, preset.height, preset.quality);
     }
     if (preset.width < 64 || preset.height < 64 || preset.width > 16384 || preset.height > 16384) {
-        log::error("Auflösung {} × {} außerhalb von 64 bis 16384", preset.width, preset.height);
+        log::error("Resolution {} × {} outside 64 to 16384", preset.width, preset.height);
         return std::nullopt;
     }
     if (!(preset.scene_scale >= 0.25 && preset.scene_scale <= 1.0)) {
-        log::error("--scene-scale muss zwischen 0.25 und 1 liegen");
+        log::error("--scene-scale must be between 0.25 and 1");
         return std::nullopt;
     }
     return preset;
@@ -340,7 +340,7 @@ std::optional<std::vector<SceneFile>> select_files(std::string_view names,
         names = comma == std::string_view::npos ? std::string_view{} : names.substr(comma + 1);
         const auto found = std::ranges::find(files, name, &SceneFile::name);
         if (found == files.end()) {
-            log::error("„{}“ unbekannt (--list zeigt alle)", name);
+            log::error("'{}' is unknown (--list shows all)", name);
             return std::nullopt;
         }
         selected.push_back(*found);
@@ -421,19 +421,19 @@ benchmark::Hardware hardware_of(const rhi::Capabilities& capabilities) {
 // Schalter mit Zahlen im erlaubten Bereich?
 bool check_ranges(const Options& options) {
     if (options.step && !(*options.step > 0.0 && *options.step <= 60.0)) {
-        log::error("--step muss zwischen 0 und 60 Sekunden liegen");
+        log::error("--step must be between 0 and 60 seconds");
         return false;
     }
     if (options.view && !(*options.view >= 100.0 && *options.view <= 100000.0)) {
-        log::error("--view muss zwischen 100 und 100000 m liegen");
+        log::error("--view must be between 100 and 100000 m");
         return false;
     }
     if (options.seconds && !(*options.seconds >= 0.1)) {
-        log::error("--seconds muss mindestens 0.1 sein");
+        log::error("--seconds must be at least 0.1");
         return false;
     }
     if (options.stages == 0u || options.settle == 0u) {
-        log::error("--stages und --settle müssen mindestens 1 sein");
+        log::error("--stages and --settle must be at least 1");
         return false;
     }
     return true;
@@ -457,7 +457,7 @@ std::optional<Plan> make_plan(const Options& options, const BenchmarkFiles& file
         return std::nullopt;
     }
     if (scenes->empty() && servers->empty()) {
-        log::error("Nichts zu messen: Keine Szene, kein Stresstest und kein Server gewählt");
+        log::error("Nothing to measure: no scene, no stress test and no server selected");
         return std::nullopt;
     }
     Plan plan{.scenes = *std::move(scenes),
@@ -518,7 +518,7 @@ bool measure_scenes(const Options& options, const Plan& plan, const benchmark::P
         auto created = benchmark::Display::create(std::min(preset.width, 1600u),
                                                   std::min(preset.height, 900u));
         if (!created) {
-            log::error("Kein Fenster ({}); weiter mit --headless", created.error());
+            log::error("No window ({}); continue with --headless", created.error());
         } else {
             display = *std::move(created);
         }
@@ -564,7 +564,7 @@ bool measure_scenes(const Options& options, const Plan& plan, const benchmark::P
 
     report.preset = preset.name;
     report.time_base = options.step && !options.realtime
-                           ? std::format("{}, {} s je Frame", time_base.name(), *options.step)
+                           ? std::format("{}, {} s per frame", time_base.name(), *options.step)
                            : std::string{time_base.name()};
     report.width = preset.width;
     report.height = preset.height;
@@ -573,7 +573,7 @@ bool measure_scenes(const Options& options, const Plan& plan, const benchmark::P
     report.view_distance = options.view.value_or(0.0);
     report.hardware = hardware_of((*device)->capabilities());
     report.startup_ms += ms_since(started);
-    log::info("Benchmark: {} auf {} ({}), {} Szenen und Stresstests, Zeitbasis {}", report.preset,
+    log::info("Benchmark: {} on {} ({}), {} scenes and stress tests, time base {}", report.preset,
               report.hardware.gpu.name, report.hardware.gpu.driver, plan.scenes.size(),
               report.time_base);
 
@@ -600,12 +600,12 @@ bool measure_scenes(const Options& options, const Plan& plan, const benchmark::P
     report.assets_from_source =
         render::model_load_counts().source + render::texture_load_counts().source;
     if (report.assets_from_source > 0) {
-        log::warn("{} Modelle und Texturen kamen aus den Quellen statt gekocht aus dem Cache: "
-                  "Texturen brauchen so viermal so viel Speicher. Vorher ngine_cook ausführen.",
+        log::warn("{} models and textures came from their sources instead of cooked from the "
+                  "cache: textures need four times as much memory that way. Run ngine_cook first.",
                   report.assets_from_source);
     }
     if (const auto errors = (*device)->validation_errors(); errors > 0) {
-        log::error("Die Validation Layers haben {} Fehler gemeldet", errors);
+        log::error("The validation layers reported {} errors", errors);
         ok = false;
     }
     if (display) {
@@ -627,7 +627,7 @@ int run_measure(const Options& options) {
     }
     const auto quality = render::parse_quality(preset->quality);
     if (!quality) {
-        log::error("Qualitätsstufe „{}“ unbekannt (low, medium, high, ultra)", preset->quality);
+        log::error("Unknown quality level '{}' (low, medium, high, ultra)", preset->quality);
         return exit_error;
     }
     const auto plan = make_plan(options, *files);
@@ -638,7 +638,7 @@ int run_measure(const Options& options) {
     if (auto opened = asset::AssetDatabase::open(files->assets)) {
         database.emplace(*std::move(opened));
     } else {
-        log::warn("Asset-Ordner {} lässt sich nicht öffnen: {}", files->assets, opened.error());
+        log::warn("Cannot open asset folder {}: {}", files->assets, opened.error());
     }
     const asset::AssetDatabase* const assets = database ? &*database : nullptr;
     // Gekochte Assets wie im fertigen Spiel; das Paket bringt sie mit.
@@ -663,7 +663,7 @@ int run_measure(const Options& options) {
         log::error("{}", written.error());
         return exit_error;
     }
-    log::info("Bericht gespeichert: {}", out);
+    log::info("Report saved: {}", out);
     if (options.markdown) {
         if (const auto written = filesystem::write_text(*options.markdown, text); !written) {
             log::error("{}", written.error());
@@ -731,7 +731,7 @@ int main(int argc, char** argv) {
     try {
         return run(std::span{argv, static_cast<usize>(argc)});
     } catch (const std::exception& error) {
-        log::error("Abbruch: {}", error.what());
+        log::error("Aborted: {}", error.what());
     }
     return exit_error;
 }

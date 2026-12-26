@@ -38,10 +38,10 @@ public:
         if (!path_.empty() && filesystem::exists(path_)) {
             auto map = input::ActionMap::load_file(path_);
             if (map) {
-                log::info("Eingabe: Belegung aus {} ({} Aktionen)", path_, map->actions().size());
+                log::info("Input: bindings from {} ({} actions)", path_, map->actions().size());
                 return *std::move(map);
             }
-            log::warn("Eingabe: {}; nehme die eingebaute Belegung", map.error());
+            log::warn("Input: {}; using the built-in bindings", map.error());
         }
         return input::ActionMap::standard();
     }
@@ -61,10 +61,10 @@ public:
         }
         auto map = input::ActionMap::load_file(path_);
         if (!map) {
-            log::warn("Eingabe: {}", map.error());
+            log::warn("Input: {}", map.error());
             return;
         }
-        log::info("Eingabe: Belegung neu geladen ({} Aktionen)", map->actions().size());
+        log::info("Input: bindings reloaded ({} actions)", map->actions().size());
         state.set_map(*std::move(map));
     }
 

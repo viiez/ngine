@@ -280,9 +280,9 @@ TEST_CASE("Generated terrain across LOD levels has no open edges inside the worl
         const auto leaf = layout.leaf_of(static_cast<i64>(std::floor(a.x)),
                                          static_cast<i64>(std::floor(a.y)),
                                          static_cast<i64>(std::floor(a.z)));
-        UNSCOPED_INFO("offen: " << a.x << " " << a.y << " " << a.z << " -> " << b.x << " " << b.y
-                                << " " << b.z << " Blatt " << leaf->x << " " << leaf->y << " "
-                                << leaf->z << " Stufe " << int{leaf->level});
+        UNSCOPED_INFO("open: " << a.x << " " << a.y << " " << a.z << " -> " << b.x << " " << b.y
+                               << " " << b.z << " leaf " << leaf->x << " " << leaf->y << " "
+                               << leaf->z << " level " << int{leaf->level});
     }
     CHECK(open.empty());
 }

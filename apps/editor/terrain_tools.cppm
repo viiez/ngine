@@ -31,11 +31,11 @@ struct ModeEntry {
 };
 
 constexpr std::array modes{
-    ModeEntry{voxel::BrushMode::Remove, "Abtragen (1)"},
-    ModeEntry{voxel::BrushMode::Add, "Auftragen (2)"},
-    ModeEntry{voxel::BrushMode::Smooth, "Glätten (3)"},
-    ModeEntry{voxel::BrushMode::Flatten, "Ebnen (4)"},
-    ModeEntry{voxel::BrushMode::Paint, "Bemalen (5)"},
+    ModeEntry{voxel::BrushMode::Remove, "Dig (1)"},
+    ModeEntry{voxel::BrushMode::Add, "Raise (2)"},
+    ModeEntry{voxel::BrushMode::Smooth, "Smooth (3)"},
+    ModeEntry{voxel::BrushMode::Flatten, "Flatten (4)"},
+    ModeEntry{voxel::BrushMode::Paint, "Paint (5)"},
 };
 
 ui::UiColor mode_color(voxel::BrushMode mode) {
@@ -78,7 +78,7 @@ public:
             return;
         }
         ui::begin_disabled(document.playing());
-        ui::checkbox("Pinsel (B)", active);
+        ui::checkbox("Brush (B)", active);
         edit::TerrainBrushSettings& settings = tool.settings;
         for (const ModeEntry& entry : modes) {
             ui::same_line();
@@ -99,7 +99,7 @@ public:
             constexpr f64 max_strength = 1.0;
             ui::same_line();
             ui::set_next_item_width(70.0f);
-            ui::drag_scalars("Stärke", ui::DataType::F32, &settings.strength, 1, 0.01f,
+            ui::drag_scalars("Strength", ui::DataType::F32, &settings.strength, 1, 0.01f,
                              &min_strength, &max_strength, "%.2f");
         }
         if ((settings.mode == voxel::BrushMode::Add || settings.mode == voxel::BrushMode::Paint) &&

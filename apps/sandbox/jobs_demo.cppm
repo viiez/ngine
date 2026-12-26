@@ -94,7 +94,7 @@ Result run(std::optional<u32> workers, u64 frames) {
     // Der Graph entsteht einmal und läuft jeden Frame: Dichte, dann Oberfläche, dann Summe.
     jobs::TaskGraph graph;
     const auto sum = graph.add([&] {
-        NGINE_PROFILE_ZONE("Summieren");
+        NGINE_PROFILE_ZONE("Sum up");
         for (const Chunk& chunk : chunks) {
             total_cells += chunk.surface_cells;
         }
@@ -117,7 +117,7 @@ Result run(std::optional<u32> workers, u64 frames) {
         }
         graph.run_and_wait(job_system);
         time += 0.016f;
-        profile::plot("Frame-Speicher (Bytes)", static_cast<f64>(frame_memory.used()));
+        profile::plot("Frame memory (bytes)", static_cast<f64>(frame_memory.used()));
         report_memory();
         profile::frame_mark();
     }
@@ -134,24 +134,23 @@ Result run(std::optional<u32> workers, u64 frames) {
 export int run_jobs_demo(ngine::u64 frames) {
     using namespace ngine;
     profile::set_thread_name("Main thread");
-    log::info("Job-Demo: {} Chunks mit {}³ Dichtewerten, {} Frames", chunk_count, chunk_size,
+    log::info("Job demo: {} chunks with {}³ density values, {} frames", chunk_count, chunk_size,
               frames);
 
     const Result single = run(0u, frames);
-    log::info("Ein Thread:     {:.2f} ms pro Frame", single.average_frame.count());
+    log::info("One thread:     {:.2f} ms per frame", single.average_frame.count());
 
     const Result parallel = run(std::nullopt, frames);
-    log::info("Alle Kerne:     {:.2f} ms pro Frame, {:.1f}x schneller",
-              parallel.average_frame.count(),
+    log::info("All cores:      {:.2f} ms per frame, {:.1f}x faster", parallel.average_frame.count(),
               single.average_frame.count() / parallel.average_frame.count());
 
     if (single.surface_cells != parallel.surface_cells) {
-        log::error("Ergebnisse weichen ab: {} gegen {} Oberflächenzellen", single.surface_cells,
+        log::error("Results differ: {} versus {} surface cells", single.surface_cells,
                    parallel.surface_cells);
         return 1;
     }
     const auto stats = memory::stats(memory::Category::World);
-    log::info("Speicher Welt: Spitze {} KiB", stats.peak / 1024);
+    log::info("Memory world: peak {} KiB", stats.peak / 1024);
     return 0;
 }
 

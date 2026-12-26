@@ -100,40 +100,40 @@ public:
 
 private:
     void draw_contents(animation::AnimationSystem& system, world::World& world, u64 selected) {
-        ui::checkbox("Skelette zeigen", show_skeletons_);
+        ui::checkbox("Show skeletons", show_skeletons_);
         const animation::AnimationStats& stats = system.stats();
-        ui::text(std::format("{} Animatoren, {} laufen, {} mit Pose, {} warten ({:.3f} ms)",
+        ui::text(std::format("{} animators, {} running, {} with a pose, {} waiting ({:.3f} ms)",
                              stats.animators, stats.running, stats.posed, stats.waiting,
                              stats.update_ms));
         ui::separator();
         const u64 entity = animator_entity(world, selected);
         if (entity == 0) {
-            ui::text_wrapped("Keine Entity mit Animator gewählt (auch nicht darunter).");
+            ui::text_wrapped("No entity with an Animator selected (nor below it).");
             return;
         }
         const auto view = system.view(entity);
         if (!view) {
-            ui::text_wrapped("Der Animator läuft noch nicht (erstes Bild nach dem Anlegen).");
+            ui::text_wrapped("The animator is not running yet (first frame after its creation).");
             return;
         }
         if (!view->error.empty()) {
             ui::text_colored({1.0f, 0.4f, 0.3f, 1.0f}, view->error);
         }
         if (view->machine == nullptr || !view->machine->valid()) {
-            ui::text_wrapped("Automat oder Modell laden noch.");
+            ui::text_wrapped("Animation graph or model is still loading.");
             return;
         }
         const animation::StateMachine& machine = *view->machine;
-        ui::text(std::format("Zustand: {}", machine.state()));
+        ui::text(std::format("State: {}", machine.state()));
         if (!machine.previous_state().empty() || machine.fade() < 1.0f) {
             ui::progress_bar(
                 machine.fade(),
-                std::format("Überblendung von {}", machine.previous_state().empty()
-                                                       ? std::string{"(eingefroren)"}
-                                                       : std::string{machine.previous_state()}));
+                std::format("Blending from {}", machine.previous_state().empty()
+                                                    ? std::string{"(frozen)"}
+                                                    : std::string{machine.previous_state()}));
         }
-        ui::progress_bar(machine.phase(), "Zeit im Zustand");
-        ui::text(std::format("Pose in diesem Bild: {}", view->posed ? "ja" : "nein"));
+        ui::progress_bar(machine.phase(), "Time in state");
+        ui::text(std::format("Pose in this frame: {}", view->posed ? "yes" : "no"));
         ui::separator();
         ui::text("Parameter");
         for (usize i = 0; i < machine.parameter_count(); ++i) {
@@ -161,7 +161,7 @@ private:
                     system.set_trigger(entity, name);
                 }
                 ui::same_line();
-                ui::text_disabled(machine.parameter_value(i) != 0.0f ? "(wartet)" : "(Auslöser)");
+                ui::text_disabled(machine.parameter_value(i) != 0.0f ? "(waiting)" : "(trigger)");
                 break;
             }
             ui::pop_id();

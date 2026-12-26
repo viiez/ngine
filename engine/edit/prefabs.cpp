@@ -63,11 +63,11 @@ public:
         : nodes_{std::move(nodes)}, prefab_{prefab} {}
 
     [[nodiscard]] std::string label() const override {
-        return "Prefab anlegen";
+        return "Create prefab";
     }
     [[nodiscard]] Result<void> apply(SceneDocument& document) override {
         if (!document.exists(nodes_.front().entity)) {
-            return std::unexpected(std::string{"Die Entity gibt es nicht mehr"});
+            return std::unexpected(std::string{"The entity no longer exists"});
         }
         link(document, nodes_, prefab_, {});
         return {};
@@ -87,11 +87,11 @@ public:
         : nodes_{std::move(nodes)}, prefab_{prefab}, overrides_{std::move(overrides)} {}
 
     [[nodiscard]] std::string label() const override {
-        return "Prefab aufbrechen";
+        return "Unpack prefab";
     }
     [[nodiscard]] Result<void> apply(SceneDocument& document) override {
         if (!document.exists(nodes_.front().entity)) {
-            return std::unexpected(std::string{"Die Entity gibt es nicht mehr"});
+            return std::unexpected(std::string{"The entity no longer exists"});
         }
         unlink(document, nodes_);
         return {};
@@ -112,14 +112,14 @@ Result<std::unique_ptr<Command>> link_prefab(SceneDocument& document, EntityId r
                                              const world::PrefabLookup& prefabs) {
     const u64 entity = document.entity_of(root);
     if (entity == 0) {
-        return std::unexpected(std::string{"Keine Entity ausgewählt"});
+        return std::unexpected(std::string{"No entity selected"});
     }
     if (prefab_id == 0) {
-        return std::unexpected(std::string{"Prefab ohne Kennung"});
+        return std::unexpected(std::string{"Prefab without an ID"});
     }
     if (world::instance_root(document.world(), entity) != 0) {
         return std::unexpected(
-            std::string{"Die Entity gehört schon zu einer Prefab-Instanz; erst aufbrechen"});
+            std::string{"The entity already belongs to a prefab instance; unpack it first"});
     }
     std::vector<LinkedNode> nodes;
     for (const world::PrefabLayoutNode& node :
@@ -136,7 +136,7 @@ Result<std::unique_ptr<Command>> unpack_prefab(SceneDocument& document, EntityId
     const auto* instance =
         entity != 0 ? world.entity(entity).get<world::PrefabInstance>() : nullptr;
     if (instance == nullptr) {
-        return std::unexpected(std::string{"Die Entity ist keine Prefab-Instanz"});
+        return std::unexpected(std::string{"The entity is not a prefab instance"});
     }
     std::vector<LinkedNode> nodes;
     for (const auto& [node, member] : world::instance_nodes(world, entity)) {

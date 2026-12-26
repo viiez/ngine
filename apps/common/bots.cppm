@@ -87,7 +87,7 @@ public:
             return result;
         }
         if (net_->disconnected()) {
-            return std::unexpected("keine Verbindung zum Server");
+            return std::unexpected("no connection to the server");
         }
         if (!net_->ready()) {
             return {};

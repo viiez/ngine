@@ -53,7 +53,7 @@ if(NGINE_WITH_DOTNET)
         OUTPUT "${generated}/Components.g.cs"
         COMMAND ngine_bindgen "${generated}/Components.g.cs"
         DEPENDS ngine_bindgen
-        COMMENT "C#-Bindings aus der Reflection"
+        COMMENT "C# bindings from the reflection"
         VERBATIM)
 
     ngine_add_dotnet_project(ngine_script_managed

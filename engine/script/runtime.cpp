@@ -235,7 +235,7 @@ struct ScriptRuntime::Impl {
 Result<std::unique_ptr<ScriptRuntime>> ScriptRuntime::create(const RuntimeDesc& desc) {
     NGINE_PROFILE_ZONE("ScriptRuntime::create");
     if (runtime_alive.exchange(true)) {
-        return std::unexpected("Es gibt schon eine .NET-Laufzeit in diesem Prozess");
+        return std::unexpected("This process already has a .NET runtime");
     }
     // Gibt die Sperre frei, falls der Start scheitert.
     struct Guard {
@@ -277,14 +277,14 @@ Result<std::unique_ptr<ScriptRuntime>> ScriptRuntime::create(const RuntimeDesc& 
     }
     if (!hostfxr_path) {
         return std::unexpected(
-            "hostfxr nicht gefunden. Ist .NET 10 installiert? Sonst DOTNET_ROOT setzen.");
+            "hostfxr not found. Is .NET 10 installed? Otherwise set DOTNET_ROOT.");
     }
 
     auto impl = std::make_unique<Impl>();
     std::string error;
     impl->library = load_library(to_utf8(*hostfxr_path), error);
     if (impl->library == nullptr) {
-        return std::unexpected(std::format("hostfxr lässt sich nicht laden: {}", error));
+        return std::unexpected(std::format("Cannot load hostfxr: {}", error));
     }
     auto symbol = [&]<typename T>(T& out, const char* name) {
         out = reinterpret_cast<T>(find_symbol(impl->library, name));
@@ -298,7 +298,7 @@ Result<std::unique_ptr<ScriptRuntime>> ScriptRuntime::create(const RuntimeDesc& 
         !symbol(get_delegate, "hostfxr_get_runtime_delegate") ||
         !symbol(host.close, "hostfxr_close") ||
         !symbol(set_error_writer, "hostfxr_set_error_writer")) {
-        return std::unexpected("hostfxr bietet nicht alle nötigen Funktionen an");
+        return std::unexpected("hostfxr does not offer all required functions");
     }
     // Fehler von hostfxr ins Log, nur während des Starts: Beim Beenden des Prozesses gibt es das
     // Log womöglich nicht mehr.
@@ -317,7 +317,7 @@ Result<std::unique_ptr<ScriptRuntime>> ScriptRuntime::create(const RuntimeDesc& 
     const auto assembly = dir / "NGine.Scripting.dll";
     std::error_code exists_error;
     if (!std::filesystem::exists(assembly, exists_error)) {
-        return std::unexpected(std::format("{} fehlt", to_utf8(assembly)));
+        return std::unexpected(std::format("{} is missing", to_utf8(assembly)));
     }
     const native_string root_native = dotnet_root.native();
     const InitializeParameters parameters{sizeof(InitializeParameters), nullptr,
@@ -325,9 +325,8 @@ Result<std::unique_ptr<ScriptRuntime>> ScriptRuntime::create(const RuntimeDesc& 
     // 0: gestartet, 1: lief schon, 2: lief schon mit anderen Einstellungen.
     if (const i32 result = initialize(config.c_str(), &parameters, &host.handle);
         result < 0 || result > 2) {
-        return std::unexpected(
-            std::format("hostfxr_initialize_for_runtime_config fehlgeschlagen: 0x{:08x}",
-                        static_cast<u32>(result)));
+        return std::unexpected(std::format("hostfxr_initialize_for_runtime_config failed: 0x{:08x}",
+                                           static_cast<u32>(result)));
     }
 
     // 3. NGine.Scripting in den Standardkontext laden und die Einstiege holen.
@@ -337,11 +336,11 @@ Result<std::unique_ptr<ScriptRuntime>> ScriptRuntime::create(const RuntimeDesc& 
                      reinterpret_cast<void**>(&load_assembly)) != 0 ||
         get_delegate(host.handle, delegate_get_function_pointer,
                      reinterpret_cast<void**>(&get_function)) != 0) {
-        return std::unexpected("hostfxr liefert keine Delegates (braucht .NET 8 oder neuer)");
+        return std::unexpected("hostfxr returns no delegates (needs .NET 8 or newer)");
     }
     if (const i32 result = load_assembly(assembly.c_str(), nullptr, nullptr); result != 0) {
-        return std::unexpected(std::format("NGine.Scripting lässt sich nicht laden: 0x{:08x}",
-                                           static_cast<u32>(result)));
+        return std::unexpected(
+            std::format("Cannot load NGine.Scripting: 0x{:08x}", static_cast<u32>(result)));
     }
 
     const native_string type = to_native("NGine.Host, NGine.Scripting");
@@ -352,7 +351,7 @@ Result<std::unique_ptr<ScriptRuntime>> ScriptRuntime::create(const RuntimeDesc& 
                                         nullptr, &pointer);
         out = reinterpret_cast<T>(pointer);
         if (result != 0 || pointer == nullptr) {
-            log::error("C#-Methode NGine.Host.{} nicht gefunden: 0x{:08x}", method,
+            log::error("C# method NGine.Host.{} not found: 0x{:08x}", method,
                        static_cast<u32>(result));
             return false;
         }
@@ -371,11 +370,11 @@ Result<std::unique_ptr<ScriptRuntime>> ScriptRuntime::create(const RuntimeDesc& 
         !function(m.validate_scripts, "ValidateScripts") ||
         !function(m.deliver_events, "DeliverEvents") ||
         !function(m.select_domain, "SelectDomain") || !function(m.forget_domain, "ForgetDomain")) {
-        return std::unexpected("NGine.Scripting passt nicht zur Engine");
+        return std::unexpected("NGine.Scripting does not match the engine");
     }
     impl->assembly_dir = desc.assembly_dir;
     if (m.initialize(&impl->native, static_cast<i32>(sizeof(NativeApi))) != 0) {
-        return std::unexpected("NGine.Host.Initialize ist fehlgeschlagen");
+        return std::unexpected("NGine.Host.Initialize failed");
     }
 
     guard.armed = false;
@@ -384,7 +383,7 @@ Result<std::unique_ptr<ScriptRuntime>> ScriptRuntime::create(const RuntimeDesc& 
 }
 
 ScriptRuntime::ScriptRuntime(std::unique_ptr<Impl> impl) : impl_{std::move(impl)} {
-    verify(impl_ != nullptr, "ScriptRuntime nur über create() erzeugen");
+    verify(impl_ != nullptr, "Create a ScriptRuntime only through create()");
 }
 
 ScriptRuntime::~ScriptRuntime() {
@@ -406,8 +405,7 @@ Result<u32> ScriptRuntime::load_scripts(std::string_view assembly_path) {
     const i32 count = impl_->managed.load_scripts(reinterpret_cast<const u8*>(assembly_path.data()),
                                                   static_cast<i32>(assembly_path.size()));
     if (count < 0) {
-        return std::unexpected(
-            std::format("Skripte aus {} lassen sich nicht laden", assembly_path));
+        return std::unexpected(std::format("Cannot load scripts from {}", assembly_path));
     }
     impl_->scripts_loaded = true;
     // Skript-Komponenten in jeder Skript-Welt als Typen anmelden (R5.5), die gewählte zuletzt.
@@ -439,10 +437,10 @@ Result<void> ScriptRuntime::adopt_scripts() {
         return {};
     }
     if (impl_->managed.register_scripts() < 0) {
-        return std::unexpected("Skript-Komponenten lassen sich nicht anmelden");
+        return std::unexpected("Cannot register script components");
     }
     if (const usize moved = migrate_script_types(); moved > 0) {
-        log::info("{} Skript-Komponenten auf geänderte Felder umgezogen", moved);
+        log::info("{} script components migrated to changed fields", moved);
     }
     return {};
 }
@@ -457,7 +455,7 @@ u32 ScriptRuntime::create_domain(ScriptRole role) {
 
 void ScriptRuntime::select_domain(u32 domain) {
     const auto found = impl_->domains.find(domain);
-    verify(found != impl_->domains.end(), "Unbekannte Skript-Welt");
+    verify(found != impl_->domains.end(), "Unknown script world");
     set_script_domain(domain);
     impl_->managed.select_domain(static_cast<i32>(domain), static_cast<i32>(found->second));
 }
@@ -519,7 +517,7 @@ Result<void> ScriptRuntime::deliver_net_event(u64 entity, std::string_view name,
     const i32 errors = impl_->managed.deliver_events(&event, 1);
     apply_script_commands();
     if (errors > 0) {
-        return std::unexpected(std::format("Fehler in OnNetEvent({})", name));
+        return std::unexpected(std::format("Error in OnNetEvent({})", name));
     }
     return {};
 }
@@ -564,7 +562,7 @@ Result<void> ScriptRuntime::run(ScriptPhase phase, f32 delta_time) {
     set_script_input_fixed(false);
     apply_script_commands();
     if (errors != 0) {
-        return std::unexpected(std::format("{} Fehler in Skripten", errors));
+        return std::unexpected(std::format("{} errors in scripts", errors));
     }
     return {};
 }
@@ -641,7 +639,7 @@ Result<bool> ScriptRuntime::unload_scripts() {
     const i32 result = impl_->managed.unload_scripts();
     set_script_storing(false);
     if (result < 0) {
-        return std::unexpected("Skripte lassen sich nicht entladen");
+        return std::unexpected("Cannot unload scripts");
     }
     impl_->scripts_loaded = false;
     return result == 1;
@@ -649,7 +647,7 @@ Result<bool> ScriptRuntime::unload_scripts() {
 
 Result<void> ScriptRuntime::start() {
     if (impl_->managed.start() != 0) {
-        return std::unexpected("Fehler beim Start der Skripte");
+        return std::unexpected("Error while starting the scripts");
     }
     return {};
 }
@@ -658,7 +656,7 @@ Result<void> ScriptRuntime::update(f32 delta_time, std::span<Position> positions
     NGINE_PROFILE_ZONE("ScriptRuntime::update");
     if (impl_->managed.update(delta_time, positions.data(), static_cast<i32>(positions.size())) !=
         0) {
-        return std::unexpected("Fehler in einem Skript");
+        return std::unexpected("Error in a script");
     }
     return {};
 }
@@ -682,7 +680,7 @@ describe_layout(i32 (*describe)(void (*)(const u8*, i32, const u8*, i32, i64))) 
     const i32 result = describe(report_layout);
     layout_report = nullptr;
     if (result != 0) {
-        return std::unexpected("C# kann die Anordnung der Bindings nicht melden");
+        return std::unexpected("C# cannot report the layout of the bindings");
     }
     return reported;
 }
@@ -721,15 +719,14 @@ Result<void> ScriptRuntime::verify_bindings(const reflect::TypeRegistry& types, 
         const auto found = reported.find(type->name);
         if (found == reported.end()) {
             if (require_all) {
-                problem(std::format("{} fehlt in C#", type->name));
+                problem(std::format("{} is missing in C#", type->name));
             }
             continue;
         }
         ++compared;
         const ReportedType& seen = found->second;
         if (seen.size != static_cast<i64>(type->size)) {
-            problem(
-                std::format("{}: Größe {} in C#, {} in C++", type->name, seen.size, type->size));
+            problem(std::format("{}: size {} in C#, {} in C++", type->name, seen.size, type->size));
         }
         for (const reflect::Field& field : type->fields) {
             if (!csharp_visible(field)) {
@@ -737,27 +734,27 @@ Result<void> ScriptRuntime::verify_bindings(const reflect::TypeRegistry& types, 
             }
             const auto offset = seen.fields.find(field.name);
             if (offset == seen.fields.end()) {
-                problem(std::format("{}.{} fehlt in C#", type->name, field.name));
+                problem(std::format("{}.{} is missing in C#", type->name, field.name));
             } else if (offset->second != static_cast<i64>(field.offset)) {
                 problem(std::format("{}.{}: Offset {} in C#, {} in C++", type->name, field.name,
                                     offset->second, field.offset));
             }
         }
         if (seen.fields.size() > type->fields.size()) {
-            problem(std::format("{}: C# kennt Felder, die C++ nicht hat", type->name));
+            problem(std::format("{}: C# has fields that C++ does not have", type->name));
         }
     }
     if (require_all) {
         for (const auto& [name, seen] : reported) {
             if (types.find(name) == nullptr) {
-                problem(std::format("{} gibt es nur in C#", name));
+                problem(std::format("{} exists only in C#", name));
             }
         }
     }
     if (!problems.empty()) {
-        return std::unexpected(std::format("Bindings passen nicht zur Engine: {}", problems));
+        return std::unexpected(std::format("Bindings do not match the engine: {}", problems));
     }
-    log::debug("Bindings geprüft: {} Typen passen", compared);
+    log::debug("Bindings checked: {} types match", compared);
     return {};
 }
 
@@ -766,10 +763,10 @@ Result<void> ScriptRuntime::invoke(std::string_view method) {
     const i32 result = impl_->managed.invoke(reinterpret_cast<const u8*>(method.data()),
                                              static_cast<i32>(method.size()));
     if (result == -2) {
-        return std::unexpected(std::format("{} gibt es in den Skripten nicht", method));
+        return std::unexpected(std::format("{} does not exist in the scripts", method));
     }
     if (result != 0) {
-        return std::unexpected(std::format("Fehler in {}", method));
+        return std::unexpected(std::format("Error in {}", method));
     }
     return {};
 }
@@ -785,14 +782,14 @@ f64 ScriptRuntime::measure_calls_to_managed(u32 count) {
         sum = impl_->managed.add(sum, 1);
     }
     const auto elapsed = std::chrono::steady_clock::now() - start;
-    verify(sum == static_cast<i32>(count), "Falsche Summe beim Messen der Aufrufe");
+    verify(sum == static_cast<i32>(count), "Wrong sum while measuring the calls");
     return std::chrono::duration<f64, std::nano>(elapsed).count() / std::max<f64>(count, 1);
 }
 
 f64 ScriptRuntime::measure_calls_to_native(u32 count) {
     i32 sum = 0;
     const i64 ns = impl_->managed.benchmark_native_calls(static_cast<i32>(count), &sum);
-    verify(sum == static_cast<i32>(count), "Falsche Summe beim Messen der Aufrufe");
+    verify(sum == static_cast<i32>(count), "Wrong sum while measuring the calls");
     return static_cast<f64>(ns) / std::max<f64>(count, 1);
 }
 

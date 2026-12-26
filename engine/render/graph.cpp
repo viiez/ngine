@@ -80,25 +80,25 @@ void PassBuilder::use(ResourceRef resource, ResourceState state, bool write) {
     const usize count =
         resource.kind == ResourceKind::Texture ? graph_->textures_.size() : graph_->buffers_.size();
     if (resource.index >= count) {
-        graph_->errors_.push_back(std::format("Pass {}: ungültige Ressource", pass.name));
+        graph_->errors_.push_back(std::format("Pass {}: invalid resource", pass.name));
         return;
     }
     const std::string name = graph_->resource_name(resource);
     if (state == ResourceState::Undefined || state == ResourceState::Present) {
-        graph_->errors_.push_back(std::format("Pass {}: {} im Zustand {} ist nicht erlaubt",
-                                              pass.name, name, state_name(state)));
+        graph_->errors_.push_back(std::format("Pass {}: {} in state {} is not allowed", pass.name,
+                                              name, state_name(state)));
         return;
     }
     if (rhi::is_write(state) != write) {
-        graph_->errors_.push_back(std::format("Pass {}: {} im Zustand {} ist {}", pass.name, name,
+        graph_->errors_.push_back(std::format("Pass {}: {} in state {} is {}", pass.name, name,
                                               state_name(state),
-                                              write ? "kein Schreiben" : "kein Lesen"));
+                                              write ? "not a write" : "not a read"));
         return;
     }
     for (const RenderGraph::Access& access : pass.accesses) {
         if (access.resource == resource) {
             if (access.state != state) {
-                graph_->errors_.push_back(std::format("Pass {}: {} in zwei Zuständen ({} und {})",
+                graph_->errors_.push_back(std::format("Pass {}: {} in two states ({} and {})",
                                                       pass.name, name, state_name(access.state),
                                                       state_name(state)));
             }
@@ -112,7 +112,7 @@ void PassBuilder::use(ResourceRef resource, ResourceState state, bool write) {
 
 rhi::Texture& PassContext::texture(TextureHandle handle) const {
     rhi::Texture* texture = graph_->textures_[handle.index].texture;
-    verify(texture != nullptr, "Textur ohne GPU-Ressource (nicht von diesem Pass benutzt?)");
+    verify(texture != nullptr, "Texture without a GPU resource (not used by this pass?)");
     return *texture;
 }
 
@@ -232,7 +232,7 @@ rhi::Result<void> RenderGraph::compile() {
         for (const Access& access : passes_[i].accesses) {
             const usize s = slot(access.resource, texture_count);
             if (!access.write && !imported(access.resource) && !written[s]) {
-                errors.push_back(std::format("Pass {} liest {}, bevor ein Pass sie schreibt",
+                errors.push_back(std::format("Pass {} reads {} before any pass writes it",
                                              passes_[i].name, resource_name(access.resource)));
             }
             // Gleicher lesender Zustand braucht keine Barriere; nach einem Schreiben schon,

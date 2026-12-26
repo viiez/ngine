@@ -108,7 +108,7 @@ void Mesher::build(const Grid& grid, Mesh& out) {
 
 void Mesher::build_chunk(const Grid& padded, Mesh& out) {
     verify(padded.size() == Extent3{padded_samples, padded_samples, padded_samples},
-           "Mesher::build_chunk: Gitter muss padded_samples³ groß sein");
+           "Mesher::build_chunk: grid must have the size padded_samples³");
     // Zellen ab einer vor dem Chunk (Eckpunkte für die Vierecke an seinen unteren Kanten), Kanten
     // ab dem ersten eigenen Sample.
     constexpr auto first_cell = static_cast<u32>(border_before - 1);

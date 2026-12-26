@@ -62,8 +62,7 @@ struct Streamer::Impl {
         if (!stream.decoder) {
             auto decoder = StreamDecoder::open(stream.path);
             if (!decoder) {
-                log::error("Audio: Strom {} lässt sich nicht öffnen: {}", stream.path,
-                           decoder.error());
+                log::error("Audio: cannot open stream {}: {}", stream.path, decoder.error());
                 failures.fetch_add(1, std::memory_order_relaxed);
                 stream.failed.store(true, std::memory_order_release);
                 stream.ended.store(true, std::memory_order_release);

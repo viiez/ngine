@@ -79,10 +79,10 @@ f64 ms_since(Clock::time_point start, Clock::time_point end = Clock::now()) {
 
 std::string phase_text(const FrameTicket& ticket, u32 runs) {
     switch (ticket.phase) {
-    case Phase::Warmup: return "Aufwärmen";
-    case Phase::Settle: return std::format("Einschwingen vor Lauf {} von {}", ticket.run + 1, runs);
-    case Phase::Measure: return std::format("Lauf {} von {}", ticket.run + 1, runs);
-    case Phase::Done: return "fertig";
+    case Phase::Warmup: return "Warmup";
+    case Phase::Settle: return std::format("Settling before run {} of {}", ticket.run + 1, runs);
+    case Phase::Measure: return std::format("Run {} of {}", ticket.run + 1, runs);
+    case Phase::Done: return "done";
     }
     return {};
 }
@@ -163,13 +163,13 @@ private:
 export [[nodiscard]] std::expected<SceneResult, std::string>
 run_scene(rhi::Device& device, Display* display, std::string_view name, const SceneDesc& desc,
           const RunConfig& config) {
-    verify(config.time_base != nullptr, "run_scene: Zeitgeber fehlt");
+    verify(config.time_base != nullptr, "run_scene: timer is missing");
     const TimeBase& time_base = *config.time_base;
     const bool reproducible = time_base.reproducible();
     const StressDesc* const stress = desc.stress ? &*desc.stress : nullptr;
     const bool detail = config.detail || stress != nullptr;
     if (device.capabilities().timestamp_period <= 0.0f) {
-        return std::unexpected("Die GPU hat keine Zeitstempel; ohne sie gibt es keine Bildzeiten");
+        return std::unexpected("The GPU has no timestamps; without them there are no frame times");
     }
 
     // --- Laden: Welt, Renderer, Terrain mit Eingriffen, Texturen bis zum ersten Bild ----------
@@ -222,7 +222,7 @@ run_scene(rhi::Device& device, Display* display, std::string_view name, const Sc
     std::string status;
     const auto render_frame = [&](const rhi::Frame& frame, f64 time, f32 dt) {
         render::RenderGraph graph;
-        const auto image = graph.import_texture("Bild", **target, rhi::ResourceState::Undefined,
+        const auto image = graph.import_texture("Image", **target, rhi::ResourceState::Undefined,
                                                 rhi::ResourceState::TransferSrc);
         scene.add_passes(graph, image, time);
         if (display != nullptr && frame.backbuffer != nullptr) {
@@ -246,10 +246,10 @@ run_scene(rhi::Device& device, Display* display, std::string_view name, const Sc
         profiler.begin_frame(*frame);
         return frame;
     };
-    status = std::format("{}\nLaden", desc.title.empty() ? name : desc.title);
+    status = std::format("{}\nLoading", desc.title.empty() ? name : desc.title);
     for (bool drawn = false; !drawn;) {
         if (display != nullptr && !display->poll(device)) {
-            return std::unexpected("abgebrochen");
+            return std::unexpected("aborted");
         }
         if (auto frame = begin_frame()) {
             render_frame(*frame, 0.0, 0.0f);
@@ -259,7 +259,7 @@ run_scene(rhi::Device& device, Display* display, std::string_view name, const Sc
     scene.wait_for_assets();
     device.wait_idle();
     SceneResult result{.scene = std::string{name}, .runs = {}, .load_ms = ms_since(load_start)};
-    log::info("Benchmark: {} geladen in {:.0f} ms", name, result.load_ms);
+    log::info("Benchmark: {} loaded in {:.0f} ms", name, result.load_ms);
 
     // --- Aufwärmen und Läufe -------------------------------------------------------------------
     const u32 stage_count = stress != nullptr ? static_cast<u32>(stress->stages.size()) : 1u;
@@ -294,7 +294,7 @@ run_scene(rhi::Device& device, Display* display, std::string_view name, const Sc
         if (display != nullptr && !display->poll(device)) {
             profile::set_sections_enabled(false);
             device.wait_idle();
-            return std::unexpected("abgebrochen");
+            return std::unexpected("aborted");
         }
         // Nach dem letzten Lauf steht die Kamera am Ende, bis alle GPU-Zeiten da sind.
         const FrameTicket ticket = schedule.current();
@@ -303,7 +303,7 @@ run_scene(rhi::Device& device, Display* display, std::string_view name, const Sc
         scene.set_camera(pose);
         if (stress != nullptr && ticket.phase == Phase::Settle && begun_run != ticket.run) {
             const f64 load = stress->stages[ticket.run / config.rules.runs];
-            log::info("Benchmark: {} mit {} {}", name, load_text(load), load_unit(stress->kind));
+            log::info("Benchmark: {} with {} {}", name, load_text(load), load_unit(stress->kind));
             workload->begin_run(load);
             static_cast<void>(scene.update_terrain(true));
             begun_run = ticket.run;
@@ -328,8 +328,11 @@ run_scene(rhi::Device& device, Display* display, std::string_view name, const Sc
         }
 
         const f64 shown_ms = gpu_results.frame_ms();
-        status = std::format("{}\n{}\nZeit {:.1f} von {:.1f} s\nBild {:.2f} ms ({:.0f} fps)\n"
-                             "{} × {}, Zeitbasis {}",
+        status = std::format("{}\n"
+                             "{}\n"
+                             "Time {:.1f} of {:.1f} s\n"
+                             "Frame {:.2f} ms ({:.0f} fps)\n"
+                             "{} × {}, time base {}",
                              desc.title.empty() ? name : desc.title, phase_text(ticket, run_count),
                              time, duration, shown_ms, shown_ms > 0.0 ? 1000.0 / shown_ms : 0.0,
                              config.extent.width, config.extent.height, time_base.name());
@@ -374,7 +377,7 @@ run_scene(rhi::Device& device, Display* display, std::string_view name, const Sc
         if (ticket.phase == Phase::Measure &&
             (schedule.done() || schedule.current().run != last_run)) {
             recorders[last_run].note_ram(platform::process_memory().resident_bytes);
-            log::info("Benchmark: {} Lauf {} fertig, {} Frames", name, last_run + 1,
+            log::info("Benchmark: {} run {} done, {} frames", name, last_run + 1,
                       recorders[last_run].frames());
             start = Clock::now();
         }
@@ -382,7 +385,7 @@ run_scene(rhi::Device& device, Display* display, std::string_view name, const Sc
     profile::set_sections_enabled(false);
     device.wait_idle();
     if (!gpu_results.complete()) {
-        return std::unexpected("Zeitstempel der GPU fehlen; die Bildzeiten sind unvollständig");
+        return std::unexpected("GPU timestamps are missing; the frame times are incomplete");
     }
     result.runs.reserve(recorders.size());
     for (const RunRecorder& recorder : recorders) {

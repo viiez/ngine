@@ -58,20 +58,20 @@ public:
     explicit SandboxAssets(bool no_cache) {
         const auto root = app::find_upwards("assets");
         if (!root) {
-            log::info("Kein Asset-Ordner gefunden; Standardszene ohne Assets");
+            log::info("No asset folder found; default scene without assets");
             return;
         }
         auto opened = asset::AssetDatabase::open(*root);
         if (!opened) {
-            log::warn("Asset-Ordner {} lässt sich nicht öffnen: {}", *root, opened.error());
+            log::warn("Cannot open asset folder {}: {}", *root, opened.error());
             return;
         }
         database_.emplace(std::move(*opened));
         if (!no_cache) {
             cache_.emplace(asset::default_cache_dir(database_->root()));
         }
-        log::info("Asset-Ordner: {} ({} Assets, Cache {})", database_->root(),
-                  database_->assets().size(), no_cache ? "aus" : cache_->directory());
+        log::info("Asset folder: {} ({} assets, cache {})", database_->root(),
+                  database_->assets().size(), no_cache ? "off" : cache_->directory());
     }
 
     [[nodiscard]] app::SceneAssets scene_assets() const {
@@ -93,8 +93,8 @@ private:
 
 // Meldet, wie lange die Modelle der Szene zum Laden brauchten (Messung für die Abnahme von R2.5).
 export void report_load(const app::LoadReport& report) {
-    log::info("Modelle der Szene geladen in {:.1f} ms ({} Modelle, {} aus dem Cache, {} gekocht, "
-              "{} aus Quellen, {} fehlgeschlagen)",
+    log::info("Models of the scene loaded in {:.1f} ms ({} models, {} from the cache, {} cooked, "
+              "{} from sources, {} failed)",
               report.milliseconds, report.models, report.counts.cached, report.counts.cooked,
               report.counts.source, report.failed);
 }
@@ -183,7 +183,7 @@ export int run_model_offscreen(const std::optional<std::string>& model_path,
         for (u32 frame = 0; frame < frames; ++frame) {
             render::RenderGraph graph;
             const auto output = graph.import_texture(
-                "Bild", **target, rhi::ResourceState::Undefined, rhi::ResourceState::TransferSrc);
+                "Image", **target, rhi::ResourceState::Undefined, rhi::ResourceState::TransferSrc);
             if (night) {
                 (*scene)->apply_night();
             }
@@ -191,17 +191,17 @@ export int run_model_offscreen(const std::optional<std::string>& model_path,
             (*device)->execute([&](rhi::CommandList& commands) { graph.execute(commands, pool); });
             pool.end_frame();
         }
-        log::info("Szene: {}", (*scene)->stats());
+        log::info("Scene: {}", (*scene)->stats());
         const auto pixels = (*device)->read_texture(**target, rhi::ResourceState::TransferSrc);
         if (auto written = write_ppm(image_path, pixels, extent); !written) {
-            log::error("Bild lässt sich nicht schreiben: {}", written.error());
+            log::error("Cannot write image: {}", written.error());
             exit_code = 1;
         } else {
-            log::info("Bild gespeichert: {}", image_path);
+            log::info("Image saved: {}", image_path);
         }
     }
     if (const auto errors = (*device)->validation_errors(); errors > 0) {
-        log::error("Die Validation Layers haben {} Fehler gemeldet", errors);
+        log::error("The validation layers reported {} errors", errors);
         exit_code = 1;
     }
     return exit_code;

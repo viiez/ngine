@@ -85,7 +85,7 @@ struct Fixture {
 std::string temp_scene() {
     std::random_device random;
     const auto path = std::filesystem::temp_directory_path() /
-                      ("ngine_terrain_" + std::to_string(random())) / "welt.json";
+                      ("ngine_terrain_" + std::to_string(random())) / "world.json";
     const std::u8string text = path.u8string();
     return {text.begin(), text.end()};
 }
@@ -112,7 +112,7 @@ TEST_CASE("A brush stroke over several frames is one undo step", "[edit][terrain
     CHECK_FALSE(tool.stroking());
     f.update();
     CHECK(f.document.history().size() == history + 1);
-    CHECK(f.document.history().undo_label() == "Abtragen");
+    CHECK(f.document.history().undo_label() == "Dig");
     CHECK(f.document.dirty());
     CHECK(f.data().deltas.size() > 0);
     CHECK(f.data().stats.delta_chunks == f.data().deltas.size());
@@ -137,7 +137,7 @@ TEST_CASE("A brush stroke over several frames is one undo step", "[edit][terrain
     REQUIRE(tool.stroke(f.document, f.id, ground + DVec3{4.0, 0.0, 0.0}, 0.016f));
     tool.end_stroke();
     CHECK(f.document.history().size() == history + 2);
-    CHECK(f.document.history().undo_label() == "Bemalen");
+    CHECK(f.document.history().undo_label() == "Paint");
 }
 
 TEST_CASE("Terrain tools work on fixed terrains and refuse while playing", "[edit][terrain]") {
@@ -231,7 +231,7 @@ TEST_CASE("Saving a scene writes region files and opening restores the changes",
         CHECK_FALSE(f.document.dirty());
         // Der Ordner heißt wie die Szene und steht im Terrain.
         folder = f.terrain().get<world::Terrain>()->deltas;
-        CHECK(folder == "welt.terrain");
+        CHECK(folder == "world.terrain");
         const std::string dir = filesystem::join(filesystem::parent_path(path), folder);
         const auto files = filesystem::list_directory(dir);
         REQUIRE(files);

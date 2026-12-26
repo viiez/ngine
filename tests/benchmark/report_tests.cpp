@@ -41,7 +41,7 @@ benchmark::Report sample_report() {
                                   .logical_cores = 16,
                                   .simd_features = {"sse4.2", "avx2"}};
     report.hardware.system.memory_bytes = u64{16} << 30;
-    report.hardware.system.os = "Testsystem";
+    report.hardware.system.os = "Test system";
     report.hardware.gpu = {.name = "Test-GPU",
                            .vendor_id = 0x10DE,
                            .device_id = 0x2489,
@@ -64,7 +64,7 @@ benchmark::Report sample_report() {
     // Höhle: ein Lauf mit 50 Bildern pro Sekunde und Aufschlüsselung je Frame.
     benchmark::Run cave = constant_run(4, 20.0);
     cave.frame_ms[2] = 35.0;
-    cave.cpu = {.names = {"Physik", "Terrain"}, .ms = {1.0, 2.0, 1.0, 2.0, 9.0, 3.0, 1.0, 2.0}};
+    cave.cpu = {.names = {"Physics", "Terrain"}, .ms = {1.0, 2.0, 1.0, 2.0, 9.0, 3.0, 1.0, 2.0}};
     report.scenes = {valley, {.scene = "cave", .runs = {cave}}};
     return report;
 }
@@ -95,7 +95,7 @@ TEST_CASE("Benchmark score is ten times the geometric mean of the scene FPS", "[
     report.scenes = {{.scene = "a", .runs = {constant_run(10, 10.0)}},
                      {.scene = "b", .runs = {constant_run(10, 10.0)}}};
     CHECK(benchmark::score(report.scenes, report.rules) == Approx(1000.0));
-    report.scenes.push_back({.scene = "leer", .runs = {}});
+    report.scenes.push_back({.scene = "empty", .runs = {}});
     CHECK(benchmark::score(report.scenes, report.rules) == 0.0);
     CHECK(benchmark::score({}, report.rules) == 0.0);
 }
@@ -149,7 +149,7 @@ TEST_CASE("Benchmark report names the slowest frames with their breakdown", "[be
     const json::Value& slowest = (*run.find("slowest_frames")->array())[0];
     CHECK(slowest.find("frame")->to_u64() == 2u);
     CHECK(slowest.find("ms")->to_f64() == 35.0);
-    CHECK(slowest.find("cpu_ms")->find("Physik")->to_f64() == 9.0);
+    CHECK(slowest.find("cpu_ms")->find("Physics")->to_f64() == 9.0);
     // Ohne detail fehlt die Aufschlüsselung aller Frames.
     CHECK(run.find("cpu") == nullptr);
 }
@@ -171,20 +171,20 @@ TEST_CASE("Benchmark report rejects unknown formats and broken data", "[benchmar
 TEST_CASE("Benchmark report summary lists hardware and scenes as Markdown", "[benchmark]") {
     const std::string text = benchmark::to_markdown(sample_report());
     CHECK(text.find("# Benchmark: 1080p High") != std::string::npos);
-    CHECK(text.find("Test-CPU (8 Kerne, 16 Threads; sse4.2, avx2)") != std::string::npos);
-    CHECK(text.find("Test-GPU (8.0 GiB, Treiber NVIDIA 566.36") != std::string::npos);
-    CHECK(text.find("| Einstellungen | 1920 × 1080, high, Szene in 50 %, Sicht 400 m, 3 Assets aus "
-                    "den Quellen statt gekocht |") != std::string::npos);
+    CHECK(text.find("Test-CPU (8 cores, 16 threads; sse4.2, avx2)") != std::string::npos);
+    CHECK(text.find("Test-GPU (8.0 GiB, driver NVIDIA 566.36") != std::string::npos);
+    CHECK(text.find("| Settings | 1920 × 1080, high, scene at 50 %, view 400 m, 3 assets from "
+                    "their sources instead of cooked |") != std::string::npos);
     CHECK(text.find("| Start | 812 ms |") != std::string::npos);
-    CHECK(text.find("| valley | 180 | 1500 | gleich | 3.00 |") != std::string::npos);
+    CHECK(text.find("| valley | 180 | 1500 | unchanged | 3.00 |") != std::string::npos);
     CHECK(text.find("| cave | 4 | 0 | – | 0.00 |") != std::string::npos);
 }
 
 TEST_CASE("Benchmark camera check compares the checksums of all runs", "[benchmark]") {
     benchmark::SceneResult scene = sample_report().scenes[0];
-    CHECK(benchmark::camera_check(scene) == "gleich");
+    CHECK(benchmark::camera_check(scene) == "unchanged");
     scene.runs[1].camera_hash ^= 1u;
-    CHECK(benchmark::camera_check(scene) == "verschieden");
+    CHECK(benchmark::camera_check(scene) == "different");
     // Ohne Prüfsumme oder ohne Läufe gibt es nichts zu vergleichen.
     for (benchmark::Run& run : scene.runs) {
         run.camera_hash = 0;

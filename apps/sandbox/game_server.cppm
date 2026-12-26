@@ -102,9 +102,9 @@ export int run_game_server(const GameServerOptions& options) {
     math::DVec3 spawn{};
     if (options.scene) {
         if (auto loaded = game.load_scene(*options.scene)) {
-            log::info("Server: Szene {} ({} Einträge)", *options.scene, *loaded);
+            log::info("Server: scene {} ({} entries)", *options.scene, *loaded);
         } else {
-            log::error("Server: Szene {}: {}", *options.scene, loaded.error());
+            log::error("Server: scene {}: {}", *options.scene, loaded.error());
             return 1;
         }
         if (const world::Entity player = app::find_player(world)) {
@@ -115,7 +115,7 @@ export int run_game_server(const GameServerOptions& options) {
     }
     if ((options.time || options.timelapse) &&
         !render::set_time_of_day(world, options.time, options.timelapse)) {
-        log::warn("Server: Die Szene hat keine Tageszeit (TimeOfDay)");
+        log::warn("Server: the scene has no time of day (TimeOfDay)");
     }
     if (options.fog_density) {
         world.each<render::Atmosphere>([&](world::Entity entity, render::Atmosphere& atmosphere) {
@@ -146,12 +146,12 @@ export int run_game_server(const GameServerOptions& options) {
         }
         const std::chrono::duration<f64, std::milli> load_time =
             std::chrono::steady_clock::now() - loading;
-        log::info("Server bereit auf Port {}: {} Entities, {} Körper, {} replizierte Komponenten, "
-                  "Skripte {}, Figur der Szene {}{}, geladen in {:.0f} ms",
+        log::info("Server ready on port {}: {} entities, {} bodies, {} replicated components, "
+                  "scripts {}, character of the scene {}{}, loaded in {:.0f} ms",
                   *bound, world.entity_count(), game.physics().body_count(),
-                  session.schema().size(), game.scripts_running() ? "laufen" : "aus",
-                  scene_figure ? scene_figure.name() : std::string_view{"fehlt"},
-                  track ? " (läuft die Spur)" : "", load_time.count());
+                  session.schema().size(), game.scripts_running() ? "running" : "off",
+                  scene_figure ? scene_figure.name() : std::string_view{"missing"},
+                  track ? " (walks the track)" : "", load_time.count());
         // Sofort sichtbar, auch wenn stdout in eine Datei geht: Skripte warten auf diese Zeile.
         log::flush();
         return true;
@@ -176,9 +176,9 @@ export int run_game_server(const GameServerOptions& options) {
             clock.wait();
         }
     }
-    log::info("Server: {} feste Schritte, {} Mal neu getaktet", game.simulation().time().tick,
+    log::info("Server: {} fixed steps, re-timed {} times", game.simulation().time().tick,
               clock.resets());
-    log::info("Prüfsumme der Lagen: {:016x}", physics::checksum(world));
+    log::info("Checksum of the poses: {:016x}", physics::checksum(world));
     return 0;
 }
 
@@ -221,7 +221,7 @@ public:
             return false;
         }
         if (net.disconnected()) {
-            log::error("Keine Verbindung zum Server");
+            log::error("No connection to the server");
             return false;
         }
         prediction_->set_figure(net.figure(), net.figure_on_server(), net.client().mirror());
@@ -252,9 +252,10 @@ public:
             last_ = transform->position;
         }
         if (frame % 60 == 59 && first_) {
-            log::info("Client: Figur {:.2f} m vom ersten Stand, {} Entities gespiegelt, Tick {}",
-                      math::length(last_ - *first_), net.client().mirror().entity_count(),
-                      net.client().mirror().last_tick());
+            log::info(
+                "Client: character {:.2f} m from the first state, {} entities mirrored, tick {}",
+                math::length(last_ - *first_), net.client().mirror().entity_count(),
+                net.client().mirror().last_tick());
         }
         if (frame % 180 == 179) {
             log::info("{}", net.report());
@@ -266,7 +267,7 @@ public:
     // Trennt und prüft: Fehlschlag, wenn keine Figur kam oder sie sich nicht bewegt hat.
     [[nodiscard]] int finish(const std::function<void()>& pump = {}) {
         app::NetClient& net = *net_;
-        log::info("Client: {} Schnappschüsse angewendet", net.client().snapshots_applied());
+        log::info("Client: {} snapshots applied", net.client().snapshots_applied());
         log::info("{}", net.report());
         log::info("{}", app::describe_prediction(prediction_->report()));
         net.disconnect();
@@ -279,15 +280,15 @@ public:
             std::this_thread::sleep_for(std::chrono::milliseconds{5});
         }
         if (net.figure_on_server() == 0 || !first_) {
-            log::error("Keine Figur vom Server bekommen");
+            log::error("Got no character from the server");
             return 1;
         }
         const f64 moved = math::length(last_ - *first_);
         if (moved < 1.0) {
-            log::error("Die Figur hat sich nicht bewegt ({:.2f} m)", moved);
+            log::error("The character did not move ({:.2f} m)", moved);
             return 1;
         }
-        log::info("Client: Figur ist {:.1f} m gelaufen (vorhergesagt)", moved);
+        log::info("Client: character walked {:.1f} m (predicted)", moved);
         return 0;
     }
 
@@ -389,13 +390,13 @@ export int run_listen_server(const ListenServerOptions& options) {
         }
         clock.wait();
     }
-    log::info("Listen-Server: Server-Bilder im Mittel {:.2f} ms pro Bild des Hosts, höchstens "
-              "{:.2f} ms; {} Client(s), {} Entities auf dem Server, {} gespiegelt",
+    log::info("Listen server: server frames {:.2f} ms on average per host frame, at most {:.2f} "
+              "ms; {} client(s), {} entities on the server, {} mirrored",
               server_ms / static_cast<f64>(std::max<u64>(options.frames, 1)), server_max_ms,
               host.session().players().player_count(), host.game().world().entity_count(),
               client.net().client().mirror().entity_count());
     const int result = client.finish([&] { (void)host.advance(1.0 / 60.0); });
-    log::info("Prüfsumme der Lagen auf dem Server: {:016x}",
+    log::info("Checksum of the poses on the server: {:016x}",
               physics::checksum(host.game().world()));
     return result;
 }
@@ -450,12 +451,12 @@ export int run_bots(const std::string& address, u32 count, u64 frames,
         }
         total += sum;
         samples += n;
-        log::info("Bot {}: Figur {}, {} Schnappschüsse, {} Entities, im Mittel {:.1f} KB/s; {}",
+        log::info("Bot {}: character {}, {} snapshots, {} entities, {:.1f} KB/s on average; {}",
                   i + 1, net.figure_on_server(), net.client().snapshots_applied(),
                   net.client().mirror().entity_count(),
                   n > 0 ? static_cast<f64>(sum) / static_cast<f64>(n) / 1024.0 : 0.0, net.report());
         if (!net.ready()) {
-            log::error("Bot {} hat keine Figur bekommen", i + 1);
+            log::error("Bot {} got no character", i + 1);
             ok = false;
         }
         net.disconnect();
@@ -463,13 +464,13 @@ export int run_bots(const std::string& address, u32 count, u64 frames,
     for (int i = 0; i < 10; ++i) {
         for (const auto& bot : bots) {
             if (auto result = bot->net().poll(); !result) {
-                log::warn("Bot beim Trennen: {}", result.error());
+                log::warn("Bot while disconnecting: {}", result.error());
             }
         }
         std::this_thread::sleep_for(std::chrono::milliseconds{5});
     }
-    log::info("Bots: {} Clients, Schnappschüsse im Mittel {:.1f} KB/s, höchstens {:.1f} KB/s pro "
-              "Client (Budget 64 KB/s)",
+    log::info("Bots: {} clients, snapshots {:.1f} KB/s on average, at most {:.1f} KB/s per client "
+              "(budget 64 KB/s)",
               bots.size(),
               samples > 0 ? static_cast<f64>(total) / static_cast<f64>(samples) / 1024.0 : 0.0,
               static_cast<f64>(peak) / 1024.0);

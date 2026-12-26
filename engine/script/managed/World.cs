@@ -41,7 +41,7 @@ public static unsafe class World
         }
         if (count < 0)
         {
-            throw new InvalidOperationException("Abfrage über unbekannte Komponenten");
+            throw new InvalidOperationException("Query over unknown components");
         }
         chunks = result;
         return count;
@@ -51,7 +51,7 @@ public static unsafe class World
     {
         if (!T.Trivial)
         {
-            throw new InvalidOperationException($"{T.TypeName} enthält Texte und taugt nicht für Abfragen");
+            throw new InvalidOperationException($"{T.TypeName} contains texts and cannot be used in queries");
         }
     }
 

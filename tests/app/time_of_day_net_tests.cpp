@@ -142,7 +142,7 @@ TEST_CASE("Server and two clients share the time of day", "[app][net]") {
             largest = std::max(largest, delta);
             smallest = std::min(smallest, delta);
         }
-        INFO("Schritte " << smallest / step << " bis " << largest / step << " Bilder");
+        INFO("Steps " << smallest / step << " to " << largest / step << " images");
         CHECK(smallest > 0.0);
         CHECK(largest < step * 3.0);
     }

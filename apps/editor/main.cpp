@@ -185,7 +185,7 @@ Options parse_options(std::span<char*> args) {
         } else if (arg == "--no-cache") {
             options.cache = false;
         } else {
-            log::warn("Unbekannte Option: {}", arg);
+            log::warn("Unknown option: {}", arg);
         }
     }
     return options;
@@ -241,7 +241,7 @@ void add_file_log() {
         return;
     }
     log::add_sink(*std::move(sink));
-    log::info("Log-Datei: {}", path);
+    log::info("Log file: {}", path);
 }
 
 std::string ini_path(const Options& options) {
@@ -297,19 +297,19 @@ int run(const Options& options, const std::shared_ptr<log::RingSink>& log_ring) 
                 options.assets_path ? options.assets_path : app::find_upwards("assets")) {
             if (auto opened = asset::AssetDatabase::open(*root)) {
                 database = std::move(*opened);
-                log::info("Asset-Ordner: {} ({} Assets)", database->root(),
+                log::info("Asset folder: {} ({} assets)", database->root(),
                           database->assets().size());
             } else {
                 log::error("{}", opened.error());
             }
         } else {
-            log::warn("Kein Asset-Ordner gefunden (Option --assets <ordner>)");
+            log::warn("No asset folder found (option --assets <folder>)");
         }
         // Cache gekochter Modelle (R2.5): Der Editor kocht beim Laden, was fehlt oder veraltet ist.
         std::optional<asset::AssetCache> cache;
         if (database && options.cache) {
             cache.emplace(asset::default_cache_dir(database->root()));
-            log::info("Cache gekochter Assets: {}", cache->directory());
+            log::info("Cache of cooked assets: {}", cache->directory());
         }
         app::SceneAssets scene_assets{.database = database ? &*database : nullptr, .loading = {}};
         if (cache) {
@@ -369,7 +369,7 @@ int run(const Options& options, const std::shared_ptr<log::RingSink>& log_ring) 
         const events::Subscription on_select =
             bus.subscribe<edit::SelectionChanged>([&](const edit::SelectionChanged& change) {
                 if (change.current != 0) {
-                    log::debug("Ausgewählt: {}", change.current);
+                    log::debug("Selected: {}", change.current);
                 }
             });
         // Eingabe als Aktionen (R4.1): Tastatur und Maus nur beim Fliegen, das Gamepad immer.
@@ -383,7 +383,7 @@ int run(const Options& options, const std::shared_ptr<log::RingSink>& log_ring) 
         (*scene)->enable_audio(audio_engine);
         if (options.scene_path) {
             if (auto opened = document.open(*options.scene_path); opened) {
-                log::info("Szene geöffnet: {} ({} Entities)", *options.scene_path, *opened);
+                log::info("Scene opened: {} ({} entities)", *options.scene_path, *opened);
             } else {
                 log::error("{}", opened.error());
             }
@@ -434,7 +434,7 @@ int run(const Options& options, const std::shared_ptr<log::RingSink>& log_ring) 
                             .runtime = script_runtime.get(),
                             .port = options.port.value_or(app::default_game_port)};
         bool show_network = true;
-        EditorMenu menu{options.scene_path.value_or("szene.json")};
+        EditorMenu menu{options.scene_path.value_or("scene.json")};
         MenuTargets targets{.document = document,
                             .selection = selection,
                             .tree = tree_panel,
@@ -452,34 +452,34 @@ int run(const Options& options, const std::shared_ptr<log::RingSink>& log_ring) 
                 entity != 0 && world::instance_root(document.world(), entity) != 0;
             const bool editable = !document.read_only();
             if (ui::begin_menu("Prefab")) {
-                if (ui::menu_item("Als Prefab speichern", {}, nullptr,
+                if (ui::menu_item("Save as prefab", {}, nullptr,
                                   editable && database && entity != 0 && !in_instance)) {
                     PrefabTools::save_as_prefab(document, selected, *database, (*scene)->prefabs());
                 }
-                if (ui::menu_item("Änderungen in Vorlage übernehmen", {}, nullptr,
+                if (ui::menu_item("Apply changes to the prefab", {}, nullptr,
                                   database && in_instance)) {
                     PrefabTools::apply_to_prefab(document, selected, *database,
                                                  (*scene)->prefabs());
                 }
-                if (ui::menu_item("Prefab aufbrechen", {}, nullptr, editable && in_instance)) {
+                if (ui::menu_item("Unpack prefab", {}, nullptr, editable && in_instance)) {
                     PrefabTools::unpack(document, selected);
                 }
                 ui::end_menu();
             }
-            if (ui::begin_menu("Physik")) {
+            if (ui::begin_menu("Physics")) {
                 // Kollisionsformen (R4.2): grün wach, blau schlafend, grau unbewegt, gelb Auslöser.
                 bool colliders = (*scene)->draws_colliders();
-                if (ui::menu_item("Kollisionsformen", {}, &colliders)) {
+                if (ui::menu_item("Collision shapes", {}, &colliders)) {
                     (*scene)->set_draw_colliders(colliders);
                 }
                 ui::end_menu();
             }
             if (ui::begin_menu("Assets")) {
                 const bool can_cook = database && cache && !asset_panel.cooking();
-                if (ui::menu_item("Alles kochen", {}, nullptr, can_cook)) {
+                if (ui::menu_item("Cook all", {}, nullptr, can_cook)) {
                     asset_panel.start_cook(*database, *cache, false);
                 }
-                if (ui::menu_item("Alles neu kochen", {}, nullptr, can_cook)) {
+                if (ui::menu_item("Recook all", {}, nullptr, can_cook)) {
                     asset_panel.start_cook(*database, *cache, true);
                 }
                 ui::end_menu();
@@ -509,7 +509,7 @@ int run(const Options& options, const std::shared_ptr<log::RingSink>& log_ring) 
                     viewport_size.request(available.width, available.height);
                     const ui::Extent extent = viewport_size.current();
                     ui::image_area(
-                        "##Bild", ui::texture_id(*viewport.texture),
+                        "##image", ui::texture_id(*viewport.texture),
                         {static_cast<f32>(extent.width), static_cast<f32>(extent.height)});
                     viewport_hovered = ui::is_item_hovered();
                     const ui::Point corner = ui::item_min();
@@ -622,22 +622,22 @@ int run(const Options& options, const std::shared_ptr<log::RingSink>& log_ring) 
                                     times.average_ms > 0.0f ? 1000.0f / times.average_ms : 0.0f));
                     ui::text(std::format("Viewport: {} x {}", extent.width, extent.height));
                     ui::separator();
-                    ui::text(std::format("Instanzen: {} ({} Meshlets, {} Dreiecke)", stats.draws,
+                    ui::text(std::format("Instances: {} ({} meshlets, {} triangles)", stats.draws,
                                          stats.meshlets, stats.triangles));
-                    ui::text(std::format("Gezeichnet: {} Meshlets, {} Dreiecke ({})",
+                    ui::text(std::format("Drawn: {} meshlets, {} triangles ({})",
                                          stats.meshlets_drawn, stats.triangles_drawn,
-                                         stats.mesh_shaders ? "Mesh Shader" : "indirekt"));
-                    ui::text(std::format("Aussortiert: {} Stumpf, {} Rückseiten, {} verdeckt",
+                                         stats.mesh_shaders ? "Mesh Shader" : "indirect"));
+                    ui::text(std::format("Culled: {} frustum, {} back faces, {} occluded",
                                          stats.culled_frustum, stats.culled_backface,
                                          stats.culled_occluded));
-                    ui::text(std::format("Schatten-Draws: {}", stats.shadow_draws));
-                    ui::text(std::format("Lichter: {}", stats.lights));
-                    ui::text(std::format("Wartet auf Modelle: {}", stats.waiting));
+                    ui::text(std::format("Shadow draws: {}", stats.shadow_draws));
+                    ui::text(std::format("Lights: {}", stats.lights));
+                    ui::text(std::format("Waiting for models: {}", stats.waiting));
                     ui::text(std::format("UI-Draws: {}", (*ui_renderer)->draw_count()));
                     // Zeiten je Pass auf der GPU (R4.6, TD-45), einige Frames verspätet.
                     ui::separator();
                     if (!gpu_profiler.active()) {
-                        ui::text_disabled("GPU-Zeiten: keine Zeitstempel auf diesem Gerät");
+                        ui::text_disabled("GPU times: no timestamps on this device");
                     } else {
                         ui::text(std::format("GPU: {:.2f} ms", gpu_profiler.total_ms()));
                         for (const render::PassGroup& group :
@@ -651,9 +651,9 @@ int run(const Options& options, const std::shared_ptr<log::RingSink>& log_ring) 
                     }
                     ui::separator();
                     ui::text(std::format("Entities: {}", document.world().entity_count()));
-                    ui::text(std::format("Verlauf: {} von {}", document.history().position(),
+                    ui::text(std::format("History: {} of {}", document.history().position(),
                                          document.history().size()));
-                    ui::text(std::format("Neu berechnete Weltlagen: {}", transforms_updated));
+                    ui::text(std::format("Recomputed world transforms: {}", transforms_updated));
                     // Terrain-Kollision und Spielfigur beim Spielen (R4.3).
                     if (document.playing()) {
                         ui::text_wrapped((*scene)->character_stats());
@@ -667,7 +667,7 @@ int run(const Options& options, const std::shared_ptr<log::RingSink>& log_ring) 
                         if (const auto* state = entity.get<world::TerrainState>();
                             state != nullptr && state->data) {
                             const world::TerrainStats& terrain_stats = state->data->stats;
-                            ui::text(std::format("Terrain: {} Chunks, {} Dreiecke",
+                            ui::text(std::format("Terrain: {} chunks, {} triangles",
                                                  terrain_stats.chunks, terrain_stats.triangles));
                             ui::text(std::format(
                                 "Deltas: {} Chunks, {:.1f} KiB", terrain_stats.delta_chunks,
@@ -675,14 +675,13 @@ int run(const Options& options, const std::shared_ptr<log::RingSink>& log_ring) 
                         }
                     }
                     ui::separator();
-                    ui::text_disabled("Kamera: rechte Maustaste im Viewport halten,");
-                    ui::text_disabled("W/A/S/D, E/Q, Shift schneller");
-                    ui::text_disabled("Linksklick ins Bild wählt aus");
-                    ui::text_disabled("W/E/R: Verschieben, Drehen, Skalieren");
-                    ui::text_disabled("Strg beim Ziehen: Raster, F5: Spielen");
-                    ui::text_disabled(
-                        "Terrain-Pinsel: Terrain auswählen, dann „Pinsel“ über dem Viewport "
-                        "oder Werkzeug > Terrain-Pinsel");
+                    ui::text_disabled("Camera: hold the right mouse button in the viewport,");
+                    ui::text_disabled("W/A/S/D, E/Q, Shift faster");
+                    ui::text_disabled("Left click in the image selects");
+                    ui::text_disabled("W/E/R: move, rotate, scale");
+                    ui::text_disabled("Ctrl while dragging: snap, F5: play");
+                    ui::text_disabled("Terrain brush: select a terrain, then \"Brush\" above the "
+                                      "viewport or Tool > Terrain brush");
                 }
                 ui::end_window();
             }
@@ -772,7 +771,7 @@ int run(const Options& options, const std::shared_ptr<log::RingSink>& log_ring) 
             }
             const std::string new_title =
                 std::format("NGine Editor – {}{}{}", file_label(document),
-                            document.dirty() ? " *" : "", document.playing() ? " [Spielt]" : "");
+                            document.dirty() ? " *" : "", document.playing() ? " [Playing]" : "");
             if (new_title != title) {
                 title = new_title;
                 window->set_title(title);
@@ -852,7 +851,7 @@ int run(const Options& options, const std::shared_ptr<log::RingSink>& log_ring) 
             } else if (info != nullptr) {
                 model_drop.start((*scene)->resources(), *info, math::DVec3{});
             } else {
-                log::error("--insert: {} gibt es im Asset-Ordner nicht", *options.insert_path);
+                log::error("--insert: {} does not exist in the asset folder", *options.insert_path);
             }
         }
         while (running) {
@@ -964,12 +963,12 @@ int run(const Options& options, const std::shared_ptr<log::RingSink>& log_ring) 
             menu.save_to(document, *options.save_path);
         }
         context.save_layout();
-        log::info("Szene: {}", (*scene)->stats());
-        log::info("{} Frames gezeichnet", frame_count);
+        log::info("Scene: {}", (*scene)->stats());
+        log::info("{} frames drawn", frame_count);
     }
 
     if (const auto errors = (*device)->validation_errors(); errors > 0) {
-        log::error("Die Validation Layers haben {} Fehler gemeldet", errors);
+        log::error("The validation layers reported {} errors", errors);
         exit_code = 1;
     }
     return exit_code;
@@ -985,10 +984,10 @@ int main(int argc, char** argv) {
     add_file_log();
 
     const auto version = ngine::engine_version;
-    ngine::log::info("{} Editor {}.{}.{} startet", ngine::engine_name, version.major, version.minor,
-                     version.patch);
+    ngine::log::info("{} Editor {}.{}.{} starting", ngine::engine_name, version.major,
+                     version.minor, version.patch);
     const int exit_code = run(options, log_ring);
-    ngine::log::info("Beendet");
+    ngine::log::info("Finished");
     ngine::log::flush();
     return exit_code;
 }

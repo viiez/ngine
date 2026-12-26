@@ -188,7 +188,7 @@ template <typename Member>
 TypeBuilder<T>& TypeBuilder<T>::field(std::string_view name, Member member) {
     using Traits = detail::MemberTraits<Member>;
     static_assert(std::is_same_v<typename Traits::ClassType, T>,
-                  "Das Feld gehört nicht zu diesem Typ");
+                  "The field does not belong to this type");
     using M = typename Traits::FieldType;
     registry_->add_field(*info_, name, type_key<M>(), offset_of(member), sizeof(M));
     return *this;

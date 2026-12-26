@@ -48,7 +48,7 @@ asset::Result<Rig> make_rig(const asset::Model& model) {
     for (usize i = 0; i < count; ++i) {
         const asset::Node& node = model.nodes[i];
         if (node.parent && *node.parent >= count) {
-            return std::unexpected(std::format("Knoten {}: Elternknoten fehlt", i));
+            return std::unexpected(std::format("Node {}: parent node is missing", i));
         }
         rig.parents[i] = node.parent ? static_cast<i32>(*node.parent) : -1;
         rig.names[i] = node.name;
@@ -70,21 +70,21 @@ asset::Result<Rig> make_rig(const asset::Model& model) {
         }
     }
     if (rig.order.size() != count) {
-        return std::unexpected(std::string{"Hierarchie der Knoten ist nicht zusammenhängend"});
+        return std::unexpected(std::string{"Node hierarchy is not connected"});
     }
     rig.skins = model.skins;
     rig.clips = model.animations;
     for (const asset::Animation& clip : rig.clips) {
         for (const asset::AnimationChannel& channel : clip.channels) {
             if (channel.node >= count) {
-                return std::unexpected(std::format("Clip {}: Spur ohne Knoten", clip.name));
+                return std::unexpected(std::format("Clip {}: track without a node", clip.name));
             }
         }
     }
     for (const asset::Skin& skin : rig.skins) {
         for (const u32 joint : skin.joints) {
             if (joint >= count) {
-                return std::unexpected(std::format("Skin {}: Gelenk ohne Knoten", skin.name));
+                return std::unexpected(std::format("Skin {}: joint without a node", skin.name));
             }
         }
     }

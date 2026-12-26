@@ -133,9 +133,9 @@ void SceneDocument::notify_dirty(bool was_dirty) {
 }
 
 Result<void> SceneDocument::execute(std::unique_ptr<Command> command, bool merge) {
-    verify(command != nullptr, "execute() ohne Befehl");
+    verify(command != nullptr, "execute() without a command");
     if (read_only()) {
-        return std::unexpected(std::string{"Während des Spielens lässt sich nichts ändern"});
+        return std::unexpected(std::string{"Nothing can be changed while playing"});
     }
     const bool was_dirty = dirty();
     if (auto result = command->apply(*this); !result) {
@@ -171,7 +171,7 @@ bool SceneDocument::redo() {
     }
     if (auto result = command->apply(*this); !result) {
         // Kann nur passieren, wenn jemand die Welt am Verlauf vorbei geändert hat.
-        log::error("Redo von '{}' gescheitert: {}", command->label(), result.error());
+        log::error("Redo of '{}' failed: {}", command->label(), result.error());
         reset_history();
         return false;
     }
@@ -224,7 +224,7 @@ Result<usize> SceneDocument::open(std::string_view path) {
 
 Result<void> SceneDocument::save(std::string_view path) {
     if (playing()) {
-        return std::unexpected(std::string{"Während des Spielens wird nicht gespeichert"});
+        return std::unexpected(std::string{"Saving is disabled while playing"});
     }
     // Terrains mit Änderungen brauchen einen Ordner für ihre Deltas neben der Szene (R3.4). Der
     // Name ist kein Schritt im Verlauf; er gehört zur Datei.
@@ -250,7 +250,7 @@ void SceneDocument::drop_play() {
 
 Result<void> SceneDocument::begin_play() {
     if (playing()) {
-        return std::unexpected(std::string{"Das Spiel läuft schon"});
+        return std::unexpected(std::string{"The game is already running"});
     }
     // Alle Entities in aufsteigender Reihenfolge ihrer Kennungen in der Welt; end_play() vergibt
     // neue Kennungen in derselben Reihenfolge.
@@ -285,7 +285,7 @@ Result<void> SceneDocument::begin_play() {
 
 Result<void> SceneDocument::end_play() {
     if (!play_backup_) {
-        return std::unexpected(std::string{"Es läuft kein Spiel"});
+        return std::unexpected(std::string{"No game is running"});
     }
     EntitySnapshot backup = *std::move(play_backup_);
     play_backup_.reset();
@@ -331,10 +331,10 @@ Result<void> SceneDocument::end_play() {
 
 Result<usize> SceneDocument::copy_play_backup(world::World& target) const {
     if (!play_backup_) {
-        return std::unexpected(std::string{"Es läuft kein Spiel"});
+        return std::unexpected(std::string{"No game is running"});
     }
     if (&target == world_) {
-        return std::unexpected(std::string{"Die Sicherung gehört in eine andere Welt"});
+        return std::unexpected(std::string{"The backup belongs to another world"});
     }
     const EntitySnapshot& backup = *play_backup_;
     std::unordered_map<EntityId, u64> created;
@@ -376,7 +376,7 @@ Result<usize> SceneDocument::copy_play_backup(world::World& target) const {
 
 Result<void> SceneDocument::clear_while_playing() {
     if (!play_backup_) {
-        return std::unexpected(std::string{"Es läuft kein Spiel"});
+        return std::unexpected(std::string{"No game is running"});
     }
     destroy_all();
     notify(DocumentReset{});

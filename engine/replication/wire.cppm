@@ -237,10 +237,10 @@ struct Resolver {
         }
     }
     if (!ok) {
-        return std::unexpected("Transform ist unvollständig");
+        return std::unexpected("Transform is incomplete");
     }
     if (reader.remaining() != 0) {
-        return std::unexpected("Teil hat überzählige Bytes");
+        return std::unexpected("Part has extra bytes");
     }
     return {};
 }
@@ -340,25 +340,26 @@ void write_entry(BinaryWriter& writer, const Schema& schema, const EntityRecord*
     u64 id = 0;
     u8 flags = 0;
     if (!reader.read(id) || !reader.read(flags)) {
-        return std::unexpected("Eintrag ist unvollständig");
+        return std::unexpected("Entry is incomplete");
     }
     const RecordPtr* found = (flags & flag_new) != 0 ? nullptr : find_record(base_view, id);
     if ((flags & flag_new) == 0 && found == nullptr) {
-        return std::unexpected(std::format("Delta für Entity {}, die die Basis nicht kennt", id));
+        return std::unexpected(
+            std::format("Delta for entity {}, which the baseline does not know", id));
     }
     const EntityRecord* base = found != nullptr ? found->get() : nullptr;
     u64 parent = base != nullptr ? base->parent : 0;
     if ((flags & flag_parent) != 0 && !reader.read(parent)) {
-        return std::unexpected("Eintrag ist unvollständig");
+        return std::unexpected("Entry is incomplete");
     }
     u64 removed_count = 0;
     if (!read_varint(reader, removed_count) || removed_count > schema.size()) {
-        return std::unexpected("Eintrag ist unvollständig");
+        return std::unexpected("Entry is incomplete");
     }
     std::vector<u16> removed(removed_count);
     for (u16& component : removed) {
         if (!reader.read(component)) {
-            return std::unexpected("Eintrag ist unvollständig");
+            return std::unexpected("Entry is incomplete");
         }
     }
     // Teile pro Komponente: Bytes aus der Basis oder aus payload, beide leben bis zum Ende.
@@ -385,14 +386,14 @@ void write_entry(BinaryWriter& writer, const Schema& schema, const EntityRecord*
     }
     u64 change_count = 0;
     if (!read_varint(reader, change_count) || change_count > schema.size()) {
-        return std::unexpected("Eintrag ist unvollständig");
+        return std::unexpected("Entry is incomplete");
     }
     std::vector<std::byte> skipped;
     for (u64 c = 0; c < change_count; ++c) {
         u16 component = 0;
         u64 mask = 0;
         if (!reader.read(component) || component >= schema.size() || !read_varint(reader, mask)) {
-            return std::unexpected("Schnappschuss nennt eine unbekannte Komponente");
+            return std::unexpected("Snapshot names an unknown component");
         }
         const u32 count = schema.component(component).parts;
         auto it = std::ranges::find(result, component, &Parts::component);
@@ -408,18 +409,18 @@ void write_entry(BinaryWriter& writer, const Schema& schema, const EntityRecord*
             }
             u64 size = 0;
             if (!read_varint(reader, size) || size > reader.remaining()) {
-                return std::unexpected("Teil ist unvollständig");
+                return std::unexpected("Part is incomplete");
             }
             const usize begin = reader.position();
             skipped.resize(size);
             if (!reader.read_bytes(skipped)) {
-                return std::unexpected("Teil ist unvollständig");
+                return std::unexpected("Part is incomplete");
             }
             it->parts[part] = payload.subspan(begin, size);
             it->present[part] = true;
         }
         if (count < 64 && (mask >> count) != 0) {
-            return std::unexpected("Maske nennt Teile, die die Komponente nicht hat");
+            return std::unexpected("Mask names parts that the component does not have");
         }
     }
     std::ranges::sort(result, {}, &Parts::component);
@@ -428,7 +429,7 @@ void write_entry(BinaryWriter& writer, const Schema& schema, const EntityRecord*
     record->parent = parent;
     for (const Parts& entry : result) {
         if (std::ranges::find(entry.present, false) != entry.present.end()) {
-            return std::unexpected(std::format("Entity {}: Komponente {} ist unvollständig", id,
+            return std::unexpected(std::format("Entity {}: component {} is incomplete", id,
                                                schema.component(entry.component).type->name));
         }
         record->components.push_back(entry.component);

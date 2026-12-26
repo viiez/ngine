@@ -5,7 +5,7 @@ file(READ "${INPUT}" hex HEX)
 string(LENGTH "${hex}" length)
 math(EXPR remainder "${length} % 8")
 if(length EQUAL 0 OR NOT remainder EQUAL 0)
-    message(FATAL_ERROR "${INPUT} ist kein gültiges SPIR-V (Größe ist kein Vielfaches von 4 Byte)")
+    message(FATAL_ERROR "${INPUT} is not valid SPIR-V (its size is not a multiple of 4 bytes)")
 endif()
 
 string(REGEX MATCHALL "........" words "${hex}")

@@ -124,8 +124,8 @@ public:
         for (replication::Command& command : *commands) {
             // Prüfen (R5.3): Länge von move, Tasten, Blick. Die Bewegung selbst rechnet der Server.
             if (replication::limit_command(command, map_, max_pitch) > 0 && player.limited++ == 0) {
-                log::warn("Client {}: Befehl {} außerhalb der Grenzen, begrenzt",
-                          message.connection, command.number);
+                log::warn("Client {}: command {} out of bounds, clamped", message.connection,
+                          command.number);
             }
             player.commands.push(std::move(command));
         }
@@ -297,19 +297,19 @@ public:
             const replication::EncoderClientStats stats = server_->stats(client);
             const replication::CommandQueueStats& commands = player.commands.stats();
             const replication::TerrainClientStats terrain = terrain_.stats(client);
-            log::info("  Client {}: Figur {} ({:.1f} m vom Start), {} Nachrichten, {} abgelehnt, "
-                      "{} begrenzt; Befehle {} verarbeitet, {} wiederholt ({} ohne Eingabe), {} "
-                      "verworfen, {} übergelaufen, {} warten; {:.1f} KB/s, Schnappschuss {} B, {} "
-                      "Entities, {} warten, {} ohne Basis; Terrain {} Chunks, {:.1f} KB, Beitritt "
-                      "{:.1f} KB{}, {} vorgemerkt",
-                      client, figure ? figure.name() : std::string_view{"fehlt"}, math::length(at),
-                      player.messages, player.rejected, player.limited, commands.processed,
-                      commands.repeated, commands.idle, commands.dropped, commands.overflow,
-                      player.commands.size(), static_cast<f64>(stats.bytes_per_second) / 1024.0,
-                      stats.last_bytes, stats.entities, stats.waiting, stats.full, terrain.chunks,
-                      static_cast<f64>(terrain.bytes) / 1024.0,
-                      static_cast<f64>(terrain.join_bytes) / 1024.0,
-                      terrain.complete ? "" : " (Umgebung unvollständig)", terrain.pending);
+            log::info(
+                "  Client {}: character {} ({:.1f} m from the start), {} messages, {} rejected, {} "
+                "clamped; commands {} processed, {} repeated ({} without input), {} discarded, {} "
+                "overflowed, {} waiting; {:.1f} KB/s, snapshot {} B, {} entities, {} waiting, {} "
+                "without baseline; terrain {} chunks, {:.1f} KB, join {:.1f} KB{}, {} queued",
+                client, figure ? figure.name() : std::string_view{"missing"}, math::length(at),
+                player.messages, player.rejected, player.limited, commands.processed,
+                commands.repeated, commands.idle, commands.dropped, commands.overflow,
+                player.commands.size(), static_cast<f64>(stats.bytes_per_second) / 1024.0,
+                stats.last_bytes, stats.entities, stats.waiting, stats.full, terrain.chunks,
+                static_cast<f64>(terrain.bytes) / 1024.0,
+                static_cast<f64>(terrain.join_bytes) / 1024.0,
+                terrain.complete ? "" : " (surroundings incomplete)", terrain.pending);
         }
     }
 
@@ -335,8 +335,8 @@ private:
         game_->bind_player(world.entity(player.figure), *player.actions);
         (void)server_->send(client, replication::encode_possess(player.figure),
                             net::Delivery::Reliable);
-        log::info("Client {} steuert {} ({})", client, world.entity(player.figure).name(),
-                  player.spawned ? "neu" : "aus der Szene");
+        log::info("Client {} controls {} ({})", client, world.entity(player.figure).name(),
+                  player.spawned ? "new" : "from the scene");
         players_.emplace(client, std::move(player));
         terrain_.add_client(client);
     }
@@ -360,7 +360,7 @@ private:
             }
         }
         terrain_.remove_client(client);
-        log::info("Client {} hat das Spiel verlassen ({} Befehle)", client,
+        log::info("Client {} left the game ({} commands)", client,
                   player.commands.stats().processed);
     }
 

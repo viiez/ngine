@@ -33,7 +33,7 @@ public:
         }
         if (ui::begin_window(audio_window, &open)) {
             if (engine == nullptr) {
-                ui::text_wrapped("Kein Audio.");
+                ui::text_wrapped("No audio.");
             } else {
                 draw_engine(*engine, system);
             }
@@ -58,7 +58,7 @@ public:
 
 private:
     void draw_engine(audio::AudioEngine& engine, audio::AudioSystem* system) {
-        ui::text(std::format("Gerät: {} ({} Hz)", engine.device().name(), engine.sample_rate()));
+        ui::text(std::format("Device: {} ({} Hz)", engine.device().name(), engine.sample_rate()));
         ui::separator();
         constexpr std::array buses{audio::AudioBus::Master, audio::AudioBus::Music,
                                    audio::AudioBus::Effects, audio::AudioBus::Ambient,
@@ -75,7 +75,7 @@ private:
             }
             ui::same_line();
             bool muted = engine.bus_muted(bus);
-            if (ui::checkbox("stumm", muted)) {
+            if (ui::checkbox("muted", muted)) {
                 engine.set_bus_muted(bus, muted);
             }
             ui::pop_id();
@@ -83,16 +83,16 @@ private:
 
         ui::separator();
         const audio::AudioStats stats = engine.stats();
-        ui::text(std::format("Stimmen: {} (hörbar {}, virtuell {}), Ströme {}", stats.mixer.active,
+        ui::text(std::format("Voices: {} ({} audible, {} virtual), streams {}", stats.mixer.active,
                              stats.mixer.audible, stats.mixer.virtual_voices,
                              stats.streams.streams));
         ui::progress_bar(static_cast<f32>(stats.mixer.load),
                          std::format("Last {:.0f} %", stats.mixer.load * 100.0));
-        ui::text(std::format("Block: {:.3f} ms, höchstens {:.3f} ms", stats.mixer.last_block_ms,
+        ui::text(std::format("Block: {:.3f} ms, at most {:.3f} ms", stats.mixer.last_block_ms,
                              stats.mixer.max_block_ms));
-        const UiProblem underruns{stats.mixer.underruns, "Leerläufe der Ströme"};
-        const UiProblem dropped{stats.mixer.dropped_commands, "verworfene Befehle"};
-        const UiProblem failures{stats.streams.failures, "gescheiterte Ströme"};
+        const UiProblem underruns{stats.mixer.underruns, "Stream underruns"};
+        const UiProblem dropped{stats.mixer.dropped_commands, "discarded commands"};
+        const UiProblem failures{stats.streams.failures, "Failed streams"};
         for (const UiProblem& problem : {underruns, dropped, failures}) {
             const std::string line = std::format("{}: {}", problem.label, problem.count);
             if (problem.count == 0) {
@@ -103,16 +103,16 @@ private:
         }
         if (system != nullptr) {
             const audio::AudioSystemStats world_stats = system->stats();
-            ui::text(std::format("Quellen in der Welt: {}, spielen {}, Einmal-Klänge {}, laden {}",
-                                 world_stats.sources, world_stats.playing, world_stats.one_shots,
-                                 world_stats.pending));
-            ui::text(std::format("Geladen: {} Klänge, {} Klangsätze; freigegeben {} (nach 30 s "
-                                 "ohne Stimme)",
-                                 world_stats.loaded_sounds, world_stats.loaded_sets,
-                                 world_stats.released));
+            ui::text(
+                std::format("Sources in the world: {}, playing {}, one-shot sounds {}, loading {}",
+                            world_stats.sources, world_stats.playing, world_stats.one_shots,
+                            world_stats.pending));
+            ui::text(std::format(
+                "Loaded: {} sounds, {} sound sets; released {} (after 30 s without a voice)",
+                world_stats.loaded_sounds, world_stats.loaded_sets, world_stats.released));
         }
         ui::separator();
-        ui::checkbox("Reichweiten im Viewport", show_ranges_);
+        ui::checkbox("Ranges in the viewport", show_ranges_);
     }
 
     struct UiProblem {

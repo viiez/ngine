@@ -116,13 +116,13 @@ export [[nodiscard]] std::expected<Rules, std::string> rules_from_json(const jso
                                                                        Rules base = {}) {
     const json::Object* object = value.object();
     if (object == nullptr) {
-        return std::unexpected("Regeln: ein JSON-Objekt erwartet");
+        return std::unexpected("Rules: expected a JSON object");
     }
     const auto number = [](const json::Value& field, std::string_view key,
                            f64 min) -> std::expected<f64, std::string> {
         const auto parsed = field.to_f64();
         if (!parsed || !(*parsed >= min)) {
-            return std::unexpected(std::format("Regeln: {} muss eine Zahl ab {} sein", key, min));
+            return std::unexpected(std::format("Rules: {} must be a number from {} up", key, min));
         }
         return *parsed;
     };
@@ -136,14 +136,14 @@ export [[nodiscard]] std::expected<Rules, std::string> rules_from_json(const jso
         } else if (member.key == "runs") {
             const auto runs = member.value.to_u64();
             if (!runs || *runs < 1 || *runs > 1000) {
-                return std::unexpected("Regeln: runs muss eine ganze Zahl von 1 bis 1000 sein");
+                return std::unexpected("Rules: runs must be an integer from 1 to 1000");
             }
             base.runs = static_cast<u32>(*runs);
         } else if (member.key == "aggregate") {
             const std::string* text = member.value.string();
             const auto aggregate = text != nullptr ? parse_aggregate(*text) : std::nullopt;
             if (!aggregate) {
-                return std::unexpected("Regeln: aggregate muss median, mean oder best sein");
+                return std::unexpected("Rules: aggregate must be median, mean or best");
             }
             base.aggregate = *aggregate;
         } else if (member.key == "threshold") {
@@ -159,7 +159,7 @@ export [[nodiscard]] std::expected<Rules, std::string> rules_from_json(const jso
             }
             base.spread_factor = *factor;
         } else {
-            return std::unexpected("Regeln: unbekanntes Feld " + member.key);
+            return std::unexpected("Rules: unknown field " + member.key);
         }
     }
     return base;

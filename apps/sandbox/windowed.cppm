@@ -69,81 +69,81 @@ namespace {
 void network_window(const app::NetClient& net, const app::PredictionReport& prediction,
                     app::ListenServer* host) {
     namespace ui = ngine::editor_ui;
-    if (!ui::begin_window("Netzwerk")) {
+    if (!ui::begin_window("Network")) {
         ui::end_window();
         return;
     }
     const ngine::replication::ClientStats stats = net.client().stats();
     const ngine::net::NetworkConditions simulated = ngine::net::Transport::simulated();
     ui::text(std::format("Server {}", net.address()));
-    ui::text(std::format("Ping {} ms, Verlust {}", stats.ping_ms,
+    ui::text(std::format("Ping {} ms, loss {}", stats.ping_ms,
                          stats.loss >= 0.0f ? std::format("{:.1f} %", stats.loss * 100.0f)
                                             : std::string{"?"}));
     if (simulated.lag_ms > 0 || simulated.loss_percent > 0.0f) {
         ui::text_colored({1.0f, 0.8f, 0.3f, 1.0f},
-                         std::format("Simuliert: +{} ms, {:.1f} % Verlust", simulated.lag_ms,
+                         std::format("Simulated: +{} ms, {:.1f} % loss", simulated.lag_ms,
                                      simulated.loss_percent));
     }
-    ui::text(std::format("Empfangen {:.1f} KB/s, gesendet {:.1f} KB/s",
+    ui::text(std::format("Received {:.1f} KB/s, sent {:.1f} KB/s",
                          stats.receive_bytes_per_second / 1024.0f,
                          stats.send_bytes_per_second / 1024.0f));
     ui::separator();
-    ui::text(std::format("Schnappschüsse {}/s, {:.1f} KB/s", stats.snapshots_per_second,
+    ui::text(std::format("Snapshots {}/s, {:.1f} KB/s", stats.snapshots_per_second,
                          static_cast<double>(stats.snapshot_bytes_per_second) / 1024.0));
-    ui::text(std::format("Größe zuletzt {} B, höchstens {} B", stats.last_snapshot_bytes,
+    ui::text(std::format("Last size {} B, at most {} B", stats.last_snapshot_bytes,
                          stats.largest_snapshot_bytes));
-    ui::text(std::format("Entities {}, interpoliert {}", net.client().mirror().entity_count(),
+    ui::text(std::format("Entities {}, interpolated {}", net.client().mirror().entity_count(),
                          stats.mirror.interpolated));
-    ui::text(std::format("Puffer {:.1f} Ticks ({:.0f} ms)", stats.mirror.buffer_ticks,
+    ui::text(std::format("Buffer {:.1f} ticks ({:.0f} ms)", stats.mirror.buffer_ticks,
                          stats.mirror.buffer_ticks * 1000.0 / ngine::replication::snapshot_rate));
-    ui::text(std::format("Ohne Basis {}, zu spät {}, weitergerechnet {}", stats.mirror.missing_base,
+    ui::text(std::format("Without baseline {}, late {}, extrapolated {}", stats.mirror.missing_base,
                          stats.mirror.stale, stats.mirror.extrapolated));
     ui::separator();
     const ngine::replication::PredictionStats& predictor = prediction.predictor;
-    ui::text(std::format("Korrekturen {} ({} pro Minute), zuletzt {:.1f} cm", predictor.corrections,
+    ui::text(std::format("Corrections {} ({} per minute), last {:.1f} cm", predictor.corrections,
                          prediction.corrections_per_minute, predictor.last_correction * 100.0));
-    ui::text(std::format("  pro Minute: {} frei, {} an Körpern, {} in der Luft",
+    ui::text(std::format("  per minute: {} free, {} at bodies, {} in the air",
                          prediction.minute.free, prediction.minute.bodies, prediction.minute.air));
-    ui::text(std::format("  insgesamt: {} frei, {} an Körpern, {} in der Luft, {} beim Laden",
+    ui::text(std::format("  in total: {} free, {} at bodies, {} in the air, {} while loading",
                          prediction.causes.free, prediction.causes.bodies, prediction.causes.air,
                          prediction.causes.loading));
-    ui::text(std::format("Abweichung {:.2f} cm, neu gerechnet {} Schritte ({:.2f} ms)",
+    ui::text(std::format("Deviation {:.2f} cm, recomputed {} steps ({:.2f} ms)",
                          predictor.last_error * 100.0, predictor.replayed, prediction.replay_ms));
-    ui::text(std::format("Befehle voraus {}, beim Server {} (Mittel {:.1f})", predictor.pending,
+    ui::text(std::format("Commands ahead {}, at the server {} (mean {:.1f})", predictor.pending,
                          prediction.server_queue, prediction.server_queue_average));
-    ui::text(std::format("Takt {:+.1f} %, Versatz {:.1f} cm", (prediction.rate - 1.0f) * 100.0f,
+    ui::text(std::format("Clock {:+.1f} %, offset {:.1f} cm", (prediction.rate - 1.0f) * 100.0f,
                          prediction.smoothing * 100.0f));
     ui::separator();
     // Terrain übers Netz (R5.4).
     const ngine::replication::TerrainReceiverStats terrain = net.terrain().stats();
-    ui::text(std::format("Terrain: {} Chunks, {:.1f} KB in {} Nachrichten, {} warten",
-                         terrain.chunks, static_cast<double>(terrain.bytes) / 1024.0,
-                         terrain.messages, terrain.waiting));
-    ui::text(std::format("Umgebung {}", net.terrain().complete() ? "vollständig"
-                                                                 : (prediction.waiting_for_terrain
-                                                                        ? "fehlt, Vorhersage wartet"
-                                                                        : "fehlt")));
-    ui::text(std::format("Pinsel {} vorhergesagt, {} offen, {} bestätigt, {} abweichend, {} "
-                         "verfallen",
+    ui::text(std::format("Terrain: {} chunks, {:.1f} KB in {} messages, {} waiting", terrain.chunks,
+                         static_cast<double>(terrain.bytes) / 1024.0, terrain.messages,
+                         terrain.waiting));
+    ui::text(std::format(
+        "Surroundings {}",
+        net.terrain().complete()
+            ? "complete"
+            : (prediction.waiting_for_terrain ? "missing, prediction is waiting" : "missing")));
+    ui::text(std::format("Brushes {} predicted, {} pending, {} confirmed, {} differing, {} expired",
                          prediction.digs, terrain.predicted, terrain.confirmed, terrain.mismatched,
                          terrain.expired));
     ui::separator();
     // Ereignisse und Klänge der Skripte vom Server (R5.5).
     const app::NetClient::EventStats& events = net.event_stats();
-    ui::text(std::format("Ereignisse {} ({} zugestellt, {} verworfen), Klänge {}", events.received,
+    ui::text(std::format("Events {} ({} delivered, {} discarded), sounds {}", events.received,
                          events.delivered, events.dropped, events.sounds));
     if (host != nullptr) {
         ui::separator();
         app::ServerSession& session = host->session();
-        ui::text(std::format("Listen-Server{}: {} Spieler, {} Entities, Tick {}",
-                             session.port() ? std::format(" auf Port {}", *session.port())
+        ui::text(std::format("Listen server{}: {} players, {} entities, tick {}",
+                             session.port() ? std::format(" on port {}", *session.port())
                                             : std::string{},
                              session.players().player_count(), host->game().world().entity_count(),
                              session.server().tick()));
         for (const ngine::net::ConnectionId client : session.server().clients()) {
             const ngine::replication::EncoderClientStats client_stats =
                 session.server().stats(client);
-            ui::text(std::format("  Client {}: Figur {}, {:.1f} KB/s, {} Entities", client,
+            ui::text(std::format("  Client {}: character {}, {:.1f} KB/s, {} entities", client,
                                  session.players().figure_of(client),
                                  static_cast<double>(client_stats.bytes_per_second) / 1024.0,
                                  client_stats.entities));
@@ -337,7 +337,7 @@ export int run_windowed(const Options& options) {
                     ngine::log::error("{}", result.error());
                     running = false;
                 } else if (net->disconnected()) {
-                    ngine::log::error("Verbindung zum Server verloren");
+                    ngine::log::error("Connection to the server lost");
                     running = false;
                 }
                 prediction->set_figure(net->figure(), net->figure_on_server(),
@@ -359,7 +359,7 @@ export int run_windowed(const Options& options) {
                 scene->update(dt, fly, app::player_controls(actions));
             }
             if (now - last_report > std::chrono::seconds{3}) {
-                ngine::log::info("Szene: {}", scene->stats());
+                ngine::log::info("Scene: {}", scene->stats());
                 if (options.playground) {
                     ngine::log::info("{}", scene->physics_stats());
                     ngine::log::info("{}", scene->character_stats());
@@ -450,9 +450,9 @@ export int run_windowed(const Options& options) {
                                 actions.release_all();
                             }
                         } else if constexpr (std::is_same_v<T, event::GamepadAdded>) {
-                            ngine::log::info("Gamepad angesteckt: {}", ev.name);
+                            ngine::log::info("Gamepad connected: {}", ev.name);
                         } else if constexpr (std::is_same_v<T, event::GamepadRemoved>) {
-                            ngine::log::info("Gamepad abgezogen");
+                            ngine::log::info("Gamepad disconnected");
                         } else if constexpr (std::is_same_v<T, event::MouseButtonPressed>) {
                             if (ev.button == MouseButton::Right && !player_mode()) {
                                 looking = true;
@@ -476,15 +476,15 @@ export int run_windowed(const Options& options) {
 
         window->set_redraw_callback({});
         (*device)->wait_idle();
-        ngine::log::info("Szene: {}", scene->stats());
+        ngine::log::info("Scene: {}", scene->stats());
         ngine::log::info("{}", ngine::render::pass_report(gpu_profiler));
         // Mittel über den ganzen Lauf (R6.3); der Bericht davor ist nur der letzte Frame.
         ngine::log::info("{}", ngine::render::average_pass_report(gpu_profiler));
-        ngine::log::info("{} Frames gezeichnet", frame_count);
+        ngine::log::info("{} frames drawn", frame_count);
     }
 
     if (const auto errors = (*device)->validation_errors(); errors > 0) {
-        ngine::log::error("Die Validation Layers haben {} Fehler gemeldet", errors);
+        ngine::log::error("The validation layers reported {} errors", errors);
         exit_code = 1;
     }
     return exit_code;

@@ -126,11 +126,11 @@ public:
             (void)server_->advance(dt);
         }
         if (auto result = net_->poll(); !result) {
-            log::error("Spielen als Listen-Server: {}", result.error());
+            log::error("Play as listen server: {}", result.error());
             return false;
         }
         if (net_->disconnected()) {
-            log::error("Spielen als Listen-Server: Verbindung verloren");
+            log::error("Play as listen server: connection lost");
             return false;
         }
         prediction_->set_figure(net_->figure(), net_->figure_on_server(), net_->client().mirror());
@@ -165,24 +165,24 @@ public:
     // Fenster „Netzwerk“: Verbindung des Hosts und Spieler des Servers.
     void draw_window(bool* open) {
         namespace ui = editor_ui;
-        if (!ui::begin_window("Netzwerk", open)) {
+        if (!ui::begin_window("Network", open)) {
             ui::end_window();
             return;
         }
         app::ServerSession& session = server_->session();
         ui::text(std::format("Listen-Server{}, Tick {}",
-                             session.port() ? std::format(" auf Port {}", *session.port())
-                                            : std::string{" (nur im Speicher)"},
+                             session.port() ? std::format(" on port {}", *session.port())
+                                            : std::string{" (only in memory)"},
                              session.server().tick()));
-        ui::text(std::format("Server: {} Entities, {} repliziert",
+        ui::text(std::format("Server: {} entities, {} replicated",
                              server_->game().world().entity_count(),
                              session.server().entity_count()));
-        ui::text(std::format("Weitere Clients: ngine_sandbox --client <adresse>{}",
+        ui::text(std::format("More clients: ngine_sandbox --client <address>{}",
                              session.port() ? std::format(":{}", *session.port()) : std::string{}));
         ui::separator();
         for (const net::ConnectionId client : session.server().clients()) {
             const replication::EncoderClientStats stats = session.server().stats(client);
-            ui::text(std::format("Client {}: Figur {}, {:.1f} KB/s, {} Entities", client,
+            ui::text(std::format("Client {}: character {}, {:.1f} KB/s, {} entities", client,
                                  session.players().figure_of(client),
                                  static_cast<double>(stats.bytes_per_second) / 1024.0,
                                  stats.entities));
@@ -190,13 +190,13 @@ public:
         ui::separator();
         const app::NetClient::EventStats& events = net_->event_stats();
         const app::PredictionReport prediction = prediction_->report();
-        ui::text(std::format("Host: {} Entities gespiegelt, Puffer {:.1f} Ticks",
+        ui::text(std::format("Host: {} entities mirrored, buffer {:.1f} ticks",
                              net_->client().mirror().entity_count(),
                              net_->client().stats().mirror.buffer_ticks));
-        ui::text(std::format("Korrekturen {} ({} pro Minute)", prediction.predictor.corrections,
+        ui::text(std::format("Corrections {} ({} per minute)", prediction.predictor.corrections,
                              prediction.corrections_per_minute));
-        ui::text(std::format("Ereignisse {} ({} zugestellt, {} verworfen), Klänge {}",
-                             events.received, events.delivered, events.dropped, events.sounds));
+        ui::text(std::format("Events {} ({} delivered, {} discarded), sounds {}", events.received,
+                             events.delivered, events.dropped, events.sounds));
         ui::end_window();
     }
 

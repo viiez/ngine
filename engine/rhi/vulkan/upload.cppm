@@ -60,7 +60,7 @@ public:
 
     void upload(const VulkanBuffer& buffer, u64 offset, std::span<const std::byte> data) {
         verify(offset <= buffer.size() && data.size() <= buffer.size() - offset,
-               "upload() über das Ende des Puffers");
+               "upload() beyond the end of the buffer");
         if (data.empty()) {
             return;
         }
@@ -73,12 +73,12 @@ public:
     void upload(const VulkanTexture& texture, std::span<const std::byte> data) {
         verify(has(texture.usage(), TextureUsage::TransferDst) &&
                    has(texture.usage(), TextureUsage::Sampled),
-               "upload() braucht eine Textur mit TransferDst und Sampled");
+               "upload() needs a texture with TransferDst and Sampled");
         verify(!is_compressed(texture.format()),
-               "upload() kann keine blockkomprimierten Texturen, dafür gibt es upload_async()");
+               "upload() does not support block-compressed textures, use upload_async() for them");
         const Extent2D extent = texture.extent();
         verify(data.size() == u64{extent.width} * extent.height * bytes_per_pixel(texture.format()),
-               "upload(): Datenmenge passt nicht zur Textur");
+               "upload(): data size does not match the texture");
         const Slice slice = stage(data);
         const VkCommandBuffer cmd = batch();
 
@@ -112,12 +112,12 @@ public:
     void upload_levels(const VulkanTexture& texture, std::span<const std::byte> data) {
         verify(has(texture.usage(), TextureUsage::TransferDst) &&
                    has(texture.usage(), TextureUsage::Sampled),
-               "upload_async() braucht eine Textur mit TransferDst und Sampled");
+               "upload_async() needs a texture with TransferDst and Sampled");
         const Extent2D extent = texture.extent();
         const Format format = texture.format();
         const u32 levels = texture.mip_levels();
         verify(data.size() == mip_chain_size(extent, levels, format),
-               "upload_async(): Datenmenge passt nicht zu den Mip-Stufen der Textur");
+               "upload_async(): data size does not match the mip levels of the texture");
         const Slice slice = stage(data);
         const VkCommandBuffer cmd = batch();
 

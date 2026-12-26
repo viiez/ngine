@@ -81,7 +81,7 @@ struct EffectScene {
             {.application_name = "NGine Tests", .enable_validation = true});
         if (!created) {
             if (gpu_required()) {
-                FAIL("Kein nutzbares Vulkan-Gerät: " + created.error());
+                FAIL("No usable Vulkan device: " + created.error());
             }
             return std::nullopt;
         }
@@ -118,7 +118,7 @@ struct EffectScene {
         world::update_transforms(world);
         render::TexturePool pool{*device};
         render::RenderGraph graph;
-        const auto output = graph.import_texture("Ziel", *target, rhi::ResourceState::Undefined,
+        const auto output = graph.import_texture("Target", *target, rhi::ResourceState::Undefined,
                                                  rhi::ResourceState::TransferSrc);
         with.add_passes(graph, world, output);
         device->execute([&](rhi::CommandList& commands) { graph.execute(commands, pool); });
@@ -268,7 +268,7 @@ TEST_CASE("Particles glow in front of geometry and hide behind it", "[render][gp
     // (eigener Tiefentest im Fragment-Shader).
     auto scene = EffectScene::create();
     if (!scene) {
-        SKIP("Kein nutzbares Vulkan-Gerät");
+        SKIP("No usable Vulkan device");
     }
     render::Renderer& r = *scene->renderer;
     r.lighting = {.sky_color = {0.05f, 0.05f, 0.05f}, .ground_color = {0.05f, 0.05f, 0.05f}};
@@ -291,8 +291,8 @@ TEST_CASE("Particles glow in front of geometry and hide behind it", "[render][gp
     world.create("Crate")
         .set(world::Transform{.position = eye + (hidden - eye) * 0.6})
         .set(render::MeshRenderer{.mesh = cube});
-    world::Entity first = world.create("Glut").set(world::Transform{.position = open});
-    world::Entity second = world.create("Verdeckt").set(world::Transform{.position = hidden});
+    world::Entity first = world.create("Glow").set(world::Transform{.position = open});
+    world::Entity second = world.create("Hidden").set(world::Transform{.position = hidden});
 
     const auto frames = [&](int count) {
         Image image;
@@ -312,8 +312,8 @@ TEST_CASE("Particles glow in front of geometry and hide behind it", "[render][gp
     const int red_lit = channel_at(lit, world, open, 0);
     const int box_before = channel_at(before, world, hidden, 1);
     const int box_lit = channel_at(lit, world, hidden, 1);
-    INFO("offen: Rot " << red_before << " -> " << red_lit << "; Kiste: Grün " << box_before
-                       << " -> " << box_lit);
+    INFO("open: red " << red_before << " -> " << red_lit << "; crate: green " << box_before
+                      << " -> " << box_lit);
     CHECK(red_lit > red_before + 60);
     CHECK(std::abs(box_lit - box_before) <= 3);
 
@@ -336,7 +336,7 @@ TEST_CASE("Two renderers draw the same fire", "[render][gpu][effects]") {
     // einer Lebensdauer dasselbe Feuer.
     auto scene = EffectScene::create();
     if (!scene) {
-        SKIP("Kein nutzbares Vulkan-Gerät");
+        SKIP("No usable Vulkan device");
     }
     std::unique_ptr<render::Renderer> late = make_renderer(*scene->device);
     late->set_resources(scene->resources.get());
@@ -354,7 +354,7 @@ TEST_CASE("Two renderers draw the same fire", "[render][gpu][effects]") {
     fire.turbulence = 0.5f;
     fire.size_start = 0.15f;
     fire.size_end = 0.05f;
-    world.create("Feuer").set(world::Transform{.position = origin}).set(fire);
+    world.create("Fire").set(world::Transform{.position = origin}).set(fire);
 
     Image first;
     Image second;
@@ -368,7 +368,7 @@ TEST_CASE("Two renderers draw the same fire", "[render][gpu][effects]") {
         }
     }
     const auto [mean, largest] = difference(first, second);
-    INFO("mittlere Änderung " << mean << ", größte " << largest);
+    INFO("mean change " << mean << ", largest " << largest);
     CHECK(scene->renderer->stats().particle_slots > 0);
     // Gleiche Partikel; nur die Reihenfolge innerhalb eines Tiefenfachs kann sich unterscheiden.
     CHECK(mean < 0.5);
@@ -393,7 +393,7 @@ TEST_CASE("Decals color boxes and stay inside their box", "[render][gpu][effects
     // REND-22: Blut auf dem Boden und auf einer Kiste; daneben bleibt der Boden unverändert.
     auto scene = EffectScene::create();
     if (!scene) {
-        SKIP("Kein nutzbares Vulkan-Gerät");
+        SKIP("No usable Vulkan device");
     }
     render::Renderer& r = *scene->renderer;
     r.lighting = {.sky_color = {0.4f, 0.4f, 0.4f}, .ground_color = {0.4f, 0.4f, 0.4f}};
@@ -416,13 +416,13 @@ TEST_CASE("Decals color boxes and stay inside their box", "[render][gpu][effects
     const DVec3 beside = origin + DVec3{-1.0, 0.0, 1.6};
 
     const Image clean = scene->render(world);
-    world.create("Blut")
+    world.create("Blood")
         .set(world::Transform{.position = pool})
         .set(render::Decal{.shape = render::DecalShape::Blood,
                            .size = {1.2f, 0.5f, 1.2f},
                            .color = {0.35f, 0.02f, 0.02f}});
     // Kind der Kiste: wandert mit ihr.
-    world.create("Fleck")
+    world.create("Stain")
         .set(world::Transform{.position = {0.0, 0.5, 0.0}})
         .set_parent(box)
         .set(render::Decal{.shape = render::DecalShape::Blood,
@@ -430,10 +430,10 @@ TEST_CASE("Decals color boxes and stay inside their box", "[render][gpu][effects
                            .color = {0.35f, 0.02f, 0.02f}});
     const Image stained = scene->render(world);
     CHECK(r.stats().decals == 2);
-    INFO("Boden: Grün " << channel_at(clean, world, pool, 1) << " -> "
-                        << channel_at(stained, world, pool, 1) << "; Kiste: Grün "
-                        << channel_at(clean, world, top, 1) << " -> "
-                        << channel_at(stained, world, top, 1));
+    INFO("Ground: green " << channel_at(clean, world, pool, 1) << " -> "
+                          << channel_at(stained, world, pool, 1) << "; crate: green "
+                          << channel_at(clean, world, top, 1) << " -> "
+                          << channel_at(stained, world, top, 1));
     CHECK(channel_at(stained, world, pool, 1) < channel_at(clean, world, pool, 1) / 2);
     CHECK(channel_at(stained, world, top, 1) < channel_at(clean, world, top, 1) / 2);
     // Rot bleibt deutlich über Grün: Blut, kein Schatten.
@@ -452,7 +452,7 @@ TEST_CASE("A spot cookie casts a pattern", "[render][gpu][effects]") {
     // REND-23: Die Taschenlampe mit Muster; ohne Masken (Schalter) wieder ein runder Kegel.
     auto scene = EffectScene::create();
     if (!scene) {
-        SKIP("Kein nutzbares Vulkan-Gerät");
+        SKIP("No usable Vulkan device");
     }
     render::Renderer& r = *scene->renderer;
     r.lighting = {.sky_color = {0.01f, 0.01f, 0.01f}, .ground_color = {0.01f, 0.01f, 0.01f}};
@@ -479,10 +479,10 @@ TEST_CASE("A spot cookie casts a pattern", "[render][gpu][effects]") {
     // Das Fensterkreuz wirft Schatten in den Kegel: Kanten im hellen Fleck und weniger Licht.
     const usize low = image_size / 4;
     const usize high = image_size * 3 / 4;
-    INFO("Kanten " << roughness(plain, low, low, high, high) << " -> "
-                   << roughness(window, low, low, high, high) << "; Helligkeit "
-                   << mean_in(plain, low, low, high, high) << " -> "
-                   << mean_in(window, low, low, high, high));
+    INFO("Edges " << roughness(plain, low, low, high, high) << " -> "
+                  << roughness(window, low, low, high, high) << "; brightness "
+                  << mean_in(plain, low, low, high, high) << " -> "
+                  << mean_in(window, low, low, high, high));
     CHECK(roughness(window, low, low, high, high) > roughness(plain, low, low, high, high) + 1.0);
     CHECK(mean_in(window, low, low, high, high) < mean_in(plain, low, low, high, high));
 
@@ -498,7 +498,7 @@ TEST_CASE("Camera effects blur, darken the corners and add grain", "[render][gpu
     // Filmkorn rauscht auf glatter Fläche, Bewegungsunschärfe verwischt bei schneller Drehung.
     auto scene = EffectScene::create();
     if (!scene) {
-        SKIP("Kein nutzbares Vulkan-Gerät");
+        SKIP("No usable Vulkan device");
     }
     render::Renderer& r = *scene->renderer;
     r.lighting = {.sky_color = {0.5f, 0.5f, 0.5f}, .ground_color = {0.5f, 0.5f, 0.5f}};
@@ -509,12 +509,12 @@ TEST_CASE("Camera effects blur, darken the corners and add grain", "[render][gpu
     const auto types = make_types();
     world::World world{types};
     const DVec3 origin{1.0e6, 2.0, 1.0e6};
-    world.create("Wand")
+    world.create("Wall")
         .set(world::Transform{.position = origin})
         .set(render::MeshRenderer{.mesh = wall});
     // Senkrechte Streifen: viele Kanten.
     for (int i = -6; i <= 6; ++i) {
-        world.create("Streifen")
+        world.create("Strip")
             .set(world::Transform{.position = origin + DVec3{0.5 * i, 0.0, 0.0}})
             .set(render::MeshRenderer{.mesh = bar});
     }
@@ -537,9 +537,9 @@ TEST_CASE("Camera effects blur, darken the corners and add grain", "[render][gpu
     // Fokus auf der Wand: scharf wie ohne.
     post()->focus_distance = 3.0f;
     const Image focused = scene->render(world);
-    INFO("Kanten: scharf " << sharpness(sharp, low, low, high, high) << ", unscharf "
-                           << sharpness(blurred, low, low, high, high) << ", im Fokus "
-                           << sharpness(focused, low, low, high, high));
+    INFO("Edges: sharp " << sharpness(sharp, low, low, high, high) << ", blurred "
+                         << sharpness(blurred, low, low, high, high) << ", in focus "
+                         << sharpness(focused, low, low, high, high));
     CHECK(sharpness(blurred, low, low, high, high) < sharpness(sharp, low, low, high, high) * 0.5);
     CHECK(sharpness(focused, low, low, high, high) > sharpness(sharp, low, low, high, high) * 0.9);
     post()->dof_blur = 0.0f;
@@ -548,10 +548,10 @@ TEST_CASE("Camera effects blur, darken the corners and add grain", "[render][gpu
     post()->vignette = 1.0f;
     const Image vignette = scene->render(world);
     const usize corner = image_size / 8;
-    INFO("Ecke " << mean_in(sharp, 0, 0, corner, corner) << " -> "
-                 << mean_in(vignette, 0, 0, corner, corner) << ", Mitte "
-                 << mean_in(sharp, low, low, high, high) << " -> "
-                 << mean_in(vignette, low, low, high, high));
+    INFO("Corner " << mean_in(sharp, 0, 0, corner, corner) << " -> "
+                   << mean_in(vignette, 0, 0, corner, corner) << ", center "
+                   << mean_in(sharp, low, low, high, high) << " -> "
+                   << mean_in(vignette, low, low, high, high));
     CHECK(mean_in(vignette, 0, 0, corner, corner) < mean_in(sharp, 0, 0, corner, corner) * 0.8);
     CHECK(mean_in(vignette, 40, 40, 56, 56) > mean_in(sharp, 40, 40, 56, 56) * 0.9);
     post()->vignette = 0.0f;
@@ -586,8 +586,8 @@ TEST_CASE("Camera effects blur, darken the corners and add grain", "[render][gpu
     (void)scene->render(world);
     turn(0.08f);
     const Image still = scene->render(world);
-    INFO("Kanten bei Drehung: ohne " << sharpness(still, low, low, high, high) << ", mit "
-                                     << sharpness(moving, low, low, high, high));
+    INFO("Edges while turning: without " << sharpness(still, low, low, high, high) << ", with "
+                                         << sharpness(moving, low, low, high, high));
     CHECK(sharpness(moving, low, low, high, high) < sharpness(still, low, low, high, high) * 0.6);
 
     // Schalter aus: kein Effekt, auch wenn die Kamera ihn will.
@@ -604,7 +604,7 @@ TEST_CASE("Lens flare mirrors a bright light through the center", "[render][gpu]
     // die Bildmitte; unten rechts wird der dunkle Hintergrund heller. Nur mit Bloom.
     auto scene = EffectScene::create();
     if (!scene) {
-        SKIP("Kein nutzbares Vulkan-Gerät");
+        SKIP("No usable Vulkan device");
     }
     render::Renderer& r = *scene->renderer;
     r.bloom = true;
@@ -617,7 +617,7 @@ TEST_CASE("Lens flare mirrors a bright light through the center", "[render][gpu]
     const auto types = make_types();
     world::World world{types};
     const DVec3 origin{-2.0e5, 1.0, 3.0e5};
-    world.create("Wand")
+    world.create("Wall")
         .set(world::Transform{.position = origin})
         .set(render::MeshRenderer{.mesh = wall});
     const DVec3 lamp_at = origin + DVec3{-0.9, 0.7, 0.1};
@@ -651,7 +651,7 @@ TEST_CASE("Lens flare mirrors a bright light through the center", "[render][gpu]
     // bleiben ein Schleier und überdecken das Bild nicht (Obergrenze über der Schwelle; 60 von 255
     // im sRGB-Bild sind etwa 4 % Helligkeit).
     const asset::AssetRef blaze = scene->mesh(asset::make_box({1.2f, 1.6f, 0.05f}), lamp_material);
-    world::Entity big = world.create("Feuer vor der Kamera")
+    world::Entity big = world.create("Fire in front of the camera")
                             .set(world::Transform{.position = origin + DVec3{-0.9, 0.0, 0.2}})
                             .set(render::MeshRenderer{.mesh = blaze});
     post()->lens_flare = 0.0f;

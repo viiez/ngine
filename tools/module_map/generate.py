@@ -269,10 +269,10 @@ def structure_errors():
         os.path.basename(os.path.dirname(cm))
         for cm in glob.glob(os.path.join(ROOT, "engine", "*", "CMakeLists.txt"))
     )
-    errors += [f"engine/{n}/ fehlt in MODULES in tools/module_map/generate.py" for n in found if n not in MODULES]
+    errors += [f"engine/{n}/ is missing in MODULES in tools/module_map/generate.py" for n in found if n not in MODULES]
     pages = list(MODULES) + ["apps"]
     errors += [
-        f"Seite docs/modules/{p}.md fehlt"
+        f"Page docs/modules/{p}.md is missing"
         for p in pages
         if not os.path.exists(os.path.join(os.path.dirname(DOC), f"{p}.md"))
     ]
@@ -293,7 +293,7 @@ def main():
     updated = text[:start] + "\n" + generate() + "\n" + text[end:]
     if "--check" in sys.argv[1:]:
         if updated != text:
-            print("docs/modules/README.md ist veraltet: python3 tools/module_map/generate.py")
+            print("docs/modules/README.md is outdated: python3 tools/module_map/generate.py")
             return 1
         return 0
     with open(DOC, "w", encoding="utf-8") as f:

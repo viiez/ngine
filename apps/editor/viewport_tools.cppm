@@ -63,27 +63,27 @@ public:
     void draw_toolbar(edit::SceneDocument& document, PlayControls& play) {
         const bool playing = document.playing();
         ui::begin_disabled(playing);
-        if (ui::radio_button("Verschieben (W)", gizmo.mode == edit::GizmoMode::Translate)) {
+        if (ui::radio_button("Move (W)", gizmo.mode == edit::GizmoMode::Translate)) {
             gizmo.mode = edit::GizmoMode::Translate;
         }
         ui::same_line();
-        if (ui::radio_button("Drehen (E)", gizmo.mode == edit::GizmoMode::Rotate)) {
+        if (ui::radio_button("Rotate (E)", gizmo.mode == edit::GizmoMode::Rotate)) {
             gizmo.mode = edit::GizmoMode::Rotate;
         }
         ui::same_line();
-        if (ui::radio_button("Skalieren (R)", gizmo.mode == edit::GizmoMode::Scale)) {
+        if (ui::radio_button("Scale (R)", gizmo.mode == edit::GizmoMode::Scale)) {
             gizmo.mode = edit::GizmoMode::Scale;
         }
         ui::same_line(24.0f);
         bool local = gizmo.space == edit::GizmoSpace::Local;
-        if (ui::checkbox("Lokal", local)) {
+        if (ui::checkbox("Local", local)) {
             gizmo.space = local ? edit::GizmoSpace::Local : edit::GizmoSpace::World;
         }
         ui::same_line();
         ui::checkbox("Raster", gizmo.snap.enabled);
         ui::end_disabled();
         ui::same_line(24.0f);
-        if (ui::button(playing ? "Stopp (F5)" : "Spielen (F5)")) {
+        if (ui::button(playing ? "Stop (F5)" : "Play (F5)")) {
             play.toggle(document, gizmo);
         }
         if (playing) {
@@ -91,11 +91,11 @@ public:
             ui::checkbox("Pause", play.paused);
             ui::same_line();
             // Ein fester Schritt von 1/60 s (R4.1).
-            if (ui::button("Schritt")) {
+            if (ui::button("Step")) {
                 play.request_step();
             }
             ui::same_line();
-            ui::text_colored({1.0f, 0.55f, 0.2f, 1.0f}, "Spielt");
+            ui::text_colored({1.0f, 0.55f, 0.2f, 1.0f}, "Playing");
         }
     }
 

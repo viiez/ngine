@@ -94,10 +94,10 @@ TEST_CASE("Snapshot encoding", "[replication]") {
     REQUIRE(server.encoder.stats(1).entities == entity_count);
     REQUIRE(server.encoder.stats(1).waiting == 0);
 
-    BENCHMARK("Tick: Welt lesen und 64 Deltas kodieren") {
+    BENCHMARK("Tick: read the world and encode 64 deltas") {
         return tick();
     };
-    BENCHMARK("Welt lesen, 500 Entities, 64 bewegt") {
+    BENCHMARK("Read the world, 500 entities, 64 moved") {
         server.capture();
     };
 }
@@ -118,7 +118,7 @@ TEST_CASE("Snapshot decoding", "[replication]") {
     REQUIRE(mirror.entity_count() == entity_count);
 
     // Jedes Delta gilt nur einmal, deshalb entstehen alle vor der Messung.
-    BENCHMARK_ADVANCED("Delta auf dem Client anwenden, 500 Entities, 64 bewegt")
+    BENCHMARK_ADVANCED("Apply a delta on the client, 500 entities, 64 moved")
     (Catch::Benchmark::Chronometer meter) {
         std::vector<std::vector<std::byte>> messages;
         messages.reserve(static_cast<usize>(meter.runs()));

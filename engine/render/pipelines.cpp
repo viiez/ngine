@@ -273,7 +273,7 @@ rhi::Result<void> RendererCore::create_pipelines() {
                                                    .depth_write = false,
                                                    .second_color_write = false});
     if (!lines_pipeline) {
-        return std::unexpected("Renderer, Debug-Linien: " + lines_pipeline.error());
+        return std::unexpected("Renderer, debug lines: " + lines_pipeline.error());
     }
     debug_lines = *std::move(lines_pipeline);
     auto top_lines_pipeline = device->create_pipeline({.vertex = debug_vertex.get(),
@@ -286,21 +286,21 @@ rhi::Result<void> RendererCore::create_pipelines() {
                                                        .depth_write = false,
                                                        .second_color_write = false});
     if (!top_lines_pipeline) {
-        return std::unexpected("Renderer, Debug-Linien über allem: " + top_lines_pipeline.error());
+        return std::unexpected("Renderer, debug lines on top: " + top_lines_pipeline.error());
     }
     debug_lines_on_top = *std::move(top_lines_pipeline);
     auto tonemap_pipeline = device->create_pipeline({.vertex = fullscreen_vertex.get(),
                                                      .fragment = tonemap_fragment.get(),
                                                      .color_format = target_format});
     if (!tonemap_pipeline) {
-        return std::unexpected("Renderer, Tone Mapping: " + tonemap_pipeline.error());
+        return std::unexpected("Renderer, tone mapping: " + tonemap_pipeline.error());
     }
     tonemap = *std::move(tonemap_pipeline);
     // Himmel als Vollbild in das HDR-Ziel (R6.4).
     auto sky_pipeline = device->create_pipeline(
         {.vertex = sky_vertex.get(), .fragment = sky_fragment.get(), .color_format = hdr_format});
     if (!sky_pipeline) {
-        return std::unexpected("Renderer, Himmel: " + sky_pipeline.error());
+        return std::unexpected("Renderer, sky: " + sky_pipeline.error());
     }
     sky_draw = *std::move(sky_pipeline);
     for (usize i = 0; i < id_pipelines.size(); ++i) {
@@ -312,7 +312,7 @@ rhi::Result<void> RendererCore::create_pipelines() {
              .depth_compare = rhi::CompareOp::Greater,
              .cull_mode = i == 0 ? rhi::CullMode::Back : rhi::CullMode::None});
         if (!pipeline) {
-            return std::unexpected("Renderer, ID-Puffer: " + pipeline.error());
+            return std::unexpected("Renderer, ID buffer: " + pipeline.error());
         }
         id_pipelines[i] = *std::move(pipeline);
     }
@@ -326,7 +326,7 @@ rhi::Result<void> RendererCore::create_pipelines() {
              .depth_compare = rhi::CompareOp::Greater,
              .cull_mode = i == 0 ? rhi::CullMode::Back : rhi::CullMode::None});
         if (!pipeline) {
-            return std::unexpected("Renderer, ID-Puffer (Mesh Shader): " + pipeline.error());
+            return std::unexpected("Renderer, ID buffer (mesh shader): " + pipeline.error());
         }
         id_meshlets[i] = *std::move(pipeline);
     }
@@ -349,7 +349,7 @@ rhi::Result<void> RendererCore::create_pipelines() {
                                                         .depth_compare = rhi::CompareOp::Greater,
                                                         .cull_mode = rhi::CullMode::Back});
     if (!terrain_id_pipeline) {
-        return std::unexpected("Renderer, ID-Puffer des Terrains: " + terrain_id_pipeline.error());
+        return std::unexpected("Renderer, terrain ID buffer: " + terrain_id_pipeline.error());
     }
     terrain_id = *std::move(terrain_id_pipeline);
     // Gras (R6.5): Halme ohne Indexpuffer, von beiden Seiten sichtbar.
@@ -361,7 +361,7 @@ rhi::Result<void> RendererCore::create_pipelines() {
                                                    .depth_compare = rhi::CompareOp::Greater,
                                                    .cull_mode = rhi::CullMode::None});
     if (!grass_pipeline) {
-        return std::unexpected("Renderer, Gras: " + grass_pipeline.error());
+        return std::unexpected("Renderer, grass: " + grass_pipeline.error());
     }
     grass = *std::move(grass_pipeline);
     // Impostors (R6.7): Rechtecke zur Kamera, beide Seiten.
@@ -386,7 +386,7 @@ rhi::Result<void> RendererCore::create_pipelines() {
                                                       .cull_mode = rhi::CullMode::None,
                                                       .blend = rhi::BlendMode::Premultiplied});
     if (!particle_pipeline) {
-        return std::unexpected("Renderer, Partikel: " + particle_pipeline.error());
+        return std::unexpected("Renderer, particles: " + particle_pipeline.error());
     }
     particle_draw = *std::move(particle_pipeline);
     if (meshlets) {
@@ -415,7 +415,7 @@ rhi::Result<void> RendererCore::create_pipelines() {
     }
     auto cull_pipeline = device->create_compute_pipeline({.compute = cull_compute.get()});
     if (!cull_pipeline) {
-        return std::unexpected("Renderer, Prüfen der Meshlets: " + cull_pipeline.error());
+        return std::unexpected("Renderer, meshlet culling: " + cull_pipeline.error());
     }
     cull = *std::move(cull_pipeline);
     auto hiz_pipeline = device->create_compute_pipeline({.compute = hiz_compute.get()});
@@ -506,7 +506,7 @@ rhi::Result<void> RendererCore::create_shadow_pipelines(f32 constant, f32 slope)
             .cull_mode = rhi::CullMode::None,
         });
         if (!pipeline) {
-            return std::unexpected("Renderer, Schatten-Pipeline: " + pipeline.error());
+            return std::unexpected("Renderer, shadow pipeline: " + pipeline.error());
         }
         (masked ? shadow_masked : shadow_opaque) = *std::move(pipeline);
         if (!mesh_capable()) {
@@ -523,8 +523,7 @@ rhi::Result<void> RendererCore::create_shadow_pipelines(f32 constant, f32 slope)
             .cull_mode = rhi::CullMode::None,
         });
         if (!meshlets) {
-            return std::unexpected("Renderer, Schatten-Pipeline (Mesh Shader): " +
-                                   meshlets.error());
+            return std::unexpected("Renderer, shadow pipeline (mesh shader): " + meshlets.error());
         }
         (masked ? shadow_masked_meshlets : shadow_opaque_meshlets) = *std::move(meshlets);
     }
@@ -537,7 +536,7 @@ rhi::Result<void> RendererCore::create_shadow_pipelines(f32 constant, f32 slope)
         .cull_mode = rhi::CullMode::None,
     });
     if (!terrain_pipeline) {
-        return std::unexpected("Renderer, Schatten des Terrains: " + terrain_pipeline.error());
+        return std::unexpected("Renderer, terrain shadows: " + terrain_pipeline.error());
     }
     terrain_shadow = *std::move(terrain_pipeline);
     if (mesh_capable()) {
@@ -551,8 +550,7 @@ rhi::Result<void> RendererCore::create_shadow_pipelines(f32 constant, f32 slope)
             .cull_mode = rhi::CullMode::None,
         });
         if (!meshlets) {
-            return std::unexpected("Renderer, Schatten des Terrains (Mesh Shader): " +
-                                   meshlets.error());
+            return std::unexpected("Renderer, terrain shadows (mesh shader): " + meshlets.error());
         }
         terrain_shadow_meshlets = *std::move(meshlets);
     }

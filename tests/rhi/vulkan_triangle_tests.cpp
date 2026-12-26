@@ -42,9 +42,9 @@ std::unique_ptr<ngine::rhi::Device> make_device(ngine::rhi::Features disabled = 
                                                      .disabled_features = disabled});
     if (!device) {
         if (gpu_required()) {
-            FAIL("Kein nutzbares Vulkan-Gerät: " + device.error());
+            FAIL("No usable Vulkan device: " + device.error());
         }
-        SKIP("Kein nutzbares Vulkan-Gerät: " + device.error());
+        SKIP("No usable Vulkan device: " + device.error());
     }
     return std::move(*device);
 }
@@ -60,7 +60,7 @@ Pixel pixel_at(const std::vector<ngine::u8>& pixels, ngine::u32 x, ngine::u32 y)
 
 } // namespace
 
-TEST_CASE("Vulkan-Device meldet Capabilities", "[rhi][vulkan][gpu]") {
+TEST_CASE("Vulkan device reports capabilities", "[rhi][vulkan][gpu]") {
     const auto device = make_device();
     const auto& caps = device->capabilities();
 
@@ -71,7 +71,7 @@ TEST_CASE("Vulkan-Device meldet Capabilities", "[rhi][vulkan][gpu]") {
     CHECK(device->validation_errors() == 0);
 }
 
-TEST_CASE("Vulkan-Device laesst abgeschaltete Stufen aus", "[rhi][vulkan][gpu]") {
+TEST_CASE("Vulkan device leaves out disabled features", "[rhi][vulkan][gpu]") {
     const auto device = make_device({.mesh_shader = true, .ray_tracing = true});
     const auto& features = device->capabilities().features;
 
@@ -80,9 +80,9 @@ TEST_CASE("Vulkan-Device laesst abgeschaltete Stufen aus", "[rhi][vulkan][gpu]")
     CHECK(device->validation_errors() == 0);
 }
 
-TEST_CASE("Vulkan zeichnet ein Dreieck offscreen", "[rhi][vulkan][gpu]") {
+TEST_CASE("Vulkan draws a triangle offscreen", "[rhi][vulkan][gpu]") {
     const auto device = make_device();
-    INFO("Gerät: " << device->capabilities().device_name);
+    INFO("Device: " << device->capabilities().device_name);
 
     auto target =
         device->create_texture({.extent = {size, size}, .format = ngine::rhi::Format::RGBA8Unorm});
@@ -148,7 +148,7 @@ struct TestPushConstants {
 
 } // namespace
 
-TEST_CASE("Vulkan zeichnet indiziert mit Tiefe, Puffern und Push Constants", "[rhi][vulkan][gpu]") {
+TEST_CASE("Vulkan draws indexed with depth, buffers and push constants", "[rhi][vulkan][gpu]") {
     const auto device = make_device();
     using ngine::rhi::Format;
 
@@ -230,8 +230,8 @@ TEST_CASE("Vulkan zeichnet indiziert mit Tiefe, Puffern und Push Constants", "[r
     // Mitte: Fels (Blauanteil 0.28), Rand: Erde (Blauanteil 0.12).
     const Pixel center = pixel_at(pixels, size / 2, size / 2);
     const Pixel edge = pixel_at(pixels, size / 2, size - 2);
-    INFO("Mitte " << int(center.r) << "," << int(center.g) << "," << int(center.b) << " Rand "
-                  << int(edge.r) << "," << int(edge.g) << "," << int(edge.b));
+    INFO("Center " << int(center.r) << "," << int(center.g) << "," << int(center.b) << " Rand "
+                   << int(edge.r) << "," << int(edge.g) << "," << int(edge.b));
     CHECK(center.b > 60);
     CHECK(edge.b < 40);
     CHECK(edge.r > 80);

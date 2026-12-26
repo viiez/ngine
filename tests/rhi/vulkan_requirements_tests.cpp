@@ -41,26 +41,26 @@ void add_ray_tracing(DeviceSupport& gpu) {
 
 } // namespace
 
-TEST_CASE("GPU mit Vulkan 1.2 wird abgelehnt", "[rhi][vulkan]") {
+TEST_CASE("GPU with Vulkan 1.2 is rejected", "[rhi][vulkan]") {
     DeviceSupport gpu = baseline_gpu();
     gpu.api_version = make_api_version(1, 2);
 
     const auto result = evaluate_device(gpu, false);
     CHECK_FALSE(result.suitable());
     REQUIRE(result.missing.size() == 1);
-    CHECK(result.missing[0] == "Vulkan 1.3 (hat 1.2)");
+    CHECK(result.missing[0] == "Vulkan 1.3 (has 1.2)");
 }
 
-TEST_CASE("GPU mit Vulkan 1.3 ohne optionale Stufen genuegt", "[rhi][vulkan]") {
+TEST_CASE("GPU with Vulkan 1.3 without optional features is enough", "[rhi][vulkan]") {
     const auto result = evaluate_device(baseline_gpu(), true);
     CHECK(result.suitable());
     CHECK(result.api_version == make_api_version(1, 3));
     CHECK_FALSE(result.features.mesh_shader);
     CHECK_FALSE(result.features.ray_tracing);
-    CHECK(describe(result.features) == "keine");
+    CHECK(describe(result.features) == "none");
 }
 
-TEST_CASE("Fehlende Pflicht-Features werden einzeln gemeldet", "[rhi][vulkan]") {
+TEST_CASE("Missing required features are reported one by one", "[rhi][vulkan]") {
     DeviceSupport gpu = baseline_gpu();
     gpu.required_features[1].supported = false;
     gpu.extensions.clear();
@@ -69,20 +69,20 @@ TEST_CASE("Fehlende Pflicht-Features werden einzeln gemeldet", "[rhi][vulkan]") 
     CHECK(result.missing == std::vector<std::string>{"Synchronization2", "VK_KHR_swapchain"});
 }
 
-TEST_CASE("Swapchain ist nur mit Fenster Pflicht", "[rhi][vulkan]") {
+TEST_CASE("Swapchain is only required with a window", "[rhi][vulkan]") {
     DeviceSupport gpu = baseline_gpu();
     gpu.extensions.clear();
     CHECK(evaluate_device(gpu, false).suitable());
     CHECK_FALSE(evaluate_device(gpu, true).suitable());
 }
 
-TEST_CASE("Vulkan-Version wird auf die neueste genutzte begrenzt", "[rhi][vulkan]") {
+TEST_CASE("Vulkan version is limited to the newest one in use", "[rhi][vulkan]") {
     DeviceSupport gpu = baseline_gpu();
     gpu.api_version = make_api_version(1, 5);
     CHECK(evaluate_device(gpu, false).api_version == newest_api_version);
 }
 
-TEST_CASE("Optionale Stufen werden erkannt", "[rhi][vulkan]") {
+TEST_CASE("Optional features are detected", "[rhi][vulkan]") {
     DeviceSupport gpu = baseline_gpu();
     add_mesh_shader(gpu);
     add_ray_tracing(gpu);
@@ -94,14 +94,14 @@ TEST_CASE("Optionale Stufen werden erkannt", "[rhi][vulkan]") {
     CHECK(describe(result.features) == "Mesh Shader, Raytracing");
 }
 
-TEST_CASE("Stufen brauchen Extension und Feature", "[rhi][vulkan]") {
-    SECTION("Mesh Shader ohne Task Shader") {
+TEST_CASE("Optional features need extension and feature", "[rhi][vulkan]") {
+    SECTION("Mesh shader without task shader") {
         DeviceSupport gpu = baseline_gpu();
         add_mesh_shader(gpu);
         gpu.task_shader = false;
         CHECK_FALSE(evaluate_device(gpu, false).features.mesh_shader);
     }
-    SECTION("Raytracing ohne Ray Query") {
+    SECTION("Raytracing without ray query") {
         DeviceSupport gpu = baseline_gpu();
         add_ray_tracing(gpu);
         gpu.extensions.pop_back();
@@ -109,7 +109,7 @@ TEST_CASE("Stufen brauchen Extension und Feature", "[rhi][vulkan]") {
     }
 }
 
-TEST_CASE("Abgeschaltete Stufen bleiben aus", "[rhi][vulkan]") {
+TEST_CASE("Disabled features stay off", "[rhi][vulkan]") {
     DeviceSupport gpu = baseline_gpu();
     add_mesh_shader(gpu);
     add_ray_tracing(gpu);
@@ -119,7 +119,7 @@ TEST_CASE("Abgeschaltete Stufen bleiben aus", "[rhi][vulkan]") {
     CHECK_FALSE(result.features.ray_tracing);
 }
 
-TEST_CASE("Dedizierte GPU schlaegt integrierte mit mehr Stufen", "[rhi][vulkan]") {
+TEST_CASE("Dedicated GPU beats an integrated one with more features", "[rhi][vulkan]") {
     const Features all{.mesh_shader = true, .ray_tracing = true};
     CHECK(device_score(DeviceType::Discrete, {}) > device_score(DeviceType::Integrated, all));
     CHECK(device_score(DeviceType::Integrated, all) > device_score(DeviceType::Integrated, {}));

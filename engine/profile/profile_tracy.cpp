@@ -26,7 +26,7 @@ static_assert(offsetof(SourceLocation, line) == offsetof(TracyLocation, line));
 static_assert(offsetof(SourceLocation, color) == offsetof(TracyLocation, color));
 
 static_assert(sizeof(TracyCZoneCtx) <= 16 && alignof(TracyCZoneCtx) <= 8,
-              "Zone::context_ ist zu klein für Tracys Zonen-Kontext");
+              "Zone::context_ is too small for Tracy's zone context");
 
 } // namespace
 

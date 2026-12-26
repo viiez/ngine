@@ -48,41 +48,41 @@ struct CaptureScope {
 
 } // namespace
 
-TEST_CASE("Log formatiert Nachrichten und leitet sie an Sinks", "[core][log]") {
+TEST_CASE("Log formats messages and forwards them to sinks", "[core][log]") {
     const CaptureScope scope;
 
-    ngine::log::info("Chunk {} geladen in {} ms", 42, 3);
+    ngine::log::info("Chunk {} loaded in {} ms", 42, 3);
 
     REQUIRE(scope.sink->records.size() == 1);
     CHECK(scope.sink->records[0].level == ngine::log::Level::Info);
-    CHECK(scope.sink->records[0].message == "Chunk 42 geladen in 3 ms");
+    CHECK(scope.sink->records[0].message == "Chunk 42 loaded in 3 ms");
 }
 
-TEST_CASE("Log verwirft Nachrichten unter der Mindeststufe", "[core][log]") {
+TEST_CASE("Log drops messages below the minimum level", "[core][log]") {
     const CaptureScope scope;
     ngine::log::set_level(ngine::log::Level::Warn);
 
-    ngine::log::debug("unsichtbar");
-    ngine::log::info("unsichtbar");
-    ngine::log::warn("sichtbar");
-    ngine::log::error("auch sichtbar");
+    ngine::log::debug("invisible");
+    ngine::log::info("invisible");
+    ngine::log::warn("visible");
+    ngine::log::error("also visible");
 
     REQUIRE(scope.sink->records.size() == 2);
     CHECK(scope.sink->records[0].level == ngine::log::Level::Warn);
     CHECK(scope.sink->records[1].level == ngine::log::Level::Error);
 }
 
-TEST_CASE("Stufe Off schaltet das Logging ab", "[core][log]") {
+TEST_CASE("Level Off turns logging off", "[core][log]") {
     const CaptureScope scope;
     ngine::log::set_level(ngine::log::Level::Off);
 
-    ngine::log::fatal("unsichtbar");
+    ngine::log::fatal("invisible");
 
     CHECK(scope.sink->records.empty());
     CHECK_FALSE(ngine::log::enabled(ngine::log::Level::Fatal));
 }
 
-TEST_CASE("Stufen haben lesbare Namen", "[core][log]") {
+TEST_CASE("Levels have readable names", "[core][log]") {
     CHECK(ngine::log::to_string(ngine::log::Level::Trace) == "trace");
     CHECK(ngine::log::to_string(ngine::log::Level::Warn) == "warn");
     CHECK(ngine::log::to_string(ngine::log::Level::Fatal) == "fatal");
@@ -99,14 +99,14 @@ ngine::log::Record record(ngine::log::Level level, std::string_view message) {
 TEST_CASE("RingSink keeps the newest messages up to its capacity", "[core][log]") {
     ngine::log::RingSink ring{3};
     const auto start = ring.version();
-    for (const char* message : {"eins", "zwei", "drei", "vier"}) {
+    for (const char* message : {"one", "two", "three", "four"}) {
         ring.write(record(ngine::log::Level::Info, message));
     }
 
     const auto entries = ring.snapshot();
     REQUIRE(entries.size() == 3);
-    CHECK(entries[0].message == "zwei");
-    CHECK(entries[2].message == "vier");
+    CHECK(entries[0].message == "two");
+    CHECK(entries[2].message == "four");
     CHECK(entries[2].uptime == std::chrono::milliseconds{1500});
     CHECK(ring.dropped() == 1);
     CHECK(ring.version() == start + 4);
@@ -120,28 +120,28 @@ TEST_CASE("RingSink receives messages through the log", "[core][log]") {
     const CaptureScope scope;
     const auto ring = std::make_shared<ngine::log::RingSink>();
     ngine::log::add_sink(ring);
-    ngine::log::warn("Achtung {}", 7);
+    ngine::log::warn("Attention {}", 7);
     ngine::log::remove_sink(ring);
-    ngine::log::warn("nicht mehr");
+    ngine::log::warn("no longer");
 
     const auto entries = ring->snapshot();
     REQUIRE(entries.size() == 1);
     CHECK(entries[0].level == ngine::log::Level::Warn);
-    CHECK(entries[0].message == "Achtung 7");
+    CHECK(entries[0].message == "Attention 7");
     CHECK(scope.sink->records.size() == 2);
 }
 
 TEST_CASE("FileSink writes formatted lines into a file", "[core][log]") {
     const auto dir = std::filesystem::temp_directory_path() / "ngine-log-tests";
     std::filesystem::remove_all(dir);
-    const auto path = dir / "unter" / "test.log";
+    const auto path = dir / "below" / "test.log";
     const auto utf8 = path.u8string();
     {
         auto sink = ngine::log::FileSink::create(
             std::string_view{reinterpret_cast<const char*>(utf8.data()), utf8.size()});
         REQUIRE(sink);
-        (*sink)->write(record(ngine::log::Level::Info, "Hallo Datei"));
-        (*sink)->write(record(ngine::log::Level::Error, "Fehler mit Ümlaut"));
+        (*sink)->write(record(ngine::log::Level::Info, "Hello file"));
+        (*sink)->write(record(ngine::log::Level::Error, "Error with ümlaut"));
     }
 
     std::ifstream file{path, std::ios::binary};
@@ -150,8 +150,8 @@ TEST_CASE("FileSink writes formatted lines into a file", "[core][log]") {
     std::string second;
     std::getline(file, first);
     std::getline(file, second);
-    CHECK(first == "[     1.500] [info ] Hallo Datei");
-    CHECK(second == "[     1.500] [error] Fehler mit Ümlaut");
+    CHECK(first == "[     1.500] [info ] Hello file");
+    CHECK(second == "[     1.500] [error] Error with ümlaut");
     file.close();
     std::filesystem::remove_all(dir);
 }

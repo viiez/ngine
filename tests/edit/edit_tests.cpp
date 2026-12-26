@@ -86,7 +86,7 @@ TEST_CASE("Created entities get stable ids and undo removes them", "[edit]") {
     CHECK(f.entity(lamp).name() == "Lamp");
     CHECK(f.entity(lamp).has<world::Transform>());
     CHECK(f.document.dirty());
-    CHECK(f.document.history().undo_label() == "'Lamp' anlegen");
+    CHECK(f.document.history().undo_label() == "Create 'Lamp'");
 
     REQUIRE(f.document.undo());
     CHECK_FALSE(f.document.exists(lamp));
@@ -189,7 +189,7 @@ TEST_CASE("Inspector clamps numbers to the reflected range", "[edit]") {
 
 TEST_CASE("Inspector edits rotations as Euler angles in degrees", "[edit]") {
     Fixture f;
-    const edit::EntityId id = f.add("Würfel");
+    const edit::EntityId id = f.add("Cube");
     const auto rows = edit::build_rows(f.types.get<world::Transform>());
     const edit::InspectorRow& rotation = f.row(rows, "rotation");
     REQUIRE(edit::commit_rotation(f.document, id, rotation, {30.0f, 45.0f, 10.0f}));
@@ -229,7 +229,7 @@ TEST_CASE("Inspector lists components with fields in registration order", "[edit
 TEST_CASE("Removed components come back with their values", "[edit]") {
     Fixture f;
     const edit::EntityId id = f.add("Lamp");
-    f.entity(id).set(Lamp{.intensity = 7.0f, .shape = Shape::Area, .label = "Fenster"});
+    f.entity(id).set(Lamp{.intensity = 7.0f, .shape = Shape::Area, .label = "Window"});
     f.document.reset_history();
     REQUIRE(f.document.execute(edit::remove_component(id, f.types.get<Lamp>().id)));
     REQUIRE(f.document.undo());
@@ -237,17 +237,17 @@ TEST_CASE("Removed components come back with their values", "[edit]") {
     REQUIRE(lamp != nullptr);
     CHECK(lamp->intensity == 7.0f);
     CHECK(lamp->shape == Shape::Area);
-    CHECK(lamp->label == "Fenster");
+    CHECK(lamp->label == "Window");
 }
 
 TEST_CASE("Rename and reparent are undoable and refuse cycles", "[edit]") {
     Fixture f;
     const edit::EntityId root = f.add("Root");
     const edit::EntityId child = f.add("Kind", root);
-    const edit::EntityId other = f.add("Anderes");
+    const edit::EntityId other = f.add("Other");
 
-    REQUIRE(f.document.execute(edit::rename(child, "Neu")));
-    CHECK(f.entity(child).name() == "Neu");
+    REQUIRE(f.document.execute(edit::rename(child, "New")));
+    CHECK(f.entity(child).name() == "New");
     REQUIRE(f.document.undo());
     CHECK(f.entity(child).name() == "Kind");
 
@@ -271,8 +271,8 @@ TEST_CASE("Deleting a subtree is undone with the same stable ids", "[edit]") {
     Fixture f;
     const edit::EntityId root = f.add("Root");
     const edit::EntityId child = f.add("Kind", root);
-    const edit::EntityId grandchild = f.add("Enkel", child);
-    f.entity(grandchild).set(Lamp{.intensity = 3.0f, .label = "Enkel-Lampe"});
+    const edit::EntityId grandchild = f.add("Grandchild", child);
+    f.entity(grandchild).set(Lamp{.intensity = 3.0f, .label = "Grandchild lamp"});
     const auto rows = edit::build_rows(f.types.get<Lamp>());
 
     REQUIRE(f.document.execute(edit::destroy_entity(child)));
@@ -285,7 +285,7 @@ TEST_CASE("Deleting a subtree is undone with the same stable ids", "[edit]") {
     REQUIRE(f.document.exists(grandchild));
     CHECK(f.entity(child).parent() == f.entity(root));
     CHECK(f.entity(grandchild).parent() == f.entity(child));
-    CHECK(f.entity(grandchild).get<Lamp>()->label == "Enkel-Lampe");
+    CHECK(f.entity(grandchild).get<Lamp>()->label == "Grandchild lamp");
 
     // Ein älterer Befehl, der auf das Enkelkind verweist, funktioniert weiter.
     const f32 value = 9.0f;
@@ -308,10 +308,10 @@ TEST_CASE("Groups apply all or nothing", "[edit]") {
     Fixture f;
     const edit::EntityId id = f.add("Lamp");
     std::vector<std::unique_ptr<edit::Command>> commands;
-    commands.push_back(edit::rename(id, "Gruppe"));
+    commands.push_back(edit::rename(id, "Group"));
     commands.push_back(edit::add_component(id, f.types.get<Marker>().id));
     commands.push_back(edit::add_component(id, f.types.get<Marker>().id));
-    CHECK_FALSE(f.document.execute(edit::group("Doppelt", std::move(commands))));
+    CHECK_FALSE(f.document.execute(edit::group("Duplicate", std::move(commands))));
     CHECK(f.entity(id).name() == "Lamp");
     CHECK_FALSE(f.entity(id).has<Marker>());
 }
@@ -325,7 +325,7 @@ TEST_CASE("Saving marks the document clean and undo past it makes it dirty", "[e
     const std::string path = "edit_test_scene.json";
     REQUIRE(f.document.save(path));
     CHECK_FALSE(f.document.dirty());
-    REQUIRE(f.document.execute(edit::rename(id, "Andere")));
+    REQUIRE(f.document.execute(edit::rename(id, "Others")));
     CHECK(f.document.dirty());
     REQUIRE(f.document.undo());
     CHECK_FALSE(f.document.dirty());
@@ -346,7 +346,7 @@ TEST_CASE("Opened scenes save to identical text without changes", "[edit][scene]
     // Eine zweite Welt meldet die Komponenten in anderer Reihenfolge an.
     reflect::TypeRegistry types = make_types();
     world::World other{types};
-    other.create("Vorher").set(Marker{1}).set(Lamp{});
+    other.create("Before").set(Marker{1}).set(Lamp{});
     events::EventBus bus;
     edit::SceneDocument document{other, &bus};
     const std::string path = "edit_test_roundtrip.json";
@@ -362,7 +362,7 @@ TEST_CASE("Opened scenes save to identical text without changes", "[edit][scene]
 TEST_CASE("Opening a missing scene leaves an empty document", "[edit][scene]") {
     Fixture f;
     f.add("Lamp");
-    CHECK_FALSE(f.document.open("gibt-es-nicht.json"));
+    CHECK_FALSE(f.document.open("does-not-exist.json"));
     CHECK(f.world.entity_count() == 0);
     CHECK_FALSE(f.document.history().can_undo());
 }
@@ -420,9 +420,9 @@ TEST_CASE("Document changes are announced as events", "[edit]") {
 
 TEST_CASE("Inserted subtrees are undone and redone as one step", "[edit]") {
     Fixture f;
-    const edit::EntityId source = f.add("Vorlage");
+    const edit::EntityId source = f.add("Template");
     const edit::EntityId source_child = f.add("Teil", source);
-    f.entity(source_child).set(Lamp{.intensity = 2.0f, .label = "Teil-Lampe"});
+    f.entity(source_child).set(Lamp{.intensity = 2.0f, .label = "Part lamp"});
 
     // Kopie des Teilbaums mit freien Kennungen, wie der Asset-Browser sie baut.
     edit::EntitySnapshot copy = edit::snapshot(f.document, source);
@@ -434,11 +434,11 @@ TEST_CASE("Inserted subtrees are undone and redone as one step", "[edit]") {
     copy.nodes[1].id = child;
     copy.nodes[1].parent = root;
 
-    REQUIRE(f.document.execute(edit::insert_entities(copy, "Modell einfügen")));
+    REQUIRE(f.document.execute(edit::insert_entities(copy, "Insert model")));
     REQUIRE(f.document.exists(root));
     REQUIRE(f.document.exists(child));
     CHECK(f.entity(child).parent() == f.entity(root));
-    CHECK(f.entity(child).get<Lamp>()->label == "Teil-Lampe");
+    CHECK(f.entity(child).get<Lamp>()->label == "Part lamp");
     CHECK(f.world.entity_count() == 4);
 
     REQUIRE(f.document.undo());
@@ -451,6 +451,6 @@ TEST_CASE("Inserted subtrees are undone and redone as one step", "[edit]") {
     CHECK(f.world.entity_count() == 4);
 
     // Kennungen, die schon vergeben sind, lehnt der Befehl ab, ohne etwas zu hinterlassen.
-    REQUIRE_FALSE(f.document.execute(edit::insert_entities(copy, "Doppelt")));
+    REQUIRE_FALSE(f.document.execute(edit::insert_entities(copy, "Duplicate")));
     CHECK(f.world.entity_count() == 4);
 }

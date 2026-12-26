@@ -29,7 +29,7 @@ DeviceEvaluation evaluate_device(const DeviceSupport& support, bool needs_swapch
                                  const Features& disabled) {
     DeviceEvaluation result;
     if (support.api_version < minimum_api_version) {
-        result.missing.push_back(std::format("Vulkan {} (hat {})",
+        result.missing.push_back(std::format("Vulkan {} (has {})",
                                              version_string(minimum_api_version),
                                              version_string(support.api_version)));
         return result;
@@ -83,7 +83,7 @@ std::string describe(const Features& features) {
     };
     add(features.mesh_shader, "Mesh Shader");
     add(features.ray_tracing, "Raytracing");
-    return list.empty() ? std::string{"keine"} : list;
+    return list.empty() ? std::string{"none"} : list;
 }
 
 } // namespace ngine::rhi::vulkan

@@ -17,7 +17,7 @@ using namespace ngine;
 namespace {
 
 std::vector<std::string> parse(const app::CommandLine& cli, std::vector<std::string_view> args) {
-    args.insert(args.begin(), "programm");
+    args.insert(args.begin(), "program");
     return cli.parse(std::span<const std::string_view>{args});
 }
 
@@ -63,11 +63,11 @@ TEST_CASE("CommandLine reports unknown options and bad values", "[app]") {
     cli.value("--seed", seed);
     cli.value("--scene", scene);
 
-    const auto problems = parse(cli, {"--seed", "abc", "--gibts-nicht", "--scene"});
+    const auto problems = parse(cli, {"--seed", "abc", "--does-not-exist", "--scene"});
     REQUIRE(problems.size() == 3);
-    CHECK(problems[0] == "Ungültiger Wert für --seed: abc");
-    CHECK(problems[1] == "Unbekannte Option: --gibts-nicht");
-    CHECK(problems[2] == "--scene erwartet einen Wert");
+    CHECK(problems[0] == "Invalid value for --seed: abc");
+    CHECK(problems[1] == "Unknown option: --does-not-exist");
+    CHECK(problems[2] == "--scene expects a value");
     // Ungültige Werte lassen das Ziel, wie es war.
     CHECK(seed == 1);
     CHECK_FALSE(scene.has_value());
@@ -107,7 +107,7 @@ TEST_CASE("CommandLine passes several values to a handler", "[app]") {
     CHECK(lag == 150);
     CHECK(loss == 5.0f);
     CHECK(parse(cli, {"--net-sim", "150"}) ==
-          std::vector<std::string>{"--net-sim erwartet 2 Werte"});
+          std::vector<std::string>{"--net-sim expects 2 values"});
 }
 
 TEST_CASE("FreeCamera flies along its view and clamps the pitch", "[app]") {

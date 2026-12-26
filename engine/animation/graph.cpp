@@ -66,11 +66,10 @@ const json::Array* list_of(const json::Value& object, std::string_view key) {
 asset::Result<AnimGraph> parse_anim_graph(std::string_view text) {
     auto root = json::parse(text);
     if (!root) {
-        return std::unexpected(
-            std::format("Zeile {}: {}", root.error().line, root.error().message));
+        return std::unexpected(std::format("Line {}: {}", root.error().line, root.error().message));
     }
     if (text_of(*root, "format") != anim_graph_format) {
-        return std::unexpected(std::format("Kein Format \"{}\"", anim_graph_format));
+        return std::unexpected(std::format("Not the format \"{}\"", anim_graph_format));
     }
     AnimGraph graph;
     if (const json::Value* model = root->find("model")) {
@@ -92,10 +91,10 @@ asset::Result<AnimGraph> parse_anim_graph(std::string_view text) {
                 parameter.value = number_of(entry, "value", 0.0f);
             } else {
                 return std::unexpected(
-                    std::format("Parameter {}: Art \"{}\" unbekannt", parameter.name, type));
+                    std::format("Parameter {}: unknown type \"{}\"", parameter.name, type));
             }
             if (parameter.name.empty()) {
-                return std::unexpected(std::string{"Parameter ohne Namen"});
+                return std::unexpected(std::string{"Parameter without a name"});
             }
             graph.parameters.push_back(std::move(parameter));
         }
@@ -103,8 +102,7 @@ asset::Result<AnimGraph> parse_anim_graph(std::string_view text) {
 
     const json::Array* states = list_of(*root, "states");
     if (states == nullptr || states->empty()) {
-        return std::unexpected(
-            std::string{"Schlüssel \"states\" mit mindestens einem Zustand fehlt"});
+        return std::unexpected(std::string{"Key \"states\" with at least one state is missing"});
     }
     for (const json::Value& entry : *states) {
         GraphState state;
@@ -124,10 +122,11 @@ asset::Result<AnimGraph> parse_anim_graph(std::string_view text) {
             }
         }
         if (state.name.empty()) {
-            return std::unexpected(std::string{"Zustand ohne Namen"});
+            return std::unexpected(std::string{"State without a name"});
         }
         if (!state.blend.empty() && state.parameter.empty()) {
-            return std::unexpected(std::format("Zustand {}: Blend ohne \"parameter\"", state.name));
+            return std::unexpected(
+                std::format("State {}: blend without \"parameter\"", state.name));
         }
         graph.states.push_back(std::move(state));
     }
@@ -156,13 +155,13 @@ asset::Result<AnimGraph> parse_anim_graph(std::string_view text) {
                     } else if (op == "trigger") {
                         condition.op = ConditionOp::Trigger;
                     } else {
-                        return std::unexpected(std::format("Bedingung \"{}\" unbekannt", op));
+                        return std::unexpected(std::format("Unknown condition \"{}\"", op));
                     }
                     transition.conditions.push_back(std::move(condition));
                 }
             }
             if (transition.from.empty() || transition.to.empty()) {
-                return std::unexpected(std::string{"Übergang ohne \"from\" oder \"to\""});
+                return std::unexpected(std::string{"Transition without \"from\" or \"to\""});
             }
             graph.transitions.push_back(std::move(transition));
         }

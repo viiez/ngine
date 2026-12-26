@@ -50,7 +50,7 @@ def table(header: list[str], rows: list[list[str]]) -> str:
 
 
 def number(value: float | None, digits: int = 1) -> str:
-    return "–" if value is None else f"{value:.{digits}f}".replace(".", ",")
+    return "–" if value is None else f"{value:.{digits}f}"
 
 
 def checked(value: float | None, good: bool, digits: int = 1) -> str:
@@ -99,12 +99,12 @@ def machine(reports: dict[str, dict]) -> str:
     for report in reports.values():
         hardware, gpu = report["hardware"], report["hardware"]["gpu"]
         texts.add(f"{report['engine_version']}, {hardware['cpu']['model']}, "
-                  f"{gpu['name'] or 'ohne GPU'}, Treiber {gpu['driver'] or '–'}, {hardware['os']}")
+                  f"{gpu['name'] or 'no GPU'}, driver {gpu['driver'] or '–'}, {hardware['os']}")
     lines = [f"- {text}" for text in sorted(texts)]
     for step, report in reports.items():
         if uncooked := report["settings"].get("assets_from_source", 0):
-            lines.append(f"- **{step}: {uncooked} Assets aus den Quellen statt gekocht**")
-        lines += [f"- **{step}, {scene['scene']}: Läufe zeichneten verschiedene Frames**"
+            lines.append(f"- **{step}: {uncooked} assets from their sources instead of cooked**")
+        lines += [f"- **{step}, {scene['scene']}: runs drew different frames**"
                   for scene in measured(report)
                   if len({run["camera_hash"] for run in scene["runs"]}) > 1]
     return "\n".join(lines) + "\n"
@@ -132,8 +132,8 @@ def scenes(reports: dict[str, dict]) -> str:
                 number(scene["load_ms"] / 1000.0),
                 number(report["score"], 0),
             ])
-    return table(["Schritt, Szene", "Bilder/s", "Mittel (ms)", "Streuung", "1 % Low", "p99 (ms)",
-                  "längster (ms)", "Hauptthread (ms)", "VRAM (GiB)", "Laden (s)", "Punkte"], rows)
+    return table(["Step, scene", "FPS", "Mean (ms)", "Spread", "1 % low", "p99 (ms)",
+                  "Longest (ms)", "Main thread (ms)", "VRAM (GiB)", "Load (s)", "Score"], rows)
 
 
 def differences(reports: dict[str, dict], pairs: list[tuple[str, str, str]]) -> str:
@@ -148,8 +148,8 @@ def differences(reports: dict[str, dict], pairs: list[tuple[str, str, str]]) -> 
                 continue
             second = mean_ms(scene)
             rows.append([f"{question}, {scene['scene']}", number(first, 2), number(second, 2),
-                         f"{100.0 * (second / first - 1.0):+.1f}".replace(".", ",") + " %"])
-    return table(["Vergleich, Szene", "vorher (ms)", "nachher (ms)", "Änderung"], rows)
+                         f"{100.0 * (second / first - 1.0):+.1f} %"])
+    return table(["Comparison, scene", "Before (ms)", "After (ms)", "Change"], rows)
 
 
 def costs(report: dict, key: str) -> str:
@@ -184,19 +184,19 @@ def outliers(reports: dict[str, dict]) -> list[Outlier]:
 
 def outlier_tables(found: list[Outlier]) -> str:
     if not found:
-        return "Keine.\n"
+        return "None.\n"
     causes = defaultdict(list)
     for outlier in found:
-        name = max(outlier.cause, key=lambda entry: entry[1])[0] if outlier.cause else "unbekannt"
+        name = max(outlier.cause, key=lambda entry: entry[1])[0] if outlier.cause else "unknown"
         causes[name].append(outlier.ms)
-    summary = table(["Größter Mehraufwand", "Frames", "längster (ms)"],
+    summary = table(["Largest excess", "Frames", "Longest (ms)"],
                     [[name, str(len(times)), number(max(times))]
                      for name, times in sorted(causes.items(), key=lambda item: -len(item[1]))])
-    longest = table(["Schritt, Szene", "Lauf", "Frame", "Dauer (ms)", "Mehraufwand (ms)"],
+    longest = table(["Step, scene", "Run", "Frame", "Duration (ms)", "Excess (ms)"],
                     [[outlier.where, str(outlier.run), str(outlier.frame), number(outlier.ms),
                       ", ".join(f"{name} +{number(ms)}" for name, ms in outlier.cause) or "–"]
                      for outlier in found[:TOP]])
-    return f"Frames: {len(found)} (höchstens zehn je Lauf).\n\n{summary}\n{longest}"
+    return f"Frames: {len(found)} (at most ten per run).\n\n{summary}\n{longest}"
 
 
 def held_loads(folder: Path) -> str:
@@ -205,14 +205,14 @@ def held_loads(folder: Path) -> str:
     for path in sorted(folder.glob("*.md")):
         text = path.read_text(encoding="utf-8")
         lines += [f"- **{title}:** {sentence}" for title, sentence in
-                  re.findall(r"^## Stresstest: (.+) \([^)]*\)\n\n(.+)$", text, re.MULTILINE)]
-    return "\n".join(lines or ["Nicht gemessen."]) + "\n"
+                  re.findall(r"^## Stress test: (.+) \([^)]*\)\n\n(.+)$", text, re.MULTILINE)]
+    return "\n".join(lines or ["Not measured."]) + "\n"
 
 
 def gpu_by_step(folder: Path) -> str:
     """Mittel von Takt, Temperatur, Leistung und Speicher der Karte je Schritt."""
     if not (folder / "gpu.csv").is_file() or not (folder / "steps.csv").is_file():
-        return "Nicht aufgezeichnet.\n"
+        return "Not recorded.\n"
     samples = []
     with (folder / "gpu.csv").open(encoding="utf-8", errors="replace") as file:
         reader = csv.reader(file)
@@ -233,15 +233,15 @@ def gpu_by_step(folder: Path) -> str:
             means = [statistics.fmean(column) for column in zip(*values)] or [None] * 4
             rows.append([step["step"], number((end - begin).total_seconds() / 60.0)]
                         + [number(mean, 0) for mean in means] + [step["exit_code"]])
-    return table(["Schritt", "Minuten", "Takt (MHz)", "Temperatur (°C)", "Leistung (W)",
-                  "Speicher (MiB)", "Rückgabe"], rows)
+    return table(["Step", "Minutes", "Clock (MHz)", "Temperature (°C)", "Power (W)",
+                  "Memory (MiB)", "Exit code"], rows)
 
 
 PAIRS = [
-    ("04-1080p-high-a", "05-1080p-high-b", "Hoch zweimal gleich"),
-    ("05-1080p-high-b", "06-1080p-high-detail", "Hoch ohne und mit --detail"),
-    ("06-1080p-high-detail", "07-1080p-medium", "Hoch gegen Mittel"),
-    ("06-1080p-high-detail", "08-1080p-no-raytracing", "Hoch mit und ohne Raytracing"),
+    ("04-1080p-high-a", "05-1080p-high-b", "High, same twice"),
+    ("05-1080p-high-b", "06-1080p-high-detail", "High without and with --detail"),
+    ("06-1080p-high-detail", "07-1080p-medium", "High versus medium"),
+    ("06-1080p-high-detail", "08-1080p-no-raytracing", "High with and without raytracing"),
 ]
 
 
@@ -251,20 +251,20 @@ def evaluate(folder: Path) -> str:
     reports = {step: report for step, report in reports.items()
                if not step.endswith(("-preheat", "-probe"))}
     if not reports:
-        raise SystemExit(f"{folder}: keine Berichte von ngine_benchmark")
-    parts = [("Rechner", machine(reports)),
-             (f"Szenen (Ziele für 1080p Hoch: im Mittel unter {GOAL_FRAME_MS:.0f} ms, 1 % Low über "
-              f"{GOAL_LOW_FPS:.0f}, Hauptthread unter {GOAL_MAIN_THREAD_MS:.0f} ms, kein Frame über "
-              f"{GOAL_LONGEST_MS:.0f} ms; verfehlt: fett)", scenes(reports)),
-             ("Vergleiche", differences(reports, PAIRS))]
+        raise SystemExit(f"{folder}: no reports of ngine_benchmark")
+    parts = [("Machine", machine(reports)),
+             (f"Scenes (goals for 1080p High: mean below {GOAL_FRAME_MS:.0f} ms, 1 % low above "
+              f"{GOAL_LOW_FPS:.0f}, main thread below {GOAL_MAIN_THREAD_MS:.0f} ms, no frame above "
+              f"{GOAL_LONGEST_MS:.0f} ms; missed: bold)", scenes(reports)),
+             ("Comparisons", differences(reports, PAIRS))]
     for step, report in reports.items():
         if any(breakdown(scene, "gpu") for scene in report["scenes"]):
-            parts += [(f"Pässe der GPU, {step}", costs(report, "gpu")),
-                      (f"Abschnitte der CPU, {step}", costs(report, "cpu"))]
-    parts += [("Last im Budget", held_loads(folder)),
-              (f"Ausreißer (über {OUTLIER_MS:.1f} ms und dem Doppelten des Medians)".replace(
-                  ".", ","), outlier_tables(outliers(reports))),
-              ("Karte je Schritt", gpu_by_step(folder))]
+            parts += [(f"GPU passes, {step}", costs(report, "gpu")),
+                      (f"CPU sections, {step}", costs(report, "cpu"))]
+    parts += [("Load within the budget", held_loads(folder)),
+              (f"Outliers (above {OUTLIER_MS:.1f} ms and twice the median)",
+               outlier_tables(outliers(reports))),
+              ("GPU per step", gpu_by_step(folder))]
     return "\n".join(f"## {title}\n\n{text}" for title, text in parts)
 
 

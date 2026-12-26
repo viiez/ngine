@@ -89,7 +89,8 @@ i32 api_register_script(const u8* name, i32 length, const ScriptFieldDesc* field
         const std::string field_type{text(desc.type, desc.type_length)};
         const reflect::TypeInfo* type = c.types->find(field_type);
         if (type == nullptr) {
-            log::error("Skript {}: Feldtyp {} gibt es in der Engine nicht", type_name, field_type);
+            log::error("Script {}: field type {} does not exist in the engine", type_name,
+                       field_type);
             return -1;
         }
         reflect::TypeRegistry::CompositeField field{
@@ -106,7 +107,7 @@ i32 api_register_script(const u8* name, i32 length, const ScriptFieldDesc* field
 
     const reflect::TypeInfo* existing = c.types->find(type_name);
     if (existing != nullptr && existing->composite == nullptr) {
-        log::error("Skript {} heißt wie eine Komponente der Engine", type_name);
+        log::error("Script {} has the same name as a component of the engine", type_name);
         return -1;
     }
     if (existing != nullptr && same_layout(*existing, composite) &&
@@ -120,7 +121,7 @@ i32 api_register_script(const u8* name, i32 length, const ScriptFieldDesc* field
     const reflect::TypeInfo& added = c.types->add_composite(type_name, composite, replicated != 0);
     if (existing != nullptr) {
         c.pending.emplace_back(existing, &added);
-        log::info("Skript {}: Felder geändert, Komponenten ziehen um", type_name);
+        log::info("Script {}: fields changed, migrating components", type_name);
     }
     c.registered.push_back(&added);
     return static_cast<i32>(added.index);
@@ -225,8 +226,8 @@ usize migrate_script_types() {
                 world->remove(entity, from);
                 void* data = world->ensure(entity, to);
                 if (auto loaded = serialize::from_json(values, data, *new_type); !loaded) {
-                    log::warn("Skript {}: Werte von Entity {} passen nicht mehr: {}",
-                              new_type->name, entity, loaded.error());
+                    log::warn("Script {}: values of entity {} no longer match: {}", new_type->name,
+                              entity, loaded.error());
                 }
                 world->modified(entity, to);
                 ++moved;
@@ -239,8 +240,7 @@ usize migrate_script_types() {
         if (std::ranges::find(c.registered, old_type) != c.registered.end() || old_type->retired) {
             continue;
         }
-        log::warn("Skript {} gibt es nicht mehr; seine Werte bleiben als JSON erhalten",
-                  old_type->name);
+        log::warn("Script {} no longer exists; its values are kept as JSON", old_type->name);
         if (world != nullptr) {
             moved += keep_as_json(*world, *old_type);
         }

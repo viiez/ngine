@@ -150,7 +150,7 @@ TEST_CASE("Deltas flow into coarse levels on their grid", "[voxel]") {
             base.sample(local(64, box.min_x), local(y, box.min_y), local(64, box.min_z));
         const voxel::Sample after =
             with_deltas.sample(local(64, box.min_x), local(y, box.min_y), local(64, box.min_z));
-        INFO("Stufe " << int{level});
+        INFO("Level " << int{level});
         CHECK(before.density > 0);
         CHECK(after.density < 0);
         CHECK(after.material == voxel::air);
@@ -475,7 +475,7 @@ TEST_CASE("Region files round-trip the deltas byte for byte", "[voxel]") {
     CHECK(voxel::region_file_name({-1, 0, 2}) == "r.-1.0.2.ndelta");
     CHECK_FALSE(voxel::parse_region_file_name("r.1.2.ndelta"));
     CHECK_FALSE(voxel::parse_region_file_name("r.1.2.x.ndelta"));
-    CHECK_FALSE(voxel::parse_region_file_name("szene.json"));
+    CHECK_FALSE(voxel::parse_region_file_name("scene.json"));
 
     // Beschädigte Dateien ändern nichts.
     std::vector<std::byte> broken = regions.front().second;
@@ -587,7 +587,7 @@ TEST_CASE("Coarse index is faster than scanning every delta", "[voxel]") {
     };
     const f64 scanned = time([&](voxel::Chunk& c) { voxel::apply_deltas(state->map, coarse, c); });
     const f64 indexed = time([&](voxel::Chunk& c) { voxel::apply_deltas(*state, coarse, c); });
-    WARN("Stufe 5 mit " << state->map.size() << " Deltas: alle prüfen " << scanned
-                        << " ms, Index " << indexed << " ms");
+    WARN("Level 5 with " << state->map.size() << " deltas: checking all " << scanned
+                         << " ms, Index " << indexed << " ms");
     CHECK(indexed <= scanned);
 }

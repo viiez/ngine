@@ -81,7 +81,7 @@ std::expected<void, std::string> Swapchain::rebuild() {
     std::vector<VkSurfaceFormatKHR> formats(format_count);
     vkGetPhysicalDeviceSurfaceFormatsKHR(physical_device_, surface_, &format_count, formats.data());
     if (formats.empty()) {
-        return std::unexpected("Die Surface bietet keine Formate an");
+        return std::unexpected("The surface offers no formats");
     }
     const VkSurfaceFormatKHR surface_format = choose_surface_format(formats);
 
@@ -147,7 +147,7 @@ std::expected<void, std::string> Swapchain::rebuild() {
         render_finished_.push_back(semaphore);
     }
 
-    log::debug("Swapchain: {}x{}, {} Bilder", extent.width, extent.height, count);
+    log::debug("Swapchain: {}x{}, {} images", extent.width, extent.height, count);
     return {};
 }
 
@@ -282,8 +282,7 @@ Swapchain::~Swapchain() {
         const VkResult waited = vkWaitForFences(device_, static_cast<u32>(fences.size()),
                                                 fences.data(), VK_TRUE, 1'000'000'000);
         if (waited != VK_SUCCESS) {
-            log::warn("Präsentationen beim Beenden nicht fertig: {}",
-                      failed("vkWaitForFences", waited));
+            log::warn("Presents not finished on shutdown: {}", failed("vkWaitForFences", waited));
         }
     }
     retire();

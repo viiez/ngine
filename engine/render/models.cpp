@@ -233,7 +233,7 @@ rhi::Result<GpuModel> upload_model(Renderer& renderer, const asset::Model& model
         };
         if (error) {
             partial = GpuModel{renderer, std::move(instance), {}};
-            return std::unexpected("Modell, Textur: " + *error);
+            return std::unexpected("Model, texture: " + *error);
         }
         instance.materials.push_back(materials.add(material));
     }
@@ -260,7 +260,7 @@ rhi::Result<GpuModel> upload_model(Renderer& renderer, const asset::Model& model
                                            mesh.skin, joints);
         if (!index) {
             partial = GpuModel{renderer, std::move(instance), {}};
-            return std::unexpected("Modell, Mesh " + mesh.name + ": " + index.error());
+            return std::unexpected("Model, mesh " + mesh.name + ": " + index.error());
         }
         instance.meshes.push_back(*index);
     }

@@ -63,8 +63,8 @@ void write_seeds(const std::filesystem::path& directory) {
     world::World world{registry()};
     world::Entity sun = world.create("Sun");
     world::Entity earth = world.create("Earth");
-    earth.set(Orbit{1.496e11, 0.01f, 0.5f}).set(Planet{"Gestein", true}).set_parent(sun);
-    world.create("Komet").set(Orbit{1e12, 0.001f, 0.0f});
+    earth.set(Orbit{1.496e11, 0.01f, 0.5f}).set(Planet{"Rock", true}).set_parent(sun);
+    world.create("Comet").set(Orbit{1e12, 0.001f, 0.0f});
     const std::string scene = world::save_scene(world);
     const auto scene_bytes = std::as_bytes(std::span{scene});
     fuzz::write_seed(directory, "json", selector(Part::Json), scene_bytes);

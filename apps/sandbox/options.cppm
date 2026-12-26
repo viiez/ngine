@@ -374,7 +374,7 @@ void apply_time_options(ngine::world::World& world, const Options& options) {
     }
     if (render::set_time_of_day(world, hours, options.timelapse)) {
         if (hours) {
-            log::info("Tageszeit: {:02}:{:02} Uhr", static_cast<i32>(*hours) % 24,
+            log::info("Time of day: {:02}:{:02}", static_cast<i32>(*hours) % 24,
                       static_cast<i32>((*hours - std::floor(*hours)) * 60.0));
         }
     }
@@ -416,7 +416,7 @@ Options parse_options(std::span<char*> args) {
         const auto lag = app::parse_number<u32>(values[0]);
         const auto loss = app::parse_number<f32>(values[1]);
         if (!lag || !loss) {
-            log::warn("--net-sim erwartet Millisekunden und Prozent, z. B. 150 5");
+            log::warn("--net-sim expects milliseconds and percent, e.g. 150 5");
             return false;
         }
         o.net_sim = net::NetworkConditions{.lag_ms = *lag, .loss_percent = *loss};

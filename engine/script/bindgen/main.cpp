@@ -21,7 +21,7 @@ using namespace ngine;
 
 int main(int argc, char** argv) {
     if (argc != 2) {
-        log::error("Aufruf: ngine_bindgen <Components.g.cs>");
+        log::error("Usage: ngine_bindgen <Components.g.cs>");
         return 2;
     }
     const std::string path = argv[1];
@@ -37,14 +37,14 @@ int main(int argc, char** argv) {
         return 0;
     }
     if (auto created = filesystem::create_directories(filesystem::parent_path(path)); !created) {
-        log::error("Ordner für {} lässt sich nicht anlegen: {}", path, created.error());
+        log::error("Cannot create folder for {}: {}", path, created.error());
         return 1;
     }
     const auto bytes = std::as_bytes(std::span{source});
     if (auto written = filesystem::write_file(path, bytes); !written) {
-        log::error("{} lässt sich nicht schreiben: {}", path, written.error());
+        log::error("Cannot write {}: {}", path, written.error());
         return 1;
     }
-    log::info("C#-Bindings geschrieben: {}", path);
+    log::info("C# bindings written: {}", path);
     return 0;
 }

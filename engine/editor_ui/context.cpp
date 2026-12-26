@@ -16,8 +16,8 @@ import ngine.core;
 
 namespace ngine::editor_ui {
 
-static_assert(sizeof(ImDrawVert) == sizeof(UiVertex), "ImDrawVert passt nicht zu UiVertex");
-static_assert(sizeof(ImTextureID) == sizeof(TextureId), "ImTextureID passt nicht zu TextureId");
+static_assert(sizeof(ImDrawVert) == sizeof(UiVertex), "ImDrawVert does not match UiVertex");
+static_assert(sizeof(ImTextureID) == sizeof(TextureId), "ImTextureID does not match TextureId");
 
 // Auch widgets.cpp braucht die Zuordnung der Tasten (Modulbindung, nicht exportiert).
 ImGuiKey to_imgui(Key key) {
@@ -126,15 +126,14 @@ struct Context::Impl {
     void update_texture(ImTextureData& texture) {
         if (texture.Status == ImTextureStatus_WantCreate ||
             texture.Status == ImTextureStatus_WantUpdates) {
-            verify(texture.Format == ImTextureFormat_RGBA32, "ImGui-Textur muss RGBA32 sein");
+            verify(texture.Format == ImTextureFormat_RGBA32, "ImGui texture must be RGBA32");
             const auto size =
                 static_cast<usize>(texture.Width) * static_cast<usize>(texture.Height) * 4;
             const auto* pixels = static_cast<const u8*>(texture.GetPixels());
             const TextureId created = textures->create_texture(
                 static_cast<u32>(texture.Width), static_cast<u32>(texture.Height), {pixels, size});
             if (created == no_texture) {
-                log::error("Editor-UI: Textur {}x{} lässt sich nicht anlegen", texture.Width,
-                           texture.Height);
+                log::error("Editor UI: cannot create texture {}x{}", texture.Width, texture.Height);
             }
             if (texture.TexID != ImTextureID_Invalid) {
                 textures->destroy_texture(texture.TexID);
@@ -292,7 +291,7 @@ void Context::add_focus(bool focused) {
 }
 
 void Context::begin_frame(f32 width, f32 height, f32 dt) {
-    verify(!impl_->in_frame, "Context::begin_frame zweimal ohne end_frame");
+    verify(!impl_->in_frame, "Context::begin_frame twice without end_frame");
     impl_->use();
     ImGuiIO& io = ImGui::GetIO();
     io.DisplaySize = ImVec2{width > 0.0f ? width : 1.0f, height > 0.0f ? height : 1.0f};
@@ -304,7 +303,7 @@ void Context::begin_frame(f32 width, f32 height, f32 dt) {
 }
 
 const UiDrawData& Context::end_frame() {
-    verify(impl_->in_frame, "Context::end_frame ohne begin_frame");
+    verify(impl_->in_frame, "Context::end_frame without begin_frame");
     impl_->use();
     ImGui::Render();
     impl_->in_frame = false;

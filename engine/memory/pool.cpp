@@ -15,15 +15,15 @@ PoolAllocator::PoolAllocator(usize block_size, usize block_alignment, usize bloc
                              Category category, std::pmr::memory_resource* upstream)
     : block_alignment_{std::max(block_alignment, alignof(FreeBlock))},
       blocks_per_chunk_{blocks_per_chunk}, category_{category}, upstream_{upstream} {
-    verify(is_power_of_two(block_alignment), "PoolAllocator: Ausrichtung ist keine Zweierpotenz");
-    verify(blocks_per_chunk > 0, "PoolAllocator braucht mindestens einen Block pro Chunk");
+    verify(is_power_of_two(block_alignment), "PoolAllocator: alignment is not a power of two");
+    verify(blocks_per_chunk > 0, "PoolAllocator needs at least one block per chunk");
     // Freie Blöcke speichern den Zeiger der Freiliste in sich selbst.
     block_size_ = align_up(std::max(block_size, sizeof(FreeBlock)), block_alignment_);
 }
 
 PoolAllocator::~PoolAllocator() {
     if (blocks_in_use_ != 0) {
-        log::warn("PoolAllocator ({}) zerstört, {} Blöcke sind noch belegt", to_string(category_),
+        log::warn("PoolAllocator ({}) destroyed, {} blocks are still in use", to_string(category_),
                   blocks_in_use_);
     }
     for (void* chunk : chunks_) {
@@ -63,7 +63,7 @@ void PoolAllocator::deallocate_block(void* block) noexcept {
 
 void* PoolAllocator::do_allocate(usize bytes, usize alignment) {
     verify(bytes <= block_size_ && alignment <= block_alignment_,
-           "PoolAllocator: Anforderung passt nicht in einen Block");
+           "PoolAllocator: request does not fit into a block");
     return allocate_block();
 }
 

@@ -27,17 +27,16 @@ LinearAllocator::~LinearAllocator() {
 }
 
 void LinearAllocator::rewind(usize marker) {
-    verify(marker <= offset_, "LinearAllocator::rewind: Marke liegt hinter dem Füllstand");
+    verify(marker <= offset_, "LinearAllocator::rewind: marker is beyond the fill level");
     offset_ = marker;
 }
 
 void* LinearAllocator::do_allocate(usize bytes, usize alignment) {
-    verify(is_power_of_two(alignment), "LinearAllocator: Ausrichtung ist keine Zweierpotenz");
+    verify(is_power_of_two(alignment), "LinearAllocator: alignment is not a power of two");
     const usize start = offset_ + alignment_padding(buffer_ + offset_, alignment);
     if (start > capacity_ || bytes > capacity_ - start) [[unlikely]] {
-        verify(false,
-               std::format("LinearAllocator ({}) voll: {} Bytes angefordert, {} von {} belegt",
-                           to_string(category_), bytes, offset_, capacity_));
+        verify(false, std::format("LinearAllocator ({}) full: {} bytes requested, {} of {} used",
+                                  to_string(category_), bytes, offset_, capacity_));
     }
     offset_ = start + bytes;
     return buffer_ + start;

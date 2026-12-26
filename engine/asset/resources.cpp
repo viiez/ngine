@@ -76,8 +76,8 @@ struct ResourceManager::Impl {
         if (loader == loaders.end() || info == nullptr) {
             const std::string message =
                 loader == loaders.end()
-                    ? std::format("Asset {}: kein Lader für diesen Typ", slot.entry->id)
-                    : std::format("Asset {} gibt es nicht", slot.entry->id);
+                    ? std::format("Asset {}: no loader for this type", slot.entry->id)
+                    : std::format("Asset {} does not exist", slot.entry->id);
             if (slot.entry->value == nullptr) {
                 slot.entry->state = ResourceState::Failed;
             }
@@ -240,9 +240,9 @@ void ResourceManager::update() {
             entry.error = std::move(value.error());
             if (entry.value == nullptr) {
                 entry.state = ResourceState::Failed;
-                log::error("Laden: {}", entry.error);
+                log::error("Loading: {}", entry.error);
             } else {
-                log::error("Neu laden gescheitert, der alte Stand bleibt: {}", entry.error);
+                log::error("Reload failed, keeping the old state: {}", entry.error);
             }
             continue;
         }
@@ -267,7 +267,7 @@ void ResourceManager::update() {
         entry.error.clear();
         ++entry.version;
         if (again) {
-            log::info("Neu geladen: Asset {}", entry.id);
+            log::info("Reloaded: asset {}", entry.id);
         }
     }
 

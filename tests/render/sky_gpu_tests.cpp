@@ -62,7 +62,7 @@ struct SkyScene {
                                                    .disabled_features = {.mesh_shader = baseline}});
         if (!created) {
             if (gpu_required()) {
-                FAIL("Kein nutzbares Vulkan-Gerät: " + created.error());
+                FAIL("No usable Vulkan device: " + created.error());
             }
             return std::nullopt;
         }
@@ -108,7 +108,7 @@ struct SkyScene {
         world::update_transforms(world);
         render::TexturePool pool{*device};
         render::RenderGraph graph;
-        const auto output = graph.import_texture("Ziel", *target, rhi::ResourceState::Undefined,
+        const auto output = graph.import_texture("Target", *target, rhi::ResourceState::Undefined,
                                                  rhi::ResourceState::TransferSrc);
         renderer->add_passes(graph, world, output);
         device->execute([&](rhi::CommandList& commands) { graph.execute(commands, pool); });
@@ -179,7 +179,7 @@ TEST_CASE("Sky is blue by day and dark at night", "[render][gpu][sky]") {
     const bool baseline = GENERATE(false, true);
     auto scene = SkyScene::create(baseline);
     if (!scene) {
-        SKIP("Kein nutzbares Vulkan-Gerät");
+        SKIP("No usable Vulkan device");
     }
     const auto types = make_types();
     world::World world{types};
@@ -189,7 +189,7 @@ TEST_CASE("Sky is blue by day and dark at night", "[render][gpu][sky]") {
 
     const auto day = scene->render(world);
     const Rgb up = average(day, 0, 0, SkyScene::size, SkyScene::size / 4);
-    INFO("Mittags oben: " << up.r << " " << up.g << " " << up.b);
+    INFO("At noon, up: " << up.r << " " << up.g << " " << up.b);
     CHECK(up.b > up.r * 1.3f);
     CHECK(up.b > 60.0f);
     CHECK(count_points(day) == 0);
@@ -209,7 +209,7 @@ TEST_CASE("Sky is blue by day and dark at night", "[render][gpu][sky]") {
         });
     const auto dusk = scene->render(world);
     const Rgb west = average(dusk, 0, SkyScene::size / 2 - 8, SkyScene::size, SkyScene::size / 2);
-    INFO("Abends im Westen: " << west.r << " " << west.g << " " << west.b);
+    INFO("In the evening, west: " << west.r << " " << west.g << " " << west.b);
     CHECK(west.r / std::max(west.b, 1.0f) > up.r / std::max(up.b, 1.0f));
 
     // Nachts bleibt alles dunkel (Mond, Sterne, Mindestlicht), aber Sterne stehen am Himmel,
@@ -218,7 +218,7 @@ TEST_CASE("Sky is blue by day and dark at night", "[render][gpu][sky]") {
     const auto night = scene->render(world);
     const Rgb dark = average(night, 0, 0, SkyScene::size, SkyScene::size);
     const u32 stars = count_points(night);
-    INFO("Nachts: " << dark.r << " " << dark.g << " " << dark.b << ", Sterne " << stars);
+    INFO("At night: " << dark.r << " " << dark.g << " " << dark.b << ", stars " << stars);
     CHECK(dark.sum() < 60.0f);
     CHECK(dark.sum() < up.sum() * 0.25f);
     CHECK(stars > 5);
@@ -234,7 +234,7 @@ TEST_CASE("Fog swallows distant ground and shows a flashlight cone", "[render][g
     const bool baseline = GENERATE(false, true);
     auto scene = SkyScene::create(baseline);
     if (!scene) {
-        SKIP("Kein nutzbares Vulkan-Gerät");
+        SKIP("No usable Vulkan device");
     }
     const asset::AssetRef ground =
         scene->mesh(asset::make_box({400.0f, 0.1f, 400.0f}),
@@ -265,8 +265,8 @@ TEST_CASE("Fog swallows distant ground and shows a flashlight cone", "[render][g
     const u32 s = SkyScene::size;
     const Rgb far_fog = average(foggy, 0, s / 2 + 2, s, s / 2 + 6);
     const Rgb far_clear = average(clear, 0, s / 2 + 2, s, s / 2 + 6);
-    INFO("Fern mit Nebel " << far_fog.r << " " << far_fog.g << " " << far_fog.b << ", ohne "
-                           << far_clear.r << " " << far_clear.g << " " << far_clear.b);
+    INFO("Distant with fog " << far_fog.r << " " << far_fog.g << " " << far_fog.b << ", without "
+                             << far_clear.r << " " << far_clear.g << " " << far_clear.b);
     CHECK(far_fog.r > far_clear.r + 10.0f);
     CHECK(far_fog.g - far_fog.r < far_clear.g - far_clear.r);
 
@@ -295,8 +295,8 @@ TEST_CASE("Fog swallows distant ground and shows a flashlight cone", "[render][g
     const Rgb inside = average(cone, s / 2 - 4, s / 2 - 10, s / 2 + 4, s / 2 - 2);
     const Rgb outside = average(cone, 0, 0, 8, 8);
     const Rgb inside_without = average(no_cone, s / 2 - 4, s / 2 - 10, s / 2 + 4, s / 2 - 2);
-    INFO("Kegel " << inside.sum() << ", daneben " << outside.sum() << ", ohne Lichter im Nebel "
-                  << inside_without.sum());
+    INFO("Cone " << inside.sum() << ", beside it " << outside.sum()
+                 << ", without lights in the fog " << inside_without.sum());
     CHECK(inside.sum() > outside.sum() + 30.0f);
     CHECK(inside.sum() > inside_without.sum() + 30.0f);
     CHECK(scene->device->validation_errors() == 0);
@@ -305,7 +305,7 @@ TEST_CASE("Fog swallows distant ground and shows a flashlight cone", "[render][g
 TEST_CASE("Fog history drops the light of a moved flashlight at once", "[render][gpu][sky]") {
     auto scene = SkyScene::create(false);
     if (!scene) {
-        SKIP("Kein nutzbares Vulkan-Gerät");
+        SKIP("No usable Vulkan device");
     }
     const auto types = make_types();
     world::World world{types};
@@ -344,9 +344,9 @@ TEST_CASE("Fog history drops the light of a moved flashlight at once", "[render]
     const Rgb left_reference = average(reference, 4, 20, 26, 32);
     const Rgb right_after = average(after, s - 26, 20, s - 4, 32);
     const Rgb right_reference = average(reference, s - 26, 20, s - 4, 32);
-    INFO("Links vorher " << left_before.sum() << ", danach " << left_after.sum()
-                         << ", ohne Verlauf " << left_reference.sum() << "; rechts danach "
-                         << right_after.sum() << ", ohne Verlauf " << right_reference.sum());
+    INFO("Left before " << left_before.sum() << ", after " << left_after.sum()
+                        << ", without history " << left_reference.sum() << "; right after "
+                        << right_after.sum() << ", without history " << right_reference.sum());
     CHECK(left_before.sum() > left_reference.sum() + 30.0f);
     CHECK(left_after.sum() < left_reference.sum() + 6.0f);
     CHECK(right_after.sum() > right_reference.sum() * 0.95f);
@@ -357,7 +357,7 @@ TEST_CASE("Fog runs with a coarser grid on low quality and keeps its history",
           "[render][gpu][sky]") {
     auto scene = SkyScene::create(false);
     if (!scene) {
-        SKIP("Kein nutzbares Vulkan-Gerät");
+        SKIP("No usable Vulkan device");
     }
     const auto types = make_types();
     world::World world{types};

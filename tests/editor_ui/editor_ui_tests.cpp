@@ -58,10 +58,10 @@ TEST_CASE("Editor UI produces draw data and a font texture", "[editor_ui]") {
         for (int frame = 0; frame < 2; ++frame) {
             context.begin_frame(width, height, dt);
             if (ui::begin_window("Test")) {
-                ui::text("Hallo Editor");
+                ui::text("Hello Editor");
                 bool flag = true;
-                ui::checkbox("Schalter", flag);
-                ui::progress_bar(0.5f, "1 von 2", 120.0f);
+                ui::checkbox("Switch", flag);
+                ui::progress_bar(0.5f, "1 of 2", 120.0f);
                 ui::progress_bar(2.0f);
             }
             ui::end_window();
@@ -103,8 +103,8 @@ TEST_CASE("Editor UI reports clicks from mouse input", "[editor_ui]") {
     bool clicked = false;
     const auto frame = [&] {
         context.begin_frame(width, height, dt);
-        ui::begin_window("Knopf");
-        clicked = ui::button("Drücken") || clicked;
+        ui::begin_window("Button");
+        clicked = ui::button("Press") || clicked;
         position = ui::item_min();
         ui::end_window();
         (void)context.end_frame();
@@ -130,8 +130,8 @@ TEST_CASE("Editor UI takes text input into a focused field", "[editor_ui]") {
     ui::Point position;
     const auto frame = [&] {
         context.begin_frame(width, height, dt);
-        ui::begin_window("Eingabe");
-        ui::input_text("Feld", value);
+        ui::begin_window("Input");
+        ui::input_text("Field", value);
         position = ui::item_min();
         ui::end_window();
         (void)context.end_frame();
@@ -170,7 +170,7 @@ TEST_CASE("Editor UI shows images with their texture id", "[editor_ui]") {
     const ui::UiDrawData* frame_data = nullptr;
     for (int frame = 0; frame < 2; ++frame) {
         context.begin_frame(width, height, dt);
-        ui::begin_window("Bild", nullptr, ui::WindowFlags::NoPadding);
+        ui::begin_window("Image", nullptr, ui::WindowFlags::NoPadding);
         ui::image(42, {64.0f, 32.0f});
         ui::end_window();
         frame_data = &context.end_frame();
@@ -187,19 +187,19 @@ TEST_CASE("Editor UI shows images with their texture id", "[editor_ui]") {
 TEST_CASE("Editor UI docks windows into the default layout", "[editor_ui]") {
     FakeHost host;
     ui::Context context{host};
-    const ui::DockLayout layout{.center = {"Mitte"}, .right = {"Rechts"}, .bottom = {"Unten"}};
+    const ui::DockLayout layout{.center = {"Middle"}, .right = {"Right"}, .bottom = {"Bottom"}};
     ui::Size center;
     ui::Size right;
     for (int i = 0; i < 3; ++i) {
         context.begin_frame(width, height, dt);
         ui::dockspace(layout);
-        ui::begin_window("Mitte");
+        ui::begin_window("Middle");
         center = ui::content_region_available();
         ui::end_window();
-        ui::begin_window("Rechts");
+        ui::begin_window("Right");
         right = ui::content_region_available();
         ui::end_window();
-        ui::begin_window("Unten");
+        ui::begin_window("Bottom");
         ui::end_window();
         (void)context.end_frame();
     }
@@ -211,7 +211,7 @@ TEST_CASE("Editor UI docks windows into the default layout", "[editor_ui]") {
 
 TEST_CASE("Console filter checks level and text", "[editor_ui]") {
     const ui::ConsoleFilter all;
-    const log::RingSink::Entry warn{log::Level::Warn, {}, "Textur fehlt: Stein.png"};
+    const log::RingSink::Entry warn{log::Level::Warn, {}, "Texture missing: Stone.png"};
     CHECK(ui::matches(warn, all));
 
     ui::ConsoleFilter filter;
@@ -219,12 +219,12 @@ TEST_CASE("Console filter checks level and text", "[editor_ui]") {
     CHECK_FALSE(ui::matches(warn, filter));
 
     filter = {};
-    filter.text = "TEXTUR";
+    filter.text = "TEXTURE";
     CHECK(ui::matches(warn, filter));
     filter.text = "Wood";
     CHECK_FALSE(ui::matches(warn, filter));
 
-    const log::RingSink::Entry fatal{log::Level::Fatal, {}, "Absturz"};
+    const log::RingSink::Entry fatal{log::Level::Fatal, {}, "Crash"};
     filter = {};
     filter.error = false;
     CHECK_FALSE(ui::matches(fatal, filter));
@@ -236,17 +236,17 @@ TEST_CASE("Log console follows its sink and filter", "[editor_ui]") {
     const auto write = [&](log::Level level, const char* message) {
         sink->write({level, message, std::chrono::milliseconds{0}});
     };
-    write(log::Level::Info, "eins");
-    write(log::Level::Error, "zwei");
+    write(log::Level::Info, "one");
+    write(log::Level::Error, "two");
     console.refresh();
     CHECK(console.visible().size() == 2);
 
     console.filter.info = false;
     console.refresh();
     REQUIRE(console.visible().size() == 1);
-    CHECK(console.visible()[0].message == "zwei");
+    CHECK(console.visible()[0].message == "two");
 
-    write(log::Level::Error, "drei");
+    write(log::Level::Error, "three");
     console.refresh();
     CHECK(console.visible().size() == 2);
     sink->clear();

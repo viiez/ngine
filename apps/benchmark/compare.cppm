@@ -117,16 +117,17 @@ export [[nodiscard]] Comparison compare(const Report& base, const Report& curren
 export [[nodiscard]] std::string to_markdown(const Comparison& comparison) {
     const auto mark = [](Change change) -> std::string_view {
         switch (change) {
-        case Change::Better: return "besser";
-        case Change::Worse: return "**schlechter**";
+        case Change::Better: return "better";
+        case Change::Worse: return "**worse**";
         case Change::None: break;
         }
         return "–";
     };
     std::string text = std::format(
-        "# Vergleich\n\nPunktzahl {:.0f} → {:.0f}; {} besser, {} schlechter (Schwelle {:.1f} %, "
-        "{:.1f} × Streuung, {} der Läufe)\n\n"
-        "| Szene | Kennzahl | vorher | nachher | Änderung | Streuung | Bewertung |\n"
+        "# Comparison\n\n"
+        "Score {:.0f} → {:.0f}; {} better, {} worse (threshold {:.1f} %, {:.1f} × spread, {} of "
+        "the runs)\n\n"
+        "| Scene | Metric | before | after | Change | Spread | Verdict |\n"
         "| --- | --- | ---: | ---: | ---: | ---: | --- |\n",
         comparison.base_score, comparison.current_score, comparison.count(Change::Better),
         comparison.count(Change::Worse), comparison.rules.threshold * 100.0,
@@ -137,7 +138,7 @@ export [[nodiscard]] std::string to_markdown(const Comparison& comparison) {
                             entry.relative * 100.0, entry.spread, mark(entry.change));
     }
     if (!comparison.unmatched_scenes.empty()) {
-        text += "\nNur in einem der Berichte:";
+        text += "\nOnly in one of the reports:";
         for (const std::string& scene : comparison.unmatched_scenes) {
             text += ' ';
             text += scene;

@@ -20,9 +20,9 @@ benchmark::MicroReport sample_report() {
                              .logical_cores = 16,
                              .simd_features = {"avx2"}},
                      .memory_bytes = u64{16} << 30,
-                     .os = "Testsystem"};
+                     .os = "Test system"};
     report.results = {{.group = "Terrain",
-                       .name = "Chunk vermaschen",
+                       .name = "Mesh a chunk",
                        .mean_ns = 200'000.0,
                        .low_ns = 198'000.0,
                        .high_ns = 203'000.0,
@@ -55,13 +55,13 @@ TEST_CASE("Micro benchmark report holds machine, commit and every result", "[ben
     const json::Array* results = value.find("results")->array();
     REQUIRE(results != nullptr);
     REQUIRE(results->size() == 1);
-    CHECK(*results->front().find("name") == json::Value{"Chunk vermaschen"});
+    CHECK(*results->front().find("name") == json::Value{"Mesh a chunk"});
     CHECK(*results->front().find("mean_ns") == json::Value{200'000.0});
     CHECK(*results->front().find("samples") == json::Value{100});
 
     const std::string text = benchmark::to_markdown(report);
-    CHECK(text.find("| CPU | Test-CPU (8 Kerne, 16 Threads; avx2) |") != std::string::npos);
-    CHECK(text.find("| Terrain | Chunk vermaschen | 200 µs | 198 µs bis 203 µs | 5.0 % |") !=
+    CHECK(text.find("| CPU | Test-CPU (8 cores, 16 threads; avx2) |") != std::string::npos);
+    CHECK(text.find("| Terrain | Mesh a chunk | 200 µs | 198 µs to 203 µs | 5.0 % |") !=
           std::string::npos);
 }
 

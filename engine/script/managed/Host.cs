@@ -70,7 +70,7 @@ public static unsafe class Host
         }
         api = *native;
         initialized = true;
-        Log.Info($"C#-Laufzeit bereit: .NET {Environment.Version}");
+        Log.Info($"C# runtime ready: .NET {Environment.Version}");
         return 0;
     }
 
@@ -83,7 +83,7 @@ public static unsafe class Host
         {
             if (context != null)
             {
-                Log.Error("Es sind schon Skripte geladen");
+                Log.Error("Scripts are already loaded");
                 return -2;
             }
             string file = System.Text.Encoding.UTF8.GetString(path, length);
@@ -92,7 +92,7 @@ public static unsafe class Host
         }
         catch (Exception e)
         {
-            Log.Error($"Skripte lassen sich nicht laden: {e.GetType().Name}: {e.Message}");
+            Log.Error($"Cannot load scripts: {e.GetType().Name}: {e.Message}");
             return -1;
         }
     }
@@ -131,7 +131,7 @@ public static unsafe class Host
             loading.Unload();
             throw;
         }
-        Log.Info($"{scripts.Count + classes.Count} Skript(e) aus {Path.GetFileName(file)} geladen");
+        Log.Info($"Loaded {scripts.Count + classes.Count} script(s) from {Path.GetFileName(file)}");
         return scripts.Count + classes.Count;
     }
 
@@ -161,7 +161,7 @@ public static unsafe class Host
         }
         catch (Exception e)
         {
-            Log.Error($"Fehler im Skript: {e}");
+            Log.Error($"Error in the script: {e}");
             return -1;
         }
     }
@@ -186,12 +186,12 @@ public static unsafe class Host
                 GC.WaitForPendingFinalizers();
             }
             bool collected = !weak.IsAlive;
-            Log.Info(collected ? "Skripte entladen" : "Skripte entladen, aber noch nicht freigegeben");
+            Log.Info(collected ? "Scripts unloaded" : "Scripts unloaded, but not released yet");
             return collected ? 1 : 0;
         }
         catch (Exception e)
         {
-            Log.Error($"Skripte lassen sich nicht entladen: {e}");
+            Log.Error($"Cannot unload scripts: {e}");
             return -1;
         }
     }
@@ -230,14 +230,14 @@ public static unsafe class Host
                 }
                 else
                 {
-                    Log.Error($"Skript {cls.Name} lässt sich nicht als Komponente anmelden");
+                    Log.Error($"Cannot register script {cls.Name} as a component");
                 }
             }
             return registered;
         }
         catch (Exception e)
         {
-            Log.Error($"Skripte lassen sich nicht anmelden: {e}");
+            Log.Error($"Cannot register scripts: {e}");
             return -1;
         }
     }
@@ -314,7 +314,7 @@ public static unsafe class Host
                     }
                     catch (Exception e)
                     {
-                        Log.Error($"Fehler in {script.GetType().Name} an {script.Entity}: {e}");
+                        Log.Error($"Error in {script.GetType().Name} on {script.Entity}: {e}");
                         ++errors;
                     }
                 }
@@ -325,7 +325,7 @@ public static unsafe class Host
         }
         catch (Exception e)
         {
-            Log.Error($"Fehler beim Ausführen der Skripte: {e}");
+            Log.Error($"Error while running the scripts: {e}");
             return errors + 1;
         }
     }
@@ -420,7 +420,7 @@ public static unsafe class Host
         }
         catch (Exception e)
         {
-            Log.Error($"Ereignisse lassen sich nicht zustellen: {e}");
+            Log.Error($"Cannot deliver events: {e}");
             return errors + 1;
         }
     }
@@ -481,7 +481,7 @@ public static unsafe class Host
         }
         catch (Exception e)
         {
-            Log.Error($"Fehler beim Abgleich der Skripte: {e}");
+            Log.Error($"Error while syncing the scripts: {e}");
             return errors + 1;
         }
     }
@@ -540,7 +540,7 @@ public static unsafe class Host
         }
         catch (Exception e)
         {
-            Log.Error($"Fehler in {script.GetType().Name} an {script.Entity}: {e}");
+            Log.Error($"Error in {script.GetType().Name} on {script.Entity}: {e}");
             return 1;
         }
     }
@@ -565,7 +565,7 @@ public static unsafe class Host
         }
         catch (Exception e)
         {
-            Log.Error($"Anordnung der Bindings lässt sich nicht melden: {e}");
+            Log.Error($"Cannot report the layout of the bindings: {e}");
             return -1;
         }
     }
@@ -581,7 +581,7 @@ public static unsafe class Host
             int dot = full.LastIndexOf('.');
             if (context == null || dot <= 0)
             {
-                Log.Error($"{full}: keine Skripte geladen oder kein Name der Form Typ.Methode");
+                Log.Error($"{full}: no scripts loaded or not a name of the form Type.Method");
                 return -2;
             }
             string typeName = full[..dot];
@@ -597,17 +597,17 @@ public static unsafe class Host
                     return 0;
                 }
             }
-            Log.Error($"{full} gibt es in den Skripten nicht");
+            Log.Error($"{full} does not exist in the scripts");
             return -2;
         }
         catch (TargetInvocationException e) when (e.InnerException != null)
         {
-            Log.Error($"Fehler im Skript: {e.InnerException}");
+            Log.Error($"Error in the script: {e.InnerException}");
             return -1;
         }
         catch (Exception e)
         {
-            Log.Error($"Fehler im Skript: {e}");
+            Log.Error($"Error in the script: {e}");
             return -1;
         }
     }
@@ -642,7 +642,7 @@ public static unsafe class Host
         }
         catch (Exception e)
         {
-            Log.Error($"Fehler im Skript: {e}");
+            Log.Error($"Error in the script: {e}");
             return -1;
         }
     }

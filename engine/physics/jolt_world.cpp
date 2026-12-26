@@ -113,7 +113,7 @@ JPH::BodyInterface& PhysicsWorld::Impl::body_interface() noexcept {
 void PhysicsWorld::Impl::warn_once(u64 entity, std::string_view message) {
     if (!warned[entity]) {
         warned[entity] = true;
-        log::warn("Physik: Entity {}: {}", entity, message);
+        log::warn("Physics: entity {}: {}", entity, message);
     }
 }
 
@@ -141,7 +141,7 @@ JPH::Ref<JPH::Shape> PhysicsWorld::Impl::model_shape(u64 entity, const Collider&
         return found->second;
     }
     if (!shape_source || collider.model == 0) {
-        warn_once(entity, "Form aus einem Modell ohne Modell oder ohne ShapeSource");
+        warn_once(entity, "Shape from a model without a model or without ShapeSource");
         return nullptr;
     }
     std::optional<TriangleMesh> mesh = shape_source(collider.model, collider.mesh);
@@ -157,7 +157,7 @@ JPH::Ref<JPH::Shape> PhysicsWorld::Impl::model_shape(u64 entity, const Collider&
             points.push_back(JPH::Vec3{p.x * scale.x, p.y * scale.y, p.z * scale.z});
         }
         JPH::ConvexHullShapeSettings hull{points};
-        shape = created(hull.Create(), "Hülle");
+        shape = created(hull.Create(), "Hull");
     } else {
         JPH::VertexList vertices;
         vertices.reserve(mesh->positions.size());
@@ -182,7 +182,7 @@ JPH::Ref<JPH::Shape> PhysicsWorld::Impl::model_shape(u64 entity, const Collider&
             }
         }
         JPH::MeshShapeSettings mesh_settings{std::move(vertices), std::move(triangles)};
-        shape = created(mesh_settings.Create(), "Netz");
+        shape = created(mesh_settings.Create(), "Mesh");
     }
     if (shape != nullptr) {
         shape_cache.emplace(key, shape);
@@ -196,7 +196,7 @@ JPH::Ref<JPH::Shape> PhysicsWorld::Impl::make_shape(u64 entity, const RigidBody&
     ShapeType type = collider.shape;
     if (type == ShapeType::Mesh && body.motion == MotionType::Dynamic) {
         // Jolt rechnet Dreiecksnetze nur unbewegt oder kinematisch.
-        warn_once(entity, "dynamischer Körper mit Dreiecksnetz, nutzt die konvexe Hülle");
+        warn_once(entity, "dynamic body with a triangle mesh, uses the convex hull");
         type = ShapeType::ConvexHull;
     }
     if (type == ShapeType::ConvexHull || type == ShapeType::Mesh) {
@@ -212,7 +212,7 @@ JPH::Ref<JPH::Shape> PhysicsWorld::Impl::make_shape(u64 entity, const RigidBody&
         const JPH::Vec3 offset{collider.offset.x * scale.x, collider.offset.y * scale.y,
                                collider.offset.z * scale.z};
         JPH::RotatedTranslatedShapeSettings moved{offset, JPH::Quat::sIdentity(), shape};
-        shape = created(moved.Create(), "Versatz");
+        shape = created(moved.Create(), "Offset");
     }
     return shape;
 }
@@ -264,7 +264,7 @@ bool PhysicsWorld::Impl::create_body(u64 entity, const RigidBody& body, const Co
     }
     JPH::Body* created_body = body_interface().CreateBody(creation);
     if (created_body == nullptr) {
-        warn_once(entity, "kein Platz mehr für Körper (PhysicsSettings::max_bodies)");
+        warn_once(entity, "no more room for bodies (PhysicsSettings::max_bodies)");
         return false;
     }
     const JPH::BodyID id = created_body->GetID();
@@ -760,7 +760,7 @@ void PhysicsWorld::step(f32 dt) {
             impl.job_adapter.get());
         impl.job_adapter->drain();
         if (error != JPH::EPhysicsUpdateError::None) {
-            log::warn("Physik: Schritt mit Fehler {} (Grenzen in PhysicsSettings erhöhen)",
+            log::warn("Physics: step with error {} (raise the limits in PhysicsSettings)",
                       static_cast<u32>(error));
         }
     }

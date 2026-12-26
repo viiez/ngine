@@ -90,20 +90,19 @@ TerrainMaterials standard_terrain_materials() {
 Result<TerrainMaterials> parse_terrain_materials(std::string_view text) {
     auto root = json::parse(text);
     if (!root) {
-        return std::unexpected(
-            std::format("Zeile {}: {}", root.error().line, root.error().message));
+        return std::unexpected(std::format("Line {}: {}", root.error().line, root.error().message));
     }
     const json::Value* format = root->find("format");
     if (format == nullptr || format->string() == nullptr ||
         *format->string() != terrain_materials_format) {
-        return std::unexpected(std::format("Kein Format \"{}\"", terrain_materials_format));
+        return std::unexpected(std::format("Not the format \"{}\"", terrain_materials_format));
     }
     const json::Value* list = root->find("materials");
     if (list == nullptr || list->array() == nullptr) {
-        return std::unexpected(std::string{"Schlüssel \"materials\" mit einer Liste fehlt"});
+        return std::unexpected(std::string{"Key \"materials\" with a list is missing"});
     }
     if (list->array()->size() > max_terrain_materials) {
-        return std::unexpected(std::format("Mehr als {} Materialien", max_terrain_materials));
+        return std::unexpected(std::format("More than {} materials", max_terrain_materials));
     }
     const reflect::TypeRegistry types = material_types();
     TerrainMaterials table;

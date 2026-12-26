@@ -45,7 +45,7 @@
   ],
   "features": {
     "validation": {
-      "description": "Aktuelle Vulkan Validation Layers (für die CI und Systeme mit älteren Paketen)",
+      "description": "Current Vulkan validation layers (for the CI and systems with older packages)",
       "dependencies": ["vulkan-validationlayers"]
     }
   }

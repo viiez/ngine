@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Tests für clang_tidy_run.py mit einem Platzhalter statt clang-tidy (CI, „Werkzeuge testen“)."""
+"""Tests für clang_tidy_run.py mit einem Platzhalter statt clang-tidy (CI, „Test tools“)."""
 
 import json
 import os
@@ -27,7 +27,7 @@ if file == "new.cpp":
     crash("bugprone-new")
 if file == "kill.cpp":
     os.kill(os.getpid(), signal.SIGKILL)
-print(f"geprüft: {{file}}")
+print(f"checked: {{file}}")
 """
 
 
@@ -56,25 +56,25 @@ class ClangTidyRunTest(unittest.TestCase):
         code, output, log = self.run_tool("a.cpp", "b.cpp")
         self.assertEqual(code, 0)
         self.assertNotIn("TD-106", output)
-        self.assertIn("geprüft: a.cpp", log)
-        self.assertIn("geprüft: b.cpp", log)
+        self.assertIn("checked: a.cpp", log)
+        self.assertIn("checked: b.cpp", log)
 
     def test_known_crash_repeats_without_the_check(self) -> None:
         code, output, log = self.run_tool("a.cpp", "known.cpp")
         self.assertEqual(code, 0)
-        self.assertIn("ohne bugprone-unchecked-optional-access geprüft", output)
-        self.assertIn("geprüft: known.cpp", log)
+        self.assertIn("checked without bugprone-unchecked-optional-access", output)
+        self.assertIn("checked: known.cpp", log)
 
     def test_unknown_crash_is_an_error(self) -> None:
         code, output, log = self.run_tool("a.cpp", "new.cpp")
         self.assertEqual(code, 1)
-        self.assertIn("nicht geprüft (Signal 9 in bugprone-new)", output)
-        self.assertIn("geprüft: a.cpp", log)
+        self.assertIn("not checked (Signal 9 in bugprone-new)", output)
+        self.assertIn("checked: a.cpp", log)
 
     def test_kill_from_outside_is_an_error(self) -> None:
         code, output, _ = self.run_tool("kill.cpp")
         self.assertEqual(code, 1)
-        self.assertIn("nicht geprüft (Signal 9): ", output)
+        self.assertIn("not checked (Signal 9): ", output)
 
 
 if __name__ == "__main__":

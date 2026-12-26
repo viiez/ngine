@@ -50,7 +50,7 @@ public:
             return;
         }
         if (world::instance_root(world, entity) != 0) {
-            log::error("Die Entity gehört schon zu einer Prefab-Instanz; erst aufbrechen");
+            log::error("The entity already belongs to a prefab instance; unpack it first");
             return;
         }
         const auto* name = world.entity(entity).get<world::Name>();
@@ -77,7 +77,7 @@ public:
         }
         const asset::AssetInfo* info = database.find_path(relative);
         if (info == nullptr) {
-            log::error("Prefab {} fehlt nach dem Einlesen in der Datenbank", relative);
+            log::error("Prefab {} is missing in the database after the scan", relative);
             return;
         }
         auto command = edit::link_prefab(document, selected, info->id, library.lookup());
@@ -90,7 +90,7 @@ public:
             return;
         }
         document.history().seal();
-        log::info("Prefab gespeichert: {}", relative);
+        log::info("Prefab saved: {}", relative);
     }
 
     // Bricht die Instanz auf, zu der selected gehört.
@@ -123,7 +123,7 @@ public:
         const u64 prefab_id = world.entity(root).get<world::PrefabInstance>()->prefab;
         const asset::AssetInfo* info = database.find(prefab_id);
         if (info == nullptr) {
-            log::error("Die Vorlage {} gibt es im Asset-Ordner nicht", prefab_id);
+            log::error("The prefab {} does not exist in the asset folder", prefab_id);
             return;
         }
         if (auto written = filesystem::write_text(
@@ -132,7 +132,7 @@ public:
             log::error("Prefab: {}", written.error());
             return;
         }
-        log::info("Prefab übernommen: {}", info->path);
+        log::info("Prefab applied: {}", info->path);
     }
 
     // Instanz einer Vorlage aus dem Asset-Browser an position einfügen (ein Undo-Schritt) und
@@ -145,7 +145,7 @@ public:
         }
         const world::Prefab* prefab = library.get(info.id);
         if (prefab == nullptr) {
-            log::error("Prefab {} lässt sich nicht laden", info.path);
+            log::error("Cannot load prefab {}", info.path);
             return;
         }
         auto snapshot =
@@ -157,7 +157,7 @@ public:
         const edit::EntityId root = snapshot->nodes.front().id;
         if (auto result = document.execute(edit::insert_entities(
                 *std::move(snapshot),
-                std::format("'{}' einfügen", filesystem::file_name(info.path))));
+                std::format("Insert '{}'", filesystem::file_name(info.path))));
             !result) {
             log::error("{}", result.error());
             return;

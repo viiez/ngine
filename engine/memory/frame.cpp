@@ -21,7 +21,7 @@ FrameAllocator::FrameAllocator(usize capacity_per_frame, u32 frames_in_flight, C
                                std::pmr::memory_resource* upstream)
     : buffer_{nullptr}, capacity_per_frame_{align_up(capacity_per_frame, buffer_alignment)},
       frames_in_flight_{frames_in_flight}, category_{category}, upstream_{upstream} {
-    verify(frames_in_flight_ > 0, "FrameAllocator braucht mindestens einen Frame");
+    verify(frames_in_flight_ > 0, "FrameAllocator needs at least one frame");
     buffer_ = static_cast<std::byte*>(
         upstream_->allocate(capacity_per_frame_ * frames_in_flight_, buffer_alignment));
     record_allocation(category_, capacity_per_frame_ * frames_in_flight_);
@@ -39,7 +39,7 @@ void FrameAllocator::next_frame() noexcept {
 }
 
 void* FrameAllocator::do_allocate(usize bytes, usize alignment) {
-    verify(is_power_of_two(alignment), "FrameAllocator: Ausrichtung ist keine Zweierpotenz");
+    verify(is_power_of_two(alignment), "FrameAllocator: alignment is not a power of two");
     std::byte* const base = current_base();
     usize offset = offset_.load(std::memory_order_relaxed);
     usize start = 0;
@@ -47,9 +47,8 @@ void* FrameAllocator::do_allocate(usize bytes, usize alignment) {
     do {
         start = offset + alignment_padding(base + offset, alignment);
         if (start > capacity_per_frame_ || bytes > capacity_per_frame_ - start) [[unlikely]] {
-            verify(false,
-                   std::format("FrameAllocator ({}) voll: {} Bytes angefordert, {} von {} belegt",
-                               to_string(category_), bytes, offset, capacity_per_frame_));
+            verify(false, std::format("FrameAllocator ({}) full: {} bytes requested, {} of {} used",
+                                      to_string(category_), bytes, offset, capacity_per_frame_));
         }
     } while (!offset_.compare_exchange_weak(offset, start + bytes, std::memory_order_relaxed));
     return base + start;

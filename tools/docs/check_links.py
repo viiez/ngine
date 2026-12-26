@@ -37,7 +37,7 @@ def main():
     errors = 0
     for path in files():
         for target in broken_links(path):
-            print(f"{os.path.relpath(path, ROOT)}: Link ohne Ziel: {target}")
+            print(f"{os.path.relpath(path, ROOT)}: link without a target: {target}")
             errors += 1
     return 1 if errors else 0
 

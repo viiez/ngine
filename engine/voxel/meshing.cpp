@@ -27,7 +27,7 @@ void mesh_chunk(const ChunkStore& store, ChunkCoord coord, Mesher& mesher, Grid&
 void mesh_chunks(jobs::JobSystem& jobs, const ChunkStore& store, std::span<const ChunkCoord> coords,
                  std::span<Mesh> out) {
     NGINE_PROFILE_ZONE("voxel::mesh_chunks");
-    verify(out.size() == coords.size(), "voxel::mesh_chunks: out passt nicht zu coords");
+    verify(out.size() == coords.size(), "voxel::mesh_chunks: out does not match coords");
     jobs.parallel_for(coords.size(), 1, [&](usize begin, usize end) {
         Mesher mesher;
         Grid scratch{{padded_samples, padded_samples, padded_samples}};
@@ -44,7 +44,7 @@ void fill_chunks(jobs::JobSystem& jobs, ChunkStore& store, std::span<const Chunk
     std::vector<Chunk*> chunks;
     chunks.reserve(coords.size());
     for (const ChunkCoord coord : coords) {
-        verify(coord.level == 0, "voxel::fill_chunks: nur Stufe 0");
+        verify(coord.level == 0, "voxel::fill_chunks: only level 0");
         chunks.push_back(&store.get_or_create(coord));
     }
     jobs.parallel_for(coords.size(), 1, [&](usize begin, usize end) {

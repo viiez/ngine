@@ -76,21 +76,21 @@ AssetType type_of(std::string_view path) {
 
 std::string_view to_string(AssetType type) {
     switch (type) {
-    case AssetType::Model: return "Modell";
-    case AssetType::Texture: return "Textur";
+    case AssetType::Model: return "Model";
+    case AssetType::Texture: return "Texture";
     case AssetType::Shader: return "Shader";
-    case AssetType::Scene: return "Szene";
+    case AssetType::Scene: return "Scene";
     case AssetType::Prefab: return "Prefab";
-    case AssetType::Input: return "Eingabe";
-    case AssetType::TerrainMaterials: return "Terrain-Materialien";
-    case AssetType::Script: return "Skript";
-    case AssetType::Sound: return "Klang";
-    case AssetType::SoundSet: return "Klangsatz";
-    case AssetType::AnimGraph: return "Animationsautomat";
+    case AssetType::Input: return "Input";
+    case AssetType::TerrainMaterials: return "Terrain materials";
+    case AssetType::Script: return "Script";
+    case AssetType::Sound: return "Sound";
+    case AssetType::SoundSet: return "Sound set";
+    case AssetType::AnimGraph: return "Animation graph";
     case AssetType::Vegetation: return "Vegetation";
     case AssetType::Unknown: break;
     }
-    return "Unbekannt";
+    return "Unknown";
 }
 
 std::string write_meta(AssetId id) {
@@ -104,29 +104,28 @@ std::string write_meta(AssetId id) {
 Result<AssetId> parse_meta(std::string_view text) {
     auto parsed = json::parse(text);
     if (!parsed) {
-        return std::unexpected(std::format("kein gültiges JSON (Zeile {}): {}", parsed.error().line,
+        return std::unexpected(std::format("not valid JSON (line {}): {}", parsed.error().line,
                                            parsed.error().message));
     }
     const json::Value* format = parsed->find("format");
     if (format == nullptr || format->string() == nullptr || *format->string() != meta_format) {
-        return std::unexpected(std::string{"\"format\" fehlt oder passt nicht"});
+        return std::unexpected(std::string{"\"format\" is missing or does not match"});
     }
     const json::Value* version = parsed->find("version");
     if (version == nullptr || version->to_i64() != meta_version) {
-        return std::unexpected(
-            std::format("Version wird nicht unterstützt (erwartet {})", meta_version));
+        return std::unexpected(std::format("Version is not supported (expected {})", meta_version));
     }
     const json::Value* id = parsed->find("id");
     const auto value = id != nullptr ? id->to_u64() : std::nullopt;
     if (!value || *value == 0) {
-        return std::unexpected(std::string{"\"id\" fehlt oder ist 0"});
+        return std::unexpected(std::string{"\"id\" is missing or 0"});
     }
     return *value;
 }
 
 Result<AssetDatabase> AssetDatabase::open(std::string_view root) {
     if (!filesystem::is_directory(root)) {
-        return std::unexpected(std::format("Asset-Ordner '{}' gibt es nicht", root));
+        return std::unexpected(std::format("Asset folder '{}' does not exist", root));
     }
     AssetDatabase database;
     database.root_ = filesystem::normalize(root);
@@ -168,14 +167,13 @@ Result<DatabaseChanges> AssetDatabase::refresh() {
                 if (auto parsed = parse_meta(*text)) {
                     id = *parsed;
                 } else {
-                    log::warn("Asset {}: .meta-Datei ungültig ({}), bekommt eine neue Kennung",
-                              entry.path, parsed.error());
+                    log::warn("Asset {}: invalid .meta file ({}), gets a new ID", entry.path,
+                              parsed.error());
                 }
             }
         }
         if (id != 0 && taken.contains(id)) {
-            log::warn("Asset {}: Kennung {} ist doppelt (kopierte .meta-Datei?), bekommt eine "
-                      "neue",
+            log::warn("Asset {}: ID {} is a duplicate (copied .meta file?), gets a new one",
                       entry.path, id);
             id = 0;
         }
@@ -185,7 +183,7 @@ Result<DatabaseChanges> AssetDatabase::refresh() {
                 log::error("Asset {}: {}", entry.path, written.error());
             } else {
                 ++changes.created_meta;
-                log::info("Asset {}: neue Kennung {}", entry.path, id);
+                log::info("Asset {}: new ID {}", entry.path, id);
             }
         }
         taken.insert(id);

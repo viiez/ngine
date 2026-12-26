@@ -73,37 +73,40 @@ std::optional<std::span<const std::byte>> bytes_of(const fastgltf::DataSource& s
 Converted<void> check_accessor(const fastgltf::Asset& gltf, std::size_t accessor_index,
                                fastgltf::AccessorType type, std::string_view what) {
     if (accessor_index >= gltf.accessors.size()) {
-        return std::unexpected(Failure{std::format("{}: Accessor {} fehlt", what, accessor_index)});
+        return std::unexpected(
+            Failure{std::format("{}: accessor {} is missing", what, accessor_index)});
     }
     const fastgltf::Accessor& accessor = gltf.accessors[accessor_index];
     if (accessor.type != type) {
         return std::unexpected(
-            Failure{std::format("{}: Accessor {} hat den falschen Typ", what, accessor_index)});
+            Failure{std::format("{}: accessor {} has the wrong type", what, accessor_index)});
     }
     if (accessor.sparse.has_value()) {
         return std::unexpected(
-            Failure{std::format("{}: dünn besetzte Accessoren werden nicht unterstützt", what)});
+            Failure{std::format("{}: sparse accessors are not supported", what)});
     }
     if (!accessor.bufferViewIndex.has_value()) {
         return {}; // nur Nullen, fastgltf liefert sie ohne Pufferzugriff
     }
     const std::size_t view_index = accessor.bufferViewIndex.value();
     if (view_index >= gltf.bufferViews.size()) {
-        return std::unexpected(Failure{std::format("{}: Buffer View {} fehlt", what, view_index)});
+        return std::unexpected(
+            Failure{std::format("{}: buffer view {} is missing", what, view_index)});
     }
     const fastgltf::BufferView& view = gltf.bufferViews[view_index];
     if (view.meshoptCompression) {
         return std::unexpected(
-            Failure{std::format("{}: komprimierte Puffer werden nicht unterstützt", what)});
+            Failure{std::format("{}: compressed buffers are not supported", what)});
     }
     if (view.bufferIndex >= gltf.buffers.size()) {
-        return std::unexpected(Failure{std::format("{}: Puffer {} fehlt", what, view.bufferIndex)});
+        return std::unexpected(
+            Failure{std::format("{}: buffer {} is missing", what, view.bufferIndex)});
     }
     const auto buffer = bytes_of(gltf.buffers[view.bufferIndex].data);
     if (!buffer || view.byteOffset > buffer->size() ||
         view.byteLength > buffer->size() - view.byteOffset) {
         return std::unexpected(Failure{
-            std::format("{}: Puffer {} ist nicht geladen oder zu kurz", what, view.bufferIndex)});
+            std::format("{}: buffer {} is not loaded or too short", what, view.bufferIndex)});
     }
     const std::size_t element = fastgltf::getElementByteSize(accessor.type, accessor.componentType);
     const std::size_t stride = view.byteStride.has_value() ? view.byteStride.value() : element;
@@ -111,7 +114,7 @@ Converted<void> check_accessor(const fastgltf::Asset& gltf, std::size_t accessor
         const std::size_t needed = accessor.byteOffset + (accessor.count - 1) * stride + element;
         if (element == 0 || needed > view.byteLength) {
             return std::unexpected(Failure{std::format(
-                "{}: Accessor {} reicht über seine Buffer View hinaus", what, accessor_index)});
+                "{}: accessor {} reaches beyond its buffer view", what, accessor_index)});
         }
     }
     return {};
@@ -141,8 +144,8 @@ Converted<std::vector<SkinVertex>> convert_skin_attributes(const fastgltf::Asset
                 return std::unexpected(ok.error());
             }
             if (gltf.accessors[attribute->accessorIndex].count != count) {
-                return std::unexpected(Failure{
-                    std::format("{}: Gelenke und Gewichte passen nicht zu POSITION", what)});
+                return std::unexpected(
+                    Failure{std::format("{}: joints and weights do not match POSITION", what)});
             }
         }
         if (set == 0) {
@@ -181,7 +184,7 @@ Converted<std::vector<SkinVertex>> convert_skin_attributes(const fastgltf::Asset
         for (const Influence& influence : list) {
             if (influence.joint >= max_joints) {
                 return std::unexpected(
-                    Failure{std::format("{}: Gelenk {} ist zu groß", what, influence.joint)});
+                    Failure{std::format("{}: joint {} is too large", what, influence.joint)});
             }
             sum += influence.weight;
         }
@@ -201,7 +204,7 @@ Converted<std::vector<SkinVertex>> convert_skin_attributes(const fastgltf::Asset
                                               static_cast<i64>(total));
     }
     if (truncated) {
-        log::warn("glTF, {}: mehr als vier Gelenke je Eckpunkt, auf die vier stärksten gekürzt",
+        log::warn("glTF, {}: more than four joints per vertex, reduced to the four strongest",
                   what);
     }
     return skin;
@@ -213,13 +216,12 @@ Converted<Skin> convert_skin(const fastgltf::Asset& gltf, const fastgltf::Skin& 
     Skin skin;
     skin.name = std::string{source.name};
     if (source.joints.empty() || source.joints.size() > max_joints) {
-        return std::unexpected(
-            Failure{std::format("{}: {} Gelenke (1 bis {} erlaubt)", what, source.joints.size(),
-                                max_joints)});
+        return std::unexpected(Failure{std::format("{}: {} joints (1 to {} allowed)", what,
+                                                   source.joints.size(), max_joints)});
     }
     for (const std::size_t joint : source.joints) {
         if (joint >= gltf.nodes.size()) {
-            return std::unexpected(Failure{std::format("{}: Knoten {} fehlt", what, joint)});
+            return std::unexpected(Failure{std::format("{}: node {} is missing", what, joint)});
         }
         skin.joints.push_back(static_cast<u32>(joint));
     }
@@ -230,8 +232,7 @@ Converted<Skin> convert_skin(const fastgltf::Asset& gltf, const fastgltf::Skin& 
             return std::unexpected(ok.error());
         }
         if (gltf.accessors[accessor].count != skin.joints.size()) {
-            return std::unexpected(
-                Failure{std::format("{}: Zahl der Bindematrizen passt nicht", what)});
+            return std::unexpected(Failure{std::format("{}: wrong number of bind matrices", what)});
         }
         fastgltf::iterateAccessorWithIndex<fastgltf::math::fmat4x4>(
             gltf, gltf.accessors[accessor], [&](const fastgltf::math::fmat4x4& m, std::size_t i) {
@@ -276,12 +277,12 @@ Converted<Animation> convert_animation(const fastgltf::Asset& gltf,
         case fastgltf::AnimationPath::Rotation: converted.path = AnimationPath::Rotation; break;
         case fastgltf::AnimationPath::Scale: converted.path = AnimationPath::Scale; break;
         default:
-            log::warn("glTF, {}: Morph Targets werden nicht unterstützt, Spur übergangen", what);
+            log::warn("glTF, {}: morph targets are not supported, track skipped", what);
             continue;
         }
         if (channel.nodeIndex.value() >= gltf.nodes.size() ||
             channel.samplerIndex >= source.samplers.size()) {
-            return std::unexpected(Failure{std::format("{}: Spur verweist ins Leere", what)});
+            return std::unexpected(Failure{std::format("{}: track points to nothing", what)});
         }
         converted.node = static_cast<u32>(channel.nodeIndex.value());
         const fastgltf::AnimationSampler& sampler = source.samplers[channel.samplerIndex];
@@ -300,15 +301,13 @@ Converted<Animation> convert_animation(const fastgltf::Asset& gltf,
         const fastgltf::Accessor& output = gltf.accessors[sampler.outputAccessor];
         const bool cubic = sampler.interpolation == fastgltf::AnimationInterpolation::CubicSpline;
         if (input.count == 0 || output.count != input.count * (cubic ? 3 : 1)) {
-            return std::unexpected(
-                Failure{std::format("{}: Zeiten und Werte passen nicht zusammen", what)});
+            return std::unexpected(Failure{std::format("{}: times and values do not match", what)});
         }
         std::vector<f32> times(input.count);
         fastgltf::copyFromAccessor<f32>(gltf, input, times.data());
         for (usize i = 1; i < times.size(); ++i) {
             if (!(times[i] >= times[i - 1])) {
-                return std::unexpected(
-                    Failure{std::format("{}: Zeiten sind nicht aufsteigend", what)});
+                return std::unexpected(Failure{std::format("{}: times are not ascending", what)});
             }
         }
         std::vector<f32> values(output.count * width);
@@ -382,12 +381,12 @@ Converted<Primitive> convert_primitive(const fastgltf::Asset& gltf,
     primitive.material = index(source.materialIndex);
     if (primitive.material && *primitive.material >= gltf.materials.size()) {
         return std::unexpected(
-            Failure{std::format("{}: Material {} fehlt", what, *primitive.material)});
+            Failure{std::format("{}: material {} is missing", what, *primitive.material)});
     }
 
     const auto* position = source.findAttribute("POSITION");
     if (position == source.attributes.end()) {
-        return std::unexpected(Failure{std::format("{}: ohne POSITION", what)});
+        return std::unexpected(Failure{std::format("{}: without POSITION", what)});
     }
     if (auto ok = check_accessor(gltf, position->accessorIndex, fastgltf::AccessorType::Vec3, what);
         !ok) {
@@ -413,7 +412,7 @@ Converted<Primitive> convert_primitive(const fastgltf::Asset& gltf,
         }
         const fastgltf::Accessor& accessor = gltf.accessors[found->accessorIndex];
         if (accessor.count != positions.count) {
-            return std::unexpected(Failure{std::format("{}: {} hat {} statt {} Elemente", what,
+            return std::unexpected(Failure{std::format("{}: {} has {} instead of {} elements", what,
                                                        name, accessor.count, positions.count)});
         }
         return &accessor;
@@ -444,7 +443,7 @@ Converted<Primitive> convert_primitive(const fastgltf::Asset& gltf,
         for (const u32 i : primitive.indices) {
             if (i >= primitive.vertices.size()) {
                 return std::unexpected(
-                    Failure{std::format("{}: Index {} liegt außerhalb der Eckpunkte", what, i)});
+                    Failure{std::format("{}: index {} is outside the vertices", what, i)});
             }
         }
     } else {
@@ -454,8 +453,8 @@ Converted<Primitive> convert_primitive(const fastgltf::Asset& gltf,
         }
     }
     if (primitive.indices.size() % 3 != 0) {
-        return std::unexpected(Failure{std::format("{}: {} Indizes sind keine ganzen Dreiecke",
-                                                   what, primitive.indices.size())});
+        return std::unexpected(Failure{
+            std::format("{}: {} indices are not whole triangles", what, primitive.indices.size())});
     }
 
     if (auto skin = convert_skin_attributes(gltf, source, positions.count, what); !skin) {
@@ -539,12 +538,12 @@ Converted<Image> convert_image(const fastgltf::Asset& gltf, const fastgltf::Imag
     }
     if (!bytes) {
         return std::unexpected(
-            Failure{std::format("Bild {} ({}): Daten fehlen", number, source.name)});
+            Failure{std::format("Image {} ({}): data is missing", number, source.name)});
     }
     auto image = decode_image(*bytes);
     if (!image) {
         return std::unexpected(
-            Failure{std::format("Bild {} ({}): {}", number, source.name, image.error())});
+            Failure{std::format("Image {} ({}): {}", number, source.name, image.error())});
     }
     image->name = std::string{source.name};
     return std::move(*image);
@@ -565,12 +564,12 @@ Converted<Model> convert(const fastgltf::Asset& gltf) {
     for (usize i = 0; i < gltf.textures.size(); ++i) {
         const fastgltf::Texture& source = gltf.textures[i];
         if (!source.imageIndex.has_value() || source.imageIndex.value() >= model.images.size()) {
-            return std::unexpected(Failure{std::format("Textur {}: ohne gültiges Bild", i)});
+            return std::unexpected(Failure{std::format("Texture {}: without a valid image", i)});
         }
         Texture texture{.image = static_cast<u32>(source.imageIndex.value())};
         if (source.samplerIndex.has_value()) {
             if (source.samplerIndex.value() >= gltf.samplers.size()) {
-                return std::unexpected(Failure{std::format("Textur {}: Sampler fehlt", i)});
+                return std::unexpected(Failure{std::format("Texture {}: sampler is missing", i)});
             }
             texture.sampler = convert_sampler(gltf.samplers[source.samplerIndex.value()]);
         }
@@ -586,11 +585,11 @@ Converted<Model> convert(const fastgltf::Asset& gltf) {
                 return std::nullopt;
             }
             if (info->textureIndex >= model.textures.size()) {
-                error = std::format("{}: Textur {} fehlt", what, info->textureIndex);
+                error = std::format("{}: texture {} is missing", what, info->textureIndex);
                 return std::nullopt;
             }
             if (info->texCoordIndex != 0) {
-                log::warn("glTF, {}: nur TEXCOORD_0 wird unterstützt", what);
+                log::warn("glTF, {}: only TEXCOORD_0 is supported", what);
             }
             return static_cast<u32>(info->textureIndex);
         };
@@ -634,7 +633,7 @@ Converted<Model> convert(const fastgltf::Asset& gltf) {
             const fastgltf::Primitive& primitive = source.primitives[p];
             const std::string what = std::format("Mesh {} ({}), Teil {}", m, source.name, p);
             if (primitive.type != fastgltf::PrimitiveType::Triangles) {
-                log::warn("glTF, {}: nur Dreieckslisten werden unterstützt, übersprungen", what);
+                log::warn("glTF, {}: only triangle lists are supported, skipped", what);
                 continue;
             }
             auto converted = convert_primitive(gltf, primitive, what);
@@ -653,7 +652,8 @@ Converted<Model> convert(const fastgltf::Asset& gltf) {
         node.name = std::string{source.name};
         node.mesh = index(source.meshIndex);
         if (node.mesh && *node.mesh >= model.meshes.size()) {
-            return std::unexpected(Failure{std::format("Knoten {}: Mesh {} fehlt", i, *node.mesh)});
+            return std::unexpected(
+                Failure{std::format("Node {}: mesh {} is missing", i, *node.mesh)});
         }
         // Matrizen hat fastgltf schon zerlegt (DecomposeNodeMatrices).
         if (const auto* trs = std::get_if<fastgltf::TRS>(&source.transform)) {
@@ -664,8 +664,7 @@ Converted<Model> convert(const fastgltf::Asset& gltf) {
         }
         for (const std::size_t child : source.children) {
             if (child >= gltf.nodes.size() || child == i) {
-                return std::unexpected(
-                    Failure{std::format("Knoten {}: Kind {} ungültig", i, child)});
+                return std::unexpected(Failure{std::format("Node {}: invalid child {}", i, child)});
             }
             node.children.push_back(static_cast<u32>(child));
         }
@@ -674,7 +673,7 @@ Converted<Model> convert(const fastgltf::Asset& gltf) {
         for (const u32 child : model.nodes[i].children) {
             if (model.nodes[child].parent) {
                 return std::unexpected(
-                    Failure{std::format("Knoten {} hat mehr als einen Elternknoten", child)});
+                    Failure{std::format("Node {} has more than one parent node", child)});
             }
             model.nodes[child].parent = i;
         }
@@ -684,7 +683,7 @@ Converted<Model> convert(const fastgltf::Asset& gltf) {
         std::optional<u32> current = model.nodes[i].parent;
         for (usize steps = 0; current; ++steps) {
             if (steps > model.nodes.size()) {
-                return std::unexpected(Failure{std::format("Knoten {} liegt in einem Zyklus", i)});
+                return std::unexpected(Failure{std::format("Node {} is part of a cycle", i)});
             }
             current = model.nodes[*current].parent;
         }
@@ -699,7 +698,7 @@ Converted<Model> convert(const fastgltf::Asset& gltf) {
     if (scene) {
         for (const std::size_t root : gltf.scenes[*scene].nodeIndices) {
             if (root >= model.nodes.size()) {
-                return std::unexpected(Failure{std::format("Szene: Knoten {} fehlt", root)});
+                return std::unexpected(Failure{std::format("Scene: node {} is missing", root)});
             }
             model.roots.push_back(static_cast<u32>(root));
         }
@@ -725,7 +724,7 @@ Converted<Model> convert(const fastgltf::Asset& gltf) {
         }
         const u32 skin = static_cast<u32>(source.skinIndex.value());
         if (skin >= model.skins.size()) {
-            return std::unexpected(Failure{std::format("Knoten {}: Skin {} fehlt", i, skin)});
+            return std::unexpected(Failure{std::format("Node {}: skin {} is missing", i, skin)});
         }
         model.nodes[i].skin = skin;
         if (const auto mesh = model.nodes[i].mesh) {
@@ -733,7 +732,7 @@ Converted<Model> convert(const fastgltf::Asset& gltf) {
             if (!target.skin) {
                 target.skin = skin;
             } else if (*target.skin != skin) {
-                log::warn("glTF: Mesh {} ({}) hat mehrere Skins, nur der erste gilt", *mesh,
+                log::warn("glTF: mesh {} ({}) has several skins, only the first one applies", *mesh,
                           target.name);
             }
         }
@@ -750,9 +749,9 @@ Converted<Model> convert(const fastgltf::Asset& gltf) {
             for (const SkinVertex& vertex : primitive.skin) {
                 for (usize c = 0; c < 4; ++c) {
                     if (vertex.weights[c] != 0 && vertex.joints[c] >= joints) {
-                        return std::unexpected(Failure{std::format(
-                            "Mesh {} ({}): Gelenk {} liegt außerhalb des Skins", m, mesh.name,
-                            vertex.joints[c])});
+                        return std::unexpected(
+                            Failure{std::format("Mesh {} ({}): joint {} is outside the skin", m,
+                                                mesh.name, vertex.joints[c])});
                     }
                 }
             }
@@ -760,8 +759,7 @@ Converted<Model> convert(const fastgltf::Asset& gltf) {
         if (mesh.skin && std::ranges::any_of(mesh.primitives, [](const Primitive& p) {
                 return p.skin.empty();
             })) {
-            log::warn("glTF: Mesh {} ({}) hat einen Skin, aber Teile ohne Gewichte", m,
-                      mesh.name);
+            log::warn("glTF: mesh {} ({}) has a skin but parts without weights", m, mesh.name);
         }
     }
     for (usize i = 0; i < gltf.animations.size(); ++i) {

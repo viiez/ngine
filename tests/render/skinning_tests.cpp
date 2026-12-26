@@ -47,8 +47,8 @@ asset::Model bending_column() {
     asset::Model model;
     model.nodes.resize(3);
     model.nodes[0] = {.name = "Root", .children = {1}};
-    model.nodes[1] = {.name = "Knochen_A", .parent = 0u, .children = {2}};
-    model.nodes[2] = {.name = "Knochen_B", .translation = {0.0f, 1.0f, 0.0f}, .parent = 1u};
+    model.nodes[1] = {.name = "Bone_A", .parent = 0u, .children = {2}};
+    model.nodes[2] = {.name = "Bone_B", .translation = {0.0f, 1.0f, 0.0f}, .parent = 1u};
     model.roots = {0};
     asset::Skin skin;
     skin.name = "Skeleton";
@@ -57,7 +57,7 @@ asset::Model bending_column() {
         math::mat4_identity(),
         math::compose({0.0f, -1.0f, 0.0f}, math::quat_identity(), {1.0f, 1.0f, 1.0f})};
     model.skins.push_back(skin);
-    model.materials.push_back({.name = "Weiß",
+    model.materials.push_back({.name = "White",
                                .base_color = {0.9f, 0.9f, 0.9f, 1.0f},
                                .metallic = 0.0f,
                                .roughness = 0.8f,
@@ -100,7 +100,7 @@ asset::Model bending_column() {
     model.nodes[0].skin = 0u;
 
     asset::Animation bend;
-    bend.name = "Knicken";
+    bend.name = "Fold";
     bend.duration = 1.0f;
     const math::Quat quarter = math::angle_axis(std::numbers::pi_v<f32> / 2.0f, {0.0f, 0.0f, 1.0f});
     bend.channels.push_back({.node = 2,
@@ -128,7 +128,7 @@ std::optional<Picture> draw_column(bool baseline, bool animate) {
                                                .disabled_features = {.mesh_shader = baseline}});
     if (!created) {
         if (gpu_required()) {
-            FAIL("Kein nutzbares Vulkan-Gerät: " + created.error());
+            FAIL("No usable Vulkan device: " + created.error());
         }
         return std::nullopt;
     }
@@ -145,7 +145,7 @@ std::optional<Picture> draw_column(bool baseline, bool animate) {
 
     const asset::Model model = bending_column();
     const asset::AssetId model_id = asset::generated_id("test.pillar");
-    const asset::AssetId graph_id = asset::generated_id("test.pillar.automat");
+    const asset::AssetId graph_id = asset::generated_id("test.pillar.graph");
     asset::ResourceManager resources;
     auto uploaded = render::upload_model(r, model);
     REQUIRE(uploaded);
@@ -155,7 +155,7 @@ std::optional<Picture> draw_column(bool baseline, bool animate) {
     static_cast<void>(resources.add<animation::Rig>(model_id, *std::move(rig)));
     auto graph = animation::parse_anim_graph(
         R"({ "format": "ngine.animgraph", "version": 1, "model": )" + std::to_string(model_id) +
-        R"(, "initial": "Knick", "states": [ { "name": "Knick", "clip": "Knicken" } ] })");
+        R"(, "initial": "Folded", "states": [ { "name": "Folded", "clip": "Fold" } ] })");
     REQUIRE(graph);
     static_cast<void>(resources.add<animation::AnimGraph>(graph_id, *std::move(graph)));
     r.set_resources(&resources);
@@ -183,7 +183,7 @@ std::optional<Picture> draw_column(bool baseline, bool animate) {
         animation.update(world, 1.0 / 60.0);
         render::RenderGraph graph_passes;
         const auto output = graph_passes.import_texture(
-            "Ziel", **target, rhi::ResourceState::Undefined, rhi::ResourceState::TransferSrc);
+            "Target", **target, rhi::ResourceState::Undefined, rhi::ResourceState::TransferSrc);
         r.add_passes(graph_passes, world, output);
         device->execute([&](rhi::CommandList& commands) { graph_passes.execute(commands, pool); });
         pool.end_frame();
@@ -209,7 +209,7 @@ int brightness(const Picture& picture, f32 x, f32 y) {
 TEST_CASE("GPU skinning bends a mesh the same on both drawing paths", "[render][gpu]") {
     const auto rest = draw_column(false, false);
     if (!rest) {
-        SKIP("Kein nutzbares Vulkan-Gerät");
+        SKIP("No usable Vulkan device");
     }
     const auto bent = draw_column(false, true);
     const auto bent_baseline = draw_column(true, true);

@@ -17,7 +17,7 @@ namespace ngine::platform {
 struct Window::Impl {};
 
 std::expected<Window, std::string> Window::create(const WindowDesc& /*desc*/) {
-    return std::unexpected(std::string{"Ohne Fenster gebaut (NGINE_WITH_WINDOW=OFF)"});
+    return std::unexpected(std::string{"Built without a window (NGINE_WITH_WINDOW=OFF)"});
 }
 
 Window::Window(std::unique_ptr<Impl> impl) : impl_{std::move(impl)} {}

@@ -22,7 +22,7 @@ namespace ngine::rhi::vulkan {
 
 [[nodiscard]] VkImageMemoryBarrier2 image_barrier(const VulkanTexture& texture,
                                                   ResourceState before, ResourceState after) {
-    verify(after != ResourceState::Undefined, "Barriere nach Undefined");
+    verify(after != ResourceState::Undefined, "Barrier to Undefined");
     const StateInfo src = state_info(before);
     const StateInfo dst = state_info(after);
     return VkImageMemoryBarrier2{
@@ -88,7 +88,7 @@ public:
                 image_barrier(static_cast<const VulkanTexture&>(*b.texture), b.before, b.after));
         }
         for (const BufferBarrier& b : buffers) {
-            verify(b.after != ResourceState::Undefined, "Barriere nach Undefined");
+            verify(b.after != ResourceState::Undefined, "Barrier to Undefined");
             const StateInfo src = state_info(b.before);
             const StateInfo dst = state_info(b.after);
             buffer_barriers_.push_back(VkBufferMemoryBarrier2{
@@ -119,13 +119,13 @@ public:
 
     void begin_rendering(const RenderingDesc& desc) override {
         verify(desc.color != nullptr || desc.depth != nullptr,
-               "begin_rendering braucht ein Farbziel oder einen Tiefenpuffer");
+               "begin_rendering needs a color target or a depth buffer");
         // Die Größe kommt vom Farbziel, ohne eines vom Tiefenpuffer.
         const auto& texture =
             static_cast<const VulkanTexture&>(desc.color != nullptr ? *desc.color : *desc.depth);
 
         verify(desc.second_color == nullptr || desc.color != nullptr,
-               "begin_rendering: zweites Farbziel nur mit erstem");
+               "begin_rendering: second color target only with the first");
         const Color color = desc.clear_color.value_or(Color{});
         const Color second = desc.second_clear_color.value_or(Color{});
         std::array<VkRenderingAttachmentInfo, 2> attachments{};
@@ -187,7 +187,7 @@ public:
     }
 
     void set_scissor(const Rect& rect) override {
-        verify(rect.x >= 0 && rect.y >= 0, "set_scissor: negativer Ursprung");
+        verify(rect.x >= 0 && rect.y >= 0, "set_scissor: negative origin");
         // Der Scissor gilt im Framebuffer (Ursprung oben links); die Spiegelung des Viewports
         // betrifft ihn nicht.
         const VkRect2D scissor{{rect.x, rect.y}, {rect.width, rect.height}};
@@ -201,8 +201,8 @@ public:
     }
 
     void push_constants(std::span<const std::byte> data) override {
-        verify(bound_, "push_constants ohne gebundene Pipeline");
-        verify(data.size() <= max_push_constant_size, "Zu viele Push Constants");
+        verify(bound_, "push_constants without a bound pipeline");
+        verify(data.size() <= max_push_constant_size, "Too many push constants");
         vkCmdPushConstants(cmd_, bindless_->pipeline_layout(), VK_SHADER_STAGE_ALL, 0,
                            static_cast<u32>(data.size()), data.data());
     }
@@ -227,9 +227,9 @@ public:
             return;
         }
         verify(offset % 4 == 0 && count_offset % 4 == 0,
-               "draw_indexed_indirect_count: Versatz nicht durch 4 teilbar");
+               "draw_indexed_indirect_count: offset is not divisible by 4");
         verify(offset + u64{max_draws} * sizeof(DrawIndexedCommand) <= commands.size(),
-               "draw_indexed_indirect_count: Puffer der Befehle zu klein");
+               "draw_indexed_indirect_count: command buffer too small");
         vkCmdDrawIndexedIndirectCount(cmd_, static_cast<const VulkanBuffer&>(commands).handle(),
                                       offset, static_cast<const VulkanBuffer&>(count).handle(),
                                       count_offset, max_draws, sizeof(DrawIndexedCommand));
@@ -239,13 +239,13 @@ public:
         if (groups_x == 0 || groups_y == 0 || groups_z == 0) {
             return;
         }
-        verify(vkCmdDrawMeshTasksEXT != nullptr, "draw_mesh_tasks ohne Mesh Shader");
+        verify(vkCmdDrawMeshTasksEXT != nullptr, "draw_mesh_tasks without mesh shaders");
         vkCmdDrawMeshTasksEXT(cmd_, groups_x, groups_y, groups_z);
     }
 
     void fill_buffer(const Buffer& buffer, u64 offset, u64 size, u32 value) override {
         verify(offset % 4 == 0 && size % 4 == 0 && offset + size <= buffer.size(),
-               "fill_buffer: ungültiger Bereich");
+               "fill_buffer: invalid range");
         if (size == 0) {
             return;
         }
@@ -256,7 +256,7 @@ public:
     void copy_buffer(const Buffer& source, u64 source_offset, const Buffer& target,
                      u64 target_offset, u64 size) override {
         verify(source_offset + size <= source.size() && target_offset + size <= target.size(),
-               "copy_buffer: Bereich außerhalb der Puffer");
+               "copy_buffer: range outside the buffers");
         if (size == 0) {
             return;
         }
@@ -269,14 +269,14 @@ public:
     void copy_texture_to_buffer(const Texture& texture, const Rect& region, const Buffer& buffer,
                                 u64 offset) override {
         const auto& source = static_cast<const VulkanTexture&>(texture);
-        verify(!is_depth(source.format()), "copy_texture_to_buffer: nur Farbformate");
+        verify(!is_depth(source.format()), "copy_texture_to_buffer: only color formats");
         verify(region.x >= 0 && region.y >= 0 &&
                    static_cast<u32>(region.x) + region.width <= source.extent().width &&
                    static_cast<u32>(region.y) + region.height <= source.extent().height,
-               "copy_texture_to_buffer: Rechteck außerhalb der Textur");
+               "copy_texture_to_buffer: rectangle outside the texture");
         verify(offset + u64{region.width} * region.height * bytes_per_pixel(source.format()) <=
                    buffer.size(),
-               "copy_texture_to_buffer: Puffer zu klein");
+               "copy_texture_to_buffer: buffer too small");
         const VkBufferImageCopy2 copy{
             .sType = VK_STRUCTURE_TYPE_BUFFER_IMAGE_COPY_2,
             .bufferOffset = offset,

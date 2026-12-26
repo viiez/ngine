@@ -2,20 +2,20 @@ cmake_minimum_required(VERSION 3.28)
 
 project(NGine
     VERSION 0.1.0
-    DESCRIPTION "Eine moderne 3D-Engine mit Vulkan und Voxel-Terrain"
+    DESCRIPTION "A modern 3D engine with Vulkan and voxel terrain"
     LANGUAGES CXX)
 
 if(NOT CMAKE_GENERATOR MATCHES "Ninja|Visual Studio")
-    message(FATAL_ERROR "NGine nutzt C++-Module und braucht Ninja oder Visual Studio als Generator.")
+    message(FATAL_ERROR "NGine uses C++ modules and needs Ninja or Visual Studio as the generator.")
 endif()
 
 # Mindestversionen der Compiler (ADR 0017). Ältere scheitern an C++-Modulen oder std::expected;
 # besser hier mit klarer Meldung als später mit unverständlichen Fehlern.
 if(CMAKE_CXX_COMPILER_ID STREQUAL "Clang" AND CMAKE_CXX_COMPILER_VERSION VERSION_LESS 20)
-    message(FATAL_ERROR "NGine braucht Clang 20 oder neuer (gefunden: ${CMAKE_CXX_COMPILER_VERSION}). "
-        "Unter Ubuntu 24.04: sudo apt install clang-20 clang-tools-20")
+    message(FATAL_ERROR "NGine needs Clang 20 or newer (found: ${CMAKE_CXX_COMPILER_VERSION}). "
+        "On Ubuntu 24.04: sudo apt install clang-20 clang-tools-20")
 elseif(CMAKE_CXX_COMPILER_ID STREQUAL "GNU" AND CMAKE_CXX_COMPILER_VERSION VERSION_LESS 14)
-    message(FATAL_ERROR "NGine braucht GCC 14 oder neuer (gefunden: ${CMAKE_CXX_COMPILER_VERSION}).")
+    message(FATAL_ERROR "NGine needs GCC 14 or newer (found: ${CMAKE_CXX_COMPILER_VERSION}).")
 endif()
 
 set(CMAKE_CXX_STANDARD 23)
@@ -23,25 +23,25 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
-option(NGINE_BUILD_TESTS "Tests bauen" ON)
-option(NGINE_BUILD_SANDBOX "Sandbox-Anwendung bauen" ON)
+option(NGINE_BUILD_TESTS "Build the tests" ON)
+option(NGINE_BUILD_SANDBOX "Build the sandbox application" ON)
 # Der Editor braucht ein Fenster und wird ohne NGINE_WITH_WINDOW nicht gebaut.
-option(NGINE_BUILD_EDITOR "Editor bauen" ON)
-option(NGINE_WARNINGS_AS_ERRORS "Warnungen als Fehler behandeln" OFF)
+option(NGINE_BUILD_EDITOR "Build the editor" ON)
+option(NGINE_WARNINGS_AS_ERRORS "Treat warnings as errors" OFF)
 # Ohne Fenster entsteht ein Build ohne SDL3, z. B. für Server oder reine Tests.
-option(NGINE_WITH_WINDOW "Fenster-Unterstützung (SDL3) bauen" ON)
+option(NGINE_WITH_WINDOW "Build window support (SDL3)" ON)
 # Profiling mit Tracy (ADR 0016). Der Client lauscht nur, bis sich der Profiler verbindet.
-option(NGINE_WITH_TRACY "Profiling mit Tracy" ON)
+option(NGINE_WITH_TRACY "Profiling with Tracy" ON)
 # C#-Scripting (ADR 0006): Der C++-Teil baut immer, die Assemblies nur mit dem .NET-SDK.
-option(NGINE_WITH_DOTNET "C#-Scripting mit dem .NET-SDK bauen" ON)
+option(NGINE_WITH_DOTNET "Build C# scripting with the .NET SDK" ON)
 # Audio über miniaudio (ADR 0049). Ohne baut ngine.audio nur das Null-Gerät, z. B. für Server.
-option(NGINE_WITH_AUDIO "Audio-Gerät und Dekodieren (miniaudio) bauen" ON)
+option(NGINE_WITH_AUDIO "Build the audio device and decoding (miniaudio)" ON)
 # Sanitizer für alle Ziele (Clang und GCC), z. B. "thread" oder "address,undefined".
-set(NGINE_SANITIZER "" CACHE STRING "Sanitizer für alle Ziele (leer: keiner)")
+set(NGINE_SANITIZER "" CACHE STRING "Sanitizers for all targets (empty: none)")
 
 if(NGINE_SANITIZER)
     if(MSVC)
-        message(FATAL_ERROR "NGINE_SANITIZER wird nur mit Clang und GCC unterstützt.")
+        message(FATAL_ERROR "NGINE_SANITIZER is only supported with Clang and GCC.")
     endif()
     # -O1 empfehlen ThreadSanitizer und AddressSanitizer für brauchbare Laufzeit; mit
     # -fno-omit-frame-pointer bleiben die Stacks lesbar (R7.1: Tests unter TSan sonst 15 min).
@@ -56,20 +56,20 @@ endif()
 
 # Fuzzing-Ziele für libFuzzer (R7.1, tests/fuzz): Der Engine-Code bekommt die Instrumentierung für
 # die Abdeckung, die Ziele zusätzlich den Treiber von libFuzzer.
-option(NGINE_BUILD_FUZZERS "Fuzzing-Ziele für libFuzzer bauen (nur Clang)" OFF)
+option(NGINE_BUILD_FUZZERS "Build the fuzzing targets for libFuzzer (Clang only)" OFF)
 if(NGINE_BUILD_FUZZERS)
     if(NOT CMAKE_CXX_COMPILER_ID STREQUAL "Clang")
-        message(FATAL_ERROR "NGINE_BUILD_FUZZERS braucht Clang (libFuzzer).")
+        message(FATAL_ERROR "NGINE_BUILD_FUZZERS needs Clang (libFuzzer).")
     endif()
     add_compile_options(-fsanitize=fuzzer-no-link)
 endif()
 
 # Abdeckung mit llvm-cov (R7.1, nachts in der CI): Profil beim Ausführen, Zuordnung zu Zeilen beim
 # Übersetzen. Auswertung mit tools/analysis/coverage.py.
-option(NGINE_COVERAGE "Abdeckung mit llvm-cov messen (nur Clang)" OFF)
+option(NGINE_COVERAGE "Measure coverage with llvm-cov (Clang only)" OFF)
 if(NGINE_COVERAGE)
     if(NOT CMAKE_CXX_COMPILER_ID STREQUAL "Clang")
-        message(FATAL_ERROR "NGINE_COVERAGE braucht Clang (llvm-cov).")
+        message(FATAL_ERROR "NGINE_COVERAGE needs Clang (llvm-cov).")
     endif()
     add_compile_options(-fprofile-instr-generate -fcoverage-mapping)
     add_link_options(-fprofile-instr-generate)

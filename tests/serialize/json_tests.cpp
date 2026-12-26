@@ -11,22 +11,22 @@ using namespace ngine;
 
 TEST_CASE("JSON parses all value types", "[serialize][json]") {
     const auto value = json::parse(R"({
-        "null": null, "wahr": true, "falsch": false,
-        "ganz": -42, "gross": 18446744073709551615, "komma": 2.5e-3,
-        "text": "Gr\u00f6\u00dfe \"zitiert\"\n", "liste": [1, [2], {}]
+        "null": null, "yes": true, "no": false,
+        "integer": -42, "large": 18446744073709551615, "decimal": 2.5e-3,
+        "text": "Gr\u00f6\u00dfe \"quoted\"\n", "list": [1, [2], {}]
     })");
     REQUIRE(value);
     CHECK(value->find("null")->is_null());
-    CHECK(value->find("wahr")->to_bool() == true);
-    CHECK(value->find("falsch")->to_bool() == false);
-    CHECK(value->find("ganz")->to_i64() == -42);
-    CHECK(value->find("gross")->type() == json::Type::Unsigned);
-    CHECK(value->find("gross")->to_u64() == std::numeric_limits<u64>::max());
-    CHECK(value->find("komma")->to_f64() == 2.5e-3);
+    CHECK(value->find("yes")->to_bool() == true);
+    CHECK(value->find("no")->to_bool() == false);
+    CHECK(value->find("integer")->to_i64() == -42);
+    CHECK(value->find("large")->type() == json::Type::Unsigned);
+    CHECK(value->find("large")->to_u64() == std::numeric_limits<u64>::max());
+    CHECK(value->find("decimal")->to_f64() == 2.5e-3);
     CHECK(*value->find("text")->string() == "Gr\xC3\xB6\xC3\x9F"
-                                            "e \"zitiert\"\n");
-    REQUIRE(value->find("liste")->array() != nullptr);
-    CHECK(value->find("liste")->array()->size() == 3);
+                                            "e \"quoted\"\n");
+    REQUIRE(value->find("list")->array() != nullptr);
+    CHECK(value->find("list")->array()->size() == 3);
 }
 
 TEST_CASE("JSON keeps the order of object keys", "[serialize][json]") {
@@ -52,7 +52,7 @@ TEST_CASE("JSON rejects invalid input with position", "[serialize][json]") {
     CHECK_FALSE(json::parse("{\"a\" 1}"));
     CHECK_FALSE(json::parse("01"));
     CHECK_FALSE(json::parse("1."));
-    CHECK_FALSE(json::parse("\"offen"));
+    CHECK_FALSE(json::parse("\"open"));
     CHECK_FALSE(json::parse("\"\\x\""));
     CHECK_FALSE(json::parse("tru"));
     CHECK_FALSE(json::parse("1 2"));
@@ -73,15 +73,15 @@ TEST_CASE("JSON limits nesting depth", "[serialize][json]") {
 
 TEST_CASE("JSON writes and reads back the same value", "[serialize][json]") {
     json::Value value;
-    value["name"] = "Sonne \"hell\"\t\x01";
+    value["name"] = "Sun \"bright\"\t\x01";
     value["radius"] = 696340.0;
-    value["kleine Zahl"] = 0.1f;
+    value["small number"] = 0.1f;
     value["minus null"] = -0.0;
-    value["ganz"] = -7;
-    value["gross"] = std::numeric_limits<u64>::max();
-    value["leer"] = json::Value{json::Array{}};
-    value["liste"].push_back(true);
-    value["liste"].push_back(nullptr);
+    value["integer"] = -7;
+    value["large"] = std::numeric_limits<u64>::max();
+    value["empty"] = json::Value{json::Array{}};
+    value["list"].push_back(true);
+    value["list"].push_back(nullptr);
 
     for (const bool pretty : {true, false}) {
         const std::string text = json::write(value, {.pretty = pretty});

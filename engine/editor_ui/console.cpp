@@ -78,7 +78,7 @@ void LogConsole::refresh() {
 }
 
 void LogConsole::draw() {
-    if (button("Leeren")) {
+    if (button("Clear")) {
         sink_->clear();
     }
     same_line();
@@ -90,9 +90,9 @@ void LogConsole::draw() {
     same_line();
     checkbox("Warn", filter.warn);
     same_line();
-    checkbox("Fehler", filter.error);
+    checkbox("Error", filter.error);
     same_line();
-    checkbox("Mitlaufen", auto_scroll);
+    checkbox("Follow", auto_scroll);
     same_line();
     set_next_item_width(-1.0f);
     input_text("##filter", filter.text);

@@ -175,14 +175,14 @@ std::string triangle_json(std::string_view buffers, std::string_view images,
   "scenes": [{"nodes": [0]}],
   "nodes": [
     {"name": "Root", "translation": [1, 2, 3], "children": [1, 2]},
-    {"name": "Dreieck", "mesh": 0, "scale": [2, 2, 2]},
+    {"name": "Triangle", "mesh": 0, "scale": [2, 2, 2]},
     {"name": "Matrix", "matrix": [1,0,0,0, 0,1,0,0, 0,0,1,0, 4,5,6,1]}
   ],
   "meshes": [{"name": "Tri", "primitives": [{
     "attributes": {"POSITION": 0, "NORMAL": 1, "TEXCOORD_0": 2},
     "indices": 3, "material": 0}]}],
   "materials": [{
-    "name": "Rot",
+    "name": "Red",
     "pbrMetallicRoughness": {
       "baseColorFactor": [1, 0.5, 0.25, 1],
       "metallicFactor": 0.25, "roughnessFactor": 0.75,
@@ -252,7 +252,7 @@ void check_triangle_model(const asset::Model& model) {
 
     REQUIRE(model.materials.size() == 1);
     const asset::Material& material = model.materials[0];
-    CHECK(material.name == "Rot");
+    CHECK(material.name == "Red");
     CHECK(material.base_color == math::Vec4{1.0f, 0.5f, 0.25f, 1.0f});
     CHECK(material.metallic == 0.25f);
     CHECK(material.roughness == 0.75f);
@@ -289,18 +289,18 @@ TEST_CASE("glTF with embedded buffer and data URI image", "[asset]") {
         base64(triangle_buffer()) + R"("}])";
     const std::string images =
         R"([{"uri": "data:image/png;base64,)" + base64(test_png()) + R"("}])";
-    write(dir.file("eingebettet.gltf"), triangle_json(buffer, images));
+    write(dir.file("embedded.gltf"), triangle_json(buffer, images));
 
-    const auto model = asset::load_gltf(dir.file("eingebettet.gltf"));
+    const auto model = asset::load_gltf(dir.file("embedded.gltf"));
     REQUIRE(model.has_value());
     check_triangle_model(*model);
 }
 
 TEST_CASE("glTF with external buffer and image files", "[asset]") {
     TempDir dir;
-    write(dir.file("dreieck.bin"), triangle_buffer());
+    write(dir.file("triangle.bin"), triangle_buffer());
     write(dir.file("farbe.png"), test_png());
-    write(dir.file("extern.gltf"), triangle_json(R"([{"byteLength": 104, "uri": "dreieck.bin"}])",
+    write(dir.file("extern.gltf"), triangle_json(R"([{"byteLength": 104, "uri": "triangle.bin"}])",
                                                  R"([{"uri": "farbe.png"}])"));
 
     const auto model = asset::load_gltf(dir.file("extern.gltf"));
@@ -308,7 +308,7 @@ TEST_CASE("glTF with external buffer and image files", "[asset]") {
     check_triangle_model(*model);
 
     SECTION("missing external buffer") {
-        REQUIRE(filesystem::remove(dir.file("dreieck.bin")));
+        REQUIRE(filesystem::remove(dir.file("triangle.bin")));
         const auto missing = asset::load_gltf(dir.file("extern.gltf"));
         REQUIRE_FALSE(missing.has_value());
         CHECK(missing.error().find("extern.gltf") != std::string::npos);
@@ -343,9 +343,9 @@ TEST_CASE("glb with binary chunk and image in a buffer view", "[asset]") {
     append(glb, static_cast<u32>(bin.size()));
     append(glb, u32{0x004E4942}); // "BIN\0"
     glb.insert(glb.end(), bin.begin(), bin.end());
-    write(dir.file("modell.glb"), glb);
+    write(dir.file("model.glb"), glb);
 
-    const auto model = asset::load_gltf(dir.file("modell.glb"));
+    const auto model = asset::load_gltf(dir.file("model.glb"));
     REQUIRE(model.has_value());
     check_triangle_model(*model);
 }
@@ -358,7 +358,7 @@ TEST_CASE("glTF without normals and indices gets generated ones", "[asset]") {
                         1.0f, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f, 1.0f, 0.0f, 1.0f}) {
         append(data, v);
     }
-    write(dir.file("quadrat.gltf"),
+    write(dir.file("square.gltf"),
           R"({"asset": {"version": "2.0"},
   "meshes": [{"primitives": [{"attributes": {"POSITION": 0}}]}],
   "nodes": [{"mesh": 0}],
@@ -368,7 +368,7 @@ TEST_CASE("glTF without normals and indices gets generated ones", "[asset]") {
   "buffers": [{"byteLength": 72, "uri": "data:application/octet-stream;base64,)" +
               base64(data) + R"("}]})");
 
-    const auto model = asset::load_gltf(dir.file("quadrat.gltf"));
+    const auto model = asset::load_gltf(dir.file("square.gltf"));
     REQUIRE(model.has_value());
     // Ohne Szene: alle Knoten ohne Elternteil sind Wurzeln.
     CHECK(model->roots == std::vector<u32>{0});
@@ -391,15 +391,15 @@ TEST_CASE("Broken glTF files report errors instead of crashing", "[asset]") {
     const std::string image = R"([{"uri": "data:image/png;base64,)" + base64(test_png()) + R"("}])";
 
     SECTION("missing file") {
-        const auto model = asset::load_gltf(dir.file("gibtsnicht.gltf"));
+        const auto model = asset::load_gltf(dir.file("missing.gltf"));
         REQUIRE_FALSE(model.has_value());
-        CHECK(model.error().find("gibtsnicht.gltf") != std::string::npos);
+        CHECK(model.error().find("missing.gltf") != std::string::npos);
     }
     SECTION("invalid JSON") {
-        write(dir.file("kaputt.gltf"), "{\"asset\": {\"version\": ");
-        const auto model = asset::load_gltf(dir.file("kaputt.gltf"));
+        write(dir.file("broken.gltf"), "{\"asset\": {\"version\": ");
+        const auto model = asset::load_gltf(dir.file("broken.gltf"));
         REQUIRE_FALSE(model.has_value());
-        CHECK(model.error().find("kaputt.gltf") != std::string::npos);
+        CHECK(model.error().find("broken.gltf") != std::string::npos);
     }
     SECTION("index outside the vertices") {
         Bytes data = triangle_buffer();
@@ -411,7 +411,7 @@ TEST_CASE("Broken glTF files report errors instead of crashing", "[asset]") {
         write(dir.file("index.gltf"), triangle_json(bad_buffer, image));
         const auto model = asset::load_gltf(dir.file("index.gltf"));
         REQUIRE_FALSE(model.has_value());
-        CHECK(model.error().find("Index 7") != std::string::npos);
+        CHECK(model.error().find("index 7") != std::string::npos);
     }
     SECTION("buffer shorter than its views") {
         Bytes data = triangle_buffer();
@@ -419,16 +419,16 @@ TEST_CASE("Broken glTF files report errors instead of crashing", "[asset]") {
         const std::string short_buffer =
             R"([{"byteLength": 104, "uri": "data:application/octet-stream;base64,)" + base64(data) +
             R"("}])";
-        write(dir.file("kurz.gltf"), triangle_json(short_buffer, image));
-        CHECK_FALSE(asset::load_gltf(dir.file("kurz.gltf")).has_value());
+        write(dir.file("short.gltf"), triangle_json(short_buffer, image));
+        CHECK_FALSE(asset::load_gltf(dir.file("short.gltf")).has_value());
     }
     SECTION("undecodable image") {
         const std::string bad_image =
             R"([{"uri": "data:image/png;base64,)" + base64(Bytes(16, std::byte{7})) + R"("}])";
-        write(dir.file("bild.gltf"), triangle_json(buffer, bad_image));
-        const auto model = asset::load_gltf(dir.file("bild.gltf"));
+        write(dir.file("image.gltf"), triangle_json(buffer, bad_image));
+        const auto model = asset::load_gltf(dir.file("image.gltf"));
         REQUIRE_FALSE(model.has_value());
-        CHECK(model.error().find("Bild 0") != std::string::npos);
+        CHECK(model.error().find("Image 0") != std::string::npos);
     }
 }
 
@@ -441,7 +441,7 @@ TEST_CASE("Images decode to RGBA8", "[asset]") {
 
     CHECK_FALSE(asset::decode_image({}).has_value());
     CHECK_FALSE(asset::decode_image(Bytes(32, std::byte{0})).has_value());
-    CHECK_FALSE(asset::load_image("gibt/es/nicht.png").has_value());
+    CHECK_FALSE(asset::load_image("does/not/exist.png").has_value());
 }
 
 TEST_CASE("Images with huge dimensions are rejected before decoding", "[asset]") {

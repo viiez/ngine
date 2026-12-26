@@ -46,9 +46,9 @@ std::unique_ptr<ngine::rhi::Device> make_device(std::optional<ngine::rhi::Surfac
                                                      .present_fences = present_fences});
     if (!device) {
         if (gpu_required()) {
-            FAIL("Kein nutzbares Vulkan-Gerät: " + device.error());
+            FAIL("No usable Vulkan device: " + device.error());
         }
-        SKIP("Kein nutzbares Vulkan-Gerät: " + device.error());
+        SKIP("No usable Vulkan device: " + device.error());
     }
     return std::move(*device);
 }
@@ -198,7 +198,7 @@ TEST_CASE("Vulkan draws from buffers in GPU memory filled by upload", "[rhi][vul
 TEST_CASE("Vulkan fills new memory with a pattern under validation", "[rhi][vulkan][gpu]") {
     const auto device = make_device();
     if (device->capabilities().device_type != ngine::rhi::DeviceType::Cpu) {
-        SKIP("Nur auf einer GPU, die die CPU rechnet");
+        SKIP("Only on a GPU emulated by the CPU");
     }
     constexpr ngine::u64 bytes = 4096;
     const auto fresh = device->create_buffer({.size = bytes,
@@ -432,7 +432,7 @@ TEST_CASE("Vulkan calibrated timestamps follow the CPU clock", "[rhi][vulkan][gp
     };
     const auto first = sample();
     if (!first) {
-        SKIP("Die GPU kann keine kalibrierten Zeitstempel");
+        SKIP("The GPU does not support calibrated timestamps");
     }
     std::this_thread::sleep_for(std::chrono::milliseconds{50});
     const auto second = sample();
@@ -450,7 +450,7 @@ TEST_CASE("Vulkan frames return their timestamps when the slot comes around",
           "[rhi][vulkan][gpu]") {
     const auto device = make_device(ngine::rhi::vulkan::headless_surface({32, 32}));
     if (device->capabilities().timestamp_period <= 0.0f) {
-        SKIP("Die GPU hat keine Zeitstempel");
+        SKIP("The GPU has no timestamps");
     }
     const ngine::u64 before = device->gpu_timestamp();
     CHECK(before > 0);
@@ -598,9 +598,9 @@ TEST_CASE("Vulkan uploads in the background with precomputed mip levels", "[rhi]
                                                       .transfer_queue = transfer_queue});
     if (!created) {
         if (gpu_required()) {
-            FAIL("Kein nutzbares Vulkan-Gerät: " + created.error());
+            FAIL("No usable Vulkan device: " + created.error());
         }
-        SKIP("Kein nutzbares Vulkan-Gerät: " + created.error());
+        SKIP("No usable Vulkan device: " + created.error());
     }
     const std::unique_ptr<ngine::rhi::Device> device = *std::move(created);
     if (!transfer_queue) {

@@ -22,15 +22,15 @@ std::vector<profile::SectionTime> take_all() {
 
 // Der letzte Testfall füllt alle Plätze des Prozesses. Diese Namen sind deshalb vor main()
 // angemeldet: Mit ThreadSanitizer laufen alle Fälle in einem Prozess und in zufälliger Reihenfolge.
-const profile::SectionId id_a = profile::register_section("Test: Abschnitt A");
-const profile::SectionId id_b = profile::register_section("Test: Abschnitt B");
-const profile::SectionId id_sum = profile::register_section("Test: Summe");
-const profile::SectionId id_step = profile::register_section("Test: gemessener Schritt");
+const profile::SectionId id_a = profile::register_section("Test: section A");
+const profile::SectionId id_b = profile::register_section("Test: section B");
+const profile::SectionId id_sum = profile::register_section("Test: sum");
+const profile::SectionId id_step = profile::register_section("Test: measured step");
 const profile::SectionId id_system = profile::register_section("Test: System");
 const profile::SectionId id_threads = profile::register_section("Test: Threads");
 
 void measured_step() {
-    NGINE_PROFILE_SECTION("Test: gemessener Schritt");
+    NGINE_PROFILE_SECTION("Test: measured step");
 }
 
 void measured_system() {
@@ -41,8 +41,8 @@ void measured_system() {
 
 TEST_CASE("Profiling sections are registered once per name", "[profile]") {
     CHECK(id_a != id_b);
-    CHECK(profile::register_section("Test: Abschnitt A") == id_a);
-    CHECK(profile::section_name(id_a) == "Test: Abschnitt A");
+    CHECK(profile::register_section("Test: section A") == id_a);
+    CHECK(profile::section_name(id_a) == "Test: section A");
     CHECK(profile::section_count() > id_b);
 }
 
@@ -100,10 +100,10 @@ TEST_CASE("Profiling sections add up across threads", "[profile]") {
 TEST_CASE("Profiling sections beyond the limit share the overflow slot", "[profile]") {
     CHECK(profile::section_name(profile::overflow_section).empty());
     for (u32 i = profile::section_count(); i < profile::overflow_section; ++i) {
-        CHECK(profile::register_section("Test: Platz " + std::to_string(i)) == i);
+        CHECK(profile::register_section("Test: slot " + std::to_string(i)) == i);
     }
-    CHECK(profile::register_section("Test: einer zu viel") == profile::overflow_section);
-    CHECK(profile::register_section("Test: noch einer") == profile::overflow_section);
-    CHECK(profile::section_name(profile::overflow_section) == "(weitere)");
+    CHECK(profile::register_section("Test: one too many") == profile::overflow_section);
+    CHECK(profile::register_section("Test: another one") == profile::overflow_section);
+    CHECK(profile::section_name(profile::overflow_section) == "(others)");
     CHECK(profile::section_count() == profile::max_sections);
 }

@@ -84,7 +84,7 @@ void build_scene(world::World& world) {
             .set(Body{desc.mass, desc.atmosphere})
             .set_parent(sun);
         for (u32 m = 0; m < desc.moons; ++m) {
-            world.create(std::string{desc.name} + " Mond " + std::to_string(m + 1))
+            world.create(std::string{desc.name} + " Moon " + std::to_string(m + 1))
                 .set(Orbit{4e8 * (m + 1), 2.0f, static_cast<f32>(m)})
                 .set_parent(planet);
         }
@@ -125,7 +125,7 @@ void add_systems(world::Simulation& simulation) {
 // Spielschleife wie Sandbox und Editor, frames Bilder zu 1/60 s so schnell wie möglich.
 export int run_headless(u64 frames) {
     profile::set_thread_name("Main thread");
-    log::info("Modus: ohne Fenster (Server)");
+    log::info("Mode: without a window (server)");
     reflect::TypeRegistry types;
     register_demo_types(types);
     world::World world{types};
@@ -139,7 +139,7 @@ export int run_headless(u64 frames) {
         profile::frame_mark();
     }
     const std::chrono::duration<f64, std::milli> elapsed = std::chrono::steady_clock::now() - start;
-    log::info("Spielschleife: {} Entities, {} feste Schritte ({:.2f} s simuliert) in {:.1f} ms",
+    log::info("Game loop: {} entities, {} fixed steps ({:.2f} s simulated) in {:.1f} ms",
               world.entity_count(), simulation.time().tick, simulation.time().elapsed,
               elapsed.count());
     return 0;
@@ -154,7 +154,7 @@ export int run_scene_demo(u64 frames, std::optional<std::string> path) {
 
     world::World world{types};
     build_scene(world);
-    log::info("Szenen-Demo: {} Entities, {} Frames", world.entity_count(), frames);
+    log::info("Scene demo: {} entities, {} frames", world.entity_count(), frames);
 
     jobs::JobSystem job_system;
     world::Simulation simulation{world, job_system};
@@ -169,36 +169,36 @@ export int run_scene_demo(u64 frames, std::optional<std::string> path) {
         profile::frame_mark();
     }
     const std::chrono::duration<f64, std::milli> elapsed = std::chrono::steady_clock::now() - start;
-    log::info("Systeme: {:.3f} ms pro Frame mit {} Worker-Threads",
+    log::info("Systems: {:.3f} ms per frame with {} worker threads",
               frames > 0 ? elapsed.count() / static_cast<f64>(frames) : 0.0,
               job_system.worker_count());
 
     if (!path) {
         auto dir = filesystem::user_data_dir("NGine");
         if (!dir) {
-            log::error("Kein Benutzerordner: {}", dir.error());
+            log::error("No user folder: {}", dir.error());
             return 1;
         }
         path = filesystem::join(*dir, "sandbox.scene.json");
     }
 
     if (auto saved = world::save_scene_file(world, *path); !saved) {
-        log::error("Speichern fehlgeschlagen: {}", saved.error());
+        log::error("Saving failed: {}", saved.error());
         return 1;
     }
-    log::info("Szene gespeichert: {}", *path);
+    log::info("Scene saved: {}", *path);
 
     world::World loaded{types};
     const auto count = world::load_scene_file(loaded, *path);
     if (!count) {
-        log::error("Laden fehlgeschlagen: {}", count.error());
+        log::error("Loading failed: {}", count.error());
         return 1;
     }
     if (world::save_scene(loaded) != world::save_scene(world)) {
-        log::error("Geladene Szene weicht vom Original ab");
+        log::error("Loaded scene differs from the original");
         return 1;
     }
-    log::info("Szene geladen: {} Entities, gleich dem Original", *count);
+    log::info("Scene loaded: {} entities, equal to the original", *count);
     return 0;
 }
 

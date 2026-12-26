@@ -52,7 +52,7 @@ public:
     static constexpr f64 default_step = 1.0 / 60.0;
 
     explicit FixedStep(f64 step = default_step) : step_{step} {
-        verify(step > 0.0, "FixedStep: Schritt muss größer als 0 sein");
+        verify(step > 0.0, "FixedStep: step must be greater than 0");
     }
     [[nodiscard]] f64 advance(f64 /*frame_seconds*/) const noexcept override {
         return step_;
@@ -122,9 +122,9 @@ public:
     RunSchedule(const TimeBase& time_base, const ScheduleDesc& desc)
         : time_base_{&time_base}, desc_{desc} {
         verify(desc.duration > 0.0 && std::isfinite(desc.duration),
-               "RunSchedule: Dauer muss größer als 0 sein");
-        verify(desc.warmup_seconds >= 0.0, "RunSchedule: Aufwärmen darf nicht negativ sein");
-        verify(desc.runs > 0, "RunSchedule: mindestens ein Lauf");
+               "RunSchedule: duration must be greater than 0");
+        verify(desc.warmup_seconds >= 0.0, "RunSchedule: warmup must not be negative");
+        verify(desc.runs > 0, "RunSchedule: at least one run");
         current_ = desc.warmup_seconds > 0.0 ? FrameTicket{} : begin_run(0);
     }
 
@@ -185,7 +185,7 @@ private:
 
 // Frames je Lauf bei festem Schritt: von 0 bis duration einschließlich.
 export [[nodiscard]] u32 fixed_frame_count(f64 duration, f64 step = FixedStep::default_step) {
-    verify(duration > 0.0 && step > 0.0, "fixed_frame_count: Dauer und Schritt größer als 0");
+    verify(duration > 0.0 && step > 0.0, "fixed_frame_count: duration and step greater than 0");
     return static_cast<u32>(std::floor(duration / step + RunSchedule::end_tolerance / step)) + 1;
 }
 

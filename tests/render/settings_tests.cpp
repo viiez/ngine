@@ -25,10 +25,10 @@ TEST_CASE("Quality levels grow from low to ultra", "[render][settings]") {
     CHECK(quality_settings(Quality::High).shadow_resolution == RenderSettings{}.shadow_resolution);
 }
 
-TEST_CASE("Quality names in German, English or as a number", "[render][settings]") {
+TEST_CASE("Quality names as text or as a number", "[render][settings]") {
     CHECK(parse_quality("Low") == Quality::Low);
     CHECK(parse_quality("medium") == Quality::Medium);
     CHECK(parse_quality("2") == Quality::High);
     CHECK(parse_quality("ULTRA") == Quality::Ultra);
-    CHECK_FALSE(parse_quality("episch").has_value());
+    CHECK_FALSE(parse_quality("epic").has_value());
 }

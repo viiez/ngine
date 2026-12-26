@@ -231,7 +231,7 @@ void two_pits_and_a_late_joiner() {
     session.dig({-12.0, 10.0, -10.0}, 1.2f);
     REQUIRE(session.run(300, [&] { return session.same_terrain(a) && session.same_terrain(b); }));
     // Messung: Bytes für zwei Gruben an einen Client.
-    WARN("Zwei Gruben: " << session.sender.stats(session.known.front()).bytes - before << " B");
+    WARN("Two pits: " << session.sender.stats(session.known.front()).bytes - before << " B");
 
     // Die Kiste fällt auf dem Server in die Grube und bei beiden Clients mit.
     REQUIRE(session.run(300, [&] {
@@ -247,7 +247,7 @@ void two_pits_and_a_late_joiner() {
     CHECK(session.same_terrain(b));
     // Messung: Bytes für den Beitritt mit zwei Gruben.
     const replication::TerrainClientStats late = session.sender.stats(session.known.back());
-    WARN("Beitritt mit zwei Gruben: " << late.join_bytes << " B in " << late.chunks << " Chunks");
+    WARN("Join with two pits: " << late.join_bytes << " B in " << late.chunks << " Chunks");
     CHECK(late.complete);
 }
 

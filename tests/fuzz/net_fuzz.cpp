@@ -125,7 +125,7 @@ void write_seeds(const std::filesystem::path& directory) {
     fuzz::write_seed(directory, "owner", selector(Part::Owner), replication::encode_owner(state));
     fuzz::write_seed(
         directory, "event", selector(Part::Event),
-        replication::encode_event({.tick = 3, .entity = 42, .value = 1.0f, .name = "Tür"}));
+        replication::encode_event({.tick = 3, .entity = 42, .value = 1.0f, .name = "Door"}));
     replication::NetSound sound;
     sound.sound = 99;
     sound.position = math::DVec3{1.0, 0.0, 0.0};
@@ -144,7 +144,7 @@ void write_seeds(const std::filesystem::path& directory) {
     encoder.add_client(1);
     world::Entity player = server.create("Player");
     player.set(Position{1.0f, 2.0f});
-    world::Entity pet = server.create("Begleiter");
+    world::Entity pet = server.create("Companion");
     pet.set(Follow{player.id()}).set_parent(player);
     std::vector<std::byte> frames;
     for (u32 tick = 1; tick <= 3; ++tick) {

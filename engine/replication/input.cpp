@@ -114,62 +114,62 @@ std::vector<std::byte> encode_commands(u32 map_hash, std::span<const Command> co
 
 Result<std::vector<Command>> decode_commands(std::span<const std::byte> data, u32 map_hash) {
     if (data.size() < commands_header || game_message(data) != GameMessage::Commands) {
-        return std::unexpected("Befehle: Nachricht zu kurz oder falsche Art");
+        return std::unexpected("Commands: message too short or of the wrong kind");
     }
     if (const u32 hash = get<u32>(data, 1); hash != map_hash) {
-        return std::unexpected(
-            std::format("Befehle: Belegung passt nicht ({:08x} statt {:08x})", hash, map_hash));
+        return std::unexpected(std::format(
+            "Commands: bindings do not match ({:08x} instead of {:08x})", hash, map_hash));
     }
     const usize actions = get<u16>(data, 5);
     const usize count = static_cast<u8>(data[7]);
     if (count == 0 || count > max_commands_per_message) {
-        return std::unexpected(std::format("Befehle: {} Befehle in einer Nachricht", count));
+        return std::unexpected(std::format("Commands: {} commands in one message", count));
     }
     std::vector<Command> commands(count);
     usize at = commands_header;
     const auto finite = [](f32 value) { return std::isfinite(value); };
     for (Command& command : commands) {
         if (data.size() < at + command_header + actions) {
-            return std::unexpected("Befehle: Nachricht ist unvollständig");
+            return std::unexpected("Commands: message is incomplete");
         }
         command.number = get<u32>(data, at);
         command.yaw = get_f32(data, at + 4);
         command.pitch = get_f32(data, at + 8);
         at += command_header;
         if (!finite(command.yaw) || !finite(command.pitch)) {
-            return std::unexpected("Befehle: Blick ohne endliche Winkel");
+            return std::unexpected("Commands: view without finite angles");
         }
         command.actions.resize(actions);
         for (input::ActionValue& value : command.actions) {
             if (at >= data.size()) {
-                return std::unexpected("Befehle: Nachricht ist unvollständig");
+                return std::unexpected("Commands: message is incomplete");
             }
             const u8 flags = static_cast<u8>(data[at++]);
             if ((flags & ~(flag_down | flag_pressed | flag_released | flag_value)) != 0) {
-                return std::unexpected("Befehle: unbekannte Flanken");
+                return std::unexpected("Commands: unknown edges");
             }
             value.down = (flags & flag_down) != 0;
             value.pressed = (flags & flag_pressed) != 0;
             value.released = (flags & flag_released) != 0;
             if ((flags & flag_value) != 0) {
                 if (data.size() < at + 8) {
-                    return std::unexpected("Befehle: Nachricht ist unvollständig");
+                    return std::unexpected("Commands: message is incomplete");
                 }
                 value.x = get_f32(data, at);
                 value.y = get_f32(data, at + 4);
                 at += 8;
                 if (!finite(value.x) || !finite(value.y)) {
-                    return std::unexpected("Befehle: Wert einer Aktion ist nicht endlich");
+                    return std::unexpected("Commands: action value is not finite");
                 }
             }
         }
     }
     if (at != data.size()) {
-        return std::unexpected("Befehle: überzählige Bytes");
+        return std::unexpected("Commands: extra bytes");
     }
     for (usize i = 1; i < commands.size(); ++i) {
         if (commands[i].number <= commands[i - 1].number) {
-            return std::unexpected("Befehle: Nummern nicht aufsteigend");
+            return std::unexpected("Commands: numbers not ascending");
         }
     }
     return commands;
@@ -230,7 +230,7 @@ std::vector<std::byte> encode_possess(u64 entity) {
 
 Result<u64> decode_possess(std::span<const std::byte> data) {
     if (data.size() != 9 || game_message(data) != GameMessage::Possess) {
-        return std::unexpected("Figur: Nachricht hat die falsche Länge oder Art");
+        return std::unexpected("Character: message has the wrong length or kind");
     }
     return get<u64>(data, 1);
 }
@@ -255,7 +255,7 @@ std::vector<std::byte> encode_owner(const OwnerState& state) {
 
 Result<OwnerState> decode_owner(std::span<const std::byte> data) {
     if (data.size() != owner_size || game_message(data) != GameMessage::Owner) {
-        return std::unexpected("Stand der Figur: Nachricht hat die falsche Länge oder Art");
+        return std::unexpected("Character state: message has the wrong length or kind");
     }
     OwnerState state;
     state.command = get<u32>(data, 1);
@@ -266,14 +266,14 @@ Result<OwnerState> decode_owner(std::span<const std::byte> data) {
     state.ground = static_cast<u8>(data[42]);
     const u8 flags = static_cast<u8>(data[43]);
     if ((flags & ~(owner_crouched | owner_touching)) != 0) {
-        return std::unexpected("Stand der Figur: unbekannte Flags");
+        return std::unexpected("Character state: unknown flags");
     }
     state.crouched = (flags & owner_crouched) != 0;
     state.touching = (flags & owner_touching) != 0;
     if (!std::isfinite(state.position.x) || !std::isfinite(state.position.y) ||
         !std::isfinite(state.position.z) || !std::isfinite(state.velocity.x) ||
         !std::isfinite(state.velocity.y) || !std::isfinite(state.velocity.z)) {
-        return std::unexpected("Stand der Figur: keine endlichen Werte");
+        return std::unexpected("Character state: values are not finite");
     }
     return state;
 }
@@ -370,18 +370,18 @@ std::vector<std::byte> encode_event(const NetEvent& event) {
 
 Result<NetEvent> decode_event(std::span<const std::byte> data) {
     if (data.size() < event_header || game_message(data) != GameMessage::Event) {
-        return std::unexpected("Ereignis: Nachricht ist zu kurz oder hat die falsche Art");
+        return std::unexpected("Event: message is too short or of the wrong kind");
     }
     const usize length = static_cast<u8>(data[event_header - 1]);
     if (length > max_event_name || data.size() != event_header + length) {
-        return std::unexpected("Ereignis: Länge des Namens passt nicht");
+        return std::unexpected("Event: name length does not match");
     }
     NetEvent event;
     event.tick = get<u32>(data, 1);
     event.entity = get<u64>(data, 5);
     event.value = get_f32(data, 13);
     if (!std::isfinite(event.value)) {
-        return std::unexpected("Ereignis: kein endlicher Wert");
+        return std::unexpected("Event: value is not finite");
     }
     event.name.resize(length);
     for (usize i = 0; i < length; ++i) {
@@ -410,15 +410,15 @@ std::vector<std::byte> encode_sound(const NetSound& sound) {
 
 Result<NetSound> decode_sound(std::span<const std::byte> data) {
     if (data.size() < sound_header || game_message(data) != GameMessage::Sound) {
-        return std::unexpected("Klang: Nachricht ist zu kurz oder hat die falsche Art");
+        return std::unexpected("Sound: message is too short or of the wrong kind");
     }
     const u8 flags = static_cast<u8>(data[sound_header - 1]);
     if ((flags & ~sound_positioned) != 0) {
-        return std::unexpected("Klang: unbekannte Flags");
+        return std::unexpected("Sound: unknown flags");
     }
     const bool positioned = (flags & sound_positioned) != 0;
     if (data.size() != sound_header + (positioned ? 3 * 8 : 0) + sound_tail) {
-        return std::unexpected("Klang: Nachricht hat die falsche Länge");
+        return std::unexpected("Sound: message has the wrong length");
     }
     NetSound sound;
     sound.tick = get<u32>(data, 1);
@@ -430,7 +430,7 @@ Result<NetSound> decode_sound(std::span<const std::byte> data) {
                                    std::bit_cast<f64>(get<u64>(data, offset + 16))};
         if (!std::isfinite(position.x) || !std::isfinite(position.y) ||
             !std::isfinite(position.z)) {
-            return std::unexpected("Klang: kein endlicher Ort");
+            return std::unexpected("Sound: position is not finite");
         }
         sound.position = position;
         offset += 3 * 8;
@@ -439,7 +439,7 @@ Result<NetSound> decode_sound(std::span<const std::byte> data) {
     sound.volume = get_f32(data, offset + 1);
     sound.pitch = get_f32(data, offset + 5);
     if (!std::isfinite(sound.volume) || !std::isfinite(sound.pitch)) {
-        return std::unexpected("Klang: keine endlichen Werte");
+        return std::unexpected("Sound: values are not finite");
     }
     return sound;
 }

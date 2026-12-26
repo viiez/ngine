@@ -111,7 +111,7 @@ export void insert_terrain(edit::SceneDocument& document, edit::Selection& selec
     add_component(types, node, world::Terrain{.streaming = true});
     const edit::EntityId id = node.id;
     if (auto result =
-            document.execute(edit::insert_entities(std::move(snapshot), "Terrain einfügen"));
+            document.execute(edit::insert_entities(std::move(snapshot), "Insert terrain"));
         !result) {
         log::error("{}", result.error());
         return;
@@ -132,7 +132,7 @@ public:
             name_.resize(dot);
         }
         position_ = position;
-        log::info("Füge {} ein …", info.path);
+        log::info("Inserting {} …", info.path);
     }
 
     [[nodiscard]] bool pending() const noexcept {
@@ -145,7 +145,7 @@ public:
             return;
         }
         if (handle_.state() == asset::ResourceState::Failed) {
-            log::error("Einfügen gescheitert: {}", handle_.error());
+            log::error("Insertion failed: {}", handle_.error());
             handle_ = {};
             return;
         }
@@ -157,12 +157,12 @@ public:
             model_snapshot(document, model->layout(), handle_.id(), name_, position_);
         const edit::EntityId root = snapshot.nodes.front().id;
         if (auto result = document.execute(
-                edit::insert_entities(std::move(snapshot), std::format("'{}' einfügen", name_)));
+                edit::insert_entities(std::move(snapshot), std::format("Insert '{}'", name_)));
             result) {
             document.history().seal();
             selection.select(root);
         } else {
-            log::error("Einfügen gescheitert: {}", result.error());
+            log::error("Insertion failed: {}", result.error());
         }
         handle_ = {};
     }
@@ -200,10 +200,10 @@ public:
     void draw(asset::AssetDatabase* database, asset::ResourceManager& resources,
               const asset::AssetCache* cache = nullptr) {
         if (database == nullptr) {
-            ui::text_disabled("Kein Asset-Ordner (Option --assets <ordner>)");
+            ui::text_disabled("No asset folder (option --assets <folder>)");
             return;
         }
-        if (ui::button("Neu einlesen")) {
+        if (ui::button("Rescan")) {
             if (auto changes = database->refresh(); !changes) {
                 log::error("Assets: {}", changes.error());
             }
@@ -216,22 +216,20 @@ public:
                                                          : static_cast<f32>(progress.finished) /
                                                                static_cast<f32>(progress.total);
                 ui::progress_bar(fraction,
-                                 std::format("Kocht {} von {}", progress.finished, progress.total),
+                                 std::format("Cooking {} of {}", progress.finished, progress.total),
                                  180.0f);
                 ui::same_line();
-                if (ui::button("Abbrechen")) {
+                if (ui::button("Cancel")) {
                     cooking_->cancel();
                 }
             } else {
-                if (ui::button("Alles kochen")) {
+                if (ui::button("Cook all")) {
                     start_cook(*database, *cache, false);
                 }
                 if (ui::is_item_hovered()) {
-                    ui::set_tooltip(
-                        "Modelle und Texturen des Terrains, deren Cache veraltet ist, im "
-                        "Hintergrund neu kochen (glTF und Texturen zu gekochtem "
-                        "Format mit KTX2); aktuelle "
-                        "kocht „Assets > Alles neu kochen“");
+                    ui::set_tooltip("Recook models and terrain textures with an outdated cache in "
+                                    "the background (glTF and textures to the cooked format with "
+                                    "KTX2); \"Assets > Recook all\" also cooks the current ones");
                 }
                 // Ergebnis des letzten Kochens, damit man sieht, dass es lief, auch wenn alles
                 // schon aktuell war und es nach einem Frame fertig ist.
@@ -246,11 +244,11 @@ public:
         ui::input_text("Filter", filter_);
         ui::same_line();
         const asset::ResourceStats stats = resources.stats();
-        ui::text_disabled(std::format("{} Assets in {} | geladen {}, lädt {}, neu geladen {}",
+        ui::text_disabled(std::format("{} assets in {} | {} loaded, {} loading, {} reloaded",
                                       database->assets().size(), database->root(), stats.resident,
                                       stats.loading, stats.reloads));
         ui::separator();
-        if (ui::begin_child("##Liste")) {
+        if (ui::begin_child("##list")) {
             const std::string needle = lower(filter_);
             for (const asset::AssetInfo& info : database->assets()) {
                 if (!needle.empty() && lower(info.path).find(needle) == std::string::npos) {
@@ -265,9 +263,8 @@ public:
                 if (ui::is_item_hovered()) {
                     const bool placeable = info.type == asset::AssetType::Model ||
                                            info.type == asset::AssetType::Prefab;
-                    ui::set_tooltip(
-                        std::format("Kennung {}{}", info.id,
-                                    placeable ? "\nIn den Viewport ziehen zum Einfügen" : ""));
+                    ui::set_tooltip(std::format(
+                        "ID {}{}", info.id, placeable ? "\nDrag into the viewport to insert" : ""));
                 }
                 if (info.type == asset::AssetType::Model || info.type == asset::AssetType::Prefab) {
                     ui::drag_source(asset_payload, info.id, info.path);
@@ -287,7 +284,7 @@ public:
     void start_cook(const asset::AssetDatabase& database, const asset::AssetCache& cache,
                     bool force) {
         if (cooking_) {
-            log::warn("Kochen läuft schon");
+            log::warn("Cooking is already running");
             return;
         }
         if (jobs == nullptr) {
@@ -298,7 +295,7 @@ public:
         }
         cooking_ = std::make_unique<cook::BackgroundCook>(*jobs, database, cache,
                                                           cook::CookSettings{}, force);
-        log::info("Kochen im Hintergrund: {} Modelle und Texturen", cooking_->progress().total);
+        log::info("Cooking in the background: {} models and textures", cooking_->progress().total);
     }
     [[nodiscard]] bool cooking() const noexcept {
         return cooking_ != nullptr;
@@ -315,12 +312,11 @@ public:
 
 private:
     static std::string summary(const cook::CookReport& report) {
-        return std::format(
-            "Zuletzt gekocht: {} neu, {} schon aktuell, {} fehlgeschlagen ({:.1f} s)",
-            report.cooked, report.current, report.failed, report.seconds);
+        return std::format("Last cooked: {} new, {} already current, {} failed ({:.1f} s)",
+                           report.cooked, report.current, report.failed, report.seconds);
     }
     static void log_report(const cook::CookReport& report) {
-        log::info("Kochen: {} gekocht, {} aktuell, {} fehlgeschlagen in {:.1f} s", report.cooked,
+        log::info("Cooking: {} cooked, {} current, {} failed in {:.1f} s", report.cooked,
                   report.current, report.failed, report.seconds);
     }
 
@@ -344,7 +340,7 @@ public:
             shader_dir_ = *shader_dir;
             shaders_.emplace(*shader_dir);
             static_cast<void>(shaders_->scan());
-            log::info("Hot Reload der Shader aus {}", *shader_dir);
+            log::info("Hot reload of the shaders from {}", *shader_dir);
         }
     }
 
@@ -355,7 +351,7 @@ public:
             bool structure = false;
             std::vector<std::string> changed;
             for (const filesystem::FileEvent& event : events) {
-                log::debug("Asset-Datei geändert: {}", event.path);
+                log::debug("Asset file changed: {}", event.path);
                 if (event.change != filesystem::FileChange::Modified ||
                     event.path.ends_with(asset::meta_extension)) {
                     structure = true;
@@ -370,14 +366,14 @@ public:
             if (!changed.empty()) {
                 const usize count = resources.reload_files(changed);
                 if (count > 0) {
-                    log::info("Hot Reload: {} Ressource(n) werden neu geladen", count);
+                    log::info("Hot reload: reloading {} resource(s)", count);
                 }
             }
         }
         if (shaders_) {
             const std::vector<filesystem::FileEvent> events = shaders_->poll();
             for (const filesystem::FileEvent& event : events) {
-                log::debug("Shader-Datei geändert: {}", event.path);
+                log::debug("Shader file changed: {}", event.path);
             }
             const bool any = std::ranges::any_of(events, [](const filesystem::FileEvent& event) {
                 return event.path.ends_with(".slang");
@@ -391,7 +387,8 @@ public:
     // Übersetzt alle Shader des Renderers neu (auch per Menü).
     void reload_shaders(render::Renderer& renderer) {
         if (shader_dir_.empty()) {
-            log::warn("Hot Reload der Shader: Quellordner unbekannt (Option --shaders <ordner>)");
+            log::warn(
+                "Hot reload of the shaders: source folder unknown (option --shaders <folder>)");
             return;
         }
         if (!compiler_) {
@@ -408,7 +405,7 @@ public:
                 return compiler_->compile(filesystem::join(shader_dir_, file), entry, stage);
             });
         if (result) {
-            log::info("Shader neu übersetzt");
+            log::info("Shaders recompiled");
         } else {
             log::error("Shader: {}", result.error());
         }

@@ -78,7 +78,7 @@ public class Lantern : Script
             return;
         }
         On = on;
-        Log.Info($"{Entity.Name}: {(On ? "an" : "aus")}");
+        Log.Info($"{Entity.Name}: {(On ? "on" : "off")}");
         if (Click != 0)
         {
             Audio.Play(Click, Read<Transform>().Position, AudioBus.Effects, 0.8f);

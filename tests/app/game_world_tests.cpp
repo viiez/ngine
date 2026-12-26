@@ -37,8 +37,8 @@ struct Run {
 Run run_two_players(u32 frames) {
     app::GameWorld game{{.worker_count = 2, .deterministic = true}};
     add_ground(game.world());
-    world::Entity walker = game.spawn_figure({-2.0, 0.0, 0.0}, "Läufer");
-    world::Entity stander = game.spawn_figure({2.0, 0.0, 0.0}, "Steher");
+    world::Entity walker = game.spawn_figure({-2.0, 0.0, 0.0}, "Runner");
+    world::Entity stander = game.spawn_figure({2.0, 0.0, 0.0}, "Stander");
     input::ActionState walk{input::ActionMap::standard()};
     input::ActionState idle{input::ActionMap::standard()};
     game.bind_player(walker, walk);

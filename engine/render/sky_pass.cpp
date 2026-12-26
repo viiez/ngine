@@ -70,8 +70,7 @@ rhi::Result<void> RendererCore::create_sky_resources() {
              .usage = rhi::TextureUsage::Sampled | rhi::TextureUsage::Storage,
              .depth = depth});
         if (!created) {
-            return std::unexpected(std::string{"Renderer, Texturen des Himmels: "} +
-                                   created.error());
+            return std::unexpected(std::string{"Renderer, sky textures: "} + created.error());
         }
         out = *std::move(created);
         return {};
@@ -89,13 +88,13 @@ rhi::Result<void> RendererCore::create_sky_resources() {
                                      .usage = rhi::BufferUsage::Storage,
                                      .memory = rhi::MemoryUsage::Gpu});
     if (!sh) {
-        return std::unexpected(std::string{"Renderer, Umgebungslicht: "} + sh.error());
+        return std::unexpected(std::string{"Renderer, ambient light: "} + sh.error());
     }
     sky_sh_buffer = *std::move(sh);
     // Kleine Gitter, damit die Indizes in GpuSky immer gelten; das richtige entsteht mit dem
     // ersten Nebel.
     if (!ensure_fog_volumes({4, 4, 4})) {
-        return std::unexpected("Renderer, Gitter des Nebels lassen sich nicht anlegen");
+        return std::unexpected("Renderer, cannot create fog grids");
     }
     return {};
 }
@@ -115,7 +114,7 @@ bool RendererCore::ensure_fog_volumes(const std::array<u32, 3>& cells) {
     auto second = device->create_texture(desc);
     for (const auto* created : {&volume, &fresh, &first, &second}) {
         if (!*created) {
-            log::error("Renderer, Gitter des Nebels: {}", created->error());
+            log::error("Renderer, fog grids: {}", created->error());
             return false;
         }
     }

@@ -1,20 +1,20 @@
-name: Paket des Benchmarks
+name: Benchmark package
 description: >-
-  Kocht die Assets, legt das Paket des Benchmarks (R7.2) in $RUNNER_TEMP/ngine-benchmark ab, prüft
-  seinen Inhalt und startet beide Programme daraus ohne GPU. Lädt es als Artefakt hoch.
+  Cooks the assets, installs the benchmark package (R7.2) to $RUNNER_TEMP/ngine-benchmark, checks
+  its content and runs both programs from it without a GPU. Uploads it as an artifact.
 
 inputs:
   preset:
-    description: CMake-Preset, mit dem gebaut wurde
+    description: CMake preset that was built
     required: true
   name:
-    description: Name des Artefakts, z. B. ngine-benchmark-linux
+    description: Name of the artifact, e.g. ngine-benchmark-linux
     required: true
 
 runs:
   using: composite
   steps:
-    - name: Paket bauen
+    - name: Build package
       shell: bash
       run: |
         build="build/${{ inputs.preset }}"
@@ -49,7 +49,7 @@ runs:
 
     # Aus dem Ordner des Pakets, damit es seine eigenen Assets findet und nicht die des
     # Repositorys. Zeigt, dass alles läuft; gemessen wird mit längeren Läufen.
-    - name: Paket ohne GPU starten
+    - name: Run package without GPU
       shell: bash
       run: |
         cd "$RUNNER_TEMP/ngine-benchmark"
@@ -60,12 +60,12 @@ runs:
           --json "$RUNNER_TEMP/package-microbenchmarks.json"
 
     # Unter Linux als Archiv: Das ZIP der Artefakte verliert die Rechte zum Ausführen.
-    - name: Archiv packen (Linux)
+    - name: Pack archive (Linux)
       if: runner.os == 'Linux'
       shell: bash
       run: tar -C "$RUNNER_TEMP" -czf "$RUNNER_TEMP/${{ inputs.name }}.tar.gz" ngine-benchmark
 
-    - name: Paket hochladen
+    - name: Upload package
       uses: actions/upload-artifact@v5
       with:
         name: ${{ inputs.name }}

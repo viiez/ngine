@@ -4,7 +4,7 @@ find_program(NGINE_SLANGC slangc
     HINTS "${VCPKG_INSTALLED_DIR}/${VCPKG_TARGET_TRIPLET}/tools/shader-slang"
     DOC "Slang-Compiler")
 if(NOT NGINE_SLANGC)
-    message(FATAL_ERROR "slangc nicht gefunden. Über vcpkg (shader-slang) installieren oder NGINE_SLANGC setzen.")
+    message(FATAL_ERROR "slangc not found. Install it with vcpkg (shader-slang) or set NGINE_SLANGC.")
 endif()
 
 # ngine_compile_shader(<target> SOURCE <datei.slang> ENTRY <name>

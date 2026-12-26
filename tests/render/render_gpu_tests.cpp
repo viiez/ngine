@@ -42,9 +42,9 @@ make_device(std::optional<ngine::rhi::SurfaceDesc> surface = {}) {
                                                      .surface = std::move(surface)});
     if (!device) {
         if (gpu_required()) {
-            FAIL("Kein nutzbares Vulkan-Gerät: " + device.error());
+            FAIL("No usable Vulkan device: " + device.error());
         }
-        SKIP("Kein nutzbares Vulkan-Gerät: " + device.error());
+        SKIP("No usable Vulkan device: " + device.error());
     }
     return std::move(*device);
 }
@@ -91,15 +91,15 @@ TEST_CASE("Render graph runs compute and graphics passes on the GPU", "[render][
     // Zwei Frames: Im zweiten kommt die transiente Textur aus dem Vorrat.
     for (int frame = 0; frame < 2; ++frame) {
         render::RenderGraph graph;
-        const auto output = graph.import_texture("Ziel", **target, ResourceState::Undefined,
+        const auto output = graph.import_texture("Target", **target, ResourceState::Undefined,
                                                  ResourceState::TransferSrc);
         const auto pattern = graph.create_texture(
-            "Muster", {.extent = {size, size}, .format = rhi::Format::RGBA8Unorm});
+            "Pattern", {.extent = {size, size}, .format = rhi::Format::RGBA8Unorm});
         const auto unused = graph.create_texture(
-            "Ungenutzt", {.extent = {size, size}, .format = rhi::Format::RGBA8Unorm});
+            "Unused", {.extent = {size, size}, .format = rhi::Format::RGBA8Unorm});
 
         graph.add_pass(
-            "Muster",
+            "Pattern",
             [&](render::PassBuilder& pass) { pass.write(pattern, ResourceState::ShaderWrite); },
             [&](render::PassContext& context) {
                 const GradientPush push{context.texture(pattern).storage_index(), size, size, 0.5f};
@@ -108,11 +108,11 @@ TEST_CASE("Render graph runs compute and graphics passes on the GPU", "[render][
                 context.commands.dispatch(size / 8, size / 8);
             });
         graph.add_pass(
-            "Ungenutzt",
+            "Unused",
             [&](render::PassBuilder& pass) { pass.write(unused, ResourceState::ColorTarget); },
             [&](render::PassContext&) { culled_pass_ran = true; });
         graph.add_pass(
-            "Kopie",
+            "Copy",
             [&](render::PassBuilder& pass) {
                 pass.read(pattern, ResourceState::ShaderRead);
                 pass.write(output, ResourceState::ColorTarget);
@@ -169,10 +169,10 @@ TEST_CASE("Render graph writes GPU zones around passes", "[render][gpu]") {
         const auto backbuffer = graph.import_texture(
             "Backbuffer", *frame->backbuffer, ResourceState::Undefined, ResourceState::Present);
         const auto scratch = graph.create_texture(
-            "Zwischen", {.extent = {32, 32}, .format = rhi::Format::RGBA8Unorm});
+            "Intermediate", {.extent = {32, 32}, .format = rhi::Format::RGBA8Unorm});
         for (const auto target : {scratch, backbuffer}) {
             graph.add_pass(
-                "Löschen",
+                "Delete",
                 [&](render::PassBuilder& pass) { pass.write(target, ResourceState::ColorTarget); },
                 [target](render::PassContext& context) {
                     context.commands.begin_rendering(context.texture(target),
@@ -190,7 +190,7 @@ TEST_CASE("Render graph writes GPU zones around passes", "[render][gpu]") {
         CHECK(timestamps == 2);
         // Zeiten je Pass (TD-45): eine Zone mit dem Namen des Passes, nicht negativ.
         REQUIRE(profiler.pass_times().size() == 1);
-        CHECK(profiler.pass_times()[0].name == "Löschen");
+        CHECK(profiler.pass_times()[0].name == "Delete");
         CHECK(profiler.pass_times()[0].milliseconds >= 0.0);
         CHECK(profiler.total_ms() == profiler.pass_times()[0].milliseconds);
     }
@@ -217,19 +217,19 @@ TEST_CASE("Render graph reuses a pooled texture within a frame", "[render][gpu]"
     const std::array colors{rhi::Color{1.0f, 0.0f, 0.0f, 1.0f}, rhi::Color{0.0f, 1.0f, 0.0f, 1.0f}};
     for (usize i = 0; i < 2; ++i) {
         const auto texture =
-            graph.create_texture("Farbe", {.extent = {8, 8}, .format = rhi::Format::RGBA8Unorm});
+            graph.create_texture("Color", {.extent = {8, 8}, .format = rhi::Format::RGBA8Unorm});
         const auto readback = graph.import_buffer("Pixel", *pixels[i], ResourceState::Undefined,
                                                   ResourceState::HostRead);
         const rhi::Color color = colors[i];
         graph.add_pass(
-            "Löschen",
+            "Delete",
             [&](render::PassBuilder& pass) { pass.write(texture, ResourceState::ColorTarget); },
             [texture, color](render::PassContext& context) {
                 context.commands.begin_rendering(context.texture(texture), color);
                 context.commands.end_rendering();
             });
         graph.add_pass(
-            "Lesen",
+            "Read",
             [&](render::PassBuilder& pass) {
                 pass.read(texture, ResourceState::TransferSrc);
                 pass.write(readback, ResourceState::TransferDst);

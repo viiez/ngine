@@ -46,7 +46,7 @@ void walk(world::Entity figure) {
 TEST_CASE("Character state can be set back and stepped alone", "[app][physics]") {
     app::GameWorld game{{.worker_count = 2, .deterministic = true}};
     add_ground(game.world());
-    world::Entity figure = game.spawn_figure({0.0, 0.0, 0.0}, "Läufer");
+    world::Entity figure = game.spawn_figure({0.0, 0.0, 0.0}, "Runner");
     physics::PhysicsWorld& physics = game.physics();
     for (int i = 0; i < 30; ++i) {
         walk(figure);
@@ -86,8 +86,8 @@ TEST_CASE("Remote physics moves only the predicted figure", "[app][physics]") {
     app::GameWorld game{{.worker_count = 2}};
     game.physics().set_remote(true);
     add_ground(game.world());
-    world::Entity own = game.spawn_figure({-2.0, 0.0, 0.0}, "Eigene");
-    world::Entity other = game.spawn_figure({2.0, 0.0, 0.0}, "Fremde");
+    world::Entity own = game.spawn_figure({-2.0, 0.0, 0.0}, "Own");
+    world::Entity other = game.spawn_figure({2.0, 0.0, 0.0}, "Other");
     own.set(physics::Predicted{});
     world::Entity box = game.world().create("Crate");
     box.set(world::Transform{.position = {0.0, 3.0, -5.0}})
@@ -120,9 +120,9 @@ TEST_CASE("Moving light proxies do not block the predicted figure", "[app][physi
         app::GameWorld game{{.worker_count = 2}};
         game.physics().set_remote(true);
         add_ground(game.world());
-        world::Entity own = game.spawn_figure({0.0, 0.0, 0.0}, "Eigene");
+        world::Entity own = game.spawn_figure({0.0, 0.0, 0.0}, "Own");
         own.set(physics::Predicted{});
-        world::Entity wall = game.world().create("Wand");
+        world::Entity wall = game.world().create("Wall");
         wall.set(world::Transform{.position = {0.0, 1.0, -3.0}})
             .set(physics::RigidBody{.mass = mass})
             .set(physics::Collider{.shape = physics::ShapeType::Box,
@@ -364,7 +364,7 @@ u64 run_track(PredictedSession& session) {
                report.smoothing == 0.0f;
     });
     INFO(app::describe_prediction(session.prediction->report()));
-    INFO("Abstand " << math::length(session.client_position() - session.server_position()));
+    INFO("Distance " << math::length(session.client_position() - session.server_position()));
     REQUIRE(settled);
     CHECK(math::length(session.server_position() - start) > 10.0);
     return during;

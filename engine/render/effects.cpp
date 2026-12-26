@@ -538,11 +538,11 @@ std::expected<IesProfile, std::string> parse_ies(std::string_view text) {
     // Kopfzeilen bis TILT=; danach nur Zahlen.
     const usize tilt = text.find("TILT=");
     if (tilt == std::string_view::npos) {
-        return std::unexpected("IES: keine Zeile TILT=");
+        return std::unexpected("IES: no TILT= line");
     }
     usize line_end = text.find('\n', tilt);
     if (line_end == std::string_view::npos) {
-        return std::unexpected("IES: Datei endet nach TILT=");
+        return std::unexpected("IES: file ends after TILT=");
     }
     std::string_view tilt_value = text.substr(tilt + 5, line_end - tilt - 5);
     while (!tilt_value.empty() && (tilt_value.back() == '\r' || tilt_value.back() == ' ')) {
@@ -550,7 +550,7 @@ std::expected<IesProfile, std::string> parse_ies(std::string_view text) {
     }
     const auto values = numbers(text.substr(line_end + 1));
     if (!values) {
-        return std::unexpected("IES: ungültige Zahl nach TILT=");
+        return std::unexpected("IES: invalid number after TILT=");
     }
     usize at = 0;
     const auto take = [&](usize count) -> std::optional<std::span<const f32>> {
@@ -565,18 +565,18 @@ std::expected<IesProfile, std::string> parse_ies(std::string_view text) {
         // Lage der Lampe, Zahl der Paare, Winkel und Faktoren: werden übergangen.
         const auto head = take(2);
         if (!head) {
-            return std::unexpected("IES: TILT-Daten unvollständig");
+            return std::unexpected("IES: incomplete TILT data");
         }
         const auto pairs = static_cast<usize>((*head)[1]);
         if (!take(pairs * 2)) {
-            return std::unexpected("IES: TILT-Daten unvollständig");
+            return std::unexpected("IES: incomplete TILT data");
         }
     } else if (tilt_value != "NONE") {
-        return std::unexpected("IES: TILT aus einer anderen Datei wird nicht unterstützt");
+        return std::unexpected("IES: TILT from another file is not supported");
     }
     const auto header = take(13);
     if (!header) {
-        return std::unexpected("IES: Kopf der Messwerte unvollständig");
+        return std::unexpected("IES: incomplete header of the measured values");
     }
     const f32 multiplier = (*header)[2];
     const auto vertical_count = static_cast<i64>((*header)[3]);
@@ -584,16 +584,16 @@ std::expected<IesProfile, std::string> parse_ies(std::string_view text) {
     const auto photometric = static_cast<i64>((*header)[5]);
     if (vertical_count < 1 || horizontal_count < 1 || vertical_count > 4096 ||
         horizontal_count > 4096) {
-        return std::unexpected("IES: ungültige Zahl der Winkel");
+        return std::unexpected("IES: invalid number of angles");
     }
     if (photometric != 1) {
-        return std::unexpected("IES: nur Typ C wird unterstützt");
+        return std::unexpected("IES: only type C is supported");
     }
     const auto vertical = take(static_cast<usize>(vertical_count));
     const auto horizontal = take(static_cast<usize>(horizontal_count));
     const auto candela = take(static_cast<usize>(vertical_count * horizontal_count));
     if (!vertical || !horizontal || !candela) {
-        return std::unexpected("IES: zu wenige Werte");
+        return std::unexpected("IES: too few values");
     }
     IesProfile profile;
     profile.vertical.assign(vertical->begin(), vertical->end());
@@ -605,7 +605,7 @@ std::expected<IesProfile, std::string> parse_ies(std::string_view text) {
         profile.peak = std::max(profile.peak, scaled);
     }
     if (!std::ranges::is_sorted(profile.vertical) || !std::ranges::is_sorted(profile.horizontal)) {
-        return std::unexpected("IES: Winkel nicht aufsteigend");
+        return std::unexpected("IES: angles not ascending");
     }
     return profile;
 }

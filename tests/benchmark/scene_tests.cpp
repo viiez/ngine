@@ -36,7 +36,7 @@ std::string error_of(std::string_view text) {
 }
 
 constexpr std::string_view valley = R"({
-    "format": "ngine.benchmark-scene", "version": 1, "title": "Tal",
+    "format": "ngine.benchmark-scene", "version": 1, "title": "Valley",
     "world": {"format": "ngine.scene", "version": 1, "entities": []},
     "edits": [
         {"mode": "remove", "at": [5, -2, 5], "radius": 3},
@@ -53,7 +53,7 @@ constexpr std::string_view valley = R"({
 
 TEST_CASE("Benchmark scene parses world, edits and flight", "[benchmark]") {
     const benchmark::SceneDesc scene = parsed(valley);
-    CHECK(scene.title == "Tal");
+    CHECK(scene.title == "Valley");
     CHECK(scene.heights_above_ground);
     CHECK(scene.world.find("format") != nullptr);
     REQUIRE(scene.edits.size() == 3);
@@ -98,18 +98,18 @@ TEST_CASE("Benchmark scene reports what is wrong", "[benchmark]") {
         "format": "ngine.benchmark-scene", "version": 1, "world": {},
         "path": [{"t": 0, "eye": [0, 0, 0], "target": [1, 0, 0]},
                  {"t": 0, "eye": [1, 0, 0], "target": [2, 0, 0]}]})");
-    CHECK(unsorted.find("Stützpunkt 2") != std::string::npos);
+    CHECK(unsorted.find("Control point 2") != std::string::npos);
     const std::string late_start = error_of(R"({
         "format": "ngine.benchmark-scene", "version": 1, "world": {},
         "path": [{"t": 1, "eye": [0, 0, 0], "target": [1, 0, 0]},
                  {"t": 2, "eye": [1, 0, 0], "target": [2, 0, 0]}]})");
-    CHECK(late_start.find("Stützpunkt 1") != std::string::npos);
+    CHECK(late_start.find("Control point 1") != std::string::npos);
     const std::string bad_edit = error_of(R"({
         "format": "ngine.benchmark-scene", "version": 1, "world": {},
         "edits": [{"mode": "dig", "at": [0, 0, 0], "radius": 1}],
         "path": [{"t": 0, "eye": [0, 0, 0], "target": [1, 0, 0]},
                  {"t": 1, "eye": [1, 0, 0], "target": [2, 0, 0]}]})");
-    CHECK(bad_edit.find("Eingriff 1") != std::string::npos);
+    CHECK(bad_edit.find("Edit 1") != std::string::npos);
     const std::string bad_vector = error_of(R"({
         "format": "ngine.benchmark-scene", "version": 1, "world": {},
         "path": [{"t": 0, "eye": [0, 0], "target": [1, 0, 0]},

@@ -207,13 +207,13 @@ void GpuProfiler::reset_averages() noexcept {
 
 std::string average_pass_report(const GpuProfiler& profiler) {
     if (!profiler.active()) {
-        return "GPU-Zeiten: keine Zeitstempel auf diesem Gerät";
+        return "GPU times: no timestamps on this device";
     }
     if (profiler.averaged_frames() == 0) {
-        return "GPU-Zeiten: noch keine";
+        return "GPU times: none yet";
     }
     std::string text =
-        std::format("GPU im Mittel über {} Frames {:.3f} ms:", profiler.averaged_frames(),
+        std::format("GPU average over {} frames {:.3f} ms:", profiler.averaged_frames(),
                     profiler.average_total_ms());
     bool first = true;
     for (const GpuProfiler::Average& average : profiler.average_pass_times()) {
@@ -245,10 +245,10 @@ std::vector<PassGroup> grouped_pass_times(const GpuProfiler& profiler) {
 
 std::string pass_report(const GpuProfiler& profiler) {
     if (!profiler.active()) {
-        return "GPU-Zeiten: keine Zeitstempel auf diesem Gerät";
+        return "GPU times: no timestamps on this device";
     }
     if (profiler.pass_times().empty()) {
-        return "GPU-Zeiten: noch keine";
+        return "GPU times: none yet";
     }
     std::string text = std::format("GPU {:.2f} ms:", profiler.total_ms());
     bool first = true;

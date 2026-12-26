@@ -73,7 +73,7 @@ std::expected<void, std::string> Instance::init(const DeviceDesc& desc,
                                                 std::atomic<u32>& validation_errors) {
     u32 version = VK_API_VERSION_1_0;
     if (vkEnumerateInstanceVersion(&version) != VK_SUCCESS || version < required_loader_version) {
-        return std::unexpected("Der Vulkan-Loader ist älter als Vulkan 1.3");
+        return std::unexpected("The Vulkan loader is older than Vulkan 1.3");
     }
 
     std::vector<const char*> layers;
@@ -97,7 +97,7 @@ std::expected<void, std::string> Instance::init(const DeviceDesc& desc,
             extensions.push_back(VK_EXT_DEBUG_UTILS_EXTENSION_NAME);
             validation = true;
         } else {
-            log::warn("Vulkan Validation Layers sind nicht installiert, Validierung ist aus");
+            log::warn("Vulkan validation layers are not installed, validation is off");
         }
     }
 
@@ -156,7 +156,7 @@ std::expected<void, std::string> Instance::init(const DeviceDesc& desc,
         if (create_messenger != nullptr) {
             create_messenger(instance_, &messenger_info, nullptr, &messenger_);
         }
-        log::info("Vulkan Validation Layers aktiv");
+        log::info("Vulkan validation layers active");
     }
     return {};
 }
@@ -164,7 +164,7 @@ std::expected<void, std::string> Instance::init(const DeviceDesc& desc,
 std::expected<void, std::string> Instance::create_surface(const SurfaceDesc& surface) {
     const u64 handle = surface.create_surface(instance_);
     if (handle == 0) {
-        return std::unexpected("Vulkan-Surface lässt sich nicht erzeugen");
+        return std::unexpected("Cannot create Vulkan surface");
     }
     surface_ = std::bit_cast<VkSurfaceKHR>(handle);
     return {};

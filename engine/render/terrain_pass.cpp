@@ -46,7 +46,7 @@ std::vector<TerrainMaterial> default_terrain_materials() {
 
 const TerrainMaterial& terrain_material_or_missing(const std::vector<TerrainMaterial>& materials,
                                                    usize index) {
-    static const TerrainMaterial missing{.name = "Fehlt", .color = {0.8f, 0.1f, 0.8f}};
+    static const TerrainMaterial missing{.name = "Missing", .color = {0.8f, 0.1f, 0.8f}};
     return index < materials.size() ? materials[index] : missing;
 }
 

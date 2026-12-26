@@ -64,7 +64,7 @@ struct RayScene {
                                         .disabled_features = {.ray_tracing = without_rays}});
         if (!created) {
             if (gpu_required()) {
-                FAIL("Kein nutzbares Vulkan-Gerät: " + created.error());
+                FAIL("No usable Vulkan device: " + created.error());
             }
             return std::nullopt;
         }
@@ -117,7 +117,7 @@ struct RayScene {
         world::update_transforms(world);
         render::TexturePool pool{*device};
         render::RenderGraph graph;
-        const auto output = graph.import_texture("Ziel", *target, rhi::ResourceState::Undefined,
+        const auto output = graph.import_texture("Target", *target, rhi::ResourceState::Undefined,
                                                  rhi::ResourceState::TransferSrc);
         renderer->add_passes(graph, world, output);
         device->execute([&](rhi::CommandList& commands) { graph.execute(commands, pool); });
@@ -159,7 +159,7 @@ TEST_CASE("Ray tracing builds structures and falls back without the tier", "[ren
     const bool without_rays = GENERATE(false, true);
     auto scene = RayScene::create(without_rays);
     if (!scene) {
-        SKIP("Kein nutzbares Vulkan-Gerät");
+        SKIP("No usable Vulkan device");
     }
     const bool rays = scene->rays();
     INFO("Raytracing: " << rays);
@@ -172,7 +172,7 @@ TEST_CASE("Ray tracing builds structures and falls back without the tier", "[ren
     world.create("Ground")
         .set(world::Transform{.position = origin + DVec3{0.0, -0.1, 0.0}})
         .set(render::MeshRenderer{.mesh = ground});
-    world.create("Würfel")
+    world.create("Cube")
         .set(world::Transform{.position = origin + DVec3{0.0, 1.5, 0.0}})
         .set(render::MeshRenderer{.mesh = cube});
     sun_from_above(world);
@@ -182,7 +182,7 @@ TEST_CASE("Ray tracing builds structures and falls back without the tier", "[ren
     const auto pixels = scene->render(world);
     const int shadow = red_at(pixels, world, origin + DVec3{0.0, 0.0, 0.2});
     const int lit = red_at(pixels, world, origin + DVec3{2.0, 0.0, 0.5});
-    INFO("Schatten " << shadow << ", Licht " << lit);
+    INFO("Shadow " << shadow << ", light " << lit);
     // Mit Strahlen wie mit Kaskaden: Schatten unter dem Würfel.
     CHECK(lit > 150);
     CHECK(shadow < 60);
@@ -236,10 +236,10 @@ TEST_CASE("Ray tracing builds structures and falls back without the tier", "[ren
 TEST_CASE("Rays trace a scene without any instance", "[render][gpu][rays]") {
     auto scene = RayScene::create();
     if (!scene) {
-        SKIP("Kein nutzbares Vulkan-Gerät");
+        SKIP("No usable Vulkan device");
     }
     if (!scene->rays()) {
-        SKIP("Das Gerät hat die Stufe Raytracing nicht");
+        SKIP("The device does not have the raytracing feature");
     }
     const auto types = make_types();
     world::World world{types};
@@ -249,7 +249,7 @@ TEST_CASE("Rays trace a scene without any instance", "[render][gpu][rays]") {
     render::Renderer& r = *scene->renderer;
     for (int frame = 0; frame < 3; ++frame) {
         (void)scene->render(world);
-        INFO("Bild " << frame);
+        INFO("Image " << frame);
         CHECK(r.stats().ray_tracing);
         CHECK(r.stats().tlas_slots == 1);
         CHECK(r.stats().ray_instances == 0);
@@ -262,7 +262,7 @@ TEST_CASE("Rays trace a scene without any instance", "[render][gpu][rays]") {
         .set(world::Transform{.position = origin + DVec3{0.0, -0.1, 0.0}})
         .set(
             render::MeshRenderer{.mesh = scene->mesh(asset::make_box({10.0f, 0.1f, 10.0f}), grey)});
-    world.create("Würfel")
+    world.create("Cube")
         .set(world::Transform{.position = origin + DVec3{0.0, 1.5, 0.0}})
         .set(render::MeshRenderer{.mesh = scene->mesh(asset::make_box({0.5f, 0.5f, 0.5f}), grey)});
     const auto pixels = scene->render(world);
@@ -277,7 +277,7 @@ TEST_CASE("Ambient occlusion darkens the corner next to a box", "[render][gpu][r
     const bool without_rays = GENERATE(false, true);
     auto scene = RayScene::create(without_rays);
     if (!scene) {
-        SKIP("Kein nutzbares Vulkan-Gerät");
+        SKIP("No usable Vulkan device");
     }
     render::Renderer& r = *scene->renderer;
     // Nur Umgebungslicht, hell: Die Verdeckung wirkt nur darauf.
@@ -302,7 +302,7 @@ TEST_CASE("Ambient occlusion darkens the corner next to a box", "[render][gpu][r
     const auto occluded = scene->render(world);
     const int dark = red_at(occluded, world, corner);
     const int bright = red_at(occluded, world, open);
-    INFO("Ecke " << dark << ", frei " << bright);
+    INFO("Corner " << dark << ", open " << bright);
     CHECK(r.stats().ambient_occlusion == (scene->rays() ? 2u : 1u));
     CHECK(bright > 60);
     CHECK(dark < bright - 15);
@@ -311,7 +311,8 @@ TEST_CASE("Ambient occlusion darkens the corner next to a box", "[render][gpu][r
     r.ambient_occlusion = false;
     const auto plain = scene->render(world);
     CHECK(r.stats().ambient_occlusion == 0);
-    INFO("ohne: Ecke " << red_at(plain, world, corner) << ", frei " << red_at(plain, world, open));
+    INFO("without: corner " << red_at(plain, world, corner) << ", open "
+                            << red_at(plain, world, open));
     CHECK(red_at(plain, world, corner) > red_at(plain, world, open) - 8);
     CHECK(scene->device->validation_errors() == 0);
 }
@@ -322,7 +323,7 @@ TEST_CASE("Ambient occlusion settles over frames with temporal AA", "[render][gp
     const bool without_rays = GENERATE(false, true);
     auto scene = RayScene::create(without_rays);
     if (!scene) {
-        SKIP("Kein nutzbares Vulkan-Gerät");
+        SKIP("No usable Vulkan device");
     }
     render::Renderer& r = *scene->renderer;
     r.lighting = {.sky_color = {0.8f, 0.8f, 0.8f}, .ground_color = {0.8f, 0.8f, 0.8f}};
@@ -358,7 +359,7 @@ TEST_CASE("Ambient occlusion settles over frames with temporal AA", "[render][gp
     change /= static_cast<f64>(last.size() / 4);
     const int dark = red_at(last, world, origin + DVec3{0.0, 0.0, 1.08});
     const int open = red_at(last, world, origin + DVec3{1.8, 0.0, 2.8});
-    INFO("Änderung " << change << ", Ecke " << dark << ", frei " << open);
+    INFO("Change " << change << ", corner " << dark << ", open " << open);
     CHECK(change < 2.0);
     CHECK(open > 150);
     CHECK(dark < open - 10);
@@ -368,10 +369,10 @@ TEST_CASE("Ambient occlusion settles over frames with temporal AA", "[render][gp
 TEST_CASE("Light through an opening brightens a closed room indirectly", "[render][gpu][rays]") {
     auto scene = RayScene::create();
     if (!scene) {
-        SKIP("Kein nutzbares Vulkan-Gerät");
+        SKIP("No usable Vulkan device");
     }
     if (!scene->rays()) {
-        SKIP("Das Gerät hat die Stufe Raytracing nicht");
+        SKIP("The device does not have the raytracing feature");
     }
     render::Renderer& r = *scene->renderer;
     r.ambient_occlusion = false;
@@ -391,11 +392,11 @@ TEST_CASE("Light through an opening brightens a closed room indirectly", "[rende
             .set(render::MeshRenderer{.mesh = mesh});
     };
     place("Ground", floor, {0.0, -0.1, 0.0});
-    place("Westwand", side, {-2.1, 1.5, 0.0});
-    place("Ostwand", side, {2.1, 1.5, 0.0});
-    place("Nordwand", end, {0.0, 1.5, -2.1});
-    place("Südwand", end, {0.0, 1.5, 2.1});
-    place("Dach", roof, {0.0, 3.1, -0.6});
+    place("West wall", side, {-2.1, 1.5, 0.0});
+    place("East wall", side, {2.1, 1.5, 0.0});
+    place("North wall", end, {0.0, 1.5, -2.1});
+    place("South wall", end, {0.0, 1.5, 2.1});
+    place("Roof", roof, {0.0, 3.1, -0.6});
     sun_from_above(world, 8.0f);
     // Die Kamera steht innen an der Nordwand und blickt zur Öffnung.
     look_at(world, origin + DVec3{0.0, 2.0, -1.9}, origin + DVec3{0.0, 0.0, 1.0});
@@ -409,8 +410,8 @@ TEST_CASE("Light through an opening brightens a closed room indirectly", "[rende
     const auto direct = scene->render(world);
     const int dark_wall = red_at(direct, world, wall);
     const int dark_floor = red_at(direct, world, shaded);
-    INFO("ohne Probes: Wand " << dark_wall << ", Boden " << dark_floor << ", Licht "
-                              << red_at(direct, world, sunlit));
+    INFO("without probes: wall " << dark_wall << ", ground " << dark_floor << ", light "
+                                 << red_at(direct, world, sunlit));
     CHECK(red_at(direct, world, sunlit) > 150);
     CHECK(dark_wall < 10);
     CHECK(dark_floor < 10);
@@ -426,8 +427,8 @@ TEST_CASE("Light through an opening brightens a closed room indirectly", "[rende
     }
     const int lit_wall = red_at(indirect, world, wall);
     const int lit_floor = red_at(indirect, world, shaded);
-    INFO("mit Probes: Wand " << lit_wall << ", Boden " << lit_floor << ", Licht "
-                             << red_at(indirect, world, sunlit));
+    INFO("with probes: wall " << lit_wall << ", ground " << lit_floor << ", light "
+                              << red_at(indirect, world, sunlit));
     CHECK(r.stats().probes == 12 * 6 * 12);
     CHECK(lit_wall > dark_wall + 25);
     CHECK(lit_floor > dark_floor + 4);
@@ -443,10 +444,10 @@ TEST_CASE("Light through an opening brightens a closed room indirectly", "[rende
 TEST_CASE("Structures are built over several frames within the budget", "[render][gpu][rays]") {
     auto scene = RayScene::create();
     if (!scene) {
-        SKIP("Kein nutzbares Vulkan-Gerät");
+        SKIP("No usable Vulkan device");
     }
     if (!scene->rays()) {
-        SKIP("Das Gerät hat die Stufe Raytracing nicht");
+        SKIP("The device does not have the raytracing feature");
     }
     render::Renderer& r = *scene->renderer;
     r.global_illumination = false;
@@ -469,7 +470,7 @@ TEST_CASE("Structures are built over several frames within the budget", "[render
 
     for (u32 frame = 1; frame <= 4; ++frame) {
         (void)scene->render(world);
-        INFO("Bild " << frame);
+        INFO("Image " << frame);
         CHECK(r.stats().blas_builds == 1);
         CHECK(r.stats().blas_pending == 4 - frame);
         CHECK(r.stats().ray_instances == frame);

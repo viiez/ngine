@@ -159,9 +159,9 @@ public:
     // Statusbericht ins Log; setzt die Zeiten zurück.
     void report() {
         const physics::StepStats& stats = game_->physics().stats();
-        log::info("Server: fester Schritt {}, {} Client(s), {} Entities, {} Körper ({} wach), "
-                  "{} Figuren, {} repliziert; Bild im Mittel {:.2f} ms, höchstens {:.2f} ms; "
-                  "Schnappschuss bis {} Bytes",
+        log::info("Server: fixed step {}, {} client(s), {} entities, {} bodies ({} awake), {} "
+                  "characters, {} replicated; frame {:.2f} ms on average, at most {:.2f} ms; "
+                  "snapshot up to {} bytes",
                   game_->simulation().time().tick, players_.player_count(),
                   game_->world().entity_count(), game_->physics().body_count(), stats.active_bodies,
                   stats.characters, server_.entity_count(),
@@ -170,8 +170,8 @@ public:
         if (net_stats_.events > 0 || net_stats_.sounds > 0 || net_stats_.unowned > 0) {
             const f64 seconds = static_cast<f64>(std::max<u64>(stats_.count, 1)) / 60.0;
             log::info(
-                "  Skripte: {} Ereignisse ({:.2f} KB/s), {} Klänge ({:.2f} KB/s) an Clients, "
-                "{} an Figuren ohne Spieler",
+                "  Scripts: {} events ({:.2f} KB/s), {} sounds ({:.2f} KB/s) to clients, {} to "
+                "characters without a player",
                 net_stats_.events, static_cast<f64>(net_stats_.event_bytes) / 1024.0 / seconds,
                 net_stats_.sounds, static_cast<f64>(net_stats_.sound_bytes) / 1024.0 / seconds,
                 net_stats_.unowned);

@@ -481,7 +481,7 @@ def main():
     }
     with open(graph_path, "w", encoding="utf-8", newline="\n") as f:
         f.write(json.dumps(graph, indent=2, ensure_ascii=False) + "\n")
-    print(f"Puppe: {count} Eckpunkte, {len(JOINTS)} Gelenke, {len(animations)} Clips, "
+    print(f"Mannequin: {count} vertices, {len(JOINTS)} joints, {len(animations)} clips, "
           f"{len(buffer.data) // 1024} KB")
 
 

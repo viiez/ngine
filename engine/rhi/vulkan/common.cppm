@@ -34,13 +34,12 @@ std::string_view result_name(VkResult result) {
     case VK_ERROR_INCOMPATIBLE_DRIVER: return "VK_ERROR_INCOMPATIBLE_DRIVER";
     case VK_ERROR_SURFACE_LOST_KHR: return "VK_ERROR_SURFACE_LOST_KHR";
     case VK_ERROR_OUT_OF_DATE_KHR: return "VK_ERROR_OUT_OF_DATE_KHR";
-    default: return "unbekannter VkResult";
+    default: return "unknown VkResult";
     }
 }
 
 std::string failed(std::string_view what, VkResult result) {
-    return std::format("{} fehlgeschlagen: {} ({})", what, result_name(result),
-                       static_cast<int>(result));
+    return std::format("{} failed: {} ({})", what, result_name(result), static_cast<int>(result));
 }
 
 // Bricht ab, wenn ein Vulkan-Aufruf scheitert, der im normalen Betrieb nicht scheitern darf.

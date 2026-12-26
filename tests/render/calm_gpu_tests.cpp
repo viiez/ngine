@@ -67,7 +67,7 @@ struct CalmScene {
                                         .disabled_features = {.ray_tracing = without_rays}});
         if (!created) {
             if (gpu_required()) {
-                FAIL("Kein nutzbares Vulkan-Gerät: " + created.error());
+                FAIL("No usable Vulkan device: " + created.error());
             }
             return std::nullopt;
         }
@@ -122,7 +122,7 @@ struct CalmScene {
         world::update_transforms(world);
         render::TexturePool pool{*device};
         render::RenderGraph graph;
-        const auto output = graph.import_texture("Ziel", *target, rhi::ResourceState::Undefined,
+        const auto output = graph.import_texture("Target", *target, rhi::ResourceState::Undefined,
                                                  rhi::ResourceState::TransferSrc);
         renderer->add_passes(graph, world, output);
         device->execute([&](rhi::CommandList& commands) { graph.execute(commands, pool); });
@@ -209,7 +209,7 @@ TEST_CASE("Occlusion leaves no trail behind a moving box", "[render][gpu][rays]"
     const bool without_rays = GENERATE(false, true);
     auto scene = CalmScene::create(without_rays);
     if (!scene) {
-        SKIP("Kein nutzbares Vulkan-Gerät");
+        SKIP("No usable Vulkan device");
     }
     render::Renderer& r = *scene->renderer;
     r.lighting = {.sky_color = {0.8f, 0.8f, 0.8f}, .ground_color = {0.8f, 0.8f, 0.8f}};
@@ -272,13 +272,13 @@ TEST_CASE("Occlusion leaves no trail behind a moving box", "[render][gpu][rays]"
     CHECK_FALSE(r.stats().denoised);
     const Result calm = drive(true);
     CHECK(r.stats().denoised);
-    INFO("ohne Denoiser: vorher Ecke "
-         << raw.before << ", frei " << raw.open_before << "; im Vorbeifahren " << raw.passing
-         << "; nachher alte Ecke " << raw.trail << ", frei " << raw.open << ", neue Ecke "
+    INFO("without denoiser: corner before "
+         << raw.before << ", open " << raw.open_before << "; while passing " << raw.passing
+         << "; old corner after " << raw.trail << ", open " << raw.open << ", new corner "
          << raw.now);
-    INFO("mit Denoiser: vorher Ecke "
-         << calm.before << ", frei " << calm.open_before << "; im Vorbeifahren " << calm.passing
-         << "; nachher alte Ecke " << calm.trail << ", frei " << calm.open << ", neue Ecke "
+    INFO("with denoiser: corner before "
+         << calm.before << ", open " << calm.open_before << "; while passing " << calm.passing
+         << "; old corner after " << calm.trail << ", open " << calm.open << ", new corner "
          << calm.now);
     // Die Ecke ist dunkel, solange die Kiste steht, und wird hell, sobald sie weg ist.
     CHECK(calm.before < calm.open_before - 8);
@@ -299,10 +299,10 @@ TEST_CASE("Indirect light is smooth on a flat wall and steady over frames", "[re
     // kaum noch von Bild zu Bild und ist mindestens so glatt wie ohne.
     auto scene = CalmScene::create();
     if (!scene) {
-        SKIP("Kein nutzbares Vulkan-Gerät");
+        SKIP("No usable Vulkan device");
     }
     if (!scene->rays()) {
-        SKIP("Das Gerät hat die Stufe Raytracing nicht");
+        SKIP("The device does not have the raytracing feature");
     }
     render::Renderer& r = *scene->renderer;
     r.lighting = {.sky_color = {0.01f, 0.01f, 0.01f}, .ground_color = {0.01f, 0.01f, 0.01f}};
@@ -321,7 +321,7 @@ TEST_CASE("Indirect light is smooth on a flat wall and steady over frames", "[re
         .set(world::Transform{.position = origin + DVec3{0.0, -0.1, 0.0}})
         .set(render::MeshRenderer{.mesh = floor});
     // Die Wand steht im Schatten ihrer selbst und sieht nur den hellen Boden.
-    world.create("Wand")
+    world.create("Wall")
         .set(world::Transform{.position = origin + DVec3{0.0, 1.5, -1.0}})
         .set(render::MeshRenderer{.mesh = wall});
     world.create("Sun")
@@ -353,8 +353,8 @@ TEST_CASE("Indirect light is smooth on a flat wall and steady over frames", "[re
     CHECK_FALSE(r.stats().denoised);
     const auto [calm_rough, calm_change] = measure(true);
     CHECK(r.stats().denoised);
-    INFO("ohne Denoiser: Korn " << raw_rough << ", Änderung " << raw_change);
-    INFO("mit Denoiser: Korn " << calm_rough << ", Änderung " << calm_change);
+    INFO("without denoiser: grain " << raw_rough << ", change " << raw_change);
+    INFO("with denoiser: grain " << calm_rough << ", change " << calm_change);
     // Ohne Denoiser flackert das Licht der Probes von Bild zu Bild, mit kaum noch; glatt bleibt
     // die Wand dabei mindestens so wie ohne.
     CHECK(raw_change > 0.5);
@@ -366,7 +366,7 @@ TEST_CASE("Indirect light is smooth on a flat wall and steady over frames", "[re
 TEST_CASE("Upscaled frames fill the target and picking still hits", "[render][gpu]") {
     auto scene = CalmScene::create();
     if (!scene) {
-        SKIP("Kein nutzbares Vulkan-Gerät");
+        SKIP("No usable Vulkan device");
     }
     render::Renderer& r = *scene->renderer;
     r.temporal_aa = true;
@@ -408,7 +408,7 @@ TEST_CASE("Upscaled frames fill the target and picking still hits", "[render][gp
         empty += half[i] == 0 && half[i + 1] == 0 && half[i + 2] == 0 ? 1 : 0;
     }
     const f64 difference = mean_change(half, full);
-    INFO("leer " << empty << ", Unterschied " << difference);
+    INFO("empty " << empty << ", difference " << difference);
     CHECK(empty == 0);
     CHECK(difference < 12.0);
     // Die Kiste bleibt rot, der Boden grau.
@@ -432,7 +432,7 @@ TEST_CASE("Upscaled frames fill the target and picking still hits", "[render][gp
 TEST_CASE("Dynamic resolution follows the GPU time", "[render][gpu]") {
     auto scene = CalmScene::create(true);
     if (!scene) {
-        SKIP("Kein nutzbares Vulkan-Gerät");
+        SKIP("No usable Vulkan device");
     }
     render::Renderer& r = *scene->renderer;
     r.temporal_aa = true;
@@ -475,7 +475,7 @@ TEST_CASE("Far trees and bushes are drawn as impostors", "[render][gpu]") {
     asset::ResourceManager resources{nullptr, &jobs};
     auto scene = CalmScene::create();
     if (!scene) {
-        SKIP("Kein nutzbares Vulkan-Gerät");
+        SKIP("No usable Vulkan device");
     }
     render::Renderer& r = *scene->renderer;
     r.set_resources(&resources);
@@ -555,14 +555,14 @@ TEST_CASE("Far trees and bushes are drawn as impostors", "[render][gpu]") {
     CHECK(r.stats().impostor_atlases == 3);
     mixed = scene->render(world);
     const render::RenderStats& stats = r.stats();
-    INFO("Netze " << stats.plants << " von " << all << ", Impostors " << stats.impostor_plants
-                  << " auf " << stats.impostor_chunks << " Chunks");
+    INFO("Meshes " << stats.plants << " of " << all << ", Impostors " << stats.impostor_plants
+                   << " on " << stats.impostor_chunks << " Chunks");
     CHECK(stats.impostor_plants > 0);
     CHECK(stats.impostor_chunks > 0);
     CHECK(stats.plants < all);
     const usize with_meshes = covered(meshes);
     const usize with_impostors = covered(mixed);
-    INFO("Fläche mit Netzen " << with_meshes << ", mit Impostors " << with_impostors);
+    INFO("Area with meshes " << with_meshes << ", with impostors " << with_impostors);
     CHECK(with_meshes > 100);
     CHECK(with_impostors * 10 > with_meshes * 6);
     CHECK(with_impostors * 10 < with_meshes * 14);

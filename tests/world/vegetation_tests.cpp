@@ -79,10 +79,10 @@ TEST_CASE("Vegetation table round-trips and matches the asset file", "[world]") 
     CHECK_FALSE(world::parse_vegetation("{}").has_value());
     CHECK_FALSE(world::parse_vegetation(R"({"format": "ngine.vegetation"})").has_value());
     const auto minimal = world::parse_vegetation(R"({"format": "ngine.vegetation", "version": 1,
-                                    "kinds": [{"name": "Strauch", "shape": "Bush"}]})");
+                                    "kinds": [{"name": "Shrub", "shape": "Bush"}]})");
     REQUIRE(minimal.has_value());
     REQUIRE(minimal->kinds.size() == 1);
-    CHECK(minimal->kinds[0].name == "Strauch");
+    CHECK(minimal->kinds[0].name == "Shrub");
     CHECK(minimal->grass == world::GrassDesc{});
 }
 
