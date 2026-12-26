@@ -1,9 +1,11 @@
 #include <catch2/catch_test_macros.hpp>
 
+#include <atomic>
 #include <cstddef>
 #include <filesystem>
 #include <random>
 #include <string>
+#include <thread>
 #include <vector>
 
 import ngine.core;
@@ -73,7 +75,44 @@ TEST_CASE("Writing replaces an existing file and leaves no temporary file", "[fi
     REQUIRE(filesystem::write_text(path, "old and long"));
     REQUIRE(filesystem::write_text(path, "new"));
     CHECK(filesystem::read_text(path).value_or("") == "new");
-    CHECK_FALSE(filesystem::exists(path + ".tmp"));
+    const auto files = filesystem::list_directory(dir.path());
+    REQUIRE(files);
+    CHECK(files->size() == 1);
+}
+
+TEST_CASE("Writers of the same file do not share a temporary file", "[filesystem]") {
+    const TempDir dir;
+    const auto path = dir.file("file.txt");
+    REQUIRE(filesystem::write_text(path, "start"));
+    // Jeder schreibt seine eigene Fassung; am Ende steht eine davon ganz da.
+    constexpr u32 writers = 4;
+    constexpr u32 rounds = 50;
+    std::atomic<u32> failed{0};
+    {
+        std::vector<std::jthread> threads;
+        for (u32 writer = 0; writer < writers; ++writer) {
+            threads.emplace_back([&, writer] {
+                const std::string text(4096 + writer, static_cast<char>('a' + writer));
+                for (u32 i = 0; i < rounds; ++i) {
+                    if (!filesystem::write_text(path, text)) {
+                        ++failed;
+                    }
+                }
+            });
+        }
+    }
+#ifndef _WIN32
+    // Windows lehnt das Ersetzen ab, solange ein anderer dieselbe Datei gerade ersetzt.
+    CHECK(failed == 0);
+#endif
+    const auto text = filesystem::read_text(path);
+    REQUIRE(text);
+    REQUIRE(text->size() >= 4096);
+    CHECK(text->size() == 4096 + static_cast<usize>(text->front() - 'a'));
+    CHECK(text->find_first_not_of(text->front()) == std::string::npos);
+    const auto files = filesystem::list_directory(dir.path());
+    REQUIRE(files);
+    CHECK(files->size() == 1);
 }
 
 TEST_CASE("Empty files can be written and read", "[filesystem]") {

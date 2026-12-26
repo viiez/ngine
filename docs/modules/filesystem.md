@@ -24,8 +24,12 @@ auflisten, Benutzerordner und Ordner des Programms, dazu das Beobachten von Ordn
 - `FileWatcher` liest bei jedem Durchlauf alle Einträge unter dem Ordner (TD-31); für einige
   hundert Assets billig, für große Projekte nicht.
 - `rename()` ersetzt ein vorhandenes Ziel.
+- Mehrere dürfen dieselbe Datei zugleich schreiben: Jeder Aufruf hat eine eigene temporäre Datei
+  (`<Name>.<Kennung>.tmp`), und die letzte Fassung gewinnt ganz. Unter Windows kann einer davon einen
+  Fehler bekommen, solange ein anderer die Datei gerade ersetzt oder liest. Nach einem Absturz kann
+  eine `.tmp` liegen bleiben.
 
-**Tests:** `tests/filesystem/` (13 Testfälle, `[filesystem]`), jeder in einem eigenen Ordner.
+**Tests:** `tests/filesystem/` (14 Testfälle, `[filesystem]`), jeder in einem eigenen Ordner.
 
 ## Verlauf
 
