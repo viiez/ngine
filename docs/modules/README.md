@@ -18,14 +18,14 @@ python3 tools/module_map/generate.py
 | Modul | Aufgabe | Schicht | Hängt ab von | Genutzt von | C++ (Dateien) | Slang / C# | Tests | Größte Datei |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | [`ngine.render`](render.md) | Render-Graph und alle Pässe des Renderers | Laufzeit | `math`, `rhi`, `reflect`, `world`, `asset`, `meshlet`, `animation`, `shaders`¹, `filesystem`¹ | 1 | 17 481 (63) | – | 168 | `renderer_detail.cppm` (1 590) |
-| [`ngine.world`](world.md) | ECS (flecs), Szene, Hierarchie, Terrain-Streaming, Prefabs | Welt | `math`, `reflect`, `jobs`, `serialize`, `voxel`, `filesystem`¹, `memory`¹ | 8 | 5 708 (22) | – | 62 | `prefab.cpp` (946) |
-| [`ngine.voxel`](voxel.md) | Dichtefeld, Surface Nets, Generator, LOD (ohne GPU) | Welt | `math`, `meshlet`, `jobs` | 1 | 5 585 (23) | – | 49 | `surface_nets.cpp` (940) |
+| [`ngine.world`](world.md) | ECS (flecs), Szene, Hierarchie, Terrain-Streaming, Prefabs | Welt | `math`, `reflect`, `jobs`, `serialize`, `voxel`, `filesystem`¹, `memory`¹ | 8 | 5 748 (22) | – | 62 | `prefab.cpp` (946) |
+| [`ngine.voxel`](voxel.md) | Dichtefeld, Surface Nets, Generator, LOD (ohne GPU) | Daten | `math`, `meshlet`, `jobs` | 1 | 5 585 (23) | – | 49 | `surface_nets.cpp` (940) |
 | [`ngine.rhi`](rhi.md) | Schnittstelle zur GPU, Vulkan-Backend als `ngine::rhi_vulkan` | Plattform und RHI | – | 4 | 5 170 (19) | – | 29 | `vulkan/device.cpp` (768) |
-| [`ngine.replication`](replication.md) | Schnappschüsse, Vorhersage, Terrain übers Netz | Laufzeit | `math`, `reflect`, `world`, `net`, `input`, `serialize` | 0 | 3 950 (16) | – | 31 | `terrain.cpp` (567) |
-| [`ngine.script`](script.md) | C# über hostfxr, Bindungen, Skriptsystem | Welt | `reflect`, `world`, `input`, `physics`, `math`, `audio`, `animation`, `serialize`¹, `filesystem`¹, `platform`¹ | 0 | 3 711 (17) | 2 478 C# | 16 | `runtime.cpp` (796) |
-| [`ngine.asset`](asset.md) | Asset-IDs, Laden von glTF und Texturen, Ressourcen-Manager | Ressourcen | `math`, `meshlet`, `jobs`, `filesystem`¹, `serialize`¹ | 4 | 3 709 (17) | – | 25 | `gltf_fastgltf.cpp` (840) |
+| [`ngine.replication`](replication.md) | Schnappschüsse, Vorhersage, Terrain übers Netz | Laufzeit | `math`, `reflect`, `world`, `net`, `input`, `serialize` | 0 | 3 961 (16) | – | 33 | `terrain.cpp` (565) |
+| [`ngine.script`](script.md) | C# über hostfxr, Bindungen, Skriptsystem | Spielrahmen | `reflect`, `world`, `input`, `physics`, `math`, `audio`, `animation`, `serialize`¹, `filesystem`¹, `platform`¹ | 0 | 3 711 (17) | 2 511 C# | 17 | `runtime.cpp` (796) |
+| [`ngine.asset`](asset.md) | Asset-IDs, Laden von glTF und Texturen, Ressourcen-Manager | Daten | `math`, `meshlet`, `jobs`, `filesystem`¹, `serialize`¹ | 4 | 3 709 (17) | – | 25 | `gltf_fastgltf.cpp` (840) |
 | [`ngine.physics`](physics.md) | Physik mit Jolt | Laufzeit | `math`, `reflect`, `jobs`, `world` | 1 | 3 520 (9) | – | 27 | `jolt.cppm` (883) |
-| [`ngine.edit`](edit.md) | Editor-Logik ohne UI: Dokument, Verlauf, Befehle | Werkzeuge | `math`, `reflect`, `world`, `serialize`¹ | 0 | 2 945 (16) | – | 37 | `commands.cpp` (647) |
+| [`ngine.edit`](edit.md) | Editor-Logik ohne UI: Dokument, Verlauf, Befehle | Werkzeuge | `math`, `reflect`, `world`, `serialize`¹ | 0 | 2 945 (16) | – | 38 | `commands.cpp` (647) |
 | [`ngine.audio`](audio.md) | Eigener Mixer, Klänge im Raum (miniaudio) | Laufzeit | `math`, `reflect`, `asset`, `world`, `filesystem`¹, `serialize`¹ | 1 | 2 869 (23) | – | 22 | `mixer.cpp` (454) |
 | [`ngine.editor_ui`](editor_ui.md) | Editor-UI über Dear ImGui | Werkzeuge | `rhi`, `render`, `shaders`¹ | 0 | 1 954 (11) | – | 9 | `widgets.cpp` (574) |
 | [`ngine.animation`](animation.md) | Skelette, Clips, Automat, Skinning | Laufzeit | `math`, `reflect`, `jobs`, `asset`, `world`, `filesystem`¹, `serialize`¹ | 2 | 1 786 (11) | – | 9 | `system.cpp` (378) |
@@ -41,8 +41,8 @@ python3 tools/module_map/generate.py
 | [`ngine.filesystem`](filesystem.md) | Dateien atomar lesen und schreiben, Benutzerordner | Plattform und RHI | – | 9 | 658 (7) | – | 13 | `filesystem.cpp` (318) |
 | [`ngine.memory`](memory.md) | Allokatoren mit Budget (`std::pmr`) | Core | – | 2 | 610 (10) | – | 12 | `pool.cppm` (106) |
 | [`ngine.profile`](profile.md) | Profiling-Zonen und GPU-Zeitleisten (Tracy), CPU-Zeit je Abschnitt und Bildzeiten für den Benchmark | Core | – | 13 | 553 (8) | – | 11 | `sections.cpp` (107) |
-| [`ngine.net`](net.md) | Transport über UDP (GameNetworkingSockets) | Laufzeit | – | 1 | 498 (2) | – | 4 | `transport_gns.cpp` (376) |
-| [`ngine.meshlet`](meshlet.md) | Meshlets ohne GPU | Ressourcen | `math` | 4 | 361 (2) | – | 6 | `meshlet.cpp` (281) |
+| [`ngine.net`](net.md) | Transport über UDP (GameNetworkingSockets) | Laufzeit | – | 1 | 510 (2) | – | 4 | `transport_gns.cpp` (383) |
+| [`ngine.meshlet`](meshlet.md) | Meshlets ohne GPU | Daten | `math` | 4 | 361 (2) | – | 6 | `meshlet.cpp` (281) |
 | [`ngine.shader_compiler`](shader_compiler.md) | Slang zur Laufzeit (Hot Reload) | Plattform und RHI | `rhi`, `filesystem`¹ | 0 | 187 (2) | – | 3 | `compiler.cpp` (144) |
 
 ¹ nur privat gebunden (nicht Teil der Schnittstelle). „Genutzt von“ zählt Module der Engine, nicht die Apps. `core` und `profile` nutzt fast jedes Modul; sie fehlen in der Spalte.
@@ -52,12 +52,12 @@ python3 tools/module_map/generate.py
 | Ordner | Aufgabe | C++ (Dateien) | C# | Tests | Größte Datei |
 | --- | --- | --- | --- | --- | --- |
 | [`apps/benchmark`](apps.md) | Benchmark `ngine_benchmark`: Szenen, Vorgaben, Läufe, Bericht, Vergleich | 5 805 (25) | – | 50 | `report.cppm` (1 074) |
-| [`apps/common`](apps.md) | Gemeinsamer Code von Sandbox und Editor (Spielwelt, Server, Client, Figur) | 5 756 (22) | – | 23 | `model_scene.cppm` (969) |
+| [`apps/common`](apps.md) | Gemeinsamer Code von Sandbox und Editor (Spielwelt, Server, Client, Figur) | 5 770 (22) | – | 24 | `model_scene.cppm` (969) |
 | [`apps/cook`](apps.md) | Kommandozeile `ngine_cook` | 83 (1) | – | 0 | `main.cpp` (83) |
-| [`apps/editor`](apps.md) | Editor | 4 454 (16) | – | 0 | `main.cpp` (993) |
-| [`apps/sandbox`](apps.md) | Testanwendung | 3 552 (13) | 48 | 0 | `playground.cppm` (554) |
+| [`apps/editor`](apps.md) | Editor | 4 455 (16) | – | 0 | `main.cpp` (993) |
+| [`apps/sandbox`](apps.md) | Testanwendung | 3 558 (13) | 48 | 0 | `playground.cppm` (554) |
 
-**Summe:** 89 302 Zeilen C++, 7 440 Zeilen Slang, 2 526 Zeilen C#, 702 Testfälle.
+**Summe:** 89 386 Zeilen C++, 7 440 Zeilen Slang, 2 559 Zeilen C#, 707 Testfälle.
 
 ### Größte Dateien
 
@@ -76,7 +76,7 @@ python3 tools/module_map/generate.py
 
 ### Abhängigkeiten
 
-Direkte Abhängigkeiten aus CMake, ohne `core` und `profile`. Die Gruppen sind die Schichten aus der [Architektur](../architecture.md#schichten), von unten nach oben, aber mit Core ganz unten, wie der Code es zeigt (siehe Auffälligkeit 1). Rote Pfeile zeigen von einer niedrigeren Schicht auf eine höhere.
+Direkte Abhängigkeiten aus CMake, ohne `core` und `profile`. Die Gruppen sind die Schichten aus der [Architektur](../architecture.md#schichten), von unten nach oben. Ein roter Pfeil zeigt von einer niedrigeren Schicht auf eine höhere; es soll keinen geben.
 
 ```mermaid
 flowchart BT
@@ -95,9 +95,13 @@ flowchart BT
         shader_compiler
         shaders
     end
-    subgraph Ressourcen["Ressourcen"]
+    subgraph Daten["Daten"]
         asset
         meshlet
+        voxel
+    end
+    subgraph Welt["Welt"]
+        world
     end
     subgraph Laufzeit["Laufzeit"]
         animation
@@ -107,10 +111,8 @@ flowchart BT
         render
         replication
     end
-    subgraph Welt["Welt"]
+    subgraph Spielrahmen["Spielrahmen"]
         script
-        voxel
-        world
     end
     subgraph Werkzeuge["Werkzeuge"]
         cook
@@ -197,33 +199,29 @@ flowchart BT
     world --> reflect
     world --> serialize
     world --> voxel
-    linkStyle 6,17,40,49,55 stroke:#d33,stroke-width:2px
 ```
-
-Nach oben zeigen: `animation` → `world`, `audio` → `world`, `physics` → `world`, `render` → `world`, `replication` → `world`.
 
 <!-- module-map:end -->
 
 ## Auffälligkeiten
 
-Erste Beobachtungen aus der Landkarte, noch ohne Bewertung. Das Architektur-Review in
-[R7.3](../iterations/R7-review-and-evaluation.md#aufteilung) nimmt sie auf.
+Beobachtungen aus der Landkarte (R7.1) und was das Architektur-Review in
+[R7.3](../iterations/R7.3-architecture-review.md) daraus gemacht hat:
 
-1. **Schichtenbild und Code passen nicht zusammen.** Laut Architektur liegt die Plattform unter
-   Core; im Code hängen `platform`, `filesystem`, `rhi` und `input` an `core`, `reflect` und
-   `serialize`, Core ist also die unterste Schicht. Und fünf Laufzeit-Systeme (`render`, `physics`,
-   `audio`, `animation`, `replication`) hängen an `world`, das laut Bild eine Schicht höher liegt:
-   Das ECS ist in Wahrheit Grundlage der Laufzeit, während `world` zugleich Szene, Prefabs und
-   das Streaming des Terrains (über `voxel`) enthält.
-2. **Der Renderer ist ein Fünftel der Engine:** rund 17 400 Zeilen C++ in 63 Dateien, dazu fast
-   alle 7 400 Zeilen Slang in `ngine.shaders`, und die beiden größten Dateien.
-3. **Engine-Code in den Apps:** `apps/common` hat rund 5 500 Zeilen mit dem Server
+1. **Fünf Laufzeit-Systeme hängen an `world`** (`render`, `physics`, `audio`, `animation`, `replication`),
+   denn das ECS ist die Grundlage der Laufzeit. Das Bild der Schichten zeigt das seit R7.3 so. `world`
+   enthält aber noch Szenen, Prefabs und Terrain; der Umzug teilt es
+   ([ADR 0064](../adr/0064-layers-and-module-cut.md)).
+2. **Der Renderer ist ein Fünftel der Engine:** rund 17 500 Zeilen C++ in 63 Dateien, dazu fast
+   alle 7 400 Zeilen Slang in `ngine.shaders`, und die beiden größten Dateien. Ob sich R7.6 deshalb
+   teilt, entscheidet ihr Plan.
+3. **Engine-Code in den Apps:** `apps/common` hat rund 5 800 Zeilen mit dem Server
    (`game_server`), dem Client (`net_client`), der Vorhersage und der Spielfigur. Das sind
-   Bausteine, die ein Spiel braucht, nicht nur Sandbox und Editor.
+   Bausteine, die ein Spiel braucht; sie ziehen nach `ngine.game` um (ADR 0064).
 4. **Wenige Tests im Verhältnis zur Größe:** `net` (4 Testfälle, getestet vor allem über
-   `replication` und `apps/common`), `platform` und `profile` (je einer), `shaders` (keiner),
-   `animation` (9 für rund 1 800 Zeilen). Wie viel Code die Tests wirklich ausführen, zeigt erst
-   die Abdeckung mit llvm-cov (Schritt 5 von R7.1).
+   `replication` und `apps/common`), `platform` (5), `shaders` (keiner), `animation` (9 für rund
+   1 800 Zeilen). Wie viel Code die Tests wirklich ausführen, zeigt die
+   Abdeckung mit llvm-cov ([R7.1](../iterations/R7.1-inventory-tools-ci.md)).
 5. **Kleinigkeiten:** Die Sandbox bindet `editor_ui`; `voxel` nutzt in der Engine nur `world`,
    die Apps importieren es aber direkt; der Generator der Bindungen für C# (`ngine_bindgen`)
    hängt am Renderer.

@@ -52,9 +52,9 @@ dem Start nicht wachsen.
   lesen kann, sondern benennt sie in `.damaged` um.
 - `update_transforms()` rechnet geänderte Teilbäume in einem Thread (TD-29).
 - Das Modul mischt das ECS mit Szene, Prefabs, Terrain und Vegetation: Mit rund 5 700 Zeilen ist
-  es das zweitgrößte; ein Kandidat für R7.3.
+  es das zweitgrößte. Nach R7.3 wird es geteilt ([ADR 0064](../adr/0064-layers-and-module-cut.md)).
 
-**Tests:** `tests/world/` (63 Testfälle, `[world]`, auch unter ThreadSanitizer).
+**Tests:** `tests/world/` (62 Testfälle, `[world]`, auch unter ThreadSanitizer).
 
 ## Im Detail
 

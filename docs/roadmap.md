@@ -42,10 +42,11 @@ nach einem Vergleich mit aktuellen Engines kamen R6.7 (Ruhiges Bild und Auflösu
 Spuren und Kamera) dazu (19.12.2026). Das Szenario und die Messung aller Stufen hat viiez am
 20.12.2026 abgenommen. Jetzt folgt als eigener Reifegrad [R7](iterations/R7-review-and-evaluation.md)
 das Review und die Evaluation der ganzen Engine, bevor die Übergabe mit dem Spiel-Prototyp beginnt;
-sein Plan ist abgestimmt (20. und 21.12.2026). R7.1 (Bestandsaufnahme, Werkzeuge und CI) und
-R7.2 (Benchmark) sind abgeschlossen; der [Ist-Stand](iterations/R7.2-benchmark.md#review) auf dem
-Referenz-PC liegt auf Hoch um 2,4 bis 4,4 ms über dem Ziel von 8 ms. Es folgt R7.3 (Architektur-Review
-und Zielbild).
+sein Plan ist abgestimmt (20. und 21.12.2026). R7.1 (Bestandsaufnahme, Werkzeuge und CI), R7.2 (Benchmark)
+und R7.3 (Architektur-Review und Zielbild) sind abgeschlossen; der
+[Ist-Stand](iterations/R7.2-benchmark.md#review) auf dem Referenz-PC liegt auf Hoch um 2,4 bis 4,4 ms über
+dem Ziel von 8 ms. Es folgt der [Umzug](iterations/R7.3-architecture-review.md#umzug) der Module nach
+[ADR 0064](adr/0064-layers-and-module-cut.md), dann beginnt R7.4 (Fundament).
 
 ## Phasen und Iterationen
 

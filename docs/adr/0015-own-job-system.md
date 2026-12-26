@@ -1,6 +1,7 @@
 # 0015: Eigenes Job-System mit Work-Stealing, ohne Fibers
 
-- **Status:** angenommen
+- **Status:** angenommen; den Plan eigener Threads für Streaming und E/A ersetzt
+  [ADR 0066](0066-background-jobs.md)
 - **Datum:** 2026-10-31
 
 ## Kontext
