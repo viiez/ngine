@@ -11,7 +11,7 @@ Hintergrund laden. Läuft ohne GPU; den Upload macht der Renderer.
 | Partition | Inhalt |
 | --- | --- |
 | `:database` | `AssetId` (0 heißt keins), `AssetRef`, `AssetType` nach Endung, `.meta`-Dateien (`write_meta()`, `parse_meta()`), `AssetDatabase` über einer Asset-Wurzel mit `refresh()` und `DatabaseChanges` |
-| `:model` | `Model` mit `Mesh`, `Primitive`, `Material` (Metallic-Roughness), `Texture`, `Node`, `Skin`, `Animation`; `Vertex` (48 Bytes für Vertex Pulling), `SkinVertex`; `load_gltf()`, `ensure_meshlets()` |
+| `:model` | `Model` mit `Mesh`, `Primitive`, `Material` (Metallic-Roughness), `Texture`, `Node`, `Skin`, `Animation`; `Vertex` (48 Bytes für Vertex Pulling), `SkinVertex`; `load_gltf()`, `gltf_files()` (Datei und ihre Quellen, liest nur das JSON), `ensure_meshlets()` |
 | `:image` | `Image` (RGBA8), `decode_image()`, `load_image()` (stb_image: PNG, JPEG, TGA, BMP), Grenze der Maße (`check_image_size()`), `mip_chain()` |
 | `:cooked` | `TextureData`, `decode_ktx2()` (Basis Universal, zstd), Stempel der Quellen (`SourceStamp`, `content_hash()` FNV-1a), `CookedModel`, `CookedImage`, `AssetCache` (`.nmodel`, `.ntex` je Kennung), `ImageCooker` und `ModelCooker` als Funktionen von `ngine.cook` |
 | `:resources` | `ResourceManager` mit `Handle`, `ResourceState`, `LoadContext`, `ResourceStats`: `read()` im Hintergrund auf dem Job-System, `finish()` im Hauptthread, Hot Reload tauscht den Wert hinter den Handles |

@@ -7,10 +7,12 @@
 #include <cstring>
 #include <expected>
 #include <filesystem>
+#include <optional>
 #include <random>
 #include <span>
 #include <string>
 #include <thread>
+#include <utility>
 #include <vector>
 
 import ngine.core;
@@ -71,6 +73,51 @@ void copy(const std::string& from, const std::string& to) {
     auto data = filesystem::read_file(from);
     REQUIRE(data);
     REQUIRE(filesystem::write_file(to, *data));
+}
+
+// Bilddatei (TGA, 24 Bit, unkomprimiert) mit einem Muster.
+std::vector<std::byte> tga(u16 size) {
+    std::vector<std::byte> data(18);
+    data[2] = std::byte{2};
+    for (const usize offset : {usize{12}, usize{14}}) {
+        data[offset] = static_cast<std::byte>(size & 0xff);
+        data[offset + 1] = static_cast<std::byte>(size >> 8);
+    }
+    data[16] = std::byte{24};
+    for (u32 i = 0; i < u32{size} * size * 3; ++i) {
+        data.push_back(static_cast<std::byte>(i * 37 % 251));
+    }
+    return data;
+}
+
+// Speichert während des Kochens eine neue Fassung von file, über die Dauer des Kochens verteilt.
+// Hält der Cache das Ergebnis danach für aktuell, muss es die neue Fassung sein. cook() liefert
+// die Breite des gekochten Bildes und die Stempel.
+template <typename Cook>
+void check_saving_while_cooking(const std::string& file, Cook&& cook) {
+    constexpr u16 old_size = 256;
+    constexpr u16 new_size = 64;
+    REQUIRE(filesystem::write_file(file, tga(old_size)));
+    const auto start = std::chrono::steady_clock::now();
+    REQUIRE(cook());
+    const auto duration = std::chrono::steady_clock::now() - start;
+    constexpr int steps = 12;
+    for (int i = 0; i < steps; ++i) {
+        CAPTURE(i);
+        REQUIRE(filesystem::write_file(file, tga(old_size)));
+        std::thread editor{[&] {
+            std::this_thread::sleep_for(duration * i / steps);
+            // Unter Windows scheitert das Ersetzen, solange das Kochen die Datei offen hat.
+            while (!filesystem::write_file(file, tga(new_size))) {
+                std::this_thread::yield();
+            }
+        }};
+        auto cooked = cook();
+        editor.join();
+        if (cooked && asset::stamps_current(cooked->second)) {
+            CHECK(cooked->first == new_size);
+        }
+    }
 }
 
 } // namespace
@@ -266,6 +313,33 @@ TEST_CASE("Cooking a folder only regenerates what changed", "[cook]") {
     const cook::CookReport forced = cook::cook_all(*database, cache, settings, true);
     CHECK(forced.cooked == 1);
     CHECK(forced.current == 0);
+}
+
+TEST_CASE("Saving a source while it is cooked never marks the old version as current", "[cook]") {
+    using Cooked = std::optional<std::pair<u32, std::vector<asset::SourceStamp>>>;
+    const TempDir dir;
+    const cook::CookSettings settings{.textures = {.uastc_level = 0}};
+    SECTION("texture") {
+        check_saving_while_cooking(dir.file("image.tga"), [&]() -> Cooked {
+            auto cooked = cook::cook_image(dir.file("image.tga"), true, settings);
+            if (!cooked) {
+                return std::nullopt;
+            }
+            return std::pair{cooked->texture.bc7.width, std::move(cooked->sources)};
+        });
+    }
+    SECTION("texture of a model") {
+        for (const char* name : {"crate.gltf", "crate.bin"}) {
+            copy(filesystem::join(NGINE_ASSET_SOURCE_DIR "/models", name), dir.file(name));
+        }
+        check_saving_while_cooking(dir.file("crate.png"), [&]() -> Cooked {
+            auto cooked = cook::cook_model(dir.file("crate.gltf"), settings);
+            if (!cooked || cooked->textures.empty()) {
+                return std::nullopt;
+            }
+            return std::pair{cooked->textures[0].bc7.width, std::move(cooked->sources)};
+        });
+    }
 }
 
 TEST_CASE("Cooking everything in the background reports progress", "[cook]") {
