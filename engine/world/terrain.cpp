@@ -518,6 +518,25 @@ std::string scene_stem(std::string_view scene_path) {
     return name.empty() ? std::string{"scene"} : name;
 }
 
+// Ob diese Engine die Datei einer Region lesen kann. Wenn nicht (beschädigt oder neueres Format),
+// kennt die Welt ihren Inhalt nicht, und Speichern darf sie weder löschen noch überschreiben.
+bool is_region_readable(const std::string& path, voxel::RegionCoord region) {
+    const auto bytes = filesystem::read_file(path);
+    voxel::DeltaMap ignored;
+    return bytes && voxel::decode_region(region, *bytes, ignored);
+}
+
+// Legt eine unlesbare Region neben sich ab („<Name>.damaged“, „<Name>.damaged2“, …), damit an ihrer
+// Stelle eine neue Datei entstehen kann.
+Result<void> set_region_aside(const std::string& path) {
+    std::string aside = path + ".damaged";
+    for (u32 suffix = 2; filesystem::exists(aside); ++suffix) {
+        aside = std::format("{}.damaged{}", path, suffix);
+    }
+    log::warn("Terrain deltas: {} cannot be read, kept as {}", path, aside);
+    return filesystem::rename(path, aside);
+}
+
 } // namespace
 
 usize assign_terrain_folders(World& world, std::string_view scene_path) {
@@ -576,19 +595,31 @@ Result<void> save_terrain_deltas(const World& world, std::string_view scene_path
         usize bytes = 0;
         for (const auto& [region, data] : voxel::encode_regions(*entry.data->deltas.snapshot())) {
             std::string name = voxel::region_file_name(region);
-            if (auto result = filesystem::write_file(filesystem::join(folder, name), data);
-                !result) {
+            const std::string path = filesystem::join(folder, name);
+            if (filesystem::exists(path) && !is_region_readable(path, region)) {
+                if (auto result = set_region_aside(path); !result) {
+                    return result;
+                }
+            }
+            if (auto result = filesystem::write_file(path, data); !result) {
                 return std::unexpected(std::move(result.error()));
             }
             bytes += data.size();
             written.insert(std::move(name));
         }
-        // Regionen, in denen es keine Deltas mehr gibt, verschwinden.
+        // Regionen, in denen es keine Deltas mehr gibt, verschwinden. Unlesbare bleiben: Ihre
+        // Deltas sind beim Laden nicht in die Welt gekommen.
         if (auto listed = filesystem::list_directory(folder)) {
             for (const filesystem::FileEntry& file : *listed) {
-                if (!file.directory && voxel::parse_region_file_name(file.path) &&
-                    !written.contains(file.path)) {
-                    static_cast<void>(filesystem::remove(filesystem::join(folder, file.path)));
+                const auto region = voxel::parse_region_file_name(file.path);
+                if (file.directory || !region || written.contains(file.path)) {
+                    continue;
+                }
+                const std::string path = filesystem::join(folder, file.path);
+                if (is_region_readable(path, *region)) {
+                    static_cast<void>(filesystem::remove(path));
+                } else {
+                    log::warn("Terrain deltas: {} cannot be read and stays as it is", path);
                 }
             }
         }
@@ -622,8 +653,10 @@ Result<usize> load_terrain_deltas(World& world, std::string_view scene_path) {
                 if (!bytes) {
                     return std::unexpected(std::move(bytes.error()));
                 }
+                // Eine beschädigte Region kostet nur ihre eigenen Änderungen.
                 if (auto decoded = voxel::decode_region(*region, *bytes, *deltas); !decoded) {
-                    return std::unexpected(std::format("{}: {}", path, decoded.error()));
+                    log::error("Terrain deltas: {}: {}; its chunks show the generated terrain",
+                               path, decoded.error());
                 }
             }
         }

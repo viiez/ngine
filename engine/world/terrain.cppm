@@ -229,10 +229,13 @@ void set_terrain_deltas(Entity terrain, std::shared_ptr<const voxel::DeltaMap> d
 // („<szene>.terrain“, „<szene>.terrain2“, …). Liefert, wie viele Namen vergeben wurden.
 usize assign_terrain_folders(World& world, std::string_view scene_path);
 // Schreibt die Deltas aller Terrains als Regionen-Dateien in ihren Ordner neben der Szene und
-// entfernt Regionen ohne Deltas (aus save_scene_file()).
+// entfernt Regionen ohne Deltas (aus save_scene_file()). Regionen, die sich nicht lesen lassen,
+// löscht und überschreibt es nie: Sie bleiben liegen oder, wenn es dort neue Deltas gibt, unter
+// „<Name>.damaged“.
 [[nodiscard]] Result<void> save_terrain_deltas(const World& world, std::string_view scene_path);
 // Lädt die Deltas aller Terrains ohne Laufzeitdaten aus ihrem Ordner (aus load_scene_file()).
-// Liefert die Zahl der geladenen Chunks mit Delta.
+// Liefert die Zahl der geladenen Chunks mit Delta. Eine beschädigte Region lässt es mit einer
+// Meldung im Log aus; einen Fehler gibt es, wenn sich Ordner oder Dateien nicht öffnen lassen.
 [[nodiscard]] Result<usize> load_terrain_deltas(World& world, std::string_view scene_path);
 
 // Registriert Terrain, TerrainShape, TerrainObserver und TerrainState in der Reflection (aus

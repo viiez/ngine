@@ -38,7 +38,9 @@ in R5 übers Netz gehen (NET-06). Jobs erzeugen Chunks, während der Hauptthread
   Region mit Deltas, im Ordner `<Szene>.terrain` neben der Szene (Feld `Terrain::deltas`). Format
   Little Endian: „NGDR“, Version, Zahl der Chunks, je Chunk Lage in der Region (3 Bytes), Länge
   und Bytes des Deltas, nach Koordinaten sortiert. Gleiche Deltas ergeben gleiche Bytes. Beim
-  Speichern verschwinden Dateien von Regionen ohne Deltas.
+  Speichern verschwinden Dateien von Regionen ohne Deltas. Eine Datei, die sich nicht lesen lässt,
+  bleibt erhalten: Beim Laden fehlen nur ihre Chunks (mit Fehler im Log), beim Speichern weicht sie
+  auf `<Name>.damaged` aus, statt überschrieben oder gelöscht zu werden (Nachtrag R7.3).
 
 ## Konsequenzen
 

@@ -635,9 +635,10 @@ Result<usize> load_scene_file(World& world, std::string_view path, const PrefabL
         return loaded;
     }
     // Deltas der Terrains aus ihren Ordnern neben der Szene (R3.4). Fehlen sie oder sind sie
-    // beschädigt, lädt die Szene trotzdem, nur ohne die Änderungen.
+    // beschädigt, lädt die Szene trotzdem, nur ohne diese Änderungen. Lässt sich eine Datei nicht
+    // öffnen, ist das ein Fehler: Die Welt sähe unverändert aus, und Speichern löschte die Deltas.
     if (auto deltas = load_terrain_deltas(world, path); !deltas) {
-        log::error("Terrain deltas: {}", deltas.error());
+        return std::unexpected(std::format("Terrain deltas: {}", deltas.error()));
     } else if (*deltas > 0) {
         log::info("Terrain deltas loaded: {} chunks", *deltas);
     }
