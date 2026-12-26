@@ -50,6 +50,7 @@ import ngine.replication;
 import ngine.script;
 import ngine.world;
 import app.game_world;
+import app.input_bindings;
 import app.physics;
 import app.player;
 import app.prediction;
@@ -123,7 +124,7 @@ export int run_game_server(const GameServerOptions& options) {
             entity.modified<render::Atmosphere>();
         });
     }
-    auto created = app::ServerSession::create(game, spawn);
+    auto created = app::ServerSession::create(game, spawn, app::InputBindings{}.load());
     if (!created) {
         log::error("{}", created.error());
         return 1;
@@ -192,7 +193,7 @@ public:
     HeadlessClient(const asset::AssetDatabase* database, const asset::AssetCache* cache,
                    script::ScriptRuntime* runtime, jobs::JobSystem* jobs = nullptr)
         : game_{{.database = database, .cache = cache, .jobs = jobs}},
-          actions_{input::ActionMap::standard()} {
+          actions_{app::InputBindings{}.load()} {
         game_.animation().set_rendering(false);
         game_.animation().set_parameter_sync(animation::ParameterSync::Follow);
         if (runtime != nullptr) {
@@ -298,6 +299,9 @@ public:
     [[nodiscard]] app::GameWorld& game() noexcept {
         return game_;
     }
+    [[nodiscard]] const input::ActionMap& actions() const noexcept {
+        return actions_.map();
+    }
 
 private:
     bool adopt(std::expected<std::unique_ptr<app::NetClient>, std::string> connected) {
@@ -357,13 +361,13 @@ export struct ListenServerOptions {
 export int run_listen_server(const ListenServerOptions& options) {
     // Der Client zuerst: Seine Welt besitzt das Job-System, das der Server mitbenutzt.
     HeadlessClient client{options.database, options.cache, options.runtime};
-    auto created =
-        app::ListenServer::create({.database = options.database,
-                                   .cache = options.cache,
-                                   .jobs = &client.game().jobs(),
-                                   .runtime = options.runtime,
-                                   .load = {},
-                                   .port = options.port.value_or(app::default_game_port)});
+    auto created = app::ListenServer::create({.database = options.database,
+                                              .cache = options.cache,
+                                              .jobs = &client.game().jobs(),
+                                              .runtime = options.runtime,
+                                              .load = {},
+                                              .port = options.port.value_or(app::default_game_port),
+                                              .actions = client.actions()});
     if (!created) {
         log::error("{}", created.error());
         return 1;
@@ -405,11 +409,12 @@ export int run_listen_server(const ListenServerOptions& options) {
 // wenn einer keine Figur bekommt oder getrennt wird.
 export int run_bots(const std::string& address, u32 count, u64 frames,
                     const asset::AssetDatabase* database, script::ScriptRuntime* runtime) {
+    const input::ActionMap actions = app::InputBindings{}.load();
     std::vector<std::unique_ptr<app::Bot>> bots;
     // Bytes der Schnappschüsse pro Sekunde je Bot, einmal pro Sekunde gemessen.
     std::vector<std::vector<usize>> rates(count);
     for (u32 i = 0; i < count; ++i) {
-        auto bot = std::make_unique<app::Bot>(runtime, database, static_cast<u64>(i) * 97);
+        auto bot = std::make_unique<app::Bot>(runtime, database, static_cast<u64>(i) * 97, actions);
         if (auto connected = bot->connect(address); !connected) {
             log::error("Bot {}: {}", i + 1, connected.error());
             return 1;

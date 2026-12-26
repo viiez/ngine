@@ -15,6 +15,7 @@ module;
 #include <span>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 // ListenServer besitzt die Welt und taktet die Bilder des Servers aus der Zeit des Hosts (R5.5,
@@ -61,6 +62,8 @@ export struct ListenServerDesc {
     std::function<std::expected<math::DVec3, std::string>(GameWorld&)> load;
     // UDP-Port für weitere Clients; ohne Angabe nur Verbindungen im Speicher.
     std::optional<u16> port;
+    // Aktionen der Clients, wie bei ServerSession::create().
+    input::ActionMap actions = input::ActionMap::standard();
 };
 
 // Server und Spielwelt im Prozess des Hosts (R5.5, NET-03): rechnet pro Bild des Hosts so viele
@@ -88,7 +91,7 @@ public:
         } else {
             spawn = game.load_playground().spawn;
         }
-        auto session = ServerSession::create(game, spawn);
+        auto session = ServerSession::create(game, spawn, std::move(desc.actions));
         if (!session) {
             return std::unexpected(session.error());
         }

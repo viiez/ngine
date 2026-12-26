@@ -254,7 +254,8 @@ export int run_windowed(const Options& options) {
                      .jobs = &scene->game().jobs(),
                      .runtime = script_runtime.get(),
                      .load = {},
-                     .port = options.port.value_or(app::default_game_port)});
+                     .port = options.port.value_or(app::default_game_port),
+                     .actions = actions.map()});
                 if (!hosted) {
                     ngine::log::fatal("{}", hosted.error());
                     return 1;
