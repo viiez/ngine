@@ -3,7 +3,7 @@
 - **Phase:** Konstruktion
 - **Status:** in Arbeit (Plan abgestimmt: Reihenfolge am 20.12.2026, alle Punkte im Interview am
   21.12.2026)
-- **Pull Requests:** #79 (Plan), [R7.1](R7.1-inventory-tools-ci.md)
+- **Pull Requests:** #79 (Plan), [R7.1](R7.1-inventory-tools-ci.md), [R7.2](R7.2-benchmark.md)
 
 R7 ist der letzte Reifegrad der Konstruktion und führt zum Meilenstein M3. Die Engine ist in R1 bis
 R6 schnell gewachsen (rund 83 000 Zeilen C++ in Engine und Apps mit 27 Systemen unter `engine/`,
@@ -236,8 +236,8 @@ Ergebnis.
      auf dem PC.
 4. **Messbare Leistungsziele:** Was „mithalten mit großen Engines“ für NGine heißt (Bildzeit je
    Stufe und Auflösung, Sichtweite, Zahl der Objekte, Lichter und Figuren, Ladezeiten).
-   **Ergebnis** (viiez, 21.12.2026, Interview Block D, wie vorgeschlagen; erster Wurf, R7.2 misst
-   den Ist-Stand, R7.3 schärft nach):
+   **Ergebnis** (viiez, 21.12.2026, Interview Block D, wie vorgeschlagen; erster Wurf, der
+   [Ist-Stand](R7.2-benchmark.md#review) steht in R7.2, R7.3 schärft nach):
    - **Referenz-PC:** RTX 3060 Ti, Intel Core i7-11700F (8 Kerne, 16 Threads, AVX2 und AVX-512),
      16 GB DDR4.
    - **GPU, 1920 × 1080, alle drei Szenen:** Hoch im Mittel unter 8 ms und 1 %-Low über 100 Bilder
