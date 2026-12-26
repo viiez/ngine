@@ -34,6 +34,30 @@ import ngine.filesystem;
 
 namespace ngine::asset {
 
+namespace {
+
+// Wie viele Pixel ein Byte der Datei höchstens beschreibt. Reicht die Datei nicht für die Maße im
+// Kopf, füllt stb_image den Rest auf, statt einen Fehler zu melden: Aus gut hundert Bytes entsteht
+// sonst nach einer halben Sekunde ein Bild mit 39 Millionen Pixeln (Fund des Fuzzers).
+u64 max_pixels_per_byte(std::span<const std::byte> data) {
+    const auto starts_with = [&](u8 first, u8 second) {
+        return data.size() >= 2 && std::to_integer<u8>(data[0]) == first &&
+               std::to_integer<u8>(data[1]) == second;
+    };
+    if (starts_with(0x89, 'P')) {
+        return u64{8} * 1032; // PNG: 1 Bit je Pixel, Deflate packt höchstens 1032 zu 1.
+    }
+    if (starts_with(0xFF, 0xD8)) {
+        return u64{8} * 64; // JPEG: mindestens 1 Bit je Block von 8x8 Pixeln.
+    }
+    if (starts_with('B', 'M')) {
+        return 8; // BMP: 1 Bit je Pixel, ohne Kompression.
+    }
+    return 64; // TGA: ein Lauf von 128 Pixeln braucht mindestens 2 Bytes.
+}
+
+} // namespace
+
 Result<void> check_image_size(u32 width, u32 height) {
     if (width == 0 || height == 0) {
         return std::unexpected(std::format("Image without an area ({}x{} pixels)", width, height));
@@ -62,6 +86,11 @@ Result<Image> decode_image(std::span<const std::byte> data) {
     }
     if (auto valid = check_image_size(static_cast<u32>(width), static_cast<u32>(height)); !valid) {
         return std::unexpected(valid.error());
+    }
+    if (static_cast<u64>(width) * static_cast<u64>(height) >
+        data.size() * max_pixels_per_byte(data)) {
+        return std::unexpected(std::format("Image is truncated ({} bytes for {}x{} pixels)",
+                                           data.size(), width, height));
     }
     stbi_uc* pixels =
         stbi_load_from_memory(bytes, size, &width, &height, &channels, STBI_rgb_alpha);

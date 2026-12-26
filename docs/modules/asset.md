@@ -36,10 +36,14 @@ Hintergrund laden. Läuft ohne GPU; den Upload macht der Renderer.
   `decode_image()` und `decode_ktx2()` prüfen sie vorher mit `check_image_size()` (höchstens 16384
   Pixel je Kante und 64 Mio. insgesamt). Größere Texturen lehnt die Engine also ab. Wer ein weiteres
   Format anbindet, prüft genauso.
+- stb_image füllt abgeschnittene TGA-, BMP- und JPEG-Dateien auf, statt einen Fehler zu melden.
+  `decode_image()` lehnt deshalb Dateien ab, die für ihre Maße zu kurz sind: Jedes Format hat eine
+  Obergrenze für die Pixel je Byte (`max_pixels_per_byte()`). Fehlt nur ein Teil der Daten, bleibt
+  der Rest des Bildes weiterhin leer.
 - KTX-Software 4.4.2 verliert Speicher, wenn ein KTX2-Kopf kaputt ist: `decode_ktx2()` prüft die
   Kennung deshalb selbst, den Rest unterdrückt `cmake/lsan.supp` (TD-104).
 
-**Tests:** `tests/asset/` (24 Testfälle, `[asset]`).
+**Tests:** `tests/asset/` (25 Testfälle, `[asset]`).
 
 ## Verlauf
 

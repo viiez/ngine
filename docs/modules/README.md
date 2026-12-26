@@ -23,7 +23,7 @@ python3 tools/module_map/generate.py
 | [`ngine.rhi`](rhi.md) | Schnittstelle zur GPU, Vulkan-Backend als `ngine::rhi_vulkan` | Plattform und RHI | – | 4 | 5 170 (19) | – | 29 | `vulkan/device.cpp` (768) |
 | [`ngine.replication`](replication.md) | Schnappschüsse, Vorhersage, Terrain übers Netz | Laufzeit | `math`, `reflect`, `world`, `net`, `input`, `serialize` | 0 | 3 950 (16) | – | 31 | `terrain.cpp` (567) |
 | [`ngine.script`](script.md) | C# über hostfxr, Bindungen, Skriptsystem | Welt | `reflect`, `world`, `input`, `physics`, `math`, `audio`, `animation`, `serialize`¹, `filesystem`¹, `platform`¹ | 0 | 3 711 (17) | 2 478 C# | 16 | `runtime.cpp` (796) |
-| [`ngine.asset`](asset.md) | Asset-IDs, Laden von glTF und Texturen, Ressourcen-Manager | Ressourcen | `math`, `meshlet`, `jobs`, `filesystem`¹, `serialize`¹ | 4 | 3 680 (17) | – | 24 | `gltf_fastgltf.cpp` (840) |
+| [`ngine.asset`](asset.md) | Asset-IDs, Laden von glTF und Texturen, Ressourcen-Manager | Ressourcen | `math`, `meshlet`, `jobs`, `filesystem`¹, `serialize`¹ | 4 | 3 709 (17) | – | 25 | `gltf_fastgltf.cpp` (840) |
 | [`ngine.physics`](physics.md) | Physik mit Jolt | Laufzeit | `math`, `reflect`, `jobs`, `world` | 1 | 3 520 (9) | – | 27 | `jolt.cppm` (883) |
 | [`ngine.edit`](edit.md) | Editor-Logik ohne UI: Dokument, Verlauf, Befehle | Werkzeuge | `math`, `reflect`, `world`, `serialize`¹ | 0 | 2 945 (16) | – | 37 | `commands.cpp` (647) |
 | [`ngine.audio`](audio.md) | Eigener Mixer, Klänge im Raum (miniaudio) | Laufzeit | `math`, `reflect`, `asset`, `world`, `filesystem`¹, `serialize`¹ | 1 | 2 869 (23) | – | 22 | `mixer.cpp` (454) |
@@ -57,7 +57,7 @@ python3 tools/module_map/generate.py
 | [`apps/editor`](apps.md) | Editor | 4 454 (16) | – | 0 | `main.cpp` (993) |
 | [`apps/sandbox`](apps.md) | Testanwendung | 3 552 (13) | 48 | 0 | `playground.cppm` (554) |
 
-**Summe:** 89 273 Zeilen C++, 7 440 Zeilen Slang, 2 526 Zeilen C#, 701 Testfälle.
+**Summe:** 89 302 Zeilen C++, 7 440 Zeilen Slang, 2 526 Zeilen C#, 702 Testfälle.
 
 ### Größte Dateien
 
