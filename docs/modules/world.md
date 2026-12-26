@@ -46,6 +46,10 @@ dem Start nicht wachsen.
 
 - Wer `Transform` über `get_mut()` ändert, ruft danach `modified()`; `set()`, Befehle und Systeme
   im Schedule tun das selbst.
+- Terrain-Änderungen sind nicht neu zu erzeugen. `load_terrain_deltas()` überspringt beschädigte
+  Regionen mit einem Fehler im Log und scheitert nur, wenn eine Datei nicht zu lesen ist; dann lädt
+  auch die Szene nicht. `save_terrain_deltas()` überschreibt oder löscht nie eine Datei, die es nicht
+  lesen kann, sondern benennt sie in `.damaged` um.
 - `update_transforms()` rechnet geänderte Teilbäume in einem Thread (TD-29).
 - Das Modul mischt das ECS mit Szene, Prefabs, Terrain und Vegetation: Mit rund 5 700 Zeilen ist
   es das zweitgrößte; ein Kandidat für R7.3.

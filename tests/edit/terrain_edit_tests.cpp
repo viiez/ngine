@@ -206,6 +206,76 @@ TEST_CASE("Play, delete and undo keep the deltas of a terrain", "[edit][terrain]
     CHECK(world::terrain_deltas(f.terrain())->empty());
 }
 
+TEST_CASE("A damaged region file costs neither the other regions nor itself", "[edit][terrain]") {
+    const std::string path = temp_scene();
+    // Zwei Regionen: nahe der Mitte und weit weg.
+    const voxel::Brush near_brush{
+        .mode = voxel::BrushMode::Add, .center = {8.0f, 60.0f, 8.0f}, .radius = 4.0f};
+    const voxel::Brush far_brush{
+        .mode = voxel::BrushMode::Add, .center = {-300.0f, 60.0f, 8.0f}, .radius = 4.0f};
+    {
+        Fixture f;
+        f.add_terrain();
+        static_cast<void>(world::edit_terrain(f.terrain(), near_brush));
+        static_cast<void>(world::edit_terrain(f.terrain(), far_brush));
+        REQUIRE(filesystem::create_directories(filesystem::parent_path(path)));
+        REQUIRE(f.document.save(path));
+    }
+    const std::string folder = filesystem::join(filesystem::parent_path(path), "world.terrain");
+    const auto chunk = [](const voxel::Brush& brush) {
+        return voxel::chunk_of(static_cast<i32>(brush.center.x), static_cast<i32>(brush.center.y),
+                               static_cast<i32>(brush.center.z));
+    };
+    const auto region_path = [&](const voxel::Brush& brush) {
+        return filesystem::join(folder, voxel::region_file_name(voxel::region_of(chunk(brush))));
+    };
+    const std::string near_file = region_path(near_brush);
+    const std::string far_file = region_path(far_brush);
+    REQUIRE(near_file != far_file);
+    REQUIRE(filesystem::exists(near_file));
+    REQUIRE(filesystem::exists(far_file));
+
+    // Die hintere Hälfte der einen Datei fehlt.
+    auto damaged = filesystem::read_file(near_file);
+    REQUIRE(damaged);
+    damaged->resize(damaged->size() / 2);
+    REQUIRE(filesystem::write_file(near_file, *damaged));
+
+    const auto open = [&](Fixture& f) {
+        REQUIRE(f.document.open(path));
+        f.world.each<const world::Terrain>([&](world::Entity entity, const world::Terrain&) {
+            f.id = f.document.id_of(entity.id());
+        });
+        REQUIRE(f.id != 0);
+        f.update();
+    };
+    {
+        Fixture f;
+        open(f);
+        // Die andere Region ist da, und Speichern lässt beide Dateien stehen.
+        CHECK(world::terrain_deltas(f.terrain())->contains(chunk(far_brush)));
+        REQUIRE(f.document.save(path));
+        CHECK(filesystem::read_file(near_file) == damaged);
+        CHECK(filesystem::exists(far_file));
+
+        // Neue Änderung in der beschädigten Region: Die alte Datei liegt danach daneben.
+        static_cast<void>(world::edit_terrain(f.terrain(), near_brush));
+        REQUIRE(f.document.save(path));
+        CHECK(filesystem::read_file(near_file + ".damaged") == damaged);
+    }
+    {
+        Fixture f;
+        open(f);
+        CHECK(world::terrain_deltas(f.terrain())->contains(chunk(near_brush)));
+        CHECK(world::terrain_deltas(f.terrain())->contains(chunk(far_brush)));
+        // Noch einmal speichern legt nichts mehr beiseite.
+        REQUIRE(f.document.save(path));
+        CHECK_FALSE(filesystem::exists(near_file + ".damaged2"));
+    }
+    std::error_code ignored;
+    std::filesystem::remove_all(filesystem::parent_path(path), ignored);
+}
+
 TEST_CASE("Saving a scene writes region files and opening restores the changes",
           "[edit][terrain]") {
     const std::string path = temp_scene();
