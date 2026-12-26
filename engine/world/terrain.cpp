@@ -617,7 +617,10 @@ Result<void> save_terrain_deltas(const World& world, std::string_view scene_path
                 }
                 const std::string path = filesystem::join(folder, file.path);
                 if (is_region_readable(path, *region)) {
-                    static_cast<void>(filesystem::remove(path));
+                    // Bliebe die Datei liegen, kämen ihre Deltas beim nächsten Laden zurück.
+                    if (auto result = filesystem::remove(path); !result) {
+                        return result;
+                    }
                 } else {
                     log::warn("Terrain deltas: {} cannot be read and stays as it is", path);
                 }
