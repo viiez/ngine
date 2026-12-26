@@ -355,6 +355,24 @@ void World::remove(u64 entity, ComponentId component) {
     check_structural_change();
     verify(alive(entity), "Component on an entity that is not alive");
     ecs_remove_id(impl_->world, entity, component);
+    if (component != this->component<Transform>()) {
+        return;
+    }
+    // WorldTransform kam mit Transform und geht mit ihm. Sonst rechneten die Kinder weiter mit der
+    // alten Weltlage. flecs sieht an ihnen keine Änderung, deshalb melden wir die nächsten
+    // Nachfahren mit Transform; der Rest folgt in update_transforms().
+    ecs_remove_id(impl_->world, entity, this->component<WorldTransform>());
+    std::vector<u64> pending = children(entity);
+    while (!pending.empty()) {
+        const u64 child = pending.back();
+        pending.pop_back();
+        if (ecs_has_id(impl_->world, child, component)) {
+            ecs_modified_id(impl_->world, child, component);
+        } else {
+            const std::vector<u64> below = children(child);
+            pending.insert(pending.end(), below.begin(), below.end());
+        }
+    }
 }
 
 void World::set_parent(u64 child, u64 parent) {
