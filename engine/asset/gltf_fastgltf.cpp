@@ -837,4 +837,24 @@ Result<Model> load_gltf(std::string_view path, std::vector<std::string>* depende
     }
 }
 
+Result<std::vector<std::string>> gltf_files(std::string_view path) {
+    auto bytes = filesystem::read_file(path);
+    if (!bytes) {
+        return std::unexpected(std::move(bytes.error()));
+    }
+    std::vector<std::string> files{filesystem::normalize(path)};
+    try {
+        auto data = fastgltf::GltfDataBuffer::FromBytes(bytes->data(), bytes->size());
+        if (data.error() != fastgltf::Error::None) {
+            return std::unexpected(
+                std::format("glTF {}: {}", path, fastgltf::getErrorMessage(data.error())));
+        }
+        fastgltf::Parser parser{fastgltf::Extensions::None};
+        collect_files(parser, data.get(), to_path(path).parent_path(), files);
+    } catch (const std::exception& error) {
+        return std::unexpected(std::format("glTF {}: {}", path, error.what()));
+    }
+    return files;
+}
+
 } // namespace ngine::asset
