@@ -56,12 +56,25 @@ void for_each_texture(const asset::Model& model, Fn&& fn) {
 
 Result<asset::CookedModel> cook_model(std::string_view source, const CookSettings& settings) {
     NGINE_PROFILE_ZONE("cook::cook_model");
-    std::vector<std::string> dependencies;
-    auto model = asset::load_gltf(source, &dependencies);
+    // Stempel der Datei und aller Abhängigkeiten, damit der Cache Änderungen erkennt. Vor dem
+    // Laden: Wer während des Kochens speichert, bekommt so höchstens eine veraltete Fassung, die
+    // der Cache erkennt, nie eine alte mit dem Stempel der neuen.
+    auto files = asset::gltf_files(source);
+    if (!files) {
+        return std::unexpected(std::move(files.error()));
+    }
+    asset::CookedModel cooked;
+    for (const std::string& file : *files) {
+        auto stamp = asset::stamp_file(file);
+        if (!stamp) {
+            return std::unexpected(std::move(stamp.error()));
+        }
+        cooked.sources.push_back(*std::move(stamp));
+    }
+    auto model = asset::load_gltf(source);
     if (!model) {
         return std::unexpected(std::move(model.error()));
     }
-    asset::CookedModel cooked;
 
     // Tangenten nach MikkTSpace, wo die Datei keine hat (TD-21).
     for (asset::Mesh& mesh : model->meshes) {
@@ -107,22 +120,17 @@ Result<asset::CookedModel> cook_model(std::string_view source, const CookSetting
         image.pixels.shrink_to_fit();
     }
 
-    // Stempel der Datei und aller Abhängigkeiten, damit der Cache Änderungen erkennt.
-    std::vector<std::string> files{filesystem::normalize(source)};
-    files.insert(files.end(), dependencies.begin(), dependencies.end());
-    for (const std::string& file : files) {
-        auto stamp = asset::stamp_file(file);
-        if (!stamp) {
-            return std::unexpected(std::move(stamp.error()));
-        }
-        cooked.sources.push_back(*std::move(stamp));
-    }
     cooked.model = *std::move(model);
     return cooked;
 }
 
 Result<asset::CookedImage> cook_image(std::string_view source, bool srgb,
                                       const CookSettings& settings) {
+    // Vor dem Laden stempeln, siehe cook_model().
+    auto stamp = asset::stamp_file(filesystem::normalize(source));
+    if (!stamp) {
+        return std::unexpected(std::move(stamp.error()));
+    }
     auto image = asset::load_image(source);
     if (!image) {
         return std::unexpected(std::format("{}: {}", source, image.error()));
@@ -138,10 +146,6 @@ Result<asset::CookedImage> cook_image(std::string_view source, bool srgb,
     }
     cooked.texture.srgb = srgb;
     cooked.texture.ktx2 = *std::move(ktx2);
-    auto stamp = asset::stamp_file(filesystem::normalize(source));
-    if (!stamp) {
-        return std::unexpected(std::move(stamp.error()));
-    }
     cooked.sources.push_back(*std::move(stamp));
     return cooked;
 }

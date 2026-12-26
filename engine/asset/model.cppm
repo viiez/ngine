@@ -169,4 +169,8 @@ inline constexpr u32 max_joints = 256;
 [[nodiscard]] Result<Model> load_gltf(std::string_view path,
                                       std::vector<std::string>* dependencies = nullptr);
 
+// Die Datei selbst und die lokalen Dateien, auf die ihre Puffer und Bilder verweisen
+// (normalisiert). Liest nur das JSON; so lassen sich alle Quellen vor dem Laden stempeln.
+[[nodiscard]] Result<std::vector<std::string>> gltf_files(std::string_view path);
+
 } // namespace ngine::asset

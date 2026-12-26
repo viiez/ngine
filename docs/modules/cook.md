@@ -19,9 +19,11 @@ meshoptimizer in `meshlets_meshoptimizer.cpp`.
 
 - `ngine_cook` kocht in `assets/.cache`; ein zweiter Lauf kocht nichts, solange die Stempel passen
   (die CI prüft das).
+- Die Stempel entstehen vor dem Lesen der Quellen (`gltf_files()` nennt sie vorab). Wer während des
+  Kochens speichert, bekommt höchstens eine Fassung, die der Cache als veraltet erkennt und neu kocht.
 - Klänge werden nicht gekocht (TD-56).
 
-**Tests:** `tests/cook/` (11 Testfälle, `[cook]`), mit Kopien der Beispiel-Assets in eigenen Ordnern.
+**Tests:** `tests/cook/` (12 Testfälle, `[cook]`), mit Kopien der Beispiel-Assets in eigenen Ordnern.
 
 ## Verlauf
 
