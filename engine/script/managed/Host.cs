@@ -5,9 +5,11 @@ using System.IO;
 using System.Linq;
 using System.Reflection;
 using System.Runtime.CompilerServices;
+using System.Runtime.ExceptionServices;
 using System.Runtime.InteropServices;
 using System.Runtime.Loader;
 using System.Text;
+using System.Threading.Tasks;
 
 namespace NGine;
 
@@ -18,10 +20,28 @@ public static unsafe class Host
 {
     private static NativeApi api;
     private static bool initialized;
+    // Thread der Engine: der, der die Laufzeit gestartet hat. Nur er darf an die Welt.
+    private static int engineThread;
     private static ScriptContext? context;
     private static readonly List<IScript> scripts = new();
 
-    internal static NativeApi* Api => initialized ? (NativeApi*)Unsafe.AsPointer(ref api) : null;
+    // Funktionen der Engine, null vor dem Start. Wirft in einem fremden Thread: Nach einem await
+    // oder in Task.Run liefe ein Zugriff neben Systemen und Renderer her, ohne dass es auffiele.
+    internal static NativeApi* Api
+    {
+        get
+        {
+            if (initialized && Environment.CurrentManagedThreadId != engineThread)
+            {
+                throw new InvalidOperationException(
+                    "The engine can only be used from its own thread, not after an await or inside Task.Run; " +
+                    "keep the result in a field and use it in the next Update");
+            }
+            return ApiFromAnyThread;
+        }
+    }
+    // Nur für Funktionen, die jeder Thread aufrufen darf (Log).
+    internal static NativeApi* ApiFromAnyThread => initialized ? (NativeApi*)Unsafe.AsPointer(ref api) : null;
     internal static ScriptApi* ScriptApi => &Api->Script;
 
     // Skript-Klassen der geladenen Assembly, nach Namen sortiert (feste Reihenfolge der Aufrufe).
@@ -69,7 +89,20 @@ public static unsafe class Host
             return -1;
         }
         api = *native;
+        engineThread = Environment.CurrentManagedThreadId;
         initialized = true;
+        // Fehler außerhalb eines Aufrufs der Engine: Aus async void würden sie den Prozess beenden,
+        // aus einem Task, auf den niemand wartet, gingen sie verloren.
+        ExceptionHandling.SetUnhandledExceptionHandler(e =>
+        {
+            Log.Error($"Error in a script outside the engine thread: {e}");
+            return true;
+        });
+        TaskScheduler.UnobservedTaskException += (_, e) =>
+        {
+            Log.Error($"Error in a task of a script: {e.Exception.InnerException ?? e.Exception}");
+            e.SetObserved();
+        };
         Log.Info($"C# runtime ready: .NET {Environment.Version}");
         return 0;
     }

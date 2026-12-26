@@ -327,6 +327,39 @@ TEST_CASE("C# reads and changes the world without copies", "[script]") {
     REQUIRE(rt.unload_scripts());
 }
 
+TEST_CASE("Scripts reach the world only from the engine thread", "[script]") {
+    auto& rt = runtime();
+    reflect::TypeRegistry types;
+    register_engine_types(types);
+    world::World w{types};
+    world::Entity first = w.create("First");
+    first.set(world::Transform{});
+    REQUIRE(rt.load_scripts(test_scripts()));
+    rt.bind_world(&w);
+
+    REQUIRE(rt.invoke("Tests.Scripts.WorldTests.UseEngineFromTask"));
+    CHECK(capture()->contains("WorldTests: refused 6 of 6 uses from a task"));
+
+    // Der Fehler nach dem await gehört zu keinem Aufruf mehr: Er steht im Log, statt den Prozess
+    // zu beenden.
+    REQUIRE(rt.invoke("Tests.Scripts.WorldTests.MoveAfterAwait"));
+    const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds{10};
+    while (!capture()->contains("can only be used from its own thread") &&
+           std::chrono::steady_clock::now() < deadline) {
+        std::this_thread::sleep_for(std::chrono::milliseconds{5});
+    }
+    CHECK(capture()->contains("WorldTests: continued after await"));
+    CHECK(capture()->contains("can only be used from its own thread"));
+
+    rt.apply_commands();
+    CHECK(first.alive());
+    CHECK(first.get<world::Transform>()->position.x == 0.0);
+    CHECK(w.entity_count() == 1);
+
+    rt.bind_world(nullptr);
+    REQUIRE(rt.unload_scripts());
+}
+
 namespace {
 
 template <typename T>

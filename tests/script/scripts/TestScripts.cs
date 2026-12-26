@@ -81,6 +81,45 @@ public static class WorldTests
     }
 
     public static void Throws() => throw new System.InvalidOperationException("On purpose");
+
+    // Nach dem await läuft der Rest in einem Thread des .NET-Pools.
+    public static async void MoveAfterAwait()
+    {
+        await System.Threading.Tasks.Task.Delay(1);
+        Log.Info("WorldTests: continued after await");
+        World.Find("First").Get<Transform>().Position.X = 100.0;
+    }
+
+    // Jeder Weg zur Engine muss aus einem fremden Thread werfen, der Log nicht.
+    public static void UseEngineFromTask()
+    {
+        Entity first = World.Find("First");
+        System.Action[] uses =
+        [
+            () => first.Get<Transform>().Position.X = 100.0,
+            () => first.Destroy(),
+            () => World.Create("FromTask"),
+            () => World.Query<Transform>().GetEnumerator().MoveNext(),
+            () => Input.Pressed("jump"),
+            () => Physics.Raycast(default, new Vec3(0, -1, 0), 1.0f),
+        ];
+        int refused = 0;
+        System.Threading.Tasks.Task.Run(() =>
+        {
+            foreach (System.Action use in uses)
+            {
+                try
+                {
+                    use();
+                }
+                catch (System.InvalidOperationException)
+                {
+                    ++refused;
+                }
+            }
+        }).Wait();
+        Log.Info($"WorldTests: refused {refused} of {uses.Length} uses from a task");
+    }
 }
 
 // Skript-Komponente (R4.4): bewegt ihre Entity und zählt ihre Aufrufe in einem öffentlichen Feld.
