@@ -52,3 +52,11 @@ target_link_libraries(ngine_asset
     PUBLIC ngine::core ngine::math ngine::meshlet ngine::jobs
     PRIVATE ngine::filesystem ngine::profile ngine::serialize fastgltf::fastgltf ngine_ktx)
 ngine_set_compiler_options(ngine_asset)
+
+# stb_image kopiert bei einem leeren IDAT-Block am Anfang eines PNG 0 Bytes nach nullptr. Das ist
+# harmlos und die Datei erlaubt, UBSan bricht aber ab (Fund des Fuzzers). Nur diese Datei enthält
+# stb_image; die übrigen Prüfungen bleiben an.
+if(NGINE_SANITIZER MATCHES "undefined")
+    set_source_files_properties(image_stb.cpp PROPERTIES
+        COMPILE_OPTIONS -fno-sanitize=nonnull-attribute)
+endif()
