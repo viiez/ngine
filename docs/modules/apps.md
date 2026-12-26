@@ -63,6 +63,9 @@ verbindet sich der Host über eine Verbindung im Speicher wie jeder andere Clien
   Thread. Brauchen Server und Bots zusammen länger als 1/60 s, vergeht im Spiel weniger Zeit als auf
   der Uhr: Die Zeit je Tick bleibt richtig, die Bandbreite je Sekunde fällt zu niedrig aus. Der
   Bericht nennt den Anteil dieser Ticks (`late`).
+- Eingaben zuerst: Jedes Bild schließt die Aktionen ab (`end_frame()`), gibt sie an Figur und Skripte
+  (`ModelScene::control()`) und rechnet dann die Spielschleife. Andersherum wirkt jede Taste ein Bild
+  später.
 - Die Sandbox bindet `editor_ui`, obwohl sie kein Editor ist (Auffälligkeit 5 der Landkarte).
 
 **Tests:** `tests/app/` (22 Testfälle: Spielwelt, Vorhersage, Terrain und Tageszeit übers Netz,
