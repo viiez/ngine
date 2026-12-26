@@ -44,6 +44,17 @@ std::vector<replication::TerrainMessage> decode_all(std::span<const std::vector<
     return messages;
 }
 
+// Nachrichten des Senders über eine Verbindung, die alles annimmt.
+std::vector<std::vector<std::byte>> send_all(replication::TerrainSender& sender, u32 client,
+                                             u32 acknowledged, bool acknowledge = false) {
+    std::vector<std::vector<std::byte>> messages;
+    sender.send(client, acknowledged, acknowledge, [&](std::span<const std::byte> message) {
+        messages.emplace_back(message.begin(), message.end());
+        return true;
+    });
+    return messages;
+}
+
 bool same(const std::shared_ptr<const voxel::ChunkDelta>& a,
           const std::shared_ptr<const voxel::ChunkDelta>& b) {
     if (!a || !b) {
@@ -161,8 +172,8 @@ TEST_CASE("Terrain sender sends changed chunks once, near ones first", "[replica
     sender.add_client(1);
     sender.set_focus(1, math::DVec3{0.0, 0.0, 0.0});
 
-    // Erst alles in der Relevanz (ohne Budget) und „Umgebung vollständig“, ferne Chunks gedrosselt.
-    auto first = decode_all(sender.encode(1, 3));
+    // Erst alles in der Relevanz und „Umgebung vollständig“, ferne Chunks gedrosselt.
+    auto first = decode_all(send_all(sender, 1, 3));
     REQUIRE(first.size() == 1);
     CHECK(first[0].terrain == 5);
     CHECK(first[0].acknowledged == 3);
@@ -176,7 +187,7 @@ TEST_CASE("Terrain sender sends changed chunks once, near ones first", "[replica
     CHECK(sender.stats(1).pending > 0);
     // Pro Aufruf mindestens ein ferner Chunk, bis alles da ist.
     for (int i = 0; i < 100 && sender.stats(1).pending > 0; ++i) {
-        for (const auto& message : decode_all(sender.encode(1, 3))) {
+        for (const auto& message : decode_all(send_all(sender, 1, 3))) {
             CHECK(message.chunks.size() == 1);
             received += message.chunks.size();
         }
@@ -185,8 +196,8 @@ TEST_CASE("Terrain sender sends changed chunks once, near ones first", "[replica
     CHECK(sender.stats(1).pending == 0);
 
     // Nichts Neues: keine Nachricht, außer der Client hat gegraben (nur die Bestätigung).
-    CHECK(sender.encode(1, 4).empty());
-    auto ack = decode_all(sender.encode(1, 5, true));
+    CHECK(send_all(sender, 1, 4).empty());
+    auto ack = decode_all(send_all(sender, 1, 5, true));
     REQUIRE(ack.size() == 1);
     CHECK(ack[0].acknowledged == 5);
     CHECK(ack[0].chunks.empty());
@@ -196,7 +207,7 @@ TEST_CASE("Terrain sender sends changed chunks once, near ones first", "[replica
     const voxel::TerrainEdit edit = crater(deltas, 12.0f, 4.0f, 3.0f);
     REQUIRE_FALSE(edit.empty());
     sender.update_terrain(5, deltas.snapshot(), {});
-    auto change = decode_all(sender.encode(1, 6));
+    auto change = decode_all(send_all(sender, 1, 6));
     REQUIRE(change.size() == 1);
     CHECK(change[0].chunks.size() == edit.changes.size());
 
@@ -205,7 +216,7 @@ TEST_CASE("Terrain sender sends changed chunks once, near ones first", "[replica
     sender.set_focus(2, math::DVec3{1000.0, 0.0, 1000.0});
     usize late = 0;
     for (int i = 0; i < 100; ++i) {
-        for (const auto& message : decode_all(sender.encode(2, 0))) {
+        for (const auto& message : decode_all(send_all(sender, 2, 0))) {
             late += message.chunks.size();
         }
         if (sender.stats(2).pending == 0) {
@@ -216,6 +227,71 @@ TEST_CASE("Terrain sender sends changed chunks once, near ones first", "[replica
     CHECK(sender.stats(2).complete);
 }
 
+TEST_CASE("Terrain sender splits a dug up neighbourhood over several messages", "[replication]") {
+    voxel::TerrainDeltas deltas{test_world};
+    for (int i = 0; i < 6; ++i) {
+        REQUIRE_FALSE(crater(deltas, static_cast<f32>(i) * 40.0f, 0.0f, 12.0f).empty());
+    }
+    constexpr usize near_budget = 4096;
+    replication::TerrainSender sender{{.near_budget = near_budget}};
+    sender.update_terrain(5, deltas.snapshot(), {});
+    sender.add_client(1);
+    sender.set_focus(1, math::DVec3{0.0, 0.0, 0.0});
+
+    // Der Client hat mit Befehl 9 gegraben; bestätigt ist das erst, wenn nichts mehr fehlt.
+    usize received = 0;
+    usize messages = 0;
+    bool complete = false;
+    while (!complete && messages < 1000) {
+        const auto sent = send_all(sender, 1, 9, messages == 0);
+        REQUIRE(sent.size() == 1);
+        ++messages;
+        const auto message = replication::decode_terrain(sent[0]);
+        REQUIRE(message);
+        REQUIRE_FALSE(message->chunks.empty());
+        received += message->chunks.size();
+        // Nur ein einzelner großer Chunk darf mehr brauchen als das Budget.
+        CHECK((sent[0].size() <= near_budget + 64 || message->chunks.size() == 1));
+        complete = message->complete;
+        CHECK(message->acknowledged == (complete ? 9u : 0u));
+        CHECK(sender.stats(1).complete == complete);
+    }
+    CHECK(messages > 1);
+    CHECK(received == deltas.size());
+    CHECK(sender.stats(1).pending == 0);
+    CHECK(send_all(sender, 1, 9).empty());
+}
+
+TEST_CASE("Terrain sender repeats what the connection does not accept", "[replication]") {
+    voxel::TerrainDeltas deltas{test_world};
+    REQUIRE_FALSE(crater(deltas, 4.0f, 4.0f, 6.0f).empty());
+    replication::TerrainSender sender;
+    sender.update_terrain(5, deltas.snapshot(), {});
+    sender.add_client(1);
+    sender.set_focus(1, math::DVec3{0.0, 0.0, 0.0});
+
+    const auto refuse = [](std::span<const std::byte>) { return false; };
+    sender.send(1, 3, true, refuse);
+    CHECK(sender.stats(1).rejected == 1);
+    CHECK(sender.stats(1).chunks == 0);
+    CHECK(sender.stats(1).pending == deltas.size());
+    CHECK_FALSE(sender.stats(1).complete);
+
+    auto first = decode_all(send_all(sender, 1, 4));
+    REQUIRE(first.size() == 1);
+    CHECK(first[0].chunks.size() == deltas.size());
+    CHECK(first[0].complete);
+    CHECK(sender.stats(1).pending == 0);
+
+    // Auch eine reine Bestätigung kommt wieder.
+    sender.send(1, 5, true, refuse);
+    auto ack = decode_all(send_all(sender, 1, 6));
+    REQUIRE(ack.size() == 1);
+    CHECK(ack[0].acknowledged == 6);
+    CHECK(ack[0].chunks.empty());
+    CHECK(send_all(sender, 1, 7).empty());
+}
+
 TEST_CASE("Terrain sender reports removed deltas and forgotten terrains", "[replication]") {
     voxel::TerrainDeltas deltas{test_world};
     const voxel::TerrainEdit edit = crater(deltas, 4.0f, 4.0f, 6.0f);
@@ -224,13 +300,13 @@ TEST_CASE("Terrain sender reports removed deltas and forgotten terrains", "[repl
     sender.update_terrain(9, deltas.snapshot(), {});
     sender.add_client(1);
     sender.set_focus(1, math::DVec3{0.0, 0.0, 0.0});
-    REQUIRE(decode_all(sender.encode(1, 0)).size() == 1);
+    REQUIRE(decode_all(send_all(sender, 1, 0)).size() == 1);
 
     // Undo: die Chunks kehren zur Grundwelt zurück, der Client bekommt leere Deltas.
     voxel::ChunkStore store;
     (void)deltas.restore(store, edit.changes, false);
     sender.update_terrain(9, deltas.snapshot(), {});
-    auto back = decode_all(sender.encode(1, 0));
+    auto back = decode_all(send_all(sender, 1, 0));
     REQUIRE(back.size() == 1);
     CHECK(back[0].chunks.size() == edit.changes.size());
     for (const replication::TerrainChunk& chunk : back[0].chunks) {
@@ -241,15 +317,15 @@ TEST_CASE("Terrain sender reports removed deltas and forgotten terrains", "[repl
     replication::TerrainSender empty;
     empty.update_terrain(3, nullptr, {});
     empty.add_client(1);
-    CHECK(empty.encode(1, 0).empty()); // ohne Figur weiß der Server nicht, was nah ist
+    CHECK(send_all(empty, 1, 0).empty()); // ohne Figur weiß der Server nicht, was nah ist
     empty.set_focus(1, math::DVec3{0.0, 0.0, 0.0});
-    auto complete = decode_all(empty.encode(1, 0));
+    auto complete = decode_all(send_all(empty, 1, 0));
     REQUIRE(complete.size() == 1);
     CHECK(complete[0].complete);
-    CHECK(empty.encode(1, 0).empty());
+    CHECK(send_all(empty, 1, 0).empty());
 
     sender.retain_terrains({});
-    CHECK(sender.encode(1, 0, true).empty());
+    CHECK(send_all(sender, 1, 0, true).empty());
 }
 
 TEST_CASE("Terrain receiver waits for its terrain and applies server deltas", "[replication]") {

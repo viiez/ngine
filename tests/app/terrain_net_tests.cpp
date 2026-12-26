@@ -138,9 +138,9 @@ struct TerrainSession {
             sender.update_terrain(terrain.id(), world::terrain_deltas(terrain),
                                   world::terrain_world(terrain, math::DVec3{0.0, 0.0, 0.0}));
             for (const net::ConnectionId id : known) {
-                for (const auto& message : sender.encode(id, 0)) {
-                    (void)replication->send(id, message, net::Delivery::Reliable);
-                }
+                sender.send(id, 0, false, [&](std::span<const std::byte> message) {
+                    return replication->send(id, message, net::Delivery::Reliable);
+                });
             }
         }
         for (const auto& client : clients) {

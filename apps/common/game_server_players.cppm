@@ -226,10 +226,10 @@ public:
             const auto* transform = figure ? figure.get<world::WorldTransform>() : nullptr;
             terrain_.set_focus(client, transform != nullptr ? std::optional{transform->position()}
                                                             : std::nullopt);
-            for (const auto& message :
-                 terrain_.encode(client, player.commands.last(), player.dug)) {
-                (void)server_->send(client, message, net::Delivery::Reliable);
-            }
+            terrain_.send(client, player.commands.last(), player.dug,
+                          [&](std::span<const std::byte> message) {
+                              return server_->send(client, message, net::Delivery::Reliable);
+                          });
             player.dug = false;
         }
     }
@@ -301,7 +301,8 @@ public:
                 "  Client {}: character {} ({:.1f} m from the start), {} messages, {} rejected, {} "
                 "clamped; commands {} processed, {} repeated ({} without input), {} discarded, {} "
                 "overflowed, {} waiting; {:.1f} KB/s, snapshot {} B, {} entities, {} waiting, {} "
-                "without baseline; terrain {} chunks, {:.1f} KB, join {:.1f} KB{}, {} queued",
+                "without baseline; terrain {} chunks, {:.1f} KB, join {:.1f} KB{}, {} queued, {} "
+                "refused",
                 client, figure ? figure.name() : std::string_view{"missing"}, math::length(at),
                 player.messages, player.rejected, player.limited, commands.processed,
                 commands.repeated, commands.idle, commands.dropped, commands.overflow,
@@ -309,7 +310,8 @@ public:
                 stats.last_bytes, stats.entities, stats.waiting, stats.full, terrain.chunks,
                 static_cast<f64>(terrain.bytes) / 1024.0,
                 static_cast<f64>(terrain.join_bytes) / 1024.0,
-                terrain.complete ? "" : " (surroundings incomplete)", terrain.pending);
+                terrain.complete ? "" : " (surroundings incomplete)", terrain.pending,
+                terrain.rejected);
         }
     }
 

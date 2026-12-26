@@ -32,9 +32,11 @@ Netz ([ADR 0054](../adr/0054-terrain-deltas-over-network.md)) und Ereignisse von
   ändert (Fund des Fuzzings, R7.1).
 - Was Clients selbst rechnen können (Uhr, Vegetation, Partikel), geht nicht übers Netz; TD-75 ist
   ein Rest davon.
+- `Transport::send()` kann ablehnen (volle Warteschlange, zu große Nachricht). Wer sich merkt, was ein
+  Client schon hat, tut das erst nach `true`, wie der `TerrainSender`.
 - Server und Client brauchen dasselbe Schema; die Begrüßung lehnt einen anderen Hash ab.
 
-**Tests:** `tests/replication/` (31 Testfälle, `[replication]`), dazu Server und Client in
+**Tests:** `tests/replication/` (33 Testfälle, `[replication]`), dazu Server und Client in
 `tests/app/` und in der CI mit zwei Prozessen.
 
 ## Im Detail
@@ -81,10 +83,11 @@ sequenceDiagram
   die Aktion `dig` im Befehl; der Server wirft den Strahl aus dem Auge seiner Figur
   (`app::figure_dig_target()`, `app::DigTimer`). Mit jedem Schnappschuss vergleicht
   `TerrainSender` die Momentaufnahme der Deltas jedes Terrains mit der vorigen und schickt jedem
-  Client die geänderten Chunks: in 150 m um seine Figur sofort, den Rest nach Abstand mit 128 KB/s,
-  dazu einmal „Umgebung vollständig“. Der Client setzt sie mit `TerrainReceiver` in sein Terrain;
-  seine eigenen Pinsel wendet die Vorhersage sofort an und gleicht sie mit der Bestätigung in der
-  Nachricht ab. Bis die Umgebung vollständig ist, rechnet er seine Figur nicht voraus.
+  Client die geänderten Chunks: in 150 m um seine Figur sofort (höchstens 64 KB je Nachricht), den
+  Rest nach Abstand mit 128 KB/s, dazu einmal „Umgebung vollständig“. Der Client setzt sie mit
+  `TerrainReceiver` in sein Terrain; seine eigenen Pinsel wendet die Vorhersage sofort an und gleicht
+  sie mit der Bestätigung in der Nachricht ab. Bis die Umgebung vollständig ist, rechnet er seine
+  Figur nicht voraus.
 
 - Ein `Transport` ist Server (`listen`), Client (`connect`) oder beides. `poll()` liefert
   Verbindungs- und Nachrichtenereignisse; Rückrufe der Bibliothek laufen nur darin, im Thread des
