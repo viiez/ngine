@@ -1,6 +1,7 @@
 module;
 
 #include <algorithm>
+#include <atomic>
 #include <cctype>
 #include <cstddef>
 #include <expected>
@@ -8,6 +9,7 @@ module;
 #include <format>
 #include <fstream>
 #include <optional>
+#include <random>
 #include <span>
 #include <string>
 #include <string_view>
@@ -34,6 +36,15 @@ fs::path to_path(std::string_view utf8) {
 
 std::string error_text(std::string_view action, std::string_view path, const std::error_code& ec) {
     return std::format("{} '{}': {}", action, path, ec.message());
+}
+
+// Endung für temporäre Dateien, je Aufruf und Prozess anders: Schreiben zwei dieselbe Datei, hat
+// jeder seine eigene, und eine der beiden Fassungen gewinnt ganz. Endet auf „.tmp“, damit der
+// FileWatcher sie übergeht.
+std::string temporary_suffix() {
+    static const u32 process = std::random_device{}();
+    static std::atomic<u32> counter{0};
+    return std::format(".{:08x}-{}.tmp", process, counter.fetch_add(1, std::memory_order_relaxed));
 }
 
 template <typename Container>
@@ -90,7 +101,7 @@ Result<void> write_file(std::string_view path, std::span<const std::byte> data) 
     }
 
     fs::path temporary = target;
-    temporary += ".tmp";
+    temporary += temporary_suffix();
     {
         std::ofstream file{temporary, std::ios::binary | std::ios::trunc};
         if (!file) {
