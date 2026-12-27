@@ -219,7 +219,7 @@ struct Decal {
 };
 
 // Registriert Camera, PostProcess, MeshRenderer, die Lichter und (R6.8) ParticleEmitter und Decal
-// in der Reflection (nach world::register_types()).
+// sowie die Typen des Terrains und der Welt.
 void register_types(reflect::TypeRegistry& types);
 
 } // namespace ngine::render

@@ -9,7 +9,7 @@ kennen. Jede Komponente ist ein Struct, das hier registriert ist.
 | Partition | Inhalt |
 | --- | --- |
 | `:type` | `TypeId` (FNV-1a des Namens, stabil über Builds), `Kind`, `Field` mit `Range` und `Hint` für den Editor, `Enumerator`, `TypeOps` (Lebenszyklus ohne den Typ zu kennen), `TypeInfo`, Konzept `Reflectable` |
-| `:registry` | `TypeRegistry` mit `add<T>("Name").field("x", &T::x)`, `TypeBuilder`, `TypeKey` (nur innerhalb eines Laufs) |
+| `:registry` | `TypeRegistry` mit `add<T>("Name").field("x", &T::x)`, `TypeBuilder` (auch `require<Andere>()`: Wer diese Komponente bekommt, bekommt die andere mit), `TypeKey` (nur innerhalb eines Laufs) |
 
 ```cpp
 types.add<Velocity>("Velocity").field("x", &Velocity::x).field("y", &Velocity::y);
@@ -26,7 +26,7 @@ Threads ohne Sperre zugreifen. `TypeInfo`-Zeiger bleiben gültig, solange die Re
 - Den Namen eines Typs nicht ändern: `TypeId` hängt daran, alte Szenen fänden den Typ nicht mehr.
 - Grundtypen (`bool`, Ganz- und Gleitkommazahlen, `string`) sind von Anfang an registriert.
 
-**Tests:** `tests/reflect/` (8 Testfälle, `[reflect]`).
+**Tests:** `tests/reflect/` (9 Testfälle, `[reflect]`).
 
 ## Verlauf
 

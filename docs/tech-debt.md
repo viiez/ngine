@@ -55,6 +55,7 @@ mit einem Auslöser akzeptieren.
 | TD-120 | Werte stehen mehrfach: 63 Einstellungen in `RenderSettings` und im `Renderer`, von Hand kopiert; die Zahl der Lichter im Shader fest, in C++ einstellbar. Mehr als 256 Lichter läse der Shader still falsch (Befund S3) | Mit jedem Pass kam eine Einstellung dazu | Konstanten beim Bauen an `slangc` geben, ein Struct im Renderer; dann 1 024 Lichter messen | R7.6 |
 | TD-121 | Für Spielstände fehlen Festlegungen: Listen in Komponenten kennt die Reflection nicht, Spieler und Entities haben keine dauerhafte Kennung (Befund E5) | Der Spielplatz speichert keinen Spielstand | Feature und ADR im Fazit, Bau vor dem ersten Inventar | R7.12 |
 | TD-122 | Unter Last verfehlt der Hauptthread die 4 ms aus Q6: 5 000 Körper 14,9 ms, 500 Figuren 6,3 ms, 60 Eingriffe ins Terrain je Sekunde 5,6 ms (PC; Objekte siehe TD-81) | Bis R7.2 gab es keine Messung unter Last | Je Last der Weg in [R7.3](iterations/R7.3-architecture-review.md#was-für-q6-fehlt) | R7.6 bis R7.8 |
+| TD-123 | Die Sandbox liest die Eingaben, bevor sie auf die GPU wartet; hängt die Grafikkarte hinterher, sind sie beim Simulieren so alt wie die Wartezeit (Rest von F8) | Umstellen ändert das Gefühl der Steuerung; ob es etwas bringt, zeigt nur eine Messung auf dem Referenz-PC | Erst messen (Zeit von der Eingabe bis zum Bild), dann nach dem Warten lesen | R7.11 |
 
 ## Akzeptiert, mit Auslöser
 

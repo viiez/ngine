@@ -174,7 +174,7 @@ ResourceState RenderGraph::final_state(ResourceRef resource) const {
                                                   : buffers_[resource.index].final;
 }
 
-rhi::Result<void> RenderGraph::compile() {
+Result<void> RenderGraph::compile() {
     if (!errors_.empty()) {
         std::string message = "Render-Graph:";
         for (const std::string& error : errors_) {

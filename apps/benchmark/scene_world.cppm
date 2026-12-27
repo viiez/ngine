@@ -127,7 +127,7 @@ public:
     }
 
     // Ein erzeugtes Modell hochladen und unter id anmelden. Erst nach create_gpu().
-    rhi::Result<void> add_model(asset::AssetId id, const asset::Model& model) {
+    Result<void> add_model(asset::AssetId id, const asset::Model& model) {
         auto uploaded = render::upload_model(*renderer_, model);
         if (!uploaded) {
             return std::unexpected(uploaded.error());
@@ -155,10 +155,9 @@ public:
 
     // Renderer mit den Einstellungen und Ressourcen aus dem Asset-Ordner (database darf fehlen:
     // Terrain dann nur in Farben), gekocht aus cache, wenn dort Aktuelles liegt.
-    rhi::Result<void> create_gpu(rhi::Device& device, rhi::Format color_format,
-                                 const asset::AssetDatabase* database,
-                                 const asset::AssetCache* cache,
-                                 const render::RenderSettings& settings) {
+    Result<void> create_gpu(rhi::Device& device, rhi::Format color_format,
+                            const asset::AssetDatabase* database, const asset::AssetCache* cache,
+                            const render::RenderSettings& settings) {
         auto renderer = render::Renderer::create(device, color_format);
         if (!renderer) {
             return std::unexpected(renderer.error());

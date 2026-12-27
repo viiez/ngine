@@ -101,7 +101,7 @@ export void register_types(reflect::TypeRegistry& types) {
 // Editor und Server sie anmelden (Skripte kommen danach).
 export reflect::TypeRegistry make_game_types() {
     reflect::TypeRegistry types;
-    world::register_types(types);
+    world::register_scene_types(types);
     render::register_types(types);
     physics::register_types(types);
     register_types(types);

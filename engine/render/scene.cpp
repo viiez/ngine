@@ -26,6 +26,7 @@ math::Mat3 orthonormal(const math::Mat3& linear) {
 } // namespace
 
 void register_types(reflect::TypeRegistry& types) {
+    world::register_terrain_types(types);
     if (types.find<Camera>() == nullptr) {
         // Bereiche und Hinweise für den Inspector (R2.2); Winkel speichern Bogenmaß.
         types.add<Camera>("Camera")

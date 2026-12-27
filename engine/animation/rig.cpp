@@ -39,7 +39,7 @@ std::optional<u32> Rig::find_node(std::string_view name) const noexcept {
     return std::nullopt;
 }
 
-asset::Result<Rig> make_rig(const asset::Model& model) {
+Result<Rig> make_rig(const asset::Model& model) {
     Rig rig;
     const usize count = model.nodes.size();
     rig.parents.resize(count, -1);
@@ -158,9 +158,9 @@ void palette(const Rig& rig, u32 skin, std::span<const math::Mat4> model,
 
 void register_loaders(asset::ResourceManager& resources, const asset::AssetCache* cache) {
     resources.add_loader<Rig, Rig>(
-        [cache](const asset::LoadContext& context) -> asset::Result<Rig> {
+        [cache](const asset::LoadContext& context) -> Result<Rig> {
             NGINE_PROFILE_ZONE("animation::load_rig");
-            const auto from_model = [&](const asset::Model& model) -> asset::Result<Rig> {
+            const auto from_model = [&](const asset::Model& model) -> Result<Rig> {
                 auto rig = make_rig(model);
                 if (!rig) {
                     return std::unexpected(std::format("{}: {}", context.path, rig.error()));
@@ -184,7 +184,7 @@ void register_loaders(asset::ResourceManager& resources, const asset::AssetCache
             }
             return from_model(*model);
         },
-        [](Rig& rig) -> asset::Result<Rig> { return std::move(rig); });
+        [](Rig& rig) -> Result<Rig> { return std::move(rig); });
 }
 
 } // namespace ngine::animation

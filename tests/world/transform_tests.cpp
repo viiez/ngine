@@ -18,7 +18,7 @@ namespace {
 
 reflect::TypeRegistry make_types() {
     reflect::TypeRegistry types;
-    world::register_types(types);
+    world::register_scene_types(types);
     return types;
 }
 

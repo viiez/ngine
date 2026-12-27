@@ -201,15 +201,12 @@ World::World(const reflect::TypeRegistry& types) : impl_{std::make_unique<Impl>(
     // plant die Engine selbst auf dem Job-System (ADR 0019).
     impl_->world = ecs_mini();
     impl_->tag = ecs_new(impl_->world);
-    // Jede Entity mit Transform bekommt ihre Weltlage dazu (update_transforms()).
-    require(component<Transform>(), component<WorldTransform>());
-    // Terrain liegt an der Position der Entity (R3.1).
-    if (types.find<Terrain>() != nullptr) {
-        require(component<Terrain>(), component<Transform>());
-    }
-    // Beobachter zählen mit ihrer Weltlage (R3.3).
-    if (types.find<TerrainObserver>() != nullptr) {
-        require(component<TerrainObserver>(), component<Transform>());
+    // Komponenten, die andere mitbringen, gleich anmelden und nicht erst mitten in einem Durchlauf,
+    // in dem flecs Änderungen aufschiebt.
+    for (const reflect::TypeInfo* type : types.types()) {
+        if (!type->required.empty()) {
+            static_cast<void>(component(*type));
+        }
     }
 }
 
@@ -305,6 +302,9 @@ ComponentId World::component(const reflect::TypeInfo& type) {
     }
     impl_->by_index[type.index] = component;
     impl_->types.emplace(component, &type);
+    for (const reflect::TypeInfo* required : type.required) {
+        ecs_add_id(impl_->world, component, ecs_pair(EcsWith, this->component(*required)));
+    }
     return component;
 }
 
@@ -504,11 +504,6 @@ void World::for_each_parent_first(ComponentId own, ComponentId out, ComponentId 
     }
 }
 
-void World::require(ComponentId component, ComponentId required) {
-    check_structural_change();
-    ecs_add_pair(impl_->world, component, EcsWith, required);
-}
-
 void World::for_each_component(u64 entity, ComponentVisitor visitor) const {
     verify(alive(entity), "for_each_component() on an entity that is not alive");
     const ecs_type_t* type = ecs_get_type(impl_->world, entity);
@@ -668,26 +663,24 @@ void register_types(reflect::TypeRegistry& types) {
             .field("z", &math::Quat::z)
             .field("w", &math::Quat::w);
     }
+    if (types.find<WorldTransform>() == nullptr) {
+        // Ohne Felder: wird nur berechnet, nie gespeichert oder bearbeitet.
+        types.add<WorldTransform>("WorldTransform").transient();
+    }
     if (types.find<Transform>() == nullptr) {
+        // Jede Entity mit Transform bekommt ihre Weltlage dazu (update_transforms()).
         types.add<Transform>("Transform")
+            .require<WorldTransform>()
             .replicated()
             .field("position", &Transform::position)
             .field("rotation", &Transform::rotation)
             .hint(reflect::Hint::Rotation)
             .field("scale", &Transform::scale);
     }
-    if (types.find<WorldTransform>() == nullptr) {
-        // Ohne Felder: wird nur berechnet, nie gespeichert oder bearbeitet.
-        types.add<WorldTransform>("WorldTransform").transient();
-    }
     if (types.find<Interpolated>() == nullptr) {
         // Ohne Felder: Gespeichert wird nur, dass die Entity interpoliert wird (R4.1).
         types.add<Interpolated>("Interpolated");
     }
-    register_prefab_types(types);
-    register_terrain_material_types(types);
-    register_terrain_types(types);
-    register_vegetation_types(types);
 }
 
 } // namespace ngine::world

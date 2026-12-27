@@ -165,3 +165,13 @@ TEST_CASE("Types know their registration index", "[reflect]") {
         CHECK(all[i]->index == i);
     }
 }
+
+TEST_CASE("Components name the components they require", "[reflect]") {
+    reflect::TypeRegistry types;
+    types.add<Vec3>("Vec3").field("x", &Vec3::x);
+    types.add<Mode>("Mode").value("Off", Mode::Off);
+    types.add<Lamp>("Lamp").require<Vec3>().field("brightness", &Lamp::brightness);
+    CHECK(types.get<Vec3>().required.empty());
+    REQUIRE(types.get<Lamp>().required.size() == 1);
+    CHECK(types.get<Lamp>().required.front() == &types.get<Vec3>());
+}

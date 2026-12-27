@@ -56,7 +56,7 @@ struct AnimationEvent {
     std::string name;
 };
 
-// Registriert die Typen der Animation (nach world::register_types()).
+// Registriert die Typen der Animation und die der Welt.
 void register_types(reflect::TypeRegistry& types);
 
 } // namespace ngine::animation

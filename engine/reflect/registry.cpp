@@ -169,6 +169,17 @@ void TypeRegistry::set_local(TypeInfo& owner) {
     owner.fields.back().local = true;
 }
 
+void TypeRegistry::add_required(TypeInfo& owner, TypeKey required) {
+    const TypeInfo* type = find_key(required);
+    if (type == nullptr) {
+        log::fatal("Reflection: '{}' requires a type that is not registered", owner.name);
+        verify(false, "Required type not registered");
+    }
+    verify(owner.kind == Kind::Struct && type->kind == Kind::Struct,
+           "Only components can require each other");
+    owner.required.push_back(type);
+}
+
 void TypeRegistry::add_enumerator(TypeInfo& owner, std::string_view name, i64 value) {
     verify(owner.kind == Kind::Enum, "value() only for enums");
     if (owner.find_enumerator(name) != nullptr || owner.find_enumerator(value) != nullptr) {

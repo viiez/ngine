@@ -126,30 +126,6 @@ TEST_CASE("Commands destroy, remove and skip dead entities", "[world][commands]"
     CHECK_FALSE(a.has<Child>());
 }
 
-TEST_CASE("Commands instantiate prefabs", "[world][commands]") {
-    const auto types = make_types();
-    world::World source{types};
-    world::Entity root = source.create("Crate");
-    root.set(world::Transform{});
-    source.create("Lid").set_parent(root);
-    const world::Prefab prefab = world::make_prefab(source, root.id());
-
-    world::World world{types};
-    world::Commands commands{world};
-    world::Entity instance = commands.instantiate(prefab, 42);
-    commands.set(instance, Lifetime{.frames = 3});
-    commands.apply();
-    REQUIRE(world.entity_count() == 2);
-    usize with_lifetime = 0;
-    world.each<const Lifetime>([&](world::Entity entity, const Lifetime& lifetime) {
-        CHECK(lifetime.frames == 3);
-        CHECK(entity.name() == "Crate");
-        CHECK(entity.children().size() == 1);
-        ++with_lifetime;
-    });
-    CHECK(with_lifetime == 1);
-}
-
 TEST_CASE("Systems change structure through commands", "[world][commands]") {
     const auto types = make_types();
     world::World world{types};

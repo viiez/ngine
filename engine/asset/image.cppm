@@ -12,9 +12,6 @@ import ngine.core;
 
 export namespace ngine::asset {
 
-template <typename T>
-using Result = std::expected<T, std::string>;
-
 // Dekodiertes Bild, immer 8 Bit RGBA, Zeilen von oben nach unten ohne Abstand dazwischen. Ob die
 // Werte sRGB oder linear sind, entscheidet der Verwender (Grundfarbe sRGB, Normalen linear).
 struct Image {

@@ -1290,11 +1290,11 @@ struct RendererCore {
     // Der Shader der Stufe kann auf dieser GPU laufen.
     [[nodiscard]] bool tier_available(ShaderTier tier) const;
     // Shader aus dem eingebetteten SPIR-V.
-    rhi::Result<void> create_shaders();
-    rhi::Result<void> reload_shaders(const ShaderSource& source);
+    Result<void> create_shaders();
+    Result<void> reload_shaders(const ShaderSource& source);
     // Alle Pipelines aus den aktuellen Shadern.
-    rhi::Result<void> create_pipelines();
-    rhi::Result<void> create_shadow_pipelines(f32 constant, f32 slope);
+    Result<void> create_pipelines();
+    Result<void> create_shadow_pipelines(f32 constant, f32 slope);
     // Pipelines je Kategorie für Vorwärts, Schatten und ID-Puffer.
     [[nodiscard]] detail::CategoryPipelines forward_pipelines(bool mesh_shaders) const;
     [[nodiscard]] detail::CategoryPipelines shadow_pipelines(bool mesh_shaders) const;
@@ -1303,7 +1303,7 @@ struct RendererCore {
     // --- renderer.cpp ----------------------------------------------------------------------
 
     // Puffer für Debug-Linien dieses Frames, mindestens count Linien groß.
-    rhi::Result<rhi::Buffer*> line_buffer(usize slot, usize count);
+    Result<rhi::Buffer*> line_buffer(usize slot, usize count);
     // Setzt die Teilnetze aller MeshRenderer als Instanzen (Lage relativ zum Anker origin);
     // durchsichtige kommen mit dem Abstand ihrer Mitte zu camera in blend_draws.
     void collect_meshes(world::World& world, math::DVec3 origin, math::DVec3 camera, usize slot);
@@ -1478,7 +1478,7 @@ struct RendererCore {
     // --- sky_pass.cpp (R6.4) ---------------------------------------------------------------
 
     // Tabellen und Gitter von Himmel und Nebel anlegen (Gitter neu, wenn sich die Zellen ändern).
-    rhi::Result<void> create_sky_resources();
+    Result<void> create_sky_resources();
     // Was Himmel und Nebel in diesem Frame tun; schreibt GpuSky in den Puffer des Platzes (auch
     // ohne Atmosphäre, dann mit allen Schaltern aus). time ist die Zeit der Welt (Wind).
     detail::SkyFrame prepare_sky(world::World& world, const std::optional<CameraView>& camera,

@@ -35,9 +35,6 @@ import :schema;
 //     und Bytes.
 export namespace ngine::replication {
 
-template <typename T>
-using Result = std::expected<T, std::string>;
-
 // Schnappschüsse pro Sekunde; Ticks der Schnappschüsse zählen in diesem Takt.
 inline constexpr f64 snapshot_rate = 30.0;
 
@@ -55,7 +52,7 @@ struct Replicated {
     u64 server_id = 0;
 };
 
-// Registriert Replicated in der Reflection; mehrfaches Aufrufen schadet nicht.
+// Registriert Replicated und die Typen des Terrains und der Welt.
 void register_types(reflect::TypeRegistry& types);
 
 // Protokoll, Hash und Namen der Komponenten.

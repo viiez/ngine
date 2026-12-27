@@ -18,9 +18,6 @@ import ngine.core;
 
 export namespace ngine::rhi {
 
-template <typename T>
-using Result = std::expected<T, std::string>;
-
 enum class Format : u8 {
     Unknown,
     RGBA8Unorm,

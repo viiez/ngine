@@ -101,7 +101,7 @@ u64 RangeAllocator::largest_free() const noexcept {
 GeometryBuffer::GeometryBuffer(rhi::Device& device, u64 block_size)
     : device_{&device}, block_size_{block_size} {}
 
-rhi::Result<GeometryRange> GeometryBuffer::allocate(u64 size, u64 alignment) {
+Result<GeometryRange> GeometryBuffer::allocate(u64 size, u64 alignment) {
     for (usize i = 0; i < blocks_.size(); ++i) {
         if (const auto offset = blocks_[i].ranges.allocate(size, alignment)) {
             return GeometryRange{.block = static_cast<u32>(i), .offset = *offset, .size = size};

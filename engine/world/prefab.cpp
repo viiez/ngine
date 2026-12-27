@@ -920,7 +920,8 @@ void unpack_instance(World& world, u64 root) {
     world.remove(root, world.component<PrefabOverrides>());
 }
 
-void register_prefab_types(reflect::TypeRegistry& types) {
+void register_scene_types(reflect::TypeRegistry& types) {
+    register_terrain_types(types);
     if (types.find<PrefabInstance>() == nullptr) {
         types.add<PrefabInstance>("PrefabInstance")
             .transient()

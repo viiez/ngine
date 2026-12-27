@@ -20,10 +20,7 @@ import ngine.core;
 
 export namespace ngine::filesystem {
 
-// Fehler enthalten eine lesbare Meldung mit Pfad und Ursache.
-template <typename T>
-using Result = std::expected<T, std::string>;
-
+// Fehler (Result) enthalten eine lesbare Meldung mit Pfad und Ursache.
 [[nodiscard]] Result<std::vector<std::byte>> read_file(std::string_view path);
 [[nodiscard]] Result<std::string> read_text(std::string_view path);
 

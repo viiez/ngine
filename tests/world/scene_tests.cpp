@@ -26,7 +26,7 @@ struct Planet {
 
 reflect::TypeRegistry make_types() {
     reflect::TypeRegistry types;
-    world::register_types(types);
+    world::register_scene_types(types);
     types.add<Orbit>("Orbit")
         .field("radius", &Orbit::radius)
         .field("speed", &Orbit::speed)
@@ -122,7 +122,7 @@ TEST_CASE("Unknown components survive saving and are adopted once the type exist
     })";
     // Ohne den Typ (z. B. Skript fehlt): Werte bleiben als JSON und kommen beim Speichern zurück.
     reflect::TypeRegistry types;
-    world::register_types(types);
+    world::register_scene_types(types);
     world::World world{types};
     REQUIRE(world::load_scene(world, text));
     const std::string saved = world::save_scene(world);

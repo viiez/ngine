@@ -30,7 +30,7 @@ constexpr f32 pi = std::numbers::pi_v<f32>;
 
 reflect::TypeRegistry make_types() {
     reflect::TypeRegistry types;
-    world::register_types(types);
+    world::register_scene_types(types);
     render::register_types(types);
     return types;
 }

@@ -49,7 +49,7 @@ constexpr u32 asteroid_count = 2000;
 constexpr f32 tau = 6.28318530718f;
 
 void register_demo_types(reflect::TypeRegistry& types) {
-    world::register_types(types);
+    world::register_scene_types(types);
     types.add<Orbit>("Orbit")
         .field("radius", &Orbit::radius)
         .field("speed", &Orbit::speed)

@@ -200,7 +200,7 @@ struct BindingSample {
 enum class BindingMode : u8 { Off, On };
 
 void register_engine_types(reflect::TypeRegistry& types) {
-    world::register_types(types);
+    world::register_scene_types(types);
     physics::register_types(types);
     render::register_types(types);
     audio::register_types(types);
@@ -223,7 +223,7 @@ audio::Sound test_sound() {
 
 TEST_CASE("Bindings mirror the reflection layout with C++ defaults", "[script]") {
     reflect::TypeRegistry types;
-    world::register_types(types);
+    world::register_scene_types(types);
     types.add<BindingMode>("BindingMode")
         .value("Off", BindingMode::Off)
         .value("On", BindingMode::On);
@@ -260,7 +260,7 @@ TEST_CASE("Bindings mirror the reflection layout with C++ defaults", "[script]")
 
     // Mit einer Basis entstehen nur die neuen Typen.
     reflect::TypeRegistry base;
-    world::register_types(base);
+    world::register_scene_types(base);
     const std::string app = script::generate_bindings(types, {.name_space = "Game", .base = &base});
     CHECK(app.find("namespace Game;") != std::string::npos);
     CHECK(app.find("using NGine;") != std::string::npos);

@@ -27,7 +27,7 @@ namespace {
 struct Fixture {
     reflect::TypeRegistry types = [] {
         reflect::TypeRegistry t;
-        world::register_types(t);
+        world::register_scene_types(t);
         return t;
     }();
     world::World world{types};

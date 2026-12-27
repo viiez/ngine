@@ -11,7 +11,6 @@ export module ngine.world:commands;
 import ngine.core;
 import ngine.reflect;
 import :ecs;
-import :prefab;
 
 export namespace ngine::world {
 
@@ -45,9 +44,6 @@ public:
     // Legt eine Entity an; mit name bekommt sie die Komponente Name.
     [[nodiscard]] Entity create();
     [[nodiscard]] Entity create(std::string_view name);
-    // Legt eine Instanz der Vorlage an (wie world::instantiate()). prefab muss bis zum Ausführen
-    // leben. Der Griff zeigt auf die Wurzel der Instanz.
-    [[nodiscard]] Entity instantiate(const Prefab& prefab, u64 prefab_id, Entity parent = {});
     void destroy(Entity entity);
     // Fügt eine Komponente hinzu oder ersetzt sie.
     template <typename T>
@@ -94,7 +90,7 @@ private:
     // flecs nutzt das oberste Bit nur für Paare, nie für Entities.
     static constexpr u64 pending_bit = u64{1} << 63;
 
-    enum class Op : u8 { Create, Instantiate, Destroy, Set, Remove, SetParent };
+    enum class Op : u8 { Create, Destroy, Set, Remove, SetParent };
 
     struct Record {
         Op op;
@@ -102,9 +98,7 @@ private:
         u64 other = 0;
         const reflect::TypeInfo* type = nullptr;
         void* value = nullptr;
-        const Prefab* prefab = nullptr;
         std::string name;
-        u64 prefab_id = 0;
     };
 
     void* push_set(Entity entity, const reflect::TypeInfo& type);

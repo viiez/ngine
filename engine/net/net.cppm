@@ -18,9 +18,6 @@ import ngine.core;
 
 export namespace ngine::net {
 
-template <typename T>
-using Result = std::expected<T, std::string>;
-
 using ConnectionId = u32;
 
 enum class Delivery : u8 {

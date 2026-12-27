@@ -17,7 +17,6 @@ import ngine.math;
 import ngine.reflect;
 export import ngine.voxel;
 import :ecs;
-import :prefab;
 import :vegetation;
 
 export namespace ngine::world {
@@ -238,8 +237,8 @@ usize assign_terrain_folders(World& world, std::string_view scene_path);
 // Meldung im Log aus; einen Fehler gibt es, wenn sich Ordner oder Dateien nicht öffnen lassen.
 [[nodiscard]] Result<usize> load_terrain_deltas(World& world, std::string_view scene_path);
 
-// Registriert Terrain, TerrainShape, TerrainObserver und TerrainState in der Reflection (aus
-// register_types()).
+// Registriert alle Typen des Terrains (Terrain, TerrainObserver, TerrainState, Materialien,
+// Vegetation) und die der Welt.
 void register_terrain_types(reflect::TypeRegistry& types);
 
 } // namespace ngine::world

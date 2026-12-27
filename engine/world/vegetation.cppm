@@ -19,7 +19,6 @@ import ngine.core;
 import ngine.math;
 import ngine.reflect;
 import ngine.voxel;
-import :prefab;
 
 export namespace ngine::world {
 
@@ -137,7 +136,7 @@ inline constexpr usize max_vegetation_kinds = 64;
 [[nodiscard]] Result<void> save_vegetation_file(const VegetationTable& table,
                                                 std::string_view path);
 
-// Registriert Vegetation, PlantShape, VegetationKind und GrassDesc (aus world::register_types()).
+// Registriert Vegetation, PlantShape, VegetationKind und GrassDesc (aus register_terrain_types()).
 void register_vegetation_types(reflect::TypeRegistry& types);
 
 } // namespace ngine::world

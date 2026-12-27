@@ -2,10 +2,12 @@ module ngine.physics;
 
 import ngine.core;
 import ngine.reflect;
+import ngine.world;
 
 namespace ngine::physics {
 
 void register_types(reflect::TypeRegistry& types) {
+    world::register_terrain_types(types);
     if (types.find<MotionType>() == nullptr) {
         types.add<MotionType>("MotionType")
             .value("Static", MotionType::Static)

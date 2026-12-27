@@ -44,6 +44,7 @@ i32 EntityRecord::slot(u16 component) const noexcept {
 }
 
 void register_types(reflect::TypeRegistry& types) {
+    world::register_terrain_types(types);
     if (types.find<Replicated>() == nullptr) {
         types.add<Replicated>("Replicated")
             .transient()

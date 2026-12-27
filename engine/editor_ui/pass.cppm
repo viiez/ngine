@@ -28,8 +28,8 @@ export namespace ngine::editor_ui {
 class UiRenderer final : public TextureHost {
 public:
     // target_format: Format der Ziele, in die add_pass() zeichnet.
-    [[nodiscard]] static rhi::Result<std::unique_ptr<UiRenderer>> create(rhi::Device& device,
-                                                                         rhi::Format target_format);
+    [[nodiscard]] static Result<std::unique_ptr<UiRenderer>> create(rhi::Device& device,
+                                                                    rhi::Format target_format);
     ~UiRenderer() override;
 
     // TextureHost: Texturen der UI (Schriftatlas) in der RHI.

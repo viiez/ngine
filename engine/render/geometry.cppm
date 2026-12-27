@@ -76,7 +76,7 @@ public:
     GeometryBuffer& operator=(const GeometryBuffer&) = delete;
 
     // Bereich für size Bytes, ausgerichtet auf alignment; legt bei Bedarf einen Block an.
-    [[nodiscard]] rhi::Result<GeometryRange> allocate(u64 size, u64 alignment = 64);
+    [[nodiscard]] Result<GeometryRange> allocate(u64 size, u64 alignment = 64);
     // Gibt einen Bereich frei, sobald die Frames im Flug fertig sind.
     void free(GeometryRange range);
     // Ein Frame ist abgegeben; Bereiche, die seit genug Frames frei sind, werden wiederverwendet.

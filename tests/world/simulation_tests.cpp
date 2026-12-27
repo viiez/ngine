@@ -29,7 +29,7 @@ struct Log {
 
 reflect::TypeRegistry make_types() {
     reflect::TypeRegistry types;
-    world::register_types(types);
+    world::register_scene_types(types);
     types.add<Velocity>("Velocity").field("x", &Velocity::x);
     types.add<Counter>("Counter").field("fixed", &Counter::fixed).field("frame", &Counter::frame);
     types.add<Log>("Log").field("order", &Log::order);

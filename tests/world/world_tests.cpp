@@ -33,7 +33,7 @@ struct Inventory {
 
 reflect::TypeRegistry make_types() {
     reflect::TypeRegistry types;
-    world::register_types(types);
+    world::register_scene_types(types);
     types.add<Position>("Position").field("x", &Position::x).field("y", &Position::y);
     types.add<Velocity>("Velocity").field("x", &Velocity::x).field("y", &Velocity::y);
     types.add<Inventory>("Inventory").field("owner", &Inventory::owner);
@@ -239,7 +239,7 @@ TEST_CASE("Memory that flecs allocates counts towards the world budget", "[world
 
 TEST_CASE("Composite types made at runtime work as components and in scenes", "[world]") {
     reflect::TypeRegistry types;
-    world::register_types(types);
+    world::register_scene_types(types);
     using Field = reflect::TypeRegistry::CompositeField;
     const std::array<Field, 4> fields{
         Field{.name = "on", .type = types.find("bool")},
@@ -297,4 +297,64 @@ TEST_CASE("Composite types made at runtime work as components and in scenes", "[
     CHECK(types.find("Lantern") == &replacement);
     CHECK(replacement.trivial);
     CHECK(w.get(entity.id(), id) != nullptr);
+}
+
+namespace {
+
+struct Heat {
+    f32 degrees = 20.0f;
+};
+struct Glow {
+    f32 strength = 0.0f;
+};
+struct Torch {
+    f32 fuel = 1.0f;
+};
+
+} // namespace
+
+TEST_CASE("Components bring the components they require", "[world]") {
+    reflect::TypeRegistry types;
+    world::register_types(types);
+    types.add<Heat>("Heat").field("degrees", &Heat::degrees);
+    types.add<Glow>("Glow").require<Heat>().field("strength", &Glow::strength);
+    types.add<Torch>("Torch").require<Glow>().require<world::Transform>().field("fuel",
+                                                                                &Torch::fuel);
+    world::World world{types};
+    world::Entity torch = world.create();
+    torch.set(Torch{.fuel = 0.5f});
+    CHECK(torch.get<Torch>()->fuel == 0.5f);
+    // Auch über mehrere Stufen, jeweils mit Standardwert.
+    REQUIRE(torch.has<Glow>());
+    REQUIRE(torch.has<Heat>());
+    CHECK(torch.get<Heat>()->degrees == 20.0f);
+    CHECK(torch.has<world::WorldTransform>());
+    // Umgekehrt nicht.
+    world::Entity stove = world.create();
+    stove.set(Heat{.degrees = 90.0f});
+    CHECK_FALSE(stove.has<Glow>());
+}
+
+TEST_CASE("A world works without the types of terrain and scenes", "[world]") {
+    reflect::TypeRegistry types;
+    world::register_types(types);
+    CHECK(types.find<world::Terrain>() == nullptr);
+    CHECK(types.find<world::PrefabInstance>() == nullptr);
+    world::World world{types};
+    world::Entity entity = world.create("Alone");
+    entity.set(world::Transform{.position = {1.0, 2.0, 3.0}});
+    world::update_transforms(world);
+    CHECK(entity.get<world::WorldTransform>()->position().x == 1.0);
+}
+
+TEST_CASE("Registering scene types brings everything below, also twice", "[world]") {
+    reflect::TypeRegistry types;
+    world::register_scene_types(types);
+    CHECK(types.find<world::Transform>() != nullptr);
+    CHECK(types.find<world::Terrain>() != nullptr);
+    CHECK(types.find<world::PrefabInstance>() != nullptr);
+    const usize count = types.types().size();
+    world::register_scene_types(types);
+    world::register_types(types);
+    CHECK(types.types().size() == count);
 }

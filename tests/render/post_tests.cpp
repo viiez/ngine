@@ -179,7 +179,7 @@ TEST_CASE("Color grading desaturates, warms and adds contrast", "[render][post]"
 
 TEST_CASE("PostProcess is saved with the camera", "[render][post]") {
     reflect::TypeRegistry types;
-    world::register_types(types);
+    world::register_scene_types(types);
     render::register_types(types);
     CHECK_FALSE(types.get<PostProcess>().transient);
 

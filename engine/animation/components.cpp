@@ -2,10 +2,12 @@ module ngine.animation;
 
 import ngine.core;
 import ngine.reflect;
+import ngine.world;
 
 namespace ngine::animation {
 
 void register_types(reflect::TypeRegistry& types) {
+    world::register_types(types);
     if (types.find<PoseMode>() == nullptr) {
         types.add<PoseMode>("PoseMode")
             .value("Visible", PoseMode::Visible)

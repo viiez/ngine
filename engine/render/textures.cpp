@@ -61,8 +61,8 @@ std::atomic<u32> loads_cooked{0};
 std::atomic<u32> loads_source{0};
 
 // Fertige Pixel aus einer gekochten Textur: BC7, wenn die GPU es kann, sonst aus KTX2 umgewandelt.
-asset::Result<asset::TextureData> from_cooked(asset::CookedImage& cooked,
-                                              asset::TextureFormat target, bool srgb) {
+Result<asset::TextureData> from_cooked(asset::CookedImage& cooked, asset::TextureFormat target,
+                                       bool srgb) {
     asset::CookedTexture& texture = cooked.texture;
     if (target == asset::TextureFormat::BC7 && !texture.bc7.data.empty()) {
         texture.bc7.srgb = srgb;
@@ -84,7 +84,7 @@ void add_texture_loader(asset::ResourceManager& resources, Renderer& renderer,
                                             : asset::TextureFormat::RGBA8;
     resources.add_loader<T, asset::TextureData>(
         [cache, cook = std::move(cook),
-         target](const asset::LoadContext& context) -> asset::Result<asset::TextureData> {
+         target](const asset::LoadContext& context) -> Result<asset::TextureData> {
             NGINE_PROFILE_ZONE("render::read_texture");
             // 1. Aktuell gekocht im Cache.
             if (cache != nullptr) {
@@ -117,7 +117,7 @@ void add_texture_loader(asset::ResourceManager& resources, Renderer& renderer,
             ++loads_source;
             return asset::texture_from_image(*image, Srgb, true);
         },
-        [&renderer](asset::TextureData& data) -> asset::Result<T> {
+        [&renderer](asset::TextureData& data) -> Result<T> {
             rhi::UploadTicket ticket;
             const rhi::Format format =
                 data.format == asset::TextureFormat::BC7
@@ -136,7 +136,7 @@ void add_texture_loader(asset::ResourceManager& resources, Renderer& renderer,
 // Lichtprofile aus IES-Dateien (R6.8): Text lesen, Profil als Textur backen, ohne Mip-Stufen.
 void add_light_profile_loader(asset::ResourceManager& resources, Renderer& renderer) {
     resources.add_loader<LightProfileTexture, asset::TextureData>(
-        [](const asset::LoadContext& context) -> asset::Result<asset::TextureData> {
+        [](const asset::LoadContext& context) -> Result<asset::TextureData> {
             NGINE_PROFILE_ZONE("render::read_ies");
             auto text = filesystem::read_text(context.path);
             if (!text) {
@@ -148,7 +148,7 @@ void add_light_profile_loader(asset::ResourceManager& resources, Renderer& rende
             }
             return asset::texture_from_image(bake_ies(*profile), false, false);
         },
-        [&renderer](asset::TextureData& data) -> asset::Result<LightProfileTexture> {
+        [&renderer](asset::TextureData& data) -> Result<LightProfileTexture> {
             rhi::UploadTicket ticket;
             auto index = renderer.materials().add_texture_async(
                 {data.width, data.height}, rhi::Format::RGBA8Unorm, data.levels, data.data, ticket);

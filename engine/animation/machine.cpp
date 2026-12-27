@@ -17,8 +17,8 @@ import ngine.asset;
 
 namespace ngine::animation {
 
-asset::Result<StateMachine> StateMachine::create(const AnimGraph& graph, const Rig& rig,
-                                                 std::vector<std::string>* warnings) {
+Result<StateMachine> StateMachine::create(const AnimGraph& graph, const Rig& rig,
+                                          std::vector<std::string>* warnings) {
     const auto warn = [&](std::string message) {
         if (warnings != nullptr) {
             warnings->push_back(std::move(message));

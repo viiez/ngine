@@ -29,7 +29,7 @@ struct Tag {
 
 reflect::TypeRegistry make_types() {
     reflect::TypeRegistry types;
-    world::register_types(types);
+    world::register_scene_types(types);
     types.add<Lamp>("Lamp")
         .field("intensity", &Lamp::intensity)
         .field("range", &Lamp::range)

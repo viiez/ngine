@@ -256,7 +256,7 @@ struct RenderStats {
 // Liefert SPIR-V für einen Einstiegspunkt einer Shader-Datei (z. B. „pbr.slang“), für Hot Reload
 // der Shader (PLAT-06). Der Renderer kennt keinen Shader-Compiler; die Anwendung reicht ihn
 // hinein.
-using ShaderSource = std::function<rhi::Result<std::vector<u32>>(
+using ShaderSource = std::function<Result<std::vector<u32>>(
     std::string_view file, std::string_view entry, rhi::ShaderStage stage)>;
 
 class GpuModel;
@@ -271,8 +271,8 @@ class GpuModel;
 class Renderer {
 public:
     // target_format: Format des Ziels, in das add_passes() zeichnet (meist der Backbuffer).
-    [[nodiscard]] static rhi::Result<std::unique_ptr<Renderer>> create(rhi::Device& device,
-                                                                       rhi::Format target_format);
+    [[nodiscard]] static Result<std::unique_ptr<Renderer>> create(rhi::Device& device,
+                                                                  rhi::Format target_format);
     ~Renderer();
     Renderer(const Renderer&) = delete;
     Renderer& operator=(const Renderer&) = delete;
@@ -303,7 +303,7 @@ public:
 
     // Übersetzt die Shader des Renderers neu aus ihren Quellen und baut die Pipelines neu (Hot
     // Reload). Scheitert ein Shader, bleibt alles beim Alten.
-    rhi::Result<void> reload_shaders(const ShaderSource& source);
+    Result<void> reload_shaders(const ShaderSource& source);
 
     // Qualitätsstufe (R6.1): übernimmt die Werte in shadows, occlusion_culling, (R6.2)
     // temporal_aa, sharpen, bloom, bloom_levels und auto_exposure, (R6.3) clusters und
@@ -570,15 +570,15 @@ struct ModelTextures {
 
 // Texturen eines gekochten Modells in target (im Hintergrund): BC7 aus der fertigen Fassung, sonst
 // aus der KTX2-Datei umgewandelt. Nimmt die Daten aus cooked.
-[[nodiscard]] asset::Result<ModelTextures> decode_textures(asset::CookedModel& cooked,
-                                                           asset::TextureFormat target);
+[[nodiscard]] Result<ModelTextures> decode_textures(asset::CookedModel& cooked,
+                                                    asset::TextureFormat target);
 
 // Lädt Bilder, Materialien und Meshes eines Modells hoch. Bilder, die nur als Grundfarbe oder
 // Emission dienen, werden sRGB, alle anderen linear. Mit textures laufen die Uploads im
 // Hintergrund (GpuModel::ticket()); fehlt eine Textur darin, rechnet die GPU die Stufen aus den
 // Pixeln des Modells wie ohne textures.
-[[nodiscard]] rhi::Result<GpuModel> upload_model(Renderer& renderer, const asset::Model& model,
-                                                 const ModelTextures* textures = nullptr);
+[[nodiscard]] Result<GpuModel> upload_model(Renderer& renderer, const asset::Model& model,
+                                            const ModelTextures* textures = nullptr);
 
 // Woher der Lader für glTF-Modelle liest (R2.5, ADR 0036).
 struct ModelLoading {

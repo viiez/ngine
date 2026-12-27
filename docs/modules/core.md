@@ -10,6 +10,7 @@ Versionsinfo und Ereignisse. Core hängt von keinem anderen Modul ab und ist die
 | `:types` | `u8` … `u64`, `i8` … `i64`, `f32`, `f64`, `usize`, `isize` |
 | `:log` | `log::Level`, `Sink` mit `ConsoleSink`, `FileSink` (CORE-12) und `RingSink` (Konsole des Editors), `add_sink()`, `set_level()`, `log::info()` usw. mit `std::format` ([ADR 0010](../adr/0010-own-logger.md)) |
 | `:check` | `verify(bedingung, text)`: Fatal ins Log und Abbruch, auch im Release-Build |
+| `:result` | `Result<T>`: Ergebnis oder lesbare Fehlermeldung (`std::expected<T, std::string>`), für alles, was zur Laufzeit scheitern darf |
 | `:version` | Name und Version der Engine aus CMake (`version.cppm.in`) |
 | `:events` | `events::EventBus` mit `subscribe<E>()`, `publish()` sofort oder `enqueue()` und `dispatch()` gesammelt; `Subscription` meldet beim Zerstören ab (CORE-11) |
 | `:console` (intern) | Konsole auf UTF-8, Datei öffnen; je eine Umsetzung für POSIX und Windows |

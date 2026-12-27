@@ -61,9 +61,9 @@ std::array<f32, 16> table_values(const Atmosphere& a) {
 
 } // namespace
 
-rhi::Result<void> RendererCore::create_sky_resources() {
+Result<void> RendererCore::create_sky_resources() {
     const auto texture = [&](rhi::Extent2D extent, u32 depth,
-                             std::unique_ptr<rhi::Texture>& out) -> rhi::Result<void> {
+                             std::unique_ptr<rhi::Texture>& out) -> Result<void> {
         auto created = device->create_texture(
             {.extent = extent,
              .format = rhi::Format::RGBA16Float,

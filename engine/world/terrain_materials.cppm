@@ -19,7 +19,6 @@ export module ngine.world:terrain_materials;
 import ngine.core;
 import ngine.math;
 import ngine.reflect;
-import :prefab;
 
 export namespace ngine::world {
 
@@ -73,7 +72,7 @@ inline constexpr usize max_terrain_materials = 256;
 [[nodiscard]] Result<void> save_terrain_materials_file(const TerrainMaterials& table,
                                                        std::string_view path);
 
-// Registriert TerrainMaterial (aus world::register_types()).
+// Registriert TerrainMaterial (aus register_terrain_types()).
 void register_terrain_material_types(reflect::TypeRegistry& types);
 
 } // namespace ngine::world

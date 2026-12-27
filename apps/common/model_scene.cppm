@@ -131,7 +131,7 @@ export struct LoadReport {
 export class ModelScene {
 public:
     // Ohne model_path das Kugelraster. origin verschiebt alles, auch die Kamera (--far).
-    [[nodiscard]] static rhi::Result<std::unique_ptr<ModelScene>>
+    [[nodiscard]] static Result<std::unique_ptr<ModelScene>>
     create(rhi::Device& device, rhi::Format target_format,
            const std::optional<std::string>& model_path, DVec3 origin,
            SceneMode mode = SceneMode::Game, SceneAssets assets = {}) {
@@ -157,7 +157,7 @@ public:
     // Spielfigur. Aus der Szene scenes/playground.json, wenn es sie im Asset-Ordner gibt, sonst aus
     // Code (app::build_playground()), jeweils um origin verschoben. extra_bodies weitere Körper
     // regnen für Messungen herab (--bodies).
-    [[nodiscard]] static rhi::Result<std::unique_ptr<ModelScene>>
+    [[nodiscard]] static Result<std::unique_ptr<ModelScene>>
     create_playground(rhi::Device& device, rhi::Format target_format, DVec3 origin,
                       SceneAssets assets = {}, u32 extra_bodies = 0) {
         auto renderer = render::Renderer::create(device, target_format);
@@ -176,7 +176,7 @@ public:
     // Skripte; Automaten übernehmen die Parameter vom Server, das Terrain erzeugt der Client aus
     // der replizierten Komponente Terrain selbst. Seit R5.3 rechnet die Spielschleife die eigene
     // Figur voraus (update_predicted() mit app::PlayerPrediction statt update()).
-    [[nodiscard]] static rhi::Result<std::unique_ptr<ModelScene>>
+    [[nodiscard]] static Result<std::unique_ptr<ModelScene>>
     create_client(rhi::Device& device, rhi::Format target_format, SceneAssets assets = {}) {
         auto renderer = render::Renderer::create(device, target_format);
         if (!renderer) {
@@ -788,7 +788,7 @@ private:
 
     // Modell aus einer Datei außerhalb der Asset-Datenbank: sofort laden und unter einer Kennung
     // aus dem Pfad als erzeugtes Modell anmelden.
-    rhi::Result<void> load_model(const std::string& path) {
+    Result<void> load_model(const std::string& path) {
         auto model = asset::load_gltf(path);
         if (!model) {
             return std::unexpected(model.error());
@@ -807,7 +807,7 @@ private:
     }
 
     // Lädt ein erzeugtes Modell hoch und meldet es unter id an.
-    rhi::Result<void> add_generated(asset::AssetId id, const asset::Model& model) {
+    Result<void> add_generated(asset::AssetId id, const asset::Model& model) {
         auto uploaded = render::upload_model(*renderer_, model);
         if (!uploaded) {
             return std::unexpected(uploaded.error());
@@ -817,7 +817,7 @@ private:
     }
 
     // Standardszene (build_default_world()) mit Blick von rechts vorn auf Raster und Säulen.
-    rhi::Result<void> build_default() {
+    Result<void> build_default() {
         renderer_->shadows.distance = 100.0f;
         build_default_world(world_, origin_,
                             {.ground = asset_id("models/ground.gltf"),
@@ -832,7 +832,7 @@ private:
     }
 
     // Boden unter einem Modell aus --model, Oberseite bei height (relativ zu origin).
-    rhi::Result<void> add_ground(f32 half_size, f32 height) {
+    Result<void> add_ground(f32 half_size, f32 height) {
         if (auto result = add_generated(model_ground_id, ground_model(half_size)); !result) {
             return result;
         }
@@ -843,7 +843,7 @@ private:
     }
 
     // Spielplatz (R4.2, R4.3), siehe create_playground().
-    rhi::Result<void> build_playground(u32 extra_bodies) {
+    Result<void> build_playground(u32 extra_bodies) {
         renderer_->shadows.distance = 80.0f;
         const PlaygroundInfo info = game_.load_playground(origin_, extra_bodies);
         const DVec3 spawn = info.spawn;
