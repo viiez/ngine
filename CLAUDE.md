@@ -37,9 +37,10 @@ Tests in `tests/<name>/` (Catch2) und Seite `docs/modules/<name>.md`.
 - **Core:** `core`, `math`, `memory`, `jobs`, `profile`, `reflect`, `serialize`
 - **Plattform und RHI:** `platform`, `input`, `filesystem`, `rhi` (Backend `rhi_vulkan`), `shaders`,
   `shader_compiler`
-- **Ressourcen:** `asset`, `meshlet`
+- **Daten:** `asset`, `meshlet`, `voxel`
+- **Welt:** `world` (`terrain` und `scene` lösen sich nach R7.3 heraus, ADR 0064)
 - **Laufzeit:** `render`, `physics`, `audio`, `animation`, `net`, `replication`
-- **Welt:** `world`, `voxel`, `script`
+- **Spielrahmen:** `script` (`game` kommt aus `apps/common`, ADR 0064)
 - **Werkzeuge:** `edit`, `editor_ui`, `cook`
 - **Anwendungen** ([apps.md](docs/modules/apps.md)): `apps/sandbox`, `apps/editor`, `apps/cook`,
   `apps/benchmark`, `apps/common` (Spielwelt ohne GPU, Server, Client, gemeinsam für alle)

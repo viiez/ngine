@@ -1,6 +1,7 @@
 # 0053: Nummerierte Befehle mit Warteschlange, Vorhersage der eigenen Figur und Abgleich mit Glättung
 
-- **Status:** angenommen
+- **Status:** angenommen; dass auf dem Server das Skript steuert, ersetzt
+  [ADR 0065](0065-predicted-actions-in-cpp.md)
 - **Datum:** 2026-11-22
 
 ## Kontext

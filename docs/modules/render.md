@@ -222,7 +222,7 @@ Nach dem Vorwärts-Pass baut eine Kette aus Compute-Passes das Bild
 ([ADR 0057](../adr/0057-taa-motion-vectors-post-chain.md)). Jeder Pass hat eine eigene GPU-Zone, das
 Fenster „Rendering“ des Editors zeigt ihre Kosten.
 
-- **Bewegungsvektoren:** Der Vorwärts-Pass schreibt neben HDR ein zweites Farbziel `RG16Float` mit
+- **Bewegungsvektoren:** Der Vorwärts-Pass schreibt neben HDR ein zweites Farbziel `RGBA16Float` mit
   der Verschiebung in UV vom letzten zum jetzigen Bild. Dafür trägt jede `GpuInstance` ihre Lage des
   letzten Bildes und die Adresse ihrer Eckpunkte des letzten Bildes (Skinning hält dafür einen Bereich
   mehr), der `GpuFrame` die Sicht des letzten Bildes ohne Jitter. Terrain bewegt sich nur mit der

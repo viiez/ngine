@@ -37,17 +37,17 @@ MODULES = {
     "rhi": ("Schnittstelle zur GPU, Vulkan-Backend als `ngine::rhi_vulkan`", "Plattform und RHI"),
     "shaders": ("Eingebaute Slang-Shader als SPIR-V", "Plattform und RHI"),
     "shader_compiler": ("Slang zur Laufzeit (Hot Reload)", "Plattform und RHI"),
-    "asset": ("Asset-IDs, Laden von glTF und Texturen, Ressourcen-Manager", "Ressourcen"),
-    "meshlet": ("Meshlets ohne GPU", "Ressourcen"),
+    "asset": ("Asset-IDs, Laden von glTF und Texturen, Ressourcen-Manager", "Daten"),
+    "meshlet": ("Meshlets ohne GPU", "Daten"),
+    "voxel": ("Dichtefeld, Surface Nets, Generator, LOD (ohne GPU)", "Daten"),
+    "world": ("ECS (flecs), Szene, Hierarchie, Terrain-Streaming, Prefabs", "Welt"),
     "animation": ("Skelette, Clips, Automat, Skinning", "Laufzeit"),
     "audio": ("Eigener Mixer, Klänge im Raum (miniaudio)", "Laufzeit"),
     "net": ("Transport über UDP (GameNetworkingSockets)", "Laufzeit"),
     "physics": ("Physik mit Jolt", "Laufzeit"),
     "render": ("Render-Graph und alle Pässe des Renderers", "Laufzeit"),
     "replication": ("Schnappschüsse, Vorhersage, Terrain übers Netz", "Laufzeit"),
-    "script": ("C# über hostfxr, Bindungen, Skriptsystem", "Welt"),
-    "voxel": ("Dichtefeld, Surface Nets, Generator, LOD (ohne GPU)", "Welt"),
-    "world": ("ECS (flecs), Szene, Hierarchie, Terrain-Streaming, Prefabs", "Welt"),
+    "script": ("C# über hostfxr, Bindungen, Skriptsystem", "Spielrahmen"),
     "cook": ("Kochen von Modellen und Texturen (Asset-Pipeline)", "Werkzeuge"),
     "edit": ("Editor-Logik ohne UI: Dokument, Verlauf, Befehle", "Werkzeuge"),
     "editor_ui": ("Editor-UI über Dear ImGui", "Werkzeuge"),
@@ -59,8 +59,8 @@ APPS = {
     "editor": ("Editor", None),
     "sandbox": ("Testanwendung", None),
 }
-# Von unten nach oben, wie die Code-Abhängigkeiten es heute zeigen (Core ganz unten).
-LAYERS = ["Core", "Plattform und RHI", "Ressourcen", "Laufzeit", "Welt", "Werkzeuge"]
+# Von unten nach oben (ADR 0064).
+LAYERS = ["Core", "Plattform und RHI", "Daten", "Welt", "Laufzeit", "Spielrahmen", "Werkzeuge"]
 # Fast jedes Modul nutzt sie; im Graphen und in der Spalte der Abhängigkeiten nicht gezeigt.
 EVERYWHERE = ("core", "profile")
 
@@ -223,9 +223,8 @@ def generate():
     out.append("")
     out.append(
         "Direkte Abhängigkeiten aus CMake, ohne `core` und `profile`. Die Gruppen sind die Schichten "
-        "aus der [Architektur](../architecture.md#schichten), von unten nach oben, aber mit Core "
-        "ganz unten, wie der Code es zeigt (siehe Auffälligkeit 1). Rote Pfeile zeigen von einer "
-        "niedrigeren Schicht auf eine höhere."
+        "aus der [Architektur](../architecture.md#schichten), von unten nach oben. Ein roter Pfeil "
+        "zeigt von einer niedrigeren Schicht auf eine höhere; es soll keinen geben."
     )
     out.append("")
     out.append("```mermaid")

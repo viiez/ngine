@@ -54,6 +54,7 @@ entsteht vor dem ersten PR, das Review nach dem letzten Merge.
 | [R7](R7-review-and-evaluation.md) | Konstruktion | Reifegrad Review und Evaluation der Engine (R7.1 bis R7.12) | in Arbeit |
 | [R7.1](R7.1-inventory-tools-ci.md) | Konstruktion | Bestandsaufnahme, Werkzeuge und CI | abgeschlossen |
 | [R7.2](R7.2-benchmark.md) | Konstruktion | Benchmark | abgeschlossen |
+| [R7.3](R7.3-architecture-review.md) | Konstruktion | Architektur-Review und Zielbild | abgeschlossen |
 
 ## Vorlage
 

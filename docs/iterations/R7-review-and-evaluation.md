@@ -3,7 +3,8 @@
 - **Phase:** Konstruktion
 - **Status:** in Arbeit (Plan abgestimmt: Reihenfolge am 20.12.2026, alle Punkte im Interview am
   21.12.2026)
-- **Pull Requests:** #79 (Plan), [R7.1](R7.1-inventory-tools-ci.md), [R7.2](R7.2-benchmark.md)
+- **Pull Requests:** #79 (Plan), [R7.1](R7.1-inventory-tools-ci.md), [R7.2](R7.2-benchmark.md),
+  [R7.3](R7.3-architecture-review.md)
 
 R7 ist der letzte Reifegrad der Konstruktion und führt zum Meilenstein M3. Die Engine ist in R1 bis
 R6 schnell gewachsen (rund 83 000 Zeilen C++ in Engine und Apps mit 27 Systemen unter `engine/`,
@@ -57,7 +58,8 @@ Werkzeuge, Messung), dann das Bild des Ganzen, dann die Details, zuletzt das Faz
 flowchart LR
     r71["R7.1<br/>Bestandsaufnahme,<br/>Werkzeuge und CI"] --> r72["R7.2<br/>Benchmark"]
     r72 --> r73["R7.3<br/>Architektur-Review<br/>und Zielbild"]
-    r73 --> det["R7.4 bis R7.11<br/>Design-Review<br/>je Themenbereich"]
+    r73 --> move["Umzug<br/>der Module"]
+    move --> det["R7.4 bis R7.11<br/>Design-Review<br/>je Themenbereich"]
     det --> r712["R7.12<br/>Fazit"]
 ```
 
@@ -66,13 +68,13 @@ flowchart LR
 | R7.1 Bestandsaufnahme, Werkzeuge und CI | Landkarte der Engine (Module, Abhängigkeitsgraph, Zeilen, Tests und Abdeckung je Modul). `CLAUDE.md` als schlanker Index mit Konventionen und Verweisen in `docs/`. Werkzeuge, die Fehler automatisch finden: AddressSanitizer und UndefinedBehaviorSanitizer neben ThreadSanitizer, clang-tidy, Abdeckung der Tests; ihre Funde ergeben die erste Liste der Befunde. CI deutlich schneller | alle (Überblick), CI, `cmake/` | TD-06 (prüfen) |
 | R7.2 Benchmark | Benchmark nach dem Vorbild von UNIGINE Superposition und Valley: feste Szenen mit Kameraflug, Stufen und Auflösung wählbar, Bilder pro Sekunde (Mittel, Minimum, Perzentile), CPU- und GPU-Zeit je System und Pass, Punktzahl, Bericht als Datei. Dazu Stressszenen über den Bedarf des Spielplatzes hinaus und Mikrobenchmarks der CPU-Systeme, die in der CI laufen können. Nimmt die Läufe aus dem Review von R6 auf | `apps/`, `ngine.profile`, Tests | TD-96 (Ursache messen) |
 | R7.3 Architektur-Review und Zielbild | Das Ganze: Schichten und Abhängigkeiten, Verantwortungen der Module, Ablauf eines Bildes und Threading-Modell, Speicher, Fehlerbehandlung, Konfiguration. Übergreifende Entscheidungen zur Leistung (datenorientiertes Design, SIMD und Befehlssätze). Messbare Leistungsziele und Entwurf des Zielbilds, an dem sich die Detail-Reviews ausrichten | alle (Struktur) | – |
-| R7.4 Fundament | Core, Jobs, Speicher, Mathematik (SIMD), Profiling, Plattform, Dateisystem, Eingabe | `core`, `jobs`, `memory`, `math`, `profile`, `platform`, `filesystem`, `input` | – |
-| R7.5 Welt und Daten | ECS, Reflection, Serialisierung, Assets und Kochen, Prefabs | `world`, `reflect`, `serialize`, `asset`, `cook` | – |
-| R7.6 RHI und Renderer | Größter Brocken (rund 17 400 Zeilen C++ und 8 200 Zeilen Slang); wird bei Bedarf geteilt, z. B. RHI und Render-Graph, dann die Pässe. Stufe Hoch zurück ins Budget | `rhi`, `render`, `meshlet`, `shaders`, `shader_compiler` | TD-102, TD-95, TD-98, TD-101 |
-| R7.7 Voxel-Terrain | Chunks, Meshing, Streaming, LOD, Deltas, Generator. Wasser in den Daten vorbereiten (ADR, siehe Roadmap) | `voxel` | – |
-| R7.8 Physik, Animation, Audio | Adapter für Jolt, Terrain-Kollision, Spielfigur, Animation, Mixer | `physics`, `animation`, `audio` | TD-48 (mit der SIMD-Entscheidung) |
+| R7.4 Fundament | Core, Jobs, Speicher, Mathematik (SIMD), Profiling, Plattform, Dateisystem, Eingabe | `core`, `jobs`, `memory`, `math`, `profile`, `platform`, `filesystem`, `input` | TD-116, TD-118, TD-119 |
+| R7.5 Welt und Daten | ECS, Reflection, Serialisierung, Assets und Kochen, Prefabs | `world`, `scene`, `reflect`, `serialize`, `asset`, `cook` | TD-29, TD-114 |
+| R7.6 RHI und Renderer | Größter Brocken (rund 17 400 Zeilen C++ und 8 200 Zeilen Slang); wird bei Bedarf geteilt, z. B. RHI und Render-Graph, dann die Pässe. Stufe Hoch zurück ins Budget | `rhi`, `render`, `meshlet`, `shaders`, `shader_compiler` | TD-81, TD-95, TD-98, TD-101, TD-102, TD-108, TD-109, TD-120, TD-122 |
+| R7.7 Voxel-Terrain | Chunks, Meshing, Streaming, LOD, Deltas, Generator. Wasser in den Daten vorbereiten (ADR, siehe Roadmap) | `voxel`, `terrain` | TD-117, TD-122 |
+| R7.8 Physik, Animation, Audio | Adapter für Jolt, Terrain-Kollision, Spielfigur, Animation, Mixer | `physics`, `animation`, `audio` | TD-48 (mit der SIMD-Entscheidung), TD-110, TD-122 |
 | R7.9 Scripting | Hosting von .NET, Bindungen, Aufrufkosten zwischen C++ und C# | `script` | – |
-| R7.10 Netz und Replikation | Transport, Replikation, Vorhersage, Terrain übers Netz, Bandbreite | `net`, `replication` | TD-103 |
+| R7.10 Netz und Spielrahmen | Transport, Replikation, Vorhersage, Terrain übers Netz, Bandbreite; Spielwelt, Server, Client und Spielfigur | `net`, `replication`, `game` | TD-103, TD-112, TD-113, TD-115 |
 | R7.11 Apps und Editor | Sandbox, Editor, gemeinsamer Code der Apps, Logik ohne UI | `apps/`, `edit`, `editor_ui` | – |
 | R7.12 Fazit | Zielbild, Vision, Roadmap und Feature-Katalog anpassen; was vor dem Prototyp umgebaut sein muss und was warten kann; offene Entscheidungen (z. B. Bibliothek der Spiel-UI, UI-01); Planung von Wasser, Wolken und Wetter, Spiel-UI, Navigation und Klang; Einordnung von PLAT-07 und PLAT-08 | – | – |
 
@@ -83,9 +85,13 @@ der Benchmark vergleicht Berichte über die Namen der Szenen.
 
 Reihenfolge der Detail-Reviews: von unten nach oben in den Schichten, damit Umbauten im Fundament
 (z. B. SIMD in der Mathematik) den Modulen darüber zugutekommen, bevor wir diese prüfen. Der
-Renderer kommt früh, weil dort das größte Problem der Leistung liegt (TD-102). Den genauen Zuschnitt
-von R7.4 bis R7.11 legen wir nach R7.3 fest; die Befunde der ersten drei Iterationen können ihn
-ändern.
+Renderer kommt früh, weil dort das größte Problem der Leistung liegt (TD-102). Welche Befunde und
+Qualitätsziele zu welcher Iteration gehören, steht im
+[Zuschnitt aus R7.3](R7.3-architecture-review.md#zuschnitt-von-r74-bis-r711).
+
+**Umzug der Module** (viiez, 25.12.2026): Vor R7.4 ziehen Module in sieben PRs an ihren neuen Platz
+([U1 bis U7](R7.3-architecture-review.md#umzug), [ADR 0064](../adr/0064-layers-and-module-cut.md)), damit die
+Reviews schon den neuen Zuschnitt prüfen. In dieser Zeit ändert kein anderer Thread Code.
 
 **Warum nicht strikt der Benchmark zuerst,** wie in der Roadmap vorgeschlagen: Die Bestandsaufnahme
 ist klein, macht jeden späteren Schritt schneller (Landkarte, Index in `CLAUDE.md`, schnelle CI) und
@@ -99,12 +105,13 @@ Umgekehrt würden wir Module einzeln polieren, die das Zielbild danach anders sc
 
 Wunsch von viiez, 25.12.2026; die Regeln stehen im [Prozess](../process.md#parallel-arbeiten). Lesen
 und Bewerten geht überall gleichzeitig, denn jedes Review schreibt nur sein eigenes Dokument. Beim
-Umbau zählt, welche Bereiche sich Dateien teilen. Vorläufig, bis R7.3 den Zuschnitt festlegt:
+Umbau zählt, welche Bereiche sich Dateien teilen. R7.3 hat die Wellen bestätigt und den Umzug ergänzt:
 
 | Welle | Gleichzeitig | Warum |
 | --- | --- | --- |
 | 1 | Englische Namen (TD-107), daneben Plan und Interview von R7.3 | Die Umbenennung berührt fast alles, der Plan nur sein Dokument |
 | 2 | Englische Texte (TD-107), daneben das Review von R7.3 | Texte ändern Zeilen, aber keine Namen, auf die sich Befunde beziehen |
+| Umzug | Fehler F5 bis F8, dann der Umzug der Module (U1 bis U7), allein | Er berührt Importe in fast allen Dateien |
 | 3 | Umbau des Fundaments (R7.4), daneben die Reviews der übrigen Bereiche | Alle anderen Bereiche importieren das Fundament |
 | 4 | Umbau von Welt und Daten (R7.5), daneben Messungen und Pläne für den Renderer | Fast alle Bereiche hängen an der Welt; in 17 von 41 Commits änderte sich der Renderer mit |
 | 5 | Renderer (R7.6), Voxel-Terrain (R7.7) und Physik, Animation, Audio (R7.8) | Am wenigsten gemeinsam: Voxel und Physik 2 von 24 Commits, Renderer und Physik 5 von 27, Renderer und Voxel 9 von 24. Das Format der Eckpunkte des Terrains gehört zum Renderer |
@@ -170,6 +177,10 @@ Ansätze für R7.1 (Auswahl in der Detailplanung):
 - **Stand der Technik mit Quellen:** Vorschläge nennen Verfahren, Quelle (Vortrag, Paper, Engine)
   und den erwarteten Gewinn und Aufwand.
 - **Doku im selben PR:** Jede Iteration bringt die Doku ihrer Module auf den Stand des Codes.
+- **Auch drastische Schritte sind erlaubt** (viiez, 25.12.2026), z. B. eine Bibliothek durch eigenen Code
+  ersetzen. Wer sie vorschlägt oder gefragt wird, antwortet ehrlich: Messung, Aufwand, was dagegen spricht und
+  wann wir neu entscheiden. Erstes Beispiel:
+  [Physik in R7.3](R7.3-architecture-review.md#physik-jolt-behalten-wechseln-oder-selbst-bauen).
 - **Bugs zuerst mit Test:** Ein gefundener Bug bekommt einen Test, der ihn zeigt, und dann die
   Korrektur.
 
@@ -248,6 +259,9 @@ Ergebnis.
    - **Skalierung:** 1 Mio. Pflanzen und 100 000 Objekte sichtbar, 1 024 Lichter, 500 animierte
      Figuren, 5 000 bewegte Physikkörper, Sichtweite 4 km, 64 Spieler auf einem Server, Spielplatz
      aus dem Cache in unter 3 Sekunden geladen.
+   - **Nachgeschärft in R7.3** (viiez, 25.12.2026): 75 000 statt 1 Mio. Pflanzen im Bild, und unter jeder Last
+     einzeln 60 Bilder pro Sekunde und höchstens 4 ms auf dem Hauptthread. Es gelten die Qualitätsziele Q1 bis
+     Q15 in der [Architektur](../architecture.md#qualitätsziele).
    - **Vergleich mit großen Engines** über veröffentlichte Kosten je Technik statt eines Nachbaus
      der Szenen in Unreal oder Unity.
    - **Techniken anderer Engines:** Der Agent für Game Engines prüft, mit welchen Techniken große
