@@ -13,6 +13,7 @@ module ngine.edit;
 import ngine.core;
 import ngine.math;
 import ngine.world;
+import ngine.scene;
 
 namespace ngine::edit {
 
@@ -35,16 +36,16 @@ void link(SceneDocument& document, const std::vector<LinkedNode>& nodes, u64 pre
             continue;
         }
         if (!node.nested) {
-            world.entity(entity).set(world::PrefabNode{.node = node.node});
-        } else if (const auto* nested = world.entity(entity).get<world::PrefabInstance>()) {
+            world.entity(entity).set(scene::PrefabNode{.node = node.node});
+        } else if (const auto* nested = world.entity(entity).get<scene::PrefabInstance>()) {
             world.entity(entity).set(
-                world::PrefabInstance{.prefab = nested->prefab, .nested = node.node});
+                scene::PrefabInstance{.prefab = nested->prefab, .nested = node.node});
         }
     }
     if (const u64 root = document.entity_of(nodes.front().entity); root != 0) {
-        world.entity(root).set(world::PrefabInstance{.prefab = prefab});
+        world.entity(root).set(scene::PrefabInstance{.prefab = prefab});
         if (!overrides.empty()) {
-            world.entity(root).set(world::PrefabOverrides{.json = overrides});
+            world.entity(root).set(scene::PrefabOverrides{.json = overrides});
         }
     }
     document.notify(EntityChanged{.entity = nodes.front().entity});
@@ -52,7 +53,7 @@ void link(SceneDocument& document, const std::vector<LinkedNode>& nodes, u64 pre
 
 void unlink(SceneDocument& document, const std::vector<LinkedNode>& nodes) {
     if (const u64 root = document.entity_of(nodes.front().entity); root != 0) {
-        world::unpack_instance(document.world(), root);
+        scene::unpack_instance(document.world(), root);
     }
     document.notify(EntityChanged{.entity = nodes.front().entity});
 }
@@ -109,7 +110,7 @@ private:
 } // namespace
 
 Result<std::unique_ptr<Command>> link_prefab(SceneDocument& document, EntityId root, u64 prefab_id,
-                                             const world::PrefabLookup& prefabs) {
+                                             const scene::PrefabLookup& prefabs) {
     const u64 entity = document.entity_of(root);
     if (entity == 0) {
         return std::unexpected(std::string{"No entity selected"});
@@ -117,13 +118,13 @@ Result<std::unique_ptr<Command>> link_prefab(SceneDocument& document, EntityId r
     if (prefab_id == 0) {
         return std::unexpected(std::string{"Prefab without an ID"});
     }
-    if (world::instance_root(document.world(), entity) != 0) {
+    if (scene::instance_root(document.world(), entity) != 0) {
         return std::unexpected(
             std::string{"The entity already belongs to a prefab instance; unpack it first"});
     }
     std::vector<LinkedNode> nodes;
-    for (const world::PrefabLayoutNode& node :
-         world::prefab_layout(document.world(), entity, prefabs)) {
+    for (const scene::PrefabLayoutNode& node :
+         scene::prefab_layout(document.world(), entity, prefabs)) {
         nodes.push_back(
             {.entity = document.id_of(node.entity), .node = node.node, .nested = node.nested});
     }
@@ -134,28 +135,28 @@ Result<std::unique_ptr<Command>> unpack_prefab(SceneDocument& document, EntityId
     const u64 entity = document.entity_of(root);
     world::World& world = document.world();
     const auto* instance =
-        entity != 0 ? world.entity(entity).get<world::PrefabInstance>() : nullptr;
+        entity != 0 ? world.entity(entity).get<scene::PrefabInstance>() : nullptr;
     if (instance == nullptr) {
         return std::unexpected(std::string{"The entity is not a prefab instance"});
     }
     std::vector<LinkedNode> nodes;
-    for (const auto& [node, member] : world::instance_nodes(world, entity)) {
+    for (const auto& [node, member] : scene::instance_nodes(world, entity)) {
         nodes.push_back({.entity = document.id_of(member), .node = node});
     }
-    for (const auto& [node, member] : world::nested_instances(world, entity)) {
+    for (const auto& [node, member] : scene::nested_instances(world, entity)) {
         nodes.push_back({.entity = document.id_of(member), .node = node, .nested = true});
     }
-    const auto* stored = world.entity(entity).get<world::PrefabOverrides>();
+    const auto* stored = world.entity(entity).get<scene::PrefabOverrides>();
     return std::unique_ptr<Command>{new UnpackPrefab{
         std::move(nodes), instance->prefab, stored != nullptr ? stored->json : std::string{}}};
 }
 
-Result<EntitySnapshot> prefab_snapshot(SceneDocument& document, const world::Prefab& prefab,
+Result<EntitySnapshot> prefab_snapshot(SceneDocument& document, const scene::Prefab& prefab,
                                        u64 prefab_id, math::DVec3 position, EntityId parent,
-                                       const world::PrefabLookup& prefabs) {
+                                       const scene::PrefabLookup& prefabs) {
     // In einer leeren Welt mit denselben Typen anlegen und von dort festhalten.
     world::World scratch{document.types()};
-    auto root = world::instantiate(scratch, prefab, prefab_id, nullptr, 0, prefabs);
+    auto root = scene::instantiate(scratch, prefab, prefab_id, nullptr, 0, prefabs);
     if (!root) {
         return std::unexpected(std::move(root.error()));
     }

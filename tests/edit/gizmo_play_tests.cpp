@@ -12,6 +12,7 @@ import ngine.jobs;
 import ngine.math;
 import ngine.reflect;
 import ngine.world;
+import ngine.scene;
 import ngine.edit;
 
 // Gizmos, Spielen im Editor und Umhängen mit Weltlage (R2.3), alles ohne Fenster und GPU.
@@ -32,7 +33,7 @@ struct Spinner {
 
 reflect::TypeRegistry make_types() {
     reflect::TypeRegistry types;
-    world::register_scene_types(types);
+    scene::register_types(types);
     types.add<Spinner>("Spinner")
         .field("speed", &Spinner::speed)
         .field("angle", &Spinner::angle)
@@ -345,7 +346,7 @@ TEST_CASE("Play and stop restore the world bit for bit", "[edit][play]") {
     f.entity(child).set(Spinner{.speed = 2.0f});
     f.entity(root).set(Spinner{.speed = -1.0f});
     (void)world::update_transforms(f.world);
-    const std::string scene_before = world::save_scene(f.world);
+    const std::string scene_before = scene::save_scene(f.world);
     const std::vector<std::byte> bytes_before = world_bytes(f);
     const usize history = f.document.history().size();
     const bool dirty = f.document.dirty();
@@ -378,7 +379,7 @@ TEST_CASE("Play and stop restore the world bit for bit", "[edit][play]") {
     REQUIRE(f.document.end_play());
     CHECK_FALSE(f.document.playing());
     CHECK(world_bytes(f) == bytes_before);
-    CHECK(world::save_scene(f.world) == scene_before);
+    CHECK(scene::save_scene(f.world) == scene_before);
     CHECK(f.world.entity_count() == 3);
     // Kennungen im Dokument und Verlauf gelten weiter.
     CHECK(f.entity(child).name() == "Kind");

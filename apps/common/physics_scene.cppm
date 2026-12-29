@@ -25,6 +25,7 @@ import ngine.math;
 import ngine.physics;
 import ngine.render;
 import ngine.world;
+import ngine.scene;
 import app.player;
 
 namespace app {
@@ -467,10 +468,10 @@ export world::Entity add_player(world::World& world, DVec3 position, f32 yaw = 0
 
 // Spielfigur an position: aus dem Prefab, wenn es da ist (Szenen speichern dann die Instanz),
 // sonst aus Code (add_player()).
-export world::Entity spawn_player(world::World& world, DVec3 position, const world::Prefab* prefab,
+export world::Entity spawn_player(world::World& world, DVec3 position, const scene::Prefab* prefab,
                                   u64 prefab_id) {
     if (prefab != nullptr) {
-        if (auto player = world::instantiate(world, *prefab, prefab_id)) {
+        if (auto player = scene::instantiate(world, *prefab, prefab_id)) {
             world::Transform transform = *player->get<world::Transform>();
             transform.position = position;
             player->set(transform);

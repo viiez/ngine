@@ -12,14 +12,14 @@ module;
 #include <utility>
 #include <vector>
 
-module ngine.world;
+module ngine.scene;
 
 import ngine.core;
 import ngine.reflect;
 import ngine.serialize;
 import ngine.filesystem;
 
-namespace ngine::world {
+namespace ngine::scene {
 
 namespace {
 
@@ -42,7 +42,7 @@ struct Entry {
 // Datei, wohl aber Entities, die jemand darunter gehängt hat.
 class SceneWriter {
 public:
-    SceneWriter(const World& world, const PrefabLookup& prefabs)
+    SceneWriter(const world::World& world, const PrefabLookup& prefabs)
         : world_{world}, prefabs_{prefabs}, instance_type_{world.types().find<PrefabInstance>()},
           node_type_{world.types().find<PrefabNode>()},
           overrides_type_{world.types().find<PrefabOverrides>()} {}
@@ -66,17 +66,18 @@ private:
             const reflect::TypeInfo* type;
             const void* found = nullptr;
         } search{.type = type};
-        world_.for_each_component(entity, ComponentVisitor{
-                                              .context = &search,
-                                              .visit =
-                                                  [](void* context, const reflect::TypeInfo& info,
-                                                     ComponentId /*component*/, const void* data) {
-                                                      auto& s = *static_cast<Search*>(context);
-                                                      if (&info == s.type) {
-                                                          s.found = data;
-                                                      }
-                                                  },
-                                          });
+        world_.for_each_component(entity,
+                                  world::ComponentVisitor{
+                                      .context = &search,
+                                      .visit =
+                                          [](void* context, const reflect::TypeInfo& info,
+                                             world::ComponentId /*component*/, const void* data) {
+                                              auto& s = *static_cast<Search*>(context);
+                                              if (&info == s.type) {
+                                                  s.found = data;
+                                              }
+                                          },
+                                  });
         return static_cast<const T*>(search.found);
     }
 
@@ -166,7 +167,7 @@ private:
         return ++last_id_;
     }
 
-    const World& world_;
+    const world::World& world_;
     const PrefabLookup& prefabs_;
     const reflect::TypeInfo* instance_type_;
     const reflect::TypeInfo* node_type_;
@@ -194,7 +195,7 @@ std::string entity_error(i64 file_id, std::string_view message) {
 
 // Legt die Einträge an. read_binary liest Komponenten aus dem Binärformat (nur dort gesetzt).
 template <typename ReadBinary>
-Result<usize> create_entries(World& world, std::span<const LoadEntry> entries,
+Result<usize> create_entries(world::World& world, std::span<const LoadEntry> entries,
                              const PrefabLookup& prefabs, ReadBinary&& read_binary) {
     // Eine Entity pro Eintrag vorab anlegen und aufsteigend vergeben: Die Welt verwendet
     // Kennungen gelöschter Entities in umgekehrter Reihenfolge wieder, die Datei soll aber in
@@ -270,10 +271,11 @@ Result<usize> create_entries(World& world, std::span<const LoadEntry> entries,
             if (parent != 0) {
                 world.set_parent(entity, parent);
             }
-            Entity{world, entity}.set(PrefabInstance{.prefab = entry.prefab});
-            Entity{world, entity}.set(PrefabNode{.node = 1});
+            world::Entity{world, entity}.set(PrefabInstance{.prefab = entry.prefab});
+            world::Entity{world, entity}.set(PrefabNode{.node = 1});
             if (entry.overrides != nullptr) {
-                Entity{world, entity}.set(PrefabOverrides{.json = json::write(*entry.overrides)});
+                world::Entity{world, entity}.set(
+                    PrefabOverrides{.json = json::write(*entry.overrides)});
             }
             created.emplace(entry.id, Created{.entity = entity, .nodes = {}});
             continue;
@@ -322,7 +324,7 @@ u64 layout_hash(const reflect::TypeInfo& type, u64 hash = 14695981039346656037ul
 
 } // namespace
 
-std::string save_scene(const World& world, const PrefabLookup& prefabs) {
+std::string save_scene(const world::World& world, const PrefabLookup& prefabs) {
     std::vector<Entry> entries = SceneWriter{world, prefabs}.build();
     json::Array array;
     array.reserve(entries.size());
@@ -353,7 +355,7 @@ std::string save_scene(const World& world, const PrefabLookup& prefabs) {
     return json::write(scene);
 }
 
-Result<usize> load_scene(World& world, std::string_view text, const PrefabLookup& prefabs) {
+Result<usize> load_scene(world::World& world, std::string_view text, const PrefabLookup& prefabs) {
     auto parsed = json::parse(text);
     if (!parsed) {
         return std::unexpected(std::format("Scene is not valid JSON (line {}, column {}): {}",
@@ -409,7 +411,7 @@ Result<usize> load_scene(World& world, std::string_view text, const PrefabLookup
                           [](u64, const LoadEntry&) -> Result<void> { return {}; });
 }
 
-std::vector<std::byte> save_scene_binary(const World& world, const PrefabLookup& prefabs) {
+std::vector<std::byte> save_scene_binary(const world::World& world, const PrefabLookup& prefabs) {
     std::vector<Entry> entries = SceneWriter{world, prefabs}.build();
     // Typen, die vorkommen, mit Name und Prüfsumme des Aufbaus; Komponenten verweisen per Index.
     std::vector<const reflect::TypeInfo*> types;
@@ -424,18 +426,19 @@ std::vector<std::byte> save_scene_binary(const World& world, const PrefabLookup&
             continue;
         }
         std::vector<std::pair<const reflect::TypeInfo*, const void*>> found;
-        auto visit = [&](const reflect::TypeInfo& type, ComponentId, const void* data) {
+        auto visit = [&](const reflect::TypeInfo& type, world::ComponentId, const void* data) {
             if (!type.transient) {
                 found.emplace_back(&type, data);
             }
         };
         world.for_each_component(
             entries[i].entity,
-            ComponentVisitor{.context = &visit,
-                             .visit = [](void* context, const reflect::TypeInfo& type,
-                                         ComponentId component, const void* data) {
-                                 (*static_cast<decltype(visit)*>(context))(type, component, data);
-                             }});
+            world::ComponentVisitor{.context = &visit,
+                                    .visit = [](void* context, const reflect::TypeInfo& type,
+                                                world::ComponentId component, const void* data) {
+                                        (*static_cast<decltype(visit)*>(context))(type, component,
+                                                                                  data);
+                                    }});
         std::ranges::sort(found, {}, [](const auto& entry) { return entry.first->index; });
         for (const auto& [type, data] : found) {
             const auto [it, inserted] =
@@ -480,7 +483,7 @@ std::vector<std::byte> save_scene_binary(const World& world, const PrefabLookup&
     return writer.take();
 }
 
-Result<usize> load_scene_binary(World& world, std::span<const std::byte> data,
+Result<usize> load_scene_binary(world::World& world, std::span<const std::byte> data,
                                 const PrefabLookup& prefabs) {
     serialize::BinaryReader reader{data};
     u32 magic = 0;
@@ -589,7 +592,7 @@ Result<usize> load_scene_binary(World& world, std::span<const std::byte> data,
                 if (type == nullptr) {
                     continue;
                 }
-                const ComponentId component = world.component(*type);
+                const world::ComponentId component = world.component(*type);
                 void* target = world.ensure(entity, component);
                 serialize::BinaryReader payload{bytes};
                 if (auto result = serialize::read_binary(payload, target, *type); !result) {
@@ -605,7 +608,7 @@ bool is_binary_scene_path(std::string_view path) {
     return filesystem::extension(path) == binary_scene_extension;
 }
 
-Result<void> save_scene_file(const World& world, std::string_view path,
+Result<void> save_scene_file(const world::World& world, std::string_view path,
                              const PrefabLookup& prefabs) {
     auto written = is_binary_scene_path(path)
                        ? filesystem::write_file(path, save_scene_binary(world, prefabs))
@@ -614,10 +617,11 @@ Result<void> save_scene_file(const World& world, std::string_view path,
         return written;
     }
     // Änderungen am Terrain liegen als Regionen-Dateien neben der Szene (R3.4).
-    return save_terrain_deltas(world, path);
+    return world::save_terrain_deltas(world, path);
 }
 
-Result<usize> load_scene_file(World& world, std::string_view path, const PrefabLookup& prefabs) {
+Result<usize> load_scene_file(world::World& world, std::string_view path,
+                              const PrefabLookup& prefabs) {
     auto bytes = filesystem::read_file(path);
     if (!bytes) {
         return std::unexpected(std::move(bytes.error()));
@@ -637,7 +641,7 @@ Result<usize> load_scene_file(World& world, std::string_view path, const PrefabL
     // Deltas der Terrains aus ihren Ordnern neben der Szene (R3.4). Fehlen sie oder sind sie
     // beschädigt, lädt die Szene trotzdem, nur ohne diese Änderungen. Lässt sich eine Datei nicht
     // öffnen, ist das ein Fehler: Die Welt sähe unverändert aus, und Speichern löschte die Deltas.
-    if (auto deltas = load_terrain_deltas(world, path); !deltas) {
+    if (auto deltas = world::load_terrain_deltas(world, path); !deltas) {
         return std::unexpected(std::format("Terrain deltas: {}", deltas.error()));
     } else if (*deltas > 0) {
         log::info("Terrain deltas loaded: {} chunks", *deltas);
@@ -645,4 +649,4 @@ Result<usize> load_scene_file(World& world, std::string_view path, const PrefabL
     return loaded;
 }
 
-} // namespace ngine::world
+} // namespace ngine::scene

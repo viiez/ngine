@@ -37,6 +37,7 @@ import ngine.reflect;
 import ngine.render;
 import ngine.script;
 import ngine.world;
+import ngine.scene;
 import app.prefabs;
 import app.physics;
 import app.player;
@@ -101,7 +102,7 @@ export void register_types(reflect::TypeRegistry& types) {
 // Editor und Server sie anmelden (Skripte kommen danach).
 export reflect::TypeRegistry make_game_types() {
     reflect::TypeRegistry types;
-    world::register_scene_types(types);
+    scene::register_types(types);
     render::register_types(types);
     physics::register_types(types);
     register_types(types);
@@ -423,7 +424,7 @@ public:
         bool loaded = false;
         if (scene != nullptr) {
             loaded = true;
-            if (auto result = world::load_scene_file(world_, scene->file, prefabs_.lookup())) {
+            if (auto result = scene::load_scene_file(world_, scene->file, prefabs_.lookup())) {
                 log::info("Playground from {} ({} entries)", scene->path, *result);
                 info.from_scene = true;
                 move_everything(world_, origin);
@@ -435,8 +436,8 @@ public:
             const PlaygroundLayout layout = build_playground(world_, origin, *jobs_);
             (void)spawn_figure(layout.spawn);
             const asset::AssetId lantern = asset_id("prefabs/lantern.prefab");
-            if (const world::Prefab* prefab = lantern != 0 ? prefabs_.get(lantern) : nullptr) {
-                if (auto placed = world::instantiate(world_, *prefab, lantern)) {
+            if (const scene::Prefab* prefab = lantern != 0 ? prefabs_.get(lantern) : nullptr) {
+                if (auto placed = scene::instantiate(world_, *prefab, lantern)) {
                     world::Transform transform = *placed->get<world::Transform>();
                     transform.position = layout.lantern;
                     placed->set(transform);
@@ -464,7 +465,7 @@ public:
                 database_ != nullptr ? database_->find_path(path) : nullptr) {
             file = info->file;
         }
-        auto loaded = world::load_scene_file(world_, file, prefabs_.lookup());
+        auto loaded = scene::load_scene_file(world_, file, prefabs_.lookup());
         if (loaded) {
             (void)world::update_transforms(world_);
         }

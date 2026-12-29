@@ -9,6 +9,7 @@ import ngine.math;
 import ngine.reflect;
 import ngine.voxel;
 import ngine.world;
+import ngine.scene;
 
 // Terrain als Komponente der Welt (R3.1): Zustand, Erzeugen, Meshing, Szenen. Seit R3.2 aus dem
 // Generator mit Startwert.
@@ -19,7 +20,7 @@ namespace {
 
 reflect::TypeRegistry make_types() {
     reflect::TypeRegistry types;
-    world::register_scene_types(types);
+    scene::register_types(types);
     return types;
 }
 
@@ -103,14 +104,14 @@ TEST_CASE("Scenes store the terrain description but not its chunks", "[world]") 
             .set(world::Transform{.position = {1.0, 2.0, 3.0}})
             .set(world::Terrain{.size_x = 3, .shape = world::TerrainShape::Flat, .height = 2.5f});
         world::update_terrains(world, jobs);
-        text = world::save_scene(world);
+        text = scene::save_scene(world);
     }
     CHECK(text.find("\"Terrain\"") != std::string::npos);
     CHECK(text.find("\"Flat\"") != std::string::npos);
     CHECK(text.find("TerrainState") == std::string::npos);
 
     world::World loaded{types};
-    REQUIRE(world::load_scene(loaded, text));
+    REQUIRE(scene::load_scene(loaded, text));
     usize count = 0;
     loaded.each<const world::Terrain>([&](world::Entity entity, const world::Terrain& terrain) {
         ++count;
@@ -120,7 +121,7 @@ TEST_CASE("Scenes store the terrain description but not its chunks", "[world]") 
         CHECK_FALSE(entity.has<world::TerrainState>());
     });
     CHECK(count == 1);
-    CHECK(world::save_scene(loaded) == text);
+    CHECK(scene::save_scene(loaded) == text);
 }
 
 TEST_CASE("Procedural terrains come from the generator with their seed", "[world]") {
@@ -242,12 +243,12 @@ TEST_CASE("Scenes store terrain observers and streaming settings", "[world]") {
     world.create("Terrain").set(
         world::Terrain{.streaming = true, .view_distance = 1500.0f, .detail = 2.5f});
     world.create("Camera").set(world::TerrainObserver{});
-    const std::string text = world::save_scene(world);
+    const std::string text = scene::save_scene(world);
     CHECK(text.find("\"streaming\": true") != std::string::npos);
     CHECK(text.find("TerrainObserver") != std::string::npos);
     world::World loaded{types};
-    REQUIRE(world::load_scene(loaded, text));
-    CHECK(world::save_scene(loaded) == text);
+    REQUIRE(scene::load_scene(loaded, text));
+    CHECK(scene::save_scene(loaded) == text);
 }
 
 TEST_CASE("Terrain material table round-trips and matches the asset file", "[world]") {

@@ -19,6 +19,7 @@ import ngine.reflect;
 import ngine.serialize;
 import ngine.voxel;
 import ngine.world;
+import ngine.scene;
 import fuzz.support;
 
 using namespace ngine;
@@ -38,7 +39,7 @@ struct Planet {
 
 reflect::TypeRegistry make_types() {
     reflect::TypeRegistry types;
-    world::register_scene_types(types);
+    scene::register_types(types);
     types.add<Orbit>("Orbit")
         .field("radius", &Orbit::radius)
         .field("speed", &Orbit::speed)
@@ -65,12 +66,12 @@ void write_seeds(const std::filesystem::path& directory) {
     world::Entity earth = world.create("Earth");
     earth.set(Orbit{1.496e11, 0.01f, 0.5f}).set(Planet{"Rock", true}).set_parent(sun);
     world.create("Comet").set(Orbit{1e12, 0.001f, 0.0f});
-    const std::string scene = world::save_scene(world);
+    const std::string scene = scene::save_scene(world);
     const auto scene_bytes = std::as_bytes(std::span{scene});
     fuzz::write_seed(directory, "json", selector(Part::Json), scene_bytes);
     fuzz::write_seed(directory, "scene", selector(Part::Scene), scene_bytes);
     fuzz::write_seed(directory, "binary-scene", selector(Part::BinaryScene),
-                     world::save_scene_binary(world));
+                     scene::save_scene_binary(world));
 }
 
 } // namespace
@@ -94,12 +95,12 @@ extern "C" int LLVMFuzzerTestOneInput(const std::uint8_t* data, std::size_t size
     case Part::Scene: {
         // Jede Eingabe mit frischer Welt, damit Funde sich nachstellen lassen.
         world::World world{registry()};
-        (void)world::load_scene(world, fuzz::text(file));
+        (void)scene::load_scene(world, fuzz::text(file));
         break;
     }
     case Part::BinaryScene: {
         world::World world{registry()};
-        (void)world::load_scene_binary(world, file);
+        (void)scene::load_scene_binary(world, file);
         break;
     }
     case Part::Region:

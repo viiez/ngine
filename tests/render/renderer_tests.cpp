@@ -22,6 +22,7 @@ import ngine.rhi.vulkan;
 import ngine.jobs;
 import ngine.asset;
 import ngine.world;
+import ngine.scene;
 import ngine.render;
 import ngine.cook;
 import ngine.filesystem;
@@ -35,7 +36,7 @@ namespace {
 
 reflect::TypeRegistry make_types() {
     reflect::TypeRegistry types;
-    world::register_scene_types(types);
+    scene::register_types(types);
     render::register_types(types);
     return types;
 }
@@ -115,9 +116,9 @@ TEST_CASE("MeshRenderer is saved with scenes as asset references", "[render]") {
         .set(world::Transform{})
         .set(render::MeshRenderer{.mesh = {.asset = 1234567890123ull, .index = 2},
                                   .material = {.asset = 99, .index = 1}});
-    const std::string text = world::save_scene(world);
+    const std::string text = scene::save_scene(world);
     world::World loaded{types};
-    REQUIRE(world::load_scene(loaded, text));
+    REQUIRE(scene::load_scene(loaded, text));
     bool found = false;
     loaded.each<const render::MeshRenderer>([&](const render::MeshRenderer& renderer) {
         found = true;
@@ -127,7 +128,7 @@ TEST_CASE("MeshRenderer is saved with scenes as asset references", "[render]") {
         CHECK(renderer.material.index == 1);
     });
     CHECK(found);
-    CHECK(world::save_scene(loaded) == text);
+    CHECK(scene::save_scene(loaded) == text);
 }
 
 TEST_CASE("Debug texts are collected per frame and cleared with the lines", "[render]") {

@@ -18,6 +18,7 @@ import ngine.edit;
 import ngine.filesystem;
 import ngine.math;
 import ngine.world;
+import ngine.scene;
 import app.prefabs;
 
 namespace editor {
@@ -49,7 +50,7 @@ public:
         if (entity == 0 || document.read_only()) {
             return;
         }
-        if (world::instance_root(world, entity) != 0) {
+        if (scene::instance_root(world, entity) != 0) {
             log::error("The entity already belongs to a prefab instance; unpack it first");
             return;
         }
@@ -66,7 +67,7 @@ public:
         }
         const std::string file = filesystem::join(database.root(), relative);
         if (auto written = filesystem::write_text(
-                file, world::write_prefab(world::make_prefab(world, entity, library.lookup())));
+                file, scene::write_prefab(scene::make_prefab(world, entity, library.lookup())));
             !written) {
             log::error("Prefab: {}", written.error());
             return;
@@ -95,7 +96,7 @@ public:
 
     // Bricht die Instanz auf, zu der selected gehört.
     static void unpack(edit::SceneDocument& document, edit::EntityId selected) {
-        const u64 root = world::instance_root(document.world(), document.entity_of(selected));
+        const u64 root = scene::instance_root(document.world(), document.entity_of(selected));
         if (root == 0 || document.read_only()) {
             return;
         }
@@ -116,18 +117,18 @@ public:
     static void apply_to_prefab(edit::SceneDocument& document, edit::EntityId selected,
                                 const asset::AssetDatabase& database, app::PrefabLibrary& library) {
         world::World& world = document.world();
-        const u64 root = world::instance_root(world, document.entity_of(selected));
+        const u64 root = scene::instance_root(world, document.entity_of(selected));
         if (root == 0) {
             return;
         }
-        const u64 prefab_id = world.entity(root).get<world::PrefabInstance>()->prefab;
+        const u64 prefab_id = world.entity(root).get<scene::PrefabInstance>()->prefab;
         const asset::AssetInfo* info = database.find(prefab_id);
         if (info == nullptr) {
             log::error("The prefab {} does not exist in the asset folder", prefab_id);
             return;
         }
         if (auto written = filesystem::write_text(
-                info->file, world::write_prefab(world::make_prefab(world, root, library.lookup())));
+                info->file, scene::write_prefab(scene::make_prefab(world, root, library.lookup())));
             !written) {
             log::error("Prefab: {}", written.error());
             return;
@@ -143,7 +144,7 @@ public:
         if (document.read_only()) {
             return;
         }
-        const world::Prefab* prefab = library.get(info.id);
+        const scene::Prefab* prefab = library.get(info.id);
         if (prefab == nullptr) {
             log::error("Cannot load prefab {}", info.path);
             return;

@@ -16,6 +16,7 @@ import ngine.profile;
 import ngine.reflect;
 import ngine.script;
 import ngine.world;
+import ngine.scene;
 
 namespace sandbox {
 
@@ -100,7 +101,7 @@ export int run_script_benchmark(u32 count, u64 frames, const std::string& dotnet
     }
     script::ScriptRuntime& rt = **runtime;
     reflect::TypeRegistry types;
-    world::register_scene_types(types);
+    scene::register_types(types);
     rt.use_types(&types);
     if (auto loaded = rt.load_scripts(dotnet_dir + "/Sandbox.Scripts.dll"); !loaded) {
         log::error("{}", loaded.error());

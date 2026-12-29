@@ -12,6 +12,7 @@ import ngine.math;
 import ngine.reflect;
 import ngine.jobs;
 import ngine.world;
+import ngine.scene;
 import ngine.physics;
 import ngine.edit;
 
@@ -22,7 +23,7 @@ namespace {
 
 reflect::TypeRegistry make_types() {
     reflect::TypeRegistry types;
-    world::register_scene_types(types);
+    scene::register_types(types);
     physics::register_types(types);
     return types;
 }
@@ -131,7 +132,7 @@ TEST_CASE("Clearing and running again reproduces the run", "[physics]") {
     world::World world{types};
     add_floor(world, {});
     add_stack(world, {}, 8);
-    const std::string saved = world::save_scene(world);
+    const std::string saved = scene::save_scene(world);
     jobs::JobSystem jobs{{.worker_count = 3}};
     world::Simulation simulation{world, jobs};
     physics::PhysicsWorld physics{world, jobs};
@@ -146,7 +147,7 @@ TEST_CASE("Clearing and running again reproduces the run", "[physics]") {
     for (const u64 id : world.entity_ids()) {
         world.destroy(id);
     }
-    REQUIRE(world::load_scene(world, saved).has_value());
+    REQUIRE(scene::load_scene(world, saved).has_value());
     simulation.reset_clock();
     for (i32 i = 0; i < 120; ++i) {
         simulation.advance(1.0 / 60.0);
@@ -435,9 +436,9 @@ TEST_CASE("Physics components round-trip through scenes", "[physics]") {
                                 .mass = 12.0f,
                                 .linear_velocity = {1.0f, 2.0f, 3.0f}})
         .set(physics::Collider{.shape = physics::ShapeType::Capsule, .radius = 0.3f, .model = 99});
-    const std::string saved = world::save_scene(world);
+    const std::string saved = scene::save_scene(world);
     world::World loaded{types};
-    REQUIRE(world::load_scene(loaded, saved).has_value());
+    REQUIRE(scene::load_scene(loaded, saved).has_value());
     usize count = 0;
     loaded.each<const physics::RigidBody, const physics::Collider>(
         [&](const physics::RigidBody& body, const physics::Collider& collider) {
@@ -477,7 +478,7 @@ TEST_CASE("Play in the editor topples a stack and stop restores it bit for bit",
     add_floor(world, {});
     add_stack(world, {}, 8);
     (void)world::update_transforms(world);
-    const std::vector<std::byte> before = world::save_scene_binary(world);
+    const std::vector<std::byte> before = scene::save_scene_binary(world);
 
     jobs::JobSystem jobs{{.worker_count = 2}};
     world::Simulation simulation{world, jobs};
@@ -489,7 +490,7 @@ TEST_CASE("Play in the editor topples a stack and stop restores it bit for bit",
             simulation.advance(1.0 / 60.0);
         }
         const u64 sum = physics::checksum(world);
-        CHECK(world::save_scene_binary(world) != before);
+        CHECK(scene::save_scene_binary(world) != before);
         REQUIRE(document.end_play());
         // Wie im Editor: Uhr zurück, Körper verwerfen.
         simulation.reset_clock();
@@ -497,10 +498,10 @@ TEST_CASE("Play in the editor topples a stack and stop restores it bit for bit",
         return sum;
     };
     const u64 first = play();
-    CHECK(world::save_scene_binary(world) == before);
+    CHECK(scene::save_scene_binary(world) == before);
     // Noch einmal spielen ergibt dasselbe.
     CHECK(play() == first);
-    CHECK(world::save_scene_binary(world) == before);
+    CHECK(scene::save_scene_binary(world) == before);
 }
 
 // --- Kollision des Terrains (R4.3) ------------------------------------------------------------

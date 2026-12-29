@@ -13,6 +13,7 @@ import ngine.math;
 import ngine.reflect;
 import ngine.voxel;
 import ngine.world;
+import ngine.scene;
 import ngine.edit;
 
 // Voxel-Werkzeuge des Editors (EDIT-08, R3.4): Pinselstriche als ein Schritt im Verlauf, Undo und
@@ -27,7 +28,7 @@ namespace {
 struct Fixture {
     reflect::TypeRegistry types = [] {
         reflect::TypeRegistry t;
-        world::register_scene_types(t);
+        scene::register_types(t);
         return t;
     }();
     world::World world{types};

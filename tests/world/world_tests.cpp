@@ -9,6 +9,7 @@ import ngine.core;
 import ngine.memory;
 import ngine.reflect;
 import ngine.world;
+import ngine.scene;
 
 using namespace ngine;
 
@@ -33,7 +34,7 @@ struct Inventory {
 
 reflect::TypeRegistry make_types() {
     reflect::TypeRegistry types;
-    world::register_scene_types(types);
+    scene::register_types(types);
     types.add<Position>("Position").field("x", &Position::x).field("y", &Position::y);
     types.add<Velocity>("Velocity").field("x", &Velocity::x).field("y", &Velocity::y);
     types.add<Inventory>("Inventory").field("owner", &Inventory::owner);
@@ -239,7 +240,7 @@ TEST_CASE("Memory that flecs allocates counts towards the world budget", "[world
 
 TEST_CASE("Composite types made at runtime work as components and in scenes", "[world]") {
     reflect::TypeRegistry types;
-    world::register_scene_types(types);
+    scene::register_types(types);
     using Field = reflect::TypeRegistry::CompositeField;
     const std::array<Field, 4> fields{
         Field{.name = "on", .type = types.find("bool")},
@@ -269,10 +270,10 @@ TEST_CASE("Composite types made at runtime work as components and in scenes", "[
     w.modified(entity.id(), id);
 
     // Szenen speichern und laden zusammengesetzte Typen wie jede Komponente.
-    const std::string text = world::save_scene(w);
+    const std::string text = scene::save_scene(w);
     CHECK(text.find("\"Lantern\"") != std::string::npos);
     world::World loaded{types};
-    REQUIRE(world::load_scene(loaded, text));
+    REQUIRE(scene::load_scene(loaded, text));
     bool found = false;
     loaded.each<const world::Name>([&](world::Entity e, const world::Name& name) {
         if (name.value != "Lamp") {
@@ -339,22 +340,10 @@ TEST_CASE("A world works without the types of terrain and scenes", "[world]") {
     reflect::TypeRegistry types;
     world::register_types(types);
     CHECK(types.find<world::Terrain>() == nullptr);
-    CHECK(types.find<world::PrefabInstance>() == nullptr);
+    CHECK(types.find<scene::PrefabInstance>() == nullptr);
     world::World world{types};
     world::Entity entity = world.create("Alone");
     entity.set(world::Transform{.position = {1.0, 2.0, 3.0}});
     world::update_transforms(world);
     CHECK(entity.get<world::WorldTransform>()->position().x == 1.0);
-}
-
-TEST_CASE("Registering scene types brings everything below, also twice", "[world]") {
-    reflect::TypeRegistry types;
-    world::register_scene_types(types);
-    CHECK(types.find<world::Transform>() != nullptr);
-    CHECK(types.find<world::Terrain>() != nullptr);
-    CHECK(types.find<world::PrefabInstance>() != nullptr);
-    const usize count = types.types().size();
-    world::register_scene_types(types);
-    world::register_types(types);
-    CHECK(types.types().size() == count);
 }

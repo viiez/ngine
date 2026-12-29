@@ -35,7 +35,7 @@ endif()
 # Zur Laufzeit wird hostfxr dynamisch geladen; zum Bauen braucht der C++-Teil kein .NET.
 target_link_libraries(ngine_script PUBLIC ngine::core ngine::reflect ngine::world ngine::input
     ngine::physics ngine::math ngine::audio ngine::animation
-    PRIVATE ngine::profile ngine::serialize ngine::filesystem ngine::platform)
+    PRIVATE ngine::scene ngine::profile ngine::serialize ngine::filesystem ngine::platform)
 ngine_set_compiler_options(ngine_script)
 
 # Der verwaltete Teil (NGine.Scripting) braucht das .NET-SDK. Fehlt es, baut die Engine ohne ihn,
@@ -44,7 +44,7 @@ if(NGINE_WITH_DOTNET)
     # ngine_bindgen (R4.4) schreibt die C#-Structs der Komponenten aus der Reflection der Engine.
     add_executable(ngine_bindgen bindgen/main.cpp)
     target_link_libraries(ngine_bindgen PRIVATE
-        ngine::core ngine::filesystem ngine::reflect ngine::world ngine::physics ngine::render
+        ngine::core ngine::filesystem ngine::reflect ngine::scene ngine::physics ngine::render
         ngine::audio ngine::animation ngine::script)
     ngine_set_compiler_options(ngine_bindgen)
 

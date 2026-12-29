@@ -8,7 +8,7 @@ module;
 #include <string>
 #include <utility>
 
-// Welt einer Benchmark-Szene (R7.2): aus der Beschreibung geladen (world::load_scene()), mit
+// Welt einer Benchmark-Szene (R7.2): aus der Beschreibung geladen (scene::load_scene()), mit
 // eigener Kamera, Terrain, Eingriffen und Renderer. Terrain, Himmel und Wind stehen in den Daten
 // der Szene, nicht im Code.
 export module benchmark.scene_world;
@@ -23,6 +23,7 @@ import ngine.rhi;
 import ngine.serialize;
 import ngine.voxel;
 import ngine.world;
+import ngine.scene;
 import app.game_world;
 import app.model_scene;
 import benchmark.path;
@@ -56,7 +57,7 @@ public:
     [[nodiscard]] static std::expected<std::unique_ptr<SceneWorld>, std::string>
     create(const SceneDesc& desc) {
         auto scene = std::make_unique<SceneWorld>(Key{});
-        if (auto loaded = world::load_scene(scene->world_, json::write(desc.world)); !loaded) {
+        if (auto loaded = scene::load_scene(scene->world_, json::write(desc.world)); !loaded) {
             return std::unexpected("World of the scene: " + loaded.error());
         }
         bool camera = false;

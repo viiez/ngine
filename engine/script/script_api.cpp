@@ -16,6 +16,7 @@ import ngine.core;
 import ngine.reflect;
 import ngine.serialize;
 import ngine.world;
+import ngine.scene;
 import :script_api;
 import :world_api;
 
@@ -173,12 +174,12 @@ std::vector<u64> entities_with(world::World& world, const reflect::TypeInfo& typ
 // Verschiebt die Komponenten eines Typs nach UnknownComponents.
 usize keep_as_json(world::World& world, const reflect::TypeInfo& type) {
     const world::ComponentId from = world.component(type);
-    const world::ComponentId to = world.component<world::UnknownComponents>();
+    const world::ComponentId to = world.component<scene::UnknownComponents>();
     const std::vector<u64> entities = entities_with(world, type);
     for (const u64 entity : entities) {
         json::Value values = serialize::to_json(world.get(entity, from), type);
         world.remove(entity, from);
-        auto* unknown = static_cast<world::UnknownComponents*>(world.ensure(entity, to));
+        auto* unknown = static_cast<scene::UnknownComponents*>(world.ensure(entity, to));
         auto stored = json::parse(unknown->json);
         json::Value all = stored && stored->object() != nullptr ? *std::move(stored)
                                                                 : json::Value{json::Object{}};
@@ -249,7 +250,7 @@ usize migrate_script_types() {
     c.previous.clear();
     // Werte aus Szenen, die vor den Skripten geladen wurden.
     if (world != nullptr) {
-        moved += world::adopt_unknown_components(*world);
+        moved += scene::adopt_unknown_components(*world);
     }
     return moved;
 }

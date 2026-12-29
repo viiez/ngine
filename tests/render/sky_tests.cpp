@@ -13,6 +13,7 @@ import ngine.core;
 import ngine.math;
 import ngine.reflect;
 import ngine.world;
+import ngine.scene;
 import ngine.render;
 
 // Himmel, Tag-Nacht und Nebel (R6.4): Uhr, Sonne und Mond, Durchlässigkeit der Luft, Nebel,
@@ -30,7 +31,7 @@ constexpr f32 pi = std::numbers::pi_v<f32>;
 
 reflect::TypeRegistry make_types() {
     reflect::TypeRegistry types;
-    world::register_scene_types(types);
+    scene::register_types(types);
     render::register_types(types);
     return types;
 }
@@ -445,9 +446,9 @@ TEST_CASE("Time of day and atmosphere are reflected, replicated and saved", "[re
     world::World world{types};
     create_sky(world, TimeOfDay{.hours = 6.25, .speed = 60.0f, .day_of_year = 100},
                Atmosphere{.fog_density = 0.03f, .fog_height = 12.0f});
-    const std::string saved = world::save_scene(world);
+    const std::string saved = scene::save_scene(world);
     world::World loaded{types};
-    REQUIRE(world::load_scene(loaded, saved));
+    REQUIRE(scene::load_scene(loaded, saved));
     const std::optional<SkySetup> sky = find_sky(loaded);
     REQUIRE(sky);
     CHECK(sky->time.hours == 6.25);
