@@ -8,15 +8,16 @@ module;
 export module app.collider_debug;
 
 import ngine.core;
+import ngine.game;
 import ngine.math;
 import ngine.physics;
 import ngine.render;
 import ngine.world;
-import app.model_shapes;
 
 namespace app {
 
 using namespace ngine;
+using namespace ngine::game;
 using math::DVec3;
 using math::Vec3;
 

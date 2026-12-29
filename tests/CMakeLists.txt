@@ -81,22 +81,26 @@ add_executable(ngine_tests
     voxel/delta_tests.cpp
     voxel/vegetation_tests.cpp
     script/script_tests.cpp
+    game/listen_server_tests.cpp
+    game/prediction_tests.cpp
+    game/terrain_net_tests.cpp
+    game/time_of_day_net_tests.cpp
+    game/world_tests.cpp
     net/transport_tests.cpp
     replication/replication_tests.cpp
     replication/terrain_tests.cpp
     shader_compiler/shader_compiler_tests.cpp)
 target_link_libraries(ngine_tests PRIVATE
     ngine::core ngine::filesystem ngine::math ngine::memory ngine::jobs ngine::profile ngine::reflect
-    ngine::serialize ngine::world ngine::terrain ngine::scene ngine::asset ngine::meshlet ngine::voxel ngine::script ngine::net ngine::replication ngine::rhi ngine::rhi_vulkan ngine::render ngine::shaders ngine::editor_ui ngine::edit ngine::shader_compiler ngine::cook ngine::input ngine::platform ngine::physics ngine::audio ngine::animation
+    ngine::serialize ngine::world ngine::terrain ngine::scene ngine::asset ngine::meshlet ngine::voxel ngine::script ngine::game ngine::net ngine::replication ngine::rhi ngine::rhi_vulkan ngine::render ngine::shaders ngine::editor_ui ngine::edit ngine::shader_compiler ngine::cook ngine::input ngine::platform ngine::physics ngine::audio ngine::animation
     Catch2::Catch2WithMain glm::glm-header-only)
 ngine_set_compiler_options(ngine_tests)
-# Simulation der Apps ohne GPU (R5.1, app::GameWorld); nur wenn apps/common gebaut wird.
+# Gemeinsamer Code der Anwendungen; nur wenn apps/common gebaut wird.
 if(TARGET ngine_app_common)
-    target_sources(ngine_tests PRIVATE app/game_world_tests.cpp app/prediction_tests.cpp
-        app/terrain_net_tests.cpp app/listen_server_tests.cpp app/command_line_tests.cpp
-        app/time_of_day_net_tests.cpp app/bots_tests.cpp)
+    target_sources(ngine_tests PRIVATE app/bots_tests.cpp app/command_line_tests.cpp
+        app/playground_tests.cpp)
     target_link_libraries(ngine_tests PRIVATE ngine_app_common)
-    set_source_files_properties(app/game_world_tests.cpp PROPERTIES
+    set_source_files_properties(app/playground_tests.cpp PROPERTIES
         COMPILE_DEFINITIONS "NGINE_ASSET_SOURCE_DIR=\"${PROJECT_SOURCE_DIR}/assets\"")
 endif()
 # Bibliothek des Benchmarks (R7.2): Regeln, Bericht, Vergleich, Szenen, Vorgaben, Flug und Läufe.

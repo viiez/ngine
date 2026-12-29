@@ -21,6 +21,7 @@ export module sandbox.windowed;
 
 import ngine.core;
 import ngine.filesystem;
+import ngine.game;
 import ngine.render;
 import ngine.rhi;
 import ngine.rhi.vulkan;
@@ -33,16 +34,12 @@ import sandbox.model_demo;
 import app.model_scene;
 import app.paths;
 import app.input_bindings;
-import app.player;
 import app.playground;
-import app.prediction;
 import ngine.input;
 import ngine.asset;
 import sandbox.script_demo;
 import sandbox.net_demo;
 import sandbox.game_server;
-import app.net_client;
-import app.game_server;
 import ngine.net;
 import ngine.replication;
 import ngine.world;
@@ -63,12 +60,14 @@ namespace sandbox {
 
 #if NGINE_WITH_WINDOW
 
+namespace game = ngine::game;
+
 namespace {
 
 // Fenster „Netzwerk“ des Clients (R5.2, seit R5.3 mit der Vorhersage, seit R5.5 mit Ereignissen
 // und als Listen-Server mit den Spielern des Servers).
-void network_window(const app::NetClient& net, const app::PredictionReport& prediction,
-                    app::ListenServer* host) {
+void network_window(const game::NetClient& net, const game::PredictionReport& prediction,
+                    game::ListenServer* host) {
     namespace ui = ngine::editor_ui;
     if (!ui::begin_window("Network")) {
         ui::end_window();
@@ -130,12 +129,12 @@ void network_window(const app::NetClient& net, const app::PredictionReport& pred
                          terrain.expired));
     ui::separator();
     // Ereignisse und Klänge der Skripte vom Server (R5.5).
-    const app::NetClient::EventStats& events = net.event_stats();
+    const game::NetClient::EventStats& events = net.event_stats();
     ui::text(std::format("Events {} ({} delivered, {} discarded), sounds {}", events.received,
                          events.delivered, events.dropped, events.sounds));
     if (host != nullptr) {
         ui::separator();
-        app::ServerSession& session = host->session();
+        game::ServerSession& session = host->session();
         ui::text(std::format("Listen server{}: {} players, {} entities, tick {}",
                              session.port() ? std::format(" on port {}", *session.port())
                                             : std::string{},
@@ -233,30 +232,25 @@ export int run_windowed(const Options& options) {
         ngine::input::ActionState actions{bindings.load()};
         // Client mit Fenster (R5.2): Die Welt der Szene spiegelt die des Servers. Seit R5.5 mit
         // Client-Skripten ([Client], [Everywhere]), die vor Replicated in die Registry kommen wie
-        // beim Server; als Listen-Server (--host) rechnet ein app::ListenServer die Welt des
+        // beim Server; als Listen-Server (--host) rechnet ein game::ListenServer die Welt des
         // Servers im selben Prozess, mit dem Job-System der Szene, und der Host verbindet sich im
         // Speicher.
-        std::unique_ptr<ngine::replication::Schema> schema;
-        std::unique_ptr<app::ListenServer> listen_server;
-        std::unique_ptr<app::NetClient> net;
-        // Vorhersage der eigenen Figur (R5.3), sobald die Aktionen stehen.
-        std::unique_ptr<app::PlayerPrediction> prediction;
+        std::unique_ptr<game::ListenServer> listen_server;
+        std::unique_ptr<game::ClientSession> session;
         if (networked) {
             if (script_runtime) {
                 scene->enable_scripts(*script_runtime, &actions,
                                       {.wait = true, .role = ngine::script::ScriptRole::Client});
             }
-            ngine::replication::register_types(scene->game().types());
-            schema = std::make_unique<ngine::replication::Schema>(scene->game().types());
             if (options.host) {
-                auto hosted = app::ListenServer::create(
+                auto hosted = game::ListenServer::create(
                     {.content = app::sandbox_content(),
                      .database = sandbox_assets.database(),
                      .cache = sandbox_assets.cache(),
                      .jobs = &scene->game().jobs(),
                      .runtime = script_runtime.get(),
-                     .load = [](app::GameWorld& game) { return app::load_playground(game).spawn; },
-                     .port = options.port.value_or(app::default_game_port),
+                     .load = [](game::GameWorld& game) { return app::load_playground(game).spawn; },
+                     .port = options.port.value_or(game::default_game_port),
                      .actions = actions.map()});
                 if (!hosted) {
                     ngine::log::fatal("{}", hosted.error());
@@ -265,23 +259,22 @@ export int run_windowed(const Options& options) {
                 listen_server = std::move(*hosted);
             }
             auto connected =
-                listen_server
-                    ? app::NetClient::connect_local(scene->world(), *schema,
-                                                    listen_server->transport())
-                    : app::NetClient::connect(scene->world(), *schema, *options.client_address);
+                listen_server ? game::ClientSession::connect_local(scene->game(), actions,
+                                                                   listen_server->transport())
+                              : game::ClientSession::connect(scene->game(), actions,
+                                                             options.client_address.value_or(""));
             if (!connected) {
                 ngine::log::fatal("{}", connected.error());
                 return 1;
             }
-            net = std::move(*connected);
-            net->set_scripts(scene->scripts());
-            net->set_audio(scene->audio());
+            session = std::move(*connected);
+            session->set_audio(scene->audio());
         }
         // Fenster „Netzwerk“ über die UI des Editors; der Kontext endet vor dem UiRenderer.
         std::unique_ptr<ngine::editor_ui::UiRenderer> ui_renderer;
         std::optional<ngine::editor_ui::Context> ui;
         bool show_network = true;
-        if (net) {
+        if (session) {
             auto created_ui =
                 ngine::editor_ui::UiRenderer::create(**device, (*device)->swapchain_format());
             if (!created_ui) {
@@ -300,24 +293,17 @@ export int run_windowed(const Options& options) {
         ngine::render::GpuProfiler gpu_profiler{**device};
         ngine::u64 frame_count = 0;
         bool running = true;
-        if (net) {
-            app::NetClient* connection = net.get();
-            prediction = std::make_unique<app::PlayerPrediction>(
-                scene->game(), actions,
-                [connection](std::span<const std::byte> data) { connection->send_game(data); });
-            prediction->set_terrain(&net->terrain());
-        }
         // Skripte aus assets/scripts, mit Hot Reload (R4.4); als Client nur die des Clients (oben).
-        if (script_runtime && !net) {
+        if (script_runtime && !session) {
             scene->enable_scripts(*script_runtime, &actions);
         }
         bool looking = false;
         // Auf dem Spielplatz mit Figur ist die Maus gefangen und schaut ohne Taste (R4.3).
         // Als Client steuert man immer die eigene Figur des Servers (R5.2).
         const auto player_mode = [&] {
-            return net != nullptr || (scene->active_player() && !scene->flying());
+            return session != nullptr || (scene->active_player() && !scene->flying());
         };
-        if (player_mode() || net) {
+        if (player_mode()) {
             looking = true;
             window->set_relative_mouse(true);
         }
@@ -332,34 +318,22 @@ export int run_windowed(const Options& options) {
             last_time = now;
             actions.end_frame(dt);
             const app::FlyInput fly = app::fly_input(actions);
-            if (net) {
+            if (session) {
                 if (listen_server) {
                     (void)listen_server->advance(dt);
                 }
-                if (auto result = net->poll(); !result) {
-                    ngine::log::error("{}", result.error());
-                    running = false;
-                } else if (net->disconnected()) {
-                    ngine::log::error("Connection to the server lost");
+                if (auto received = session->receive(dt); !received) {
+                    ngine::log::error("{}", received.error());
                     running = false;
                 }
-                prediction->set_figure(net->figure(), net->figure_on_server(),
-                                       net->client().mirror());
-                for (const ngine::replication::OwnerState& owner : net->owner_states()) {
-                    prediction->handle_owner(owner);
-                }
-                net->client().mirror().interpolate(dt);
-                net->deliver();
-                prediction->look(actions);
-                scene->update_predicted(dt, prediction->figure(),
-                                        net->client().mirror().render_tick() /
-                                            ngine::replication::snapshot_rate);
-                prediction->update(dt);
+                session->simulate(dt, [&] {
+                    scene->update_predicted(dt, session->figure(), session->server_time());
+                });
             } else {
                 if (options.playground && actions.pressed("throw")) {
                     scene->throw_ball();
                 }
-                scene->update(dt, fly, app::player_controls(actions));
+                scene->update(dt, fly, game::player_controls(actions));
             }
             if (now - last_report > std::chrono::seconds{3}) {
                 ngine::log::info("Scene: {}", scene->stats());
@@ -367,8 +341,8 @@ export int run_windowed(const Options& options) {
                     ngine::log::info("{}", scene->physics_stats());
                     ngine::log::info("{}", scene->character_stats());
                 }
-                if (net) {
-                    ngine::log::info("{}", net->report());
+                if (session) {
+                    ngine::log::info("{}", session->net().report());
                 }
                 // Zeiten je Pass auf der GPU (R4.6, TD-45).
                 ngine::log::info("{}", ngine::render::pass_report(gpu_profiler));
@@ -396,8 +370,8 @@ export int run_windowed(const Options& options) {
                     const auto extent = window->framebuffer_size();
                     ui->begin_frame(static_cast<float>(extent.width),
                                     static_cast<float>(extent.height), dt);
-                    if (show_network && net) {
-                        network_window(*net, prediction->report(), listen_server.get());
+                    if (show_network && session) {
+                        network_window(session->net(), session->prediction(), listen_server.get());
                     }
                     ui_renderer->add_pass(graph, ui->end_frame(), backbuffer);
                 }
@@ -442,7 +416,7 @@ export int run_windowed(const Options& options) {
                                 scene->toggle_debug_draw();
                             } else if (ev.key == Key::F2) {
                                 scene->toggle_cascades();
-                            } else if (ev.key == Key::F3 && net) {
+                            } else if (ev.key == Key::F3 && session) {
                                 show_network = !show_network;
                             } else if (ev.key == Key::F3) {
                                 scene->toggle_draw_colliders();

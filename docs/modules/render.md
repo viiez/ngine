@@ -307,7 +307,7 @@ flowchart LR
 ```
 
 - **Komponenten:** `TimeOfDay`, `Atmosphere` und `Celestial` sind reflektiert und repliziert;
-  `TimeOfDay` und `Atmosphere` stehen in `app::global_components()`. Ohne beide zeichnet der
+  `TimeOfDay` und `Atmosphere` gehen an jeden Client (`global_components()` in `ngine.game:server_session`). Ohne beide zeichnet der
   Renderer wie vor R6.4 (`Lighting`).
 - **Uhr:** `GameWorld` zählt im festen Schritt, außer `set_clock(false)` (Clients mit Vorhersage).
   `TimeOfDayFollower::follow()` in `NetClient::deliver()` erkennt einen neuen Wert des Servers
@@ -362,7 +362,7 @@ flowchart LR
   Startwert, Tabelle). `TerrainStats` zählt Pflanzen, Chunks und Zeit.
 - **Arten:** `VegetationTable` mit `GrassDesc` und `VegetationKind` (Form oder Modell, Raster,
   Dichte, Materialien, Neigung, Gruppen, Größe, Stufe, Höhe, Stamm, Ausschlag, Farben), als JSON
-  über die Reflection; `AssetType::Vegetation` für `.vegetation`. `app.vegetation`
+  über die Reflection; `AssetType::Vegetation` für `.vegetation`. `ngine.game:vegetation`
   (`VegetationLibrary`) lädt `terrain/default.vegetation` mit Hot Reload; `GameWorld` und die
   Szenen mit Renderer geben die Tabelle in `TerrainUpdate::vegetation` mit (sonst gilt
   `standard_vegetation()`).
@@ -378,7 +378,7 @@ flowchart LR
 - **Gras:** `collect_vegetation()` legt je Chunk der Stufen 0 und 1 im Bild einen `GrassDraw` an
   (Push Constants `GrassPush`, Werte je Tabelle in `GpuGrass`), `draw_grass()` zeichnet im Pass
   „Grass“ (`grass_pass_name`) nach dem Vorwärts-Pass mit `draw(Dreiecke × 9, Plätze)`.
-- **Wind:** `scene::Wind` ist reflektiert, repliziert und steht in `app::global_components()`.
+- **Wind:** `scene::Wind` ist reflektiert, repliziert und geht an jeden Client.
   `wind_frame()` rechnet Richtung, Stärke und den Versatz des Felds (kamerarelativ, eingerastet auf
   acht Böen, Zeit auf 600 s) für diesen und den letzten Frame; `wind_bend()` und `wind_gust()` sind
   die Rechnungen des Shaders für Tests. `sky_pass.cpp` nimmt `wind_velocity()` als Wind des Nebels.

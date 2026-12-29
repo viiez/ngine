@@ -5,7 +5,7 @@ target_sources(ngine_sandbox PRIVATE FILE_SET CXX_MODULES FILES
     options.cppm windowed.cppm)
 target_link_libraries(ngine_sandbox PRIVATE
     ngine::core ngine::filesystem ngine::math ngine::memory ngine::jobs ngine::profile ngine::reflect
-    ngine::world ngine::terrain ngine::scene ngine::asset ngine::voxel ngine::script ngine::net ngine::replication ngine::rhi ngine::rhi_vulkan ngine::render ngine::shaders ngine::input ngine::platform ngine::physics ngine::audio ngine::animation ngine::editor_ui ngine_app_common)
+    ngine::world ngine::terrain ngine::scene ngine::asset ngine::voxel ngine::script ngine::net ngine::replication ngine::rhi ngine::rhi_vulkan ngine::render ngine::shaders ngine::input ngine::platform ngine::physics ngine::audio ngine::animation ngine::editor_ui ngine::game ngine_app_common)
 if(NGINE_WITH_WINDOW)
     target_compile_definitions(ngine_sandbox PRIVATE NGINE_WITH_WINDOW=1)
 else()

@@ -40,7 +40,7 @@ enum class ScriptPhase : u8 { Fixed, Frame };
 // [Client], als Client die mit [Client] oder [Everywhere].
 enum class ScriptRole : u8 { Local = 0, Server = 1, Client = 2 };
 
-// Was Skripte auf dem Server ins Netz schicken (R5.5). Die Anwendung (app::GameServer) setzt die
+// Was Skripte auf dem Server ins Netz schicken (R5.5). Der Server (game::ServerSession) setzt die
 // Funktionen; leere Funktionen verwerfen.
 struct ScriptNet {
     // Net.Broadcast (player 0: an alle Clients, die entity kennen) bzw. Net.Send (an den Spieler,

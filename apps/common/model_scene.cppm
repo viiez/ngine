@@ -60,7 +60,7 @@ module;
 // Skin danach auf der GPU. Im Editor läuft es auch außerhalb des Spiels, damit man Parameter im
 // Fenster „Animation“ ausprobieren kann; die Welt ändert es nicht.
 //
-// Seit R5.1 (TD-64) steckt alles ohne GPU in app::GameWorld (Welt, Spielschleife, Physik,
+// Seit R5.1 (TD-64) steckt alles ohne GPU in game::GameWorld (Welt, Spielschleife, Physik,
 // Skripte, Animation, Prefabs, Materialtabelle), das auch --headless und der Server nutzen. Die
 // Szene legt Renderer, Audio, Kamera, Steuerung und Debug-Zeichnen darüber.
 //
@@ -70,6 +70,7 @@ export module app.model_scene;
 
 export import :camera;
 export import :content;
+export import ngine.game;
 
 import ngine.core;
 import ngine.animation;
@@ -89,16 +90,12 @@ import ngine.script;
 import ngine.world;
 import ngine.terrain;
 import app.collider_debug;
-import app.model_shapes;
 import app.playground;
-import app.prefabs;
-import app.player;
-import app.terrain_materials;
-export import app.game_world;
 
 namespace app {
 
 using namespace ngine;
+using namespace ngine::game;
 using math::DVec3;
 using math::Vec3;
 
@@ -179,7 +176,7 @@ public:
     // Client mit Fenster (R5.2): eine leere Welt, die die Replikation vom Server füllt. Keine
     // Skripte; Automaten übernehmen die Parameter vom Server, das Terrain erzeugt der Client aus
     // der replizierten Komponente Terrain selbst. Seit R5.3 rechnet die Spielschleife die eigene
-    // Figur voraus (update_predicted() mit app::PlayerPrediction statt update()).
+    // Figur voraus (update_predicted() mit game::PlayerPrediction statt update()).
     [[nodiscard]] static Result<std::unique_ptr<ModelScene>>
     create_client(rhi::Device& device, rhi::Format target_format, SceneAssets assets = {}) {
         auto renderer = render::Renderer::create(device, target_format);
@@ -189,7 +186,6 @@ public:
         auto scene = std::unique_ptr<ModelScene>{
             new ModelScene{*std::move(renderer), DVec3{}, SceneMode::Game, std::move(assets)}};
         scene->player_enabled_ = false;
-        scene->game_.animation().set_parameter_sync(animation::ParameterSync::Follow);
         return scene;
     }
 
@@ -275,7 +271,7 @@ public:
     }
     // Die Figur, die die Aktionen steuern, oder eine leere Entity.
     [[nodiscard]] world::Entity active_player() {
-        return player_enabled_ ? app::find_player(world_) : world::Entity{};
+        return player_enabled_ ? game::find_player(world_) : world::Entity{};
     }
     // F4: Flugmodus statt Figur; die Figur bleibt stehen.
     void toggle_fly() {
@@ -306,7 +302,7 @@ public:
             game_.bind_script_actions(fly_ ? nullptr : script_actions_);
         }
         if (player && !scripted) {
-            app::apply_controls(player, fly_ ? PlayerControls{} : controls);
+            game::apply_controls(player, fly_ ? PlayerControls{} : controls);
         }
     }
 
@@ -335,7 +331,7 @@ public:
             view_rotation_ = free_camera_.rotation();
             throw_origin_ = free_camera_.position;
         } else {
-            const PlayerView view = app::player_view(player, physics_);
+            const PlayerView view = game::player_view(player, physics_);
             view_position_ = view.position;
             view_rotation_ = view.rotation;
             throw_origin_ = view.eye;
@@ -355,25 +351,23 @@ public:
         // Taschenlampen folgen dem Blick ihrer Figur (R6.3), nur im Spiel: Im Editor bleibt die
         // Szene, wie sie gespeichert ist.
         if (mode_ == SceneMode::Game) {
-            app::aim_flashlights(world_);
+            game::aim_flashlights(world_);
         }
         update_animation(dt);
         update_audio(dt);
     }
 
     // Ein Bild als Client mit Vorhersage (R5.3): Die Spielschleife rechnet die eigene Figur
-    // (app::PlayerPrediction hängt sich in die festen Schritte), die Kamera folgt ihr wie im Spiel.
-    // Fremdes kommt vom Server. Ohne Figur bleibt die Kamera, wo sie war. server_time ist die
-    // gezeichnete Zeit des Servers in Sekunden (Mirror::render_tick()); flackernde Lichter folgen
-    // ihr, damit alle Clients dasselbe Flackern sehen (R6.3).
+    // (game::PlayerPrediction hängt sich in die festen Schritte), die Kamera folgt ihr wie im
+    // Spiel. Fremdes kommt vom Server. Ohne Figur bleibt die Kamera, wo sie war. server_time ist
+    // die gezeichnete Zeit des Servers in Sekunden (Mirror::render_tick()); flackernde Lichter
+    // folgen ihr, damit alle Clients dasselbe Flackern sehen (R6.3).
     void update_predicted(f32 dt, u64 figure, f64 server_time) {
         renderer_->world_time = server_time;
-        // Die Uhr der Tageszeit zählt der Server; NetClient glättet sie (R6.4).
-        game_.set_clock(false);
         simulate(dt);
         const world::Entity player = figure != 0 ? world_.entity(figure) : world::Entity{};
         if (player && player.alive() && player.has<PlayerInput>()) {
-            const PlayerView view = app::player_view(player, physics_);
+            const PlayerView view = game::player_view(player, physics_);
             view_position_ = view.position;
             view_rotation_ = view.rotation;
             throw_origin_ = view.eye;
@@ -388,7 +382,7 @@ public:
                                    .camera = camera_settings_,
                                    .post = edit_post_process()};
         }
-        app::aim_flashlights(world_);
+        game::aim_flashlights(world_);
         update_animation(dt);
         update_audio(dt);
     }
@@ -406,7 +400,7 @@ public:
             return;
         }
         DVec3 base = view_position_;
-        if (const world::Entity player = app::find_player(world_)) {
+        if (const world::Entity player = game::find_player(world_)) {
             base = player.get<world::Transform>()->position;
         }
         constexpr u32 columns = 20;
@@ -447,8 +441,8 @@ public:
 
     // Schaltet die Taschenlampen aller Figuren (R6.3), z. B. für Bilder (--flashlight).
     void switch_flashlights(bool on) {
-        world_.each<const app::Flashlight, scene::SpotLight>(
-            [on](world::Entity entity, const app::Flashlight&, scene::SpotLight& light) {
+        world_.each<const game::Flashlight, scene::SpotLight>(
+            [on](world::Entity entity, const game::Flashlight&, scene::SpotLight& light) {
                 light.active = on;
                 entity.modified<scene::SpotLight>();
             });
@@ -458,7 +452,7 @@ public:
     // (--lights, R6.3). Zusammen mit den Lichtern der Szene höchstens render::max_lights.
     void add_light_field(u32 count) {
         DVec3 base = view_position_;
-        if (const world::Entity player = app::find_player(world_)) {
+        if (const world::Entity player = game::find_player(world_)) {
             base = player.get<world::Transform>()->position;
         }
         u32 existing = 0;
@@ -890,8 +884,8 @@ private:
             return;
         }
         const auto* input = player.get<PlayerInput>();
-        if (const auto target = app::dig_target(world_, player, view, physics_)) {
-            app::dig(*target, *input, controls.run);
+        if (const auto target = game::dig_target(world_, player, view, physics_)) {
+            game::dig(*target, *input, controls.run);
             game_.puff_dust(target->point);
             dig_timer_.used();
         }

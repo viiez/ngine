@@ -24,7 +24,7 @@ target_link_libraries(ngine_benchmark PRIVATE
     ngine_benchmark_core ngine::animation ngine::asset ngine::core ngine::editor_ui
     ngine::filesystem ngine::jobs ngine::math ngine::net ngine::physics ngine::platform ngine::profile
     ngine::reflect ngine::render ngine::replication ngine::rhi ngine::rhi_vulkan ngine::scene ngine::serialize
-    ngine::terrain ngine::voxel ngine::world ngine_app_common)
+    ngine::terrain ngine::voxel ngine::world ngine::game ngine_app_common)
 ngine_set_compiler_options(ngine_benchmark)
 # Commit für den Bericht, Stand beim Konfigurieren (in der CI immer frisch).
 find_package(Git QUIET)

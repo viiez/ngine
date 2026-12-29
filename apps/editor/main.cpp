@@ -76,6 +76,7 @@
 import ngine.core;
 import ngine.edit;
 import ngine.filesystem;
+import ngine.game;
 import ngine.math;
 import ngine.platform;
 import ngine.profile;
@@ -88,12 +89,9 @@ import ngine.terrain;
 import ngine.scene;
 import ngine.editor_ui;
 import app.model_scene;
-import app.net_client;
 import app.input_bindings;
 import app.paths;
-import app.player;
 import app.scripting;
-import app.prefabs;
 import ngine.input;
 import ngine.cook;
 import editor.prefab_tools;
@@ -434,7 +432,7 @@ int run(const Options& options, const std::shared_ptr<log::RingSink>& log_ring) 
         play.listen_desc = {.database = database ? &*database : nullptr,
                             .cache = cache ? &*cache : nullptr,
                             .runtime = script_runtime.get(),
-                            .port = options.port.value_or(app::default_game_port)};
+                            .port = options.port.value_or(game::default_game_port)};
         bool show_network = true;
         EditorMenu menu{options.scene_path.value_or("scene.json")};
         MenuTargets targets{.document = document,
@@ -726,7 +724,7 @@ int run(const Options& options, const std::shared_ptr<log::RingSink>& log_ring) 
             // Eingaben dieses Bildes gelten schon in den Schritten darunter, wie in der Sandbox.
             actions.end_frame(dt);
             if (!play.hosting()) {
-                (*scene)->control(app::player_controls(actions));
+                (*scene)->control(game::player_controls(actions));
             }
 
             // Spielen: Systeme der Szene laufen lassen. Danach Weltlagen und Hilfslinien samt
@@ -792,7 +790,7 @@ int run(const Options& options, const std::shared_ptr<log::RingSink>& log_ring) 
                 if (player_capture && actions.pressed("throw")) {
                     (*scene)->throw_ball();
                 }
-                (*scene)->update(dt, app::fly_input(actions), app::player_controls(actions));
+                (*scene)->update(dt, app::fly_input(actions), game::player_controls(actions));
             }
 
             if (auto frame = (*device)->begin_frame()) {
@@ -839,7 +837,7 @@ int run(const Options& options, const std::shared_ptr<log::RingSink>& log_ring) 
         // Steuert man gerade eine Figur (Spielen, Figur da, nicht im Flugmodus)?
         const auto player_mode = [&] {
             return document.playing() && !(*scene)->flying() &&
-                   static_cast<bool>(app::find_player(document.world()));
+                   static_cast<bool>(game::find_player(document.world()));
         };
 
         if (options.play_frames && options.host_play) {
@@ -893,7 +891,7 @@ int run(const Options& options, const std::shared_ptr<log::RingSink>& log_ring) 
                                 stop_looking();
                             }
                             if (down && ev.key == platform::Key::F4 && document.playing() &&
-                                app::find_player(document.world())) {
+                                game::find_player(document.world())) {
                                 (*scene)->toggle_fly();
                                 if (player_capture) {
                                     stop_looking();

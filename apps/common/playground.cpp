@@ -15,6 +15,7 @@ module app.playground;
 import ngine.core;
 import ngine.asset;
 import ngine.audio;
+import ngine.game;
 import ngine.input;
 import ngine.jobs;
 import ngine.math;
@@ -23,9 +24,6 @@ import ngine.reflect;
 import ngine.scene;
 import ngine.terrain;
 import ngine.world;
-import app.model_shapes;
-import app.player;
-import app.prefabs;
 
 namespace app {
 

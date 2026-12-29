@@ -22,9 +22,8 @@ Die Pfeile zeigen „darf benutzen“, auch über mehrere Schichten hinweg. Inne
 Importe ohne Zyklus erlaubt, z. B. `replication` → `net` oder `scene` → `terrain` → `world`
 ([ADR 0064](adr/0064-layers-and-module-cut.md)).
 
-**Stand:** Das Bild ist das Ziel aus [R7.3](iterations/R7.3-architecture-review.md#zielbild). `game` steckt
-heute noch in `apps/common`; der Umzug läuft seit dem 27.12.2026.
-Alle anderen Module stehen schon so im Code.
+**Stand:** Das Bild ist das Ziel aus [R7.3](iterations/R7.3-architecture-review.md#zielbild), und die Module stehen
+seit dem Umzug so im Code.
 
 ## Module
 
@@ -37,7 +36,7 @@ wie sie heute sind.
 | --- | --- |
 | Anwendungen | [Sandbox, Editor, `ngine_cook`, Benchmark und gemeinsamer Code](modules/apps.md) |
 | Werkzeuge | [`ngine.edit`](modules/edit.md), [`ngine.editor_ui`](modules/editor_ui.md), [`ngine.cook`](modules/cook.md) |
-| Spielrahmen | [`ngine.script`](modules/script.md); `ngine.game` (kommt): Spielwelt, Server, Client, Vorhersage, Spielfigur, ohne Renderer |
+| Spielrahmen | [`ngine.script`](modules/script.md), [`ngine.game`](modules/game.md): Spielwelt, Server, Client, Vorhersage, Spielfigur, ohne Renderer |
 | Laufzeit | [`ngine.render`](modules/render.md), [`ngine.physics`](modules/physics.md), [`ngine.audio`](modules/audio.md), [`ngine.animation`](modules/animation.md), [`ngine.net`](modules/net.md), [`ngine.replication`](modules/replication.md) |
 | Welt | [`ngine.world`](modules/world.md): ECS, Transforms, Simulation; [`ngine.terrain`](modules/terrain.md): Terrain, Vegetation; [`ngine.scene`](modules/scene.md): Szenen, Prefabs und was sie zeigen (Netze, Lichter, Partikel, Tageszeit) |
 | Daten | [`ngine.asset`](modules/asset.md), [`ngine.meshlet`](modules/meshlet.md), [`ngine.voxel`](modules/voxel.md) |
@@ -109,7 +108,7 @@ Höhle, Nacht, Tal.
 | Q8 | 4 km Sichtweite | Bild unter 8 ms | 6,3 ms | erreicht |
 | Q9 | Server mit 64 Spielern | 99 % der Ticks unter 16,7 ms, keiner über 33 ms | 25,6 ms; längster 59 ms | R7.7 |
 | Q10 | Szene aus dem Cache laden | unter 3 s | 2,3 s | erreicht |
-| Q11 | Neues Spiel mit Fenster, Host und Client | Start und Ablauf unter 200 Zeilen, nichts aus der Sandbox | rund 300 Zeilen Kopie, Spielplatz fest eingebaut | Umzug |
+| Q11 | Neues Spiel mit Fenster, Host und Client | Start und Ablauf unter 200 Zeilen, nichts aus der Sandbox | Rahmen in `ngine.game`, Inhalt kommt als `GameContent`; Zeilen noch nicht gezählt | Prototyp |
 | Q12 | Neue Eigenschaft der Bewegung, z. B. langsamer unter Last | Änderung nur in C#, höchstens eine Korrektur der Vorhersage je Änderung | Tempo so möglich, Graben nicht | R7.10 |
 | Q13 | Änderung an der Schnittstelle der Szenen | unter 200 Übersetzungseinheiten neu | 172 von 511 | erreicht |
 | Q14 | Defekte Datei in einem Spielstand | Alles andere bleibt erhalten, auch nach dem Speichern | erfüllt für Terrain (Test zu F1); Spielstände gibt es noch nicht | erreicht, dann mit TD-121 |
@@ -122,7 +121,7 @@ Höhle, Nacht, Tal.
 | `engine/<system>/` | Ein Engine-System |
 | `apps/sandbox/` | Testanwendung, an der jede Iteration sichtbar wird ([Anwendungen](modules/apps.md)) |
 | `apps/editor/` | Editor ab R2.1 ([Anwendungen](modules/apps.md)) |
-| `apps/common/` | Gemeinsamer Code von Sandbox, Editor und Server: Spielwelt ohne GPU (`app.game_world`), Standardszene, Server und Client, Vorhersage, Spielfigur ([Anwendungen](modules/apps.md)) |
+| `apps/common/` | Gemeinsamer Code von Sandbox, Editor und Benchmark: Inhalt der Sandbox, Szene mit Renderer, Bots, Kommandozeile ([Anwendungen](modules/apps.md)) |
 | `apps/cook/` | Werkzeug `ngine_cook` zum Kochen der Assets |
 | `apps/benchmark/` | Benchmark `ngine_benchmark` und Mikrobenchmarks `ngine_bench` als eigenständige Programme, Bibliothek `ngine_benchmark_core` ohne GPU ([Anwendungen](modules/apps.md)) |
 | `tests/<system>/` | Catch2-Tests, gespiegelt zur Engine |

@@ -15,12 +15,12 @@ export module sandbox.model_demo;
 
 import ngine.core;
 import ngine.filesystem;
+import ngine.game;
 import ngine.math;
 import ngine.render;
 import ngine.rhi;
 import ngine.rhi.vulkan;
 import app.model_scene;
-import app.player;
 import app.paths;
 import ngine.asset;
 import sandbox.options;
@@ -163,8 +163,8 @@ export int run_model_offscreen(const std::optional<std::string>& model_path,
             (*scene)->set_draw_colliders(true);
             (*scene)->physics().set_wait_for_terrain(true);
             // Schulterkamera leicht von oben, damit die Figur im Bild ist.
-            if (auto* input = (*scene)->active_player().get_mut<app::PlayerInput>()) {
-                input->view = app::CameraView::Shoulder;
+            if (auto* input = (*scene)->active_player().get_mut<game::PlayerInput>()) {
+                input->view = game::CameraView::Shoulder;
                 input->pitch = -0.3f;
             }
             for (u32 i = 0; i < 120; ++i) {

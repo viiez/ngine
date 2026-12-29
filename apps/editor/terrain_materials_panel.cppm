@@ -16,10 +16,10 @@ export module editor.terrain_materials;
 import ngine.core;
 import ngine.asset;
 import ngine.editor_ui;
+import ngine.game;
 import ngine.world;
 import ngine.terrain;
 import app.model_scene;
-import app.terrain_materials;
 import editor.assets;
 
 namespace editor {
@@ -35,7 +35,7 @@ public:
         if (!open) {
             return;
         }
-        app::TerrainMaterialLibrary& library = scene.terrain_materials();
+        game::TerrainMaterialLibrary& library = scene.terrain_materials();
         if (ui::begin_window(terrain_materials_window, &open)) {
             // Arbeitskopie; jede Änderung geht sofort an die Bibliothek.
             terrain::TerrainMaterials table = library.table();

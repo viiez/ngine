@@ -8,13 +8,12 @@
 #include <vector>
 
 import ngine.core;
+import ngine.game;
 import ngine.input;
 import ngine.math;
 import ngine.world;
 import ngine.terrain;
 import app.bots;
-import app.game_server;
-import app.game_world;
 import app.playground;
 
 using namespace ngine;
@@ -22,7 +21,7 @@ using namespace ngine;
 // Bots (R5.2, R7.2) gegen einen echten Server über UDP auf localhost: Sandbox --bots und der
 // Server-Benchmark bauen darauf.
 TEST_CASE("Bots join a server over UDP, walk and receive the world", "[app][net]") {
-    app::GameWorld game{
+    game::GameWorld game{
         {.content = app::sandbox_content(), .worker_count = 1, .deterministic = true}};
     game.world().create("Terrain").set(terrain::Terrain{.size_x = 4,
                                                         .size_y = 2,
@@ -30,9 +29,9 @@ TEST_CASE("Bots join a server over UDP, walk and receive the world", "[app][net]
                                                         .shape = terrain::TerrainShape::Flat,
                                                         .seed = 3,
                                                         .ground = 10.0f});
-    auto session = app::ServerSession::create(game, math::DVec3{0.0, 11.0, 0.0});
+    auto session = game::ServerSession::create(game, math::DVec3{0.0, 11.0, 0.0});
     REQUIRE(session);
-    app::ServerSession& server = **session;
+    game::ServerSession& server = **session;
     server.set_report_interval(0);
     server.frame();
     const auto port = server.listen(0);
@@ -46,7 +45,7 @@ TEST_CASE("Bots join a server over UDP, walk and receive the world", "[app][net]
         REQUIRE(bots.back()->connect(std::format("127.0.0.1:{}", *port)));
         CHECK_FALSE(bots.back()->ready());
     }
-    app::TickClock clock;
+    game::TickClock clock;
     const auto tick = [&] {
         for (const auto& bot : bots) {
             REQUIRE(bot->frame());
@@ -88,7 +87,7 @@ TEST_CASE("Bots join a server over UDP, walk and receive the world", "[app][net]
 // dieselbe Belegung. Wer andere Aktionen schickt, bleibt stehen, weil sich seine Werte nicht
 // zuordnen lassen.
 TEST_CASE("The server takes commands with the actions it was given", "[app][net]") {
-    app::GameWorld game{
+    game::GameWorld game{
         {.content = app::sandbox_content(), .worker_count = 1, .deterministic = true}};
     game.world().create("Terrain").set(terrain::Terrain{.size_x = 4,
                                                         .size_y = 2,
@@ -99,9 +98,9 @@ TEST_CASE("The server takes commands with the actions it was given", "[app][net]
     input::ActionMap actions = input::ActionMap::standard();
     REQUIRE(actions.add(
         {.name = "use", .kind = input::ActionKind::Button, .bindings = {{.source = "Key.E"}}}));
-    auto session = app::ServerSession::create(game, math::DVec3{0.0, 11.0, 0.0}, actions);
+    auto session = game::ServerSession::create(game, math::DVec3{0.0, 11.0, 0.0}, actions);
     REQUIRE(session);
-    app::ServerSession& server = **session;
+    game::ServerSession& server = **session;
     server.set_report_interval(0);
     server.frame();
     const auto port = server.listen(0);
@@ -112,7 +111,7 @@ TEST_CASE("The server takes commands with the actions it was given", "[app][net]
     const std::string address = std::format("127.0.0.1:{}", *port);
     REQUIRE(same.connect(address));
     REQUIRE(different.connect(address));
-    app::TickClock clock;
+    game::TickClock clock;
     const auto tick = [&] {
         REQUIRE(same.frame());
         REQUIRE(different.frame());

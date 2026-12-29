@@ -12,18 +12,17 @@
 
 import ngine.core;
 import ngine.audio;
+import ngine.game;
 import ngine.input;
 import ngine.jobs;
 import ngine.math;
 import ngine.net;
+import ngine.physics;
 import ngine.platform;
 import ngine.replication;
+import ngine.scene;
 import ngine.world;
 import ngine.terrain;
-import app.game_server;
-import app.game_world;
-import app.playground;
-import app.net_client;
 
 // Listen-Server (R5.5, NET-03): Server und Host-Client im selben Prozess über eine Verbindung im
 // Speicher, dazu ein Client über UDP auf localhost. Beide bekommen eine Figur, spiegeln die Welt
@@ -48,7 +47,7 @@ public:
 
 // Kleine Welt statt des Spielplatzes: flaches Terrain um den Ursprung (32 m breit, Boden auf 10 m),
 // die Figuren kommen neben den Startpunkt in der Mitte.
-std::expected<math::DVec3, std::string> small_world(app::GameWorld& game) {
+std::expected<math::DVec3, std::string> small_world(game::GameWorld& game) {
     game.world().create("Terrain").set(terrain::Terrain{.size_x = 2,
                                                         .size_y = 2,
                                                         .size_z = 2,
@@ -59,8 +58,7 @@ std::expected<math::DVec3, std::string> small_world(app::GameWorld& game) {
 }
 
 struct Player {
-    explicit Player(jobs::JobSystem* jobs)
-        : game{{.content = app::sandbox_content(), .worker_count = 1, .jobs = jobs}} {
+    explicit Player(jobs::JobSystem* jobs) : game{{.worker_count = 1, .jobs = jobs}} {
         game.physics().set_remote(true);
         replication::register_types(game.types());
         schema = std::make_unique<replication::Schema>(game.types());
@@ -73,27 +71,26 @@ struct Player {
         (void)game.update(1.0 / 60.0);
     }
 
-    app::GameWorld game;
+    game::GameWorld game;
     std::unique_ptr<replication::Schema> schema;
-    std::unique_ptr<app::NetClient> net;
+    std::unique_ptr<game::NetClient> net;
 };
 
 void serve_two_players() {
-    auto created = app::ListenServer::create(
-        {.content = app::sandbox_content(), .load = small_world, .port = u16{0}});
+    auto created = game::ListenServer::create({.load = small_world, .port = u16{0}});
     REQUIRE(created);
-    app::ListenServer& host = **created;
+    game::ListenServer& host = **created;
     REQUIRE(host.session().port().has_value());
 
     // Der Host teilt sein Job-System nicht mit, damit der Test unabhängig bleibt.
     Player local{nullptr};
     auto in_memory =
-        app::NetClient::connect_local(local.game.world(), *local.schema, host.transport());
+        game::NetClient::connect_local(local.game.world(), *local.schema, host.transport());
     REQUIRE(in_memory);
     local.net = std::move(*in_memory);
     Player remote{nullptr};
-    auto over_udp = app::NetClient::connect(remote.game.world(), *remote.schema,
-                                            std::format("127.0.0.1:{}", *host.session().port()));
+    auto over_udp = game::NetClient::connect(remote.game.world(), *remote.schema,
+                                             std::format("127.0.0.1:{}", *host.session().port()));
     REQUIRE(over_udp);
     remote.net = std::move(*over_udp);
 
@@ -126,7 +123,7 @@ void serve_two_players() {
     CHECK(remote.net->client().mirror().local_id(local_figure) != 0);
 
     // Wie Net.Broadcast, Net.Send und Audio.Play eines Skripts auf dem Server.
-    app::ServerSession& session = host.session();
+    game::ServerSession& session = host.session();
     session.send_event(local_figure, 0, "everyone", 1.0f);
     session.send_event(remote_figure, remote_figure, "private", 2.0f);
     session.send_sound(42, math::DVec3{0.0, 11.0, 0.0}, audio::AudioBus::Effects, 1.0f, 1.0f);
@@ -159,33 +156,33 @@ void serve_two_players() {
 
 } // namespace
 
-TEST_CASE("Listen server serves an in-memory host and a UDP client", "[app][net]") {
+TEST_CASE("Listen server serves an in-memory host and a UDP client", "[game][net]") {
     serve_two_players();
 }
 
-TEST_CASE("Listen server events arrive despite lag and loss", "[app][net]") {
+TEST_CASE("Listen server events arrive despite lag and loss", "[game][net]") {
     const SimulatedNetwork network{{.lag_ms = 40, .loss_percent = 5.0f}};
     serve_two_players();
 }
 
-TEST_CASE("Server hands the commands of players to the game content", "[app][net]") {
+TEST_CASE("Server hands the commands of players to the game content", "[game][net]") {
     // Werfen und andere eigene Aktionen wertet das Spiel aus, nicht der Server (R7.3, E2).
-    app::GameContent content = app::sandbox_content();
+    game::GameContent content;
     u32 throws = 0;
     u64 thrower = 0;
-    content.on_command = [&](app::GameWorld&, world::Entity figure,
+    content.on_command = [&](game::GameWorld&, world::Entity figure,
                              const input::ActionState& actions) {
         if (actions.pressed("throw")) {
             ++throws;
             thrower = figure.id();
         }
     };
-    auto created = app::ListenServer::create({.content = content, .load = small_world});
+    auto created = game::ListenServer::create({.content = content, .load = small_world});
     REQUIRE(created);
-    app::ListenServer& host = **created;
+    game::ListenServer& host = **created;
     Player player{nullptr};
     auto connected =
-        app::NetClient::connect_local(player.game.world(), *player.schema, host.transport());
+        game::NetClient::connect_local(player.game.world(), *player.schema, host.transport());
     REQUIRE(connected);
     player.net = std::move(*connected);
     for (int i = 0; i < 600 && !player.net->ready(); ++i) {
@@ -213,4 +210,75 @@ TEST_CASE("Server hands the commands of players to the game content", "[app][net
     }
     CHECK(throws == 1);
     CHECK(thrower == player.net->figure_on_server());
+}
+
+TEST_CASE("Client session predicts its figure and gives the world back", "[game][net]") {
+    auto created = game::ListenServer::create({.load = small_world});
+    REQUIRE(created);
+    game::ListenServer& host = **created;
+
+    game::GameWorld client{{.worker_count = 1}};
+    input::ActionState actions{input::ActionMap::standard()};
+    auto connected = game::ClientSession::connect_local(client, actions, host.transport());
+    REQUIRE(connected);
+    std::unique_ptr<game::ClientSession> session = std::move(*connected);
+    CHECK(client.physics().remote());
+    const auto frame = [&](bool walk) {
+        CHECK(host.advance(1.0 / 60.0) == 1);
+        REQUIRE(session->receive(1.0 / 60.0));
+        actions.begin_frame();
+        if (walk) {
+            actions.handle(platform::event::KeyPressed{platform::Key::W});
+        }
+        actions.end_frame(1.0f / 60.0f);
+        session->simulate(1.0f / 60.0f, [&] { (void)client.update(1.0 / 60.0); });
+    };
+    for (int i = 0; i < 600 && session->figure() == 0; ++i) {
+        frame(false);
+    }
+    REQUIRE(session->figure() != 0);
+    // Eine Sekunde ankommen, dann zwei Sekunden vorwärts: Client und Server gehen gleich weit.
+    for (int i = 0; i < 60; ++i) {
+        frame(false);
+    }
+    CHECK(session->server_time() > 0.0);
+    const auto own = [&] {
+        return client.world().entity(session->figure()).get<world::Transform>()->position;
+    };
+    const math::DVec3 start = own();
+    for (int i = 0; i < 120; ++i) {
+        frame(i == 0);
+    }
+    CHECK(math::length(own() - start) > 4.0);
+    const u64 on_server = session->net().figure_on_server();
+    const auto* served = host.game().world().entity(on_server).get<world::Transform>();
+    REQUIRE(served != nullptr);
+    CHECK(math::length(own() - served->position) < 1.0);
+
+    // Danach rechnet die Welt wieder selbst: Körper und Uhr. Was der Server schickte, ist weg.
+    session.reset();
+    CHECK_FALSE(client.physics().remote());
+    const world::Entity sky =
+        client.world().create("Sky").set(scene::TimeOfDay{.hours = 6.0, .speed = 60.0f});
+    for (int i = 0; i < 60; ++i) {
+        (void)client.update(1.0 / 60.0);
+    }
+    CHECK(sky.get<scene::TimeOfDay>()->hours > 6.01);
+}
+
+TEST_CASE("Client session reports a server that is gone", "[game][net]") {
+    auto created = game::ListenServer::create({.load = small_world});
+    REQUIRE(created);
+    game::GameWorld client{{.worker_count = 1}};
+    input::ActionState actions{input::ActionMap::standard()};
+    auto session = game::ClientSession::connect_local(client, actions, (*created)->transport());
+    REQUIRE(session);
+    CHECK((*created)->advance(1.0 / 60.0) == 1);
+    CHECK((*session)->receive(1.0 / 60.0));
+    created->reset();
+    bool lost = false;
+    for (int i = 0; i < 600 && !lost; ++i) {
+        lost = !(*session)->receive(1.0 / 60.0);
+    }
+    CHECK(lost);
 }

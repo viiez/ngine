@@ -16,18 +16,19 @@ export module app.model_scene:content;
 
 import ngine.core;
 import ngine.asset;
+import ngine.game;
 import ngine.math;
 import ngine.render;
 import ngine.voxel;
 import ngine.world;
 import ngine.terrain;
 import ngine.scene;
-import app.prefabs;
 import app.playground;
 
 namespace app {
 
 using namespace ngine;
+using namespace ngine::game;
 using math::DVec3;
 using math::Vec3;
 

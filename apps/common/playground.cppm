@@ -12,15 +12,16 @@ export module app.playground;
 
 import ngine.core;
 import ngine.asset;
+import ngine.game;
 import ngine.jobs;
 import ngine.math;
 import ngine.terrain;
 import ngine.world;
-import app.game_world;
 
 namespace app {
 
 using namespace ngine;
+using namespace ngine::game;
 using math::DVec3;
 using math::Vec3;
 

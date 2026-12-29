@@ -28,7 +28,7 @@ für den ganzen Prozess auf, also auch für die anderen Transporte.
   die vptr-Prüfung, sonst meldet sie jeden Aufruf in die Bibliothek (R7.1).
 
 **Tests:** `tests/net/` (4 Testfälle, `[net]`); das meiste prüfen die Tests der Replikation und von
-`apps/common`.
+`ngine.game`.
 
 ## Verlauf
 

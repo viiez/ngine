@@ -19,13 +19,13 @@ module;
 #include <vector>
 
 // Dedizierter Server mit Spielwelt (R5.1, NET-02): ohne Fenster und GPU rechnet er über
-// app::GameWorld dieselbe Welt wie Sandbox, Editor und --headless, standardmäßig den Spielplatz mit
-// Terrain, Physik, Skripten (aus dem Cache) und Automaten der Animation. Ein Bild ist genau ein
+// game::GameWorld dieselbe Welt wie Sandbox, Editor und --headless, standardmäßig den Spielplatz
+// mit Terrain, Physik, Skripten (aus dem Cache) und Automaten der Animation. Ein Bild ist genau ein
 // fester Schritt zu 1/60 s; hinkt er hinterher, holt er ohne Pause auf. So hängt das Ergebnis
 // nicht von der Uhr ab, und ohne Clients rechnet er bitgleich wie --headless --playground.
 //
 // Spieler, Befehle (R5.3), Replikation (R5.2) und Terrain (R5.4) stecken seit R5.5 in
-// app::ServerSession (apps/common/game_server.cppm), die auch der Listen-Server nutzt; hier
+// game::ServerSession (apps/common/game_server.cppm), die auch der Listen-Server nutzt; hier
 // bleiben Takt, Laden und die feste Spur (--track).
 //
 // Clients ohne Fenster (--client --headless) und Bots (--bots) stehen ebenfalls hier; die Sandbox
@@ -37,6 +37,7 @@ export module sandbox.game_server;
 import ngine.core;
 import ngine.animation;
 import ngine.asset;
+import ngine.game;
 import ngine.input;
 import ngine.jobs;
 import ngine.math;
@@ -49,14 +50,9 @@ import ngine.scene;
 import ngine.replication;
 import ngine.script;
 import ngine.world;
-import app.game_world;
 import app.input_bindings;
-import app.player;
-import app.prediction;
 import app.scripting;
 import app.bots;
-import app.game_server;
-import app.net_client;
 import app.playground;
 import sandbox.playground;
 
@@ -87,10 +83,10 @@ export int run_game_server(const GameServerOptions& options) {
     // Vor der Welt angelegt, damit sie nach deren Skripten endet.
     const std::unique_ptr<script::ScriptRuntime> runtime =
         options.scripts ? app::start_script_runtime() : nullptr;
-    app::GameWorld game{{.content = app::sandbox_content(),
-                         .database = options.database,
-                         .cache = options.cache,
-                         .deterministic = true}};
+    game::GameWorld game{{.content = app::sandbox_content(),
+                          .database = options.database,
+                          .cache = options.cache,
+                          .deterministic = true}};
     world::World& world = game.world();
     game.animation().set_rendering(false);
     // Parameter der Automaten für die Clients (R5.2).
@@ -110,7 +106,7 @@ export int run_game_server(const GameServerOptions& options) {
             log::error("Server: scene {}: {}", *options.scene, loaded.error());
             return 1;
         }
-        if (const world::Entity player = app::find_player(world)) {
+        if (const world::Entity player = game::find_player(world)) {
             spawn = player.get<world::WorldTransform>()->position();
         }
     } else {
@@ -126,12 +122,12 @@ export int run_game_server(const GameServerOptions& options) {
             entity.modified<scene::Atmosphere>();
         });
     }
-    auto created = app::ServerSession::create(game, spawn, app::InputBindings{}.load());
+    auto created = game::ServerSession::create(game, spawn, app::InputBindings{}.load());
     if (!created) {
         log::error("{}", created.error());
         return 1;
     }
-    app::ServerSession& session = **created;
+    game::ServerSession& session = **created;
     const world::Entity scene_figure = session.scene_figure();
     std::optional<PlaygroundTrack> track;
     if (options.track && scene_figure) {
@@ -142,7 +138,7 @@ export int run_game_server(const GameServerOptions& options) {
     // (deterministisch, im Debug-Build mehrere Sekunden), und ein Client, der in dieser Zeit
     // verbindet, bekäme keine Antwort.
     const auto listen = [&]() -> bool {
-        const auto bound = session.listen(options.port.value_or(app::default_game_port));
+        const auto bound = session.listen(options.port.value_or(game::default_game_port));
         if (!bound) {
             log::error("{}", bound.error());
             return false;
@@ -163,7 +159,7 @@ export int run_game_server(const GameServerOptions& options) {
         return 1;
     }
 
-    app::TickClock clock;
+    game::TickClock clock;
     const auto apply_track = [&](u64 frame) {
         if (track) {
             track->apply(frame);
@@ -187,7 +183,7 @@ export int run_game_server(const GameServerOptions& options) {
 
 // Client ohne Fenster (R5.1): schickt pro festem Schritt einen Befehl aus der festen Spur und
 // meldet, wo seine Figur steht. Seit R5.2 mit der ganzen Welt als Delta, seit R5.3 mit Vorhersage
-// der eigenen Figur über app::GameWorld (Physik im Modus remote), seit R5.5 mit Client-Skripten
+// der eigenen Figur über game::GameWorld (Physik im Modus remote), seit R5.5 mit Client-Skripten
 // (dieselben Skript-Typen wie der Server, sonst passt das Schema nicht) und als Client des
 // Listen-Servers (--host --headless).
 class HeadlessClient {
@@ -200,63 +196,46 @@ public:
                  .jobs = jobs}},
           actions_{app::InputBindings{}.load()} {
         game_.animation().set_rendering(false);
-        game_.animation().set_parameter_sync(animation::ParameterSync::Follow);
         if (runtime != nullptr) {
             game_.enable_scripts(
                 *runtime, nullptr,
                 {.watch = false, .wait = true, .role = script::ScriptRole::Client});
         }
-        replication::register_types(game_.types());
-        schema_ = std::make_unique<replication::Schema>(game_.types());
     }
     HeadlessClient(const HeadlessClient&) = delete;
     HeadlessClient& operator=(const HeadlessClient&) = delete;
 
     [[nodiscard]] bool connect(const std::string& address) {
-        return adopt(app::NetClient::connect(game_.world(), *schema_, address));
+        return adopt(game::ClientSession::connect(game_, actions_, address));
     }
     [[nodiscard]] bool connect_local(net::Transport& server) {
-        return adopt(app::NetClient::connect_local(game_.world(), *schema_, server));
+        return adopt(game::ClientSession::connect_local(game_, actions_, server));
     }
 
     // Ein Bild; false bei einem Fehler der Verbindung.
     [[nodiscard]] bool frame(u64 frame) {
-        app::NetClient& net = *net_;
-        if (auto result = net.poll(); !result) {
-            log::error("{}", result.error());
+        if (auto received = session_->receive(1.0 / 60.0); !received) {
+            log::error("{}", received.error());
             return false;
         }
-        if (net.disconnected()) {
-            log::error("No connection to the server");
-            return false;
-        }
-        prediction_->set_figure(net.figure(), net.figure_on_server(), net.client().mirror());
-        for (const replication::OwnerState& owner : net.owner_states()) {
-            prediction_->handle_owner(owner);
-        }
-        net.client().mirror().interpolate(1.0 / 60.0);
-        net.deliver();
         actions_.begin_frame();
-        if (prediction_->figure() != 0) {
+        if (session_->figure() != 0) {
             // Die Spur beginnt, sobald die Figur feststeht.
             for (const platform::Event& event : app::scripted_events(track_frame_++)) {
                 actions_.handle(event);
             }
         }
         actions_.end_frame(1.0f / 60.0f);
-        prediction_->look(actions_);
-        (void)game_.update(1.0 / 60.0);
-        prediction_->update(1.0f / 60.0f);
-        world::World& world = game_.world();
+        session_->simulate(1.0f / 60.0f, [this] { (void)game_.update(1.0 / 60.0); });
+        const u64 figure = session_->figure();
         if (const auto* transform =
-                prediction_->figure() != 0
-                    ? world.entity(prediction_->figure()).get<world::Transform>()
-                    : nullptr) {
+                figure != 0 ? game_.world().entity(figure).get<world::Transform>() : nullptr) {
             if (!first_) {
                 first_ = transform->position;
             }
             last_ = transform->position;
         }
+        game::NetClient& net = session_->net();
         if (frame % 60 == 59 && first_) {
             log::info(
                 "Client: character {:.2f} m from the first state, {} entities mirrored, tick {}",
@@ -265,17 +244,17 @@ public:
         }
         if (frame % 180 == 179) {
             log::info("{}", net.report());
-            log::info("{}", app::describe_prediction(prediction_->report()));
+            log::info("{}", game::describe_prediction(session_->prediction()));
         }
         return true;
     }
 
     // Trennt und prüft: Fehlschlag, wenn keine Figur kam oder sie sich nicht bewegt hat.
     [[nodiscard]] int finish(const std::function<void()>& pump = {}) {
-        app::NetClient& net = *net_;
+        game::NetClient& net = session_->net();
         log::info("Client: {} snapshots applied", net.client().snapshots_applied());
         log::info("{}", net.report());
-        log::info("{}", app::describe_prediction(prediction_->report()));
+        log::info("{}", game::describe_prediction(session_->prediction()));
         net.disconnect();
         // Kurz weiterpollen, damit die Trennung beim Server ankommt.
         for (int i = 0; i < 10; ++i) {
@@ -298,10 +277,10 @@ public:
         return 0;
     }
 
-    [[nodiscard]] app::NetClient& net() noexcept {
-        return *net_;
+    [[nodiscard]] game::NetClient& net() noexcept {
+        return session_->net();
     }
-    [[nodiscard]] app::GameWorld& game() noexcept {
+    [[nodiscard]] game::GameWorld& game() noexcept {
         return game_;
     }
     [[nodiscard]] const input::ActionMap& actions() const noexcept {
@@ -309,26 +288,18 @@ public:
     }
 
 private:
-    bool adopt(std::expected<std::unique_ptr<app::NetClient>, std::string> connected) {
+    bool adopt(std::expected<std::unique_ptr<game::ClientSession>, std::string> connected) {
         if (!connected) {
             log::error("{}", connected.error());
             return false;
         }
-        net_ = std::move(*connected);
-        net_->set_scripts(game_.scripts());
-        app::NetClient* net = net_.get();
-        prediction_ = std::make_unique<app::PlayerPrediction>(
-            game_, actions_, [net](std::span<const std::byte> data) { net->send_game(data); });
-        prediction_->set_terrain(&net_->terrain());
+        session_ = std::move(*connected);
         return true;
     }
 
-    app::GameWorld game_;
-    std::unique_ptr<replication::Schema> schema_;
+    game::GameWorld game_;
     input::ActionState actions_;
-    // Vor der Vorhersage zerstört, die an der Welt hängt.
-    std::unique_ptr<app::PlayerPrediction> prediction_;
-    std::unique_ptr<app::NetClient> net_;
+    std::unique_ptr<game::ClientSession> session_;
     std::optional<math::DVec3> first_;
     math::DVec3 last_{};
     u64 track_frame_ = 0;
@@ -341,7 +312,7 @@ export int run_game_client(const std::string& address, u64 frames,
     if (!client.connect(address)) {
         return 1;
     }
-    app::TickClock clock;
+    game::TickClock clock;
     for (u64 frame = 0; frame < frames; ++frame) {
         if (!client.frame(frame)) {
             return 1;
@@ -366,26 +337,26 @@ export struct ListenServerOptions {
 export int run_listen_server(const ListenServerOptions& options) {
     // Der Client zuerst: Seine Welt besitzt das Job-System, das der Server mitbenutzt.
     HeadlessClient client{options.database, options.cache, options.runtime};
-    auto created = app::ListenServer::create(
+    auto created = game::ListenServer::create(
         {.content = app::sandbox_content(),
          .database = options.database,
          .cache = options.cache,
          .jobs = &client.game().jobs(),
          .runtime = options.runtime,
-         .load = [](app::GameWorld& game) { return app::load_playground(game).spawn; },
-         .port = options.port.value_or(app::default_game_port),
+         .load = [](game::GameWorld& game) { return app::load_playground(game).spawn; },
+         .port = options.port.value_or(game::default_game_port),
          .actions = client.actions()});
     if (!created) {
         log::error("{}", created.error());
         return 1;
     }
-    app::ListenServer& host = **created;
+    game::ListenServer& host = **created;
     // Skripte laut stdout auf diese Zeile wartend (CI).
     log::flush();
     if (!client.connect_local(host.transport())) {
         return 1;
     }
-    app::TickClock clock;
+    game::TickClock clock;
     f64 server_ms = 0.0;
     f64 server_max_ms = 0.0;
     for (u64 frame = 0; frame < options.frames; ++frame) {
@@ -428,7 +399,7 @@ export int run_bots(const std::string& address, u32 count, u64 frames,
         }
         bots.push_back(std::move(bot));
     }
-    app::TickClock clock;
+    game::TickClock clock;
     for (u64 frame = 0; frame < frames; ++frame) {
         for (usize i = 0; i < bots.size(); ++i) {
             app::Bot& bot = *bots[i];
@@ -450,7 +421,7 @@ export int run_bots(const std::string& address, u32 count, u64 frames,
     usize peak = 0;
     bool ok = true;
     for (usize i = 0; i < bots.size(); ++i) {
-        app::NetClient& net = bots[i]->net();
+        game::NetClient& net = bots[i]->net();
         // Die ersten Sekunden (Beitritt) zählen für den Höchstwert, nicht für den Mittelwert.
         usize sum = 0;
         usize n = 0;

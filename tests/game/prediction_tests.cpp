@@ -12,6 +12,7 @@
 #include <vector>
 
 import ngine.core;
+import ngine.game;
 import ngine.input;
 import ngine.math;
 import ngine.net;
@@ -19,10 +20,6 @@ import ngine.physics;
 import ngine.platform;
 import ngine.replication;
 import ngine.world;
-import app.game_world;
-import app.player;
-import app.playground;
-import app.prediction;
 
 using namespace ngine;
 
@@ -39,14 +36,13 @@ void add_ground(world::World& world) {
 
 // Läuft geradeaus (W) mit der Steuerung in C++.
 void walk(world::Entity figure) {
-    app::apply_motion(figure, 0.0f, app::PlayerControls{.forward = 1.0f});
+    game::apply_motion(figure, 0.0f, game::PlayerControls{.forward = 1.0f});
 }
 
 } // namespace
 
-TEST_CASE("Character state can be set back and stepped alone", "[app][physics]") {
-    app::GameWorld game{
-        {.content = app::sandbox_content(), .worker_count = 2, .deterministic = true}};
+TEST_CASE("Character state can be set back and stepped alone", "[game][physics]") {
+    game::GameWorld game{{.worker_count = 2, .deterministic = true}};
     add_ground(game.world());
     world::Entity figure = game.spawn_figure({0.0, 0.0, 0.0}, "Runner");
     physics::PhysicsWorld& physics = game.physics();
@@ -84,8 +80,8 @@ TEST_CASE("Character state can be set back and stepped alone", "[app][physics]")
     CHECK_FALSE(physics.character_snapshot(0).has_value());
 }
 
-TEST_CASE("Remote physics moves only the predicted figure", "[app][physics]") {
-    app::GameWorld game{{.content = app::sandbox_content(), .worker_count = 2}};
+TEST_CASE("Remote physics moves only the predicted figure", "[game][physics]") {
+    game::GameWorld game{{.worker_count = 2}};
     game.physics().set_remote(true);
     add_ground(game.world());
     world::Entity own = game.spawn_figure({-2.0, 0.0, 0.0}, "Own");
@@ -114,12 +110,12 @@ TEST_CASE("Remote physics moves only the predicted figure", "[app][physics]") {
     CHECK_FALSE(box.has<world::Interpolated>());
 }
 
-TEST_CASE("Moving light proxies do not block the predicted figure", "[app][physics]") {
+TEST_CASE("Moving light proxies do not block the predicted figure", "[game][physics]") {
     // Eine Wand, die auf dem Server dynamisch ist, vor der eigenen Figur (70 kg): In Ruhe hält sie
     // die Figur auf; bewegt (ihr Transform kommt vom Server und ändert sich) läuft die Figur durch,
     // wenn die Wand leicht ist wie eine Kugel, und nicht, wenn sie schwer ist wie eine Kiste.
     const auto run = [](f32 mass, bool moving) {
-        app::GameWorld game{{.content = app::sandbox_content(), .worker_count = 2}};
+        game::GameWorld game{{.worker_count = 2}};
         game.physics().set_remote(true);
         add_ground(game.world());
         world::Entity own = game.spawn_figure({0.0, 0.0, 0.0}, "Own");
@@ -207,7 +203,7 @@ struct PredictedSession {
         replication_client = std::make_unique<replication::Client>(*client_transport,
                                                                    client.world(), *client_schema);
         REQUIRE(replication_client->connect(std::format("127.0.0.1:{}", *port)));
-        prediction = std::make_unique<app::PlayerPrediction>(
+        prediction = std::make_unique<game::PlayerPrediction>(
             client, client_actions, [this](std::span<const std::byte> data) {
                 (void)replication_client->send(data, net::Delivery::Unreliable);
             });
@@ -233,13 +229,13 @@ struct PredictedSession {
                 continue;
             }
             for (replication::Command& command : *commands) {
-                (void)replication::limit_command(command, map, app::max_pitch);
+                (void)replication::limit_command(command, map, game::max_pitch);
                 queue.push(std::move(command));
             }
         }
         if (auto command = queue.next()) {
             latest = command->actions;
-            auto* input = figure.get_mut<app::PlayerInput>();
+            auto* input = figure.get_mut<game::PlayerInput>();
             input->yaw = command->yaw;
             input->pitch = command->pitch;
         } else {
@@ -317,9 +313,8 @@ struct PredictedSession {
     }
 
     input::ActionMap map = input::ActionMap::standard();
-    app::GameWorld server{
-        {.content = app::sandbox_content(), .worker_count = 2, .deterministic = true}};
-    app::GameWorld client{{.content = app::sandbox_content(), .worker_count = 2}};
+    game::GameWorld server{{.worker_count = 2, .deterministic = true}};
+    game::GameWorld client{{.worker_count = 2}};
     world::Entity figure;
     input::ActionState server_actions{input::ActionMap::standard()};
     input::ActionState client_actions{input::ActionMap::standard()};
@@ -329,7 +324,7 @@ struct PredictedSession {
     std::unique_ptr<net::Transport> client_transport;
     std::unique_ptr<replication::Server> replication_server;
     std::unique_ptr<replication::Client> replication_client;
-    std::unique_ptr<app::PlayerPrediction> prediction;
+    std::unique_ptr<game::PlayerPrediction> prediction;
     std::vector<replication::Received> received;
     replication::CommandQueue queue;
     std::vector<input::ActionValue> latest;
@@ -361,12 +356,12 @@ u64 run_track(PredictedSession& session) {
     // einige (Puffer des Servers und Rundlaufzeit), daher zählt die Nummer des letzten.
     const u64 last = session.prediction->report().commands;
     const bool settled = session.idle(300, [&] {
-        const app::PredictionReport report = session.prediction->report();
+        const game::PredictionReport report = session.prediction->report();
         return report.predictor.acknowledged >= last &&
                math::length(session.client_position() - session.server_position()) < 0.01 &&
                report.smoothing == 0.0f;
     });
-    INFO(app::describe_prediction(session.prediction->report()));
+    INFO(game::describe_prediction(session.prediction->report()));
     INFO("Distance " << math::length(session.client_position() - session.server_position()));
     REQUIRE(settled);
     CHECK(math::length(session.server_position() - start) > 10.0);
@@ -375,10 +370,10 @@ u64 run_track(PredictedSession& session) {
 
 } // namespace
 
-TEST_CASE("Client and server end at the same place after a fixed track", "[app][net]") {
+TEST_CASE("Client and server end at the same place after a fixed track", "[game][net]") {
     PredictedSession session;
     const u64 corrections = run_track(session);
-    INFO(app::describe_prediction(session.prediction->report()));
+    INFO(game::describe_prediction(session.prediction->report()));
     CHECK(corrections <= 2);
     CHECK(math::length(session.client_position() - session.server_position()) < 0.01);
 
@@ -398,13 +393,13 @@ TEST_CASE("Client and server end at the same place after a fixed track", "[app][
     CHECK(session.prediction->report().predictor.corrections - before <= 2);
 }
 
-TEST_CASE("Prediction holds with lag and loss", "[app][net]") {
+TEST_CASE("Prediction holds with lag and loss", "[game][net]") {
     // Beide Seiten im selben Prozess: 40 ms und 5 % je Senden und Empfangen ergeben rund 80 ms
     // pro Richtung und 10 % Verlust.
     const SimulatedNetwork network{{.lag_ms = 40, .loss_percent = 5.0f}};
     PredictedSession session;
     const u64 corrections = run_track(session);
-    INFO(app::describe_prediction(session.prediction->report()));
+    INFO(game::describe_prediction(session.prediction->report()));
     CHECK(corrections <= 10);
     CHECK(math::length(session.client_position() - session.server_position()) < 0.01);
 }
