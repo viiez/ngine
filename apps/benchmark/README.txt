@@ -1,8 +1,8 @@
 NGine Benchmark
 ===============
 
-Measures the NGine engine: scenes and stress tests with the graphics card, a server with simulated
-players and single CPU functions. The folder is complete: unpacking is enough, nothing is installed
+Measures the NGine engine: scenes, stress tests and a hosted game with the graphics card, a server
+with simulated players and single CPU functions. The folder is complete: unpacking is enough, nothing is installed
 and nothing is sent to the internet.
 
 Requirements
@@ -11,6 +11,8 @@ Requirements
 Windows 10 or 11 (64 bit) or Linux from Ubuntu 24.04. For scenes and stress tests a graphics card
 with Vulkan 1.3 and a current driver; the benchmark uses mesh shaders and raytracing if they are
 available. The server and the CPU functions need no graphics card.
+The hosted game runs C# scripts if the .NET SDK 10 is installed; without it the report calls the
+test "without-scripts".
 
 Running
 -------
@@ -23,6 +25,7 @@ In a terminal in this folder, on Windows with ".\ngine_benchmark.exe", on Linux 
   ngine_benchmark --preset "1440p Ultra"   another preset
   ngine_benchmark --stress all             raise loads in stages instead of the scenes
   ngine_benchmark --server all             server with simulated players, without a graphics card
+  ngine_benchmark --host all               hosting a game with simulated players
   ngine_benchmark --help                   all options
   ngine_bench                              single CPU functions
 

@@ -788,6 +788,9 @@ export struct StageCost {
     f64 max_ms = 0.0;
     // Mediane: Rechenzeit des Hauptthreads, Summe aller Pässe, teuerster Pass und Abschnitt.
     f64 main_thread_ms = 0.0;
+    // 99. Perzentil: In einem Spiel rechnet nur jeder zweite bis fünfte Frame einen festen Schritt,
+    // der Median zeigt ihn nicht.
+    f64 main_thread_p99_ms = 0.0;
     f64 gpu_ms = 0.0;
     std::string top_pass;
     f64 top_pass_ms = 0.0;
@@ -864,6 +867,8 @@ export [[nodiscard]] StageCost stage_cost(const StressStage& stage, const Rules&
                    .max_ms = scene_metric(stage.result, Metric::MaxMs, rules).value};
     cost.main_thread_ms = over_runs(
         [](const Run& run) { return aggregate(run.main_thread_ms, Aggregate::Median, false); });
+    cost.main_thread_p99_ms = over_runs(
+        [](const Run& run) { return profile::summarize_frame_times(run.main_thread_ms).p99_ms; });
     cost.gpu_ms = over_runs([](const Run& run) {
         std::vector<f64> sums;
         sums.reserve(run.frame_ms.size());
@@ -901,18 +906,22 @@ std::string scene_table(const StressDesc& desc, std::span<const f64> loads,
     const bool loads_terrain = desc.kind == StressKind::Flight;
     const bool clocked = follows_clock(desc.kind);
     std::string text = std::format(
-        "| {} | {} | p50 (ms) | p99 (ms) | max (ms) | Main thread (ms) | GPU (ms) | most expensive "
+        "| {} | {} | p50 (ms) | p99 (ms) | max (ms) | Main thread (ms) |{} GPU (ms) | most "
+        "expensive "
         "pass | most expensive section |{}{} VRAM (GiB) |\n"
-        "| ---: | ---: | ---: | ---: | ---: | ---: | ---: | --- | --- |{}{} ---: |\n",
-        load_unit(desc.kind), reached_unit(desc.kind), clocked ? " in the longest frame |" : "",
-        loads_terrain ? " terrain lag (m) |" : "", clocked ? " --- |" : "",
-        loads_terrain ? " ---: |" : "");
+        "| ---: | ---: | ---: | ---: | ---: | ---: |{} ---: | --- | --- |{}{} ---: |\n",
+        load_unit(desc.kind), reached_unit(desc.kind), clocked ? " Main thread p99 (ms) |" : "",
+        clocked ? " in the longest frame |" : "", loads_terrain ? " terrain lag (m) |" : "",
+        clocked ? " ---: |" : "", clocked ? " --- |" : "", loads_terrain ? " ---: |" : "");
     for (usize i = 0; i < costs.size(); ++i) {
         const StageCost& cost = costs[i];
         text += std::format(
-            "| {} | {:.0f} | {:.2f} | {:.2f} | {:.2f} | {:.2f} | {:.2f} | {} | {} |{}{} {:.2f} |\n",
+            "| {} | {:.0f} | {:.2f} | {:.2f} | {:.2f} | {:.2f} |{} {:.2f} | {} | {} |{}{} {:.2f} "
+            "|\n",
             load_text(loads[i]), cost.reached, cost.p50_ms, cost.p99_ms, cost.max_ms,
-            cost.main_thread_ms, cost.gpu_ms, named_time(cost.top_pass, cost.top_pass_ms),
+            cost.main_thread_ms,
+            clocked ? std::format(" {:.2f} |", cost.main_thread_p99_ms) : std::string{},
+            cost.gpu_ms, named_time(cost.top_pass, cost.top_pass_ms),
             named_time(cost.top_section, cost.top_section_ms),
             clocked ? " " + named_time(cost.longest_section, cost.longest_section_ms) + " |"
                     : std::string{},

@@ -58,6 +58,18 @@ export struct ServerRunConfig {
     u32 settle_ticks = 120;
 };
 
+// Lädt die Szene des Servers und liefert den Startpunkt neuer Figuren: dort steht die Figur der
+// Szene.
+export [[nodiscard]] std::expected<math::DVec3, std::string>
+load_server_scene(game::GameWorld& game, const ServerDesc& desc) {
+    if (auto loaded = game.load_scene(desc.scene); !loaded) {
+        return std::unexpected(loaded.error());
+    }
+    const world::Entity player = game::find_player(game.world());
+    const auto* transform = player ? player.get<world::WorldTransform>() : nullptr;
+    return transform != nullptr ? transform->position() : math::DVec3{};
+}
+
 namespace {
 
 using Clock = std::chrono::steady_clock;
@@ -80,13 +92,11 @@ public:
         game::GameWorld& game = bench->game_;
         game.animation().set_rendering(false);
         game.animation().set_parameter_sync(animation::ParameterSync::Publish);
-        if (auto loaded = game.load_scene(desc.scene); !loaded) {
-            return std::unexpected(loaded.error());
+        const auto spawn = load_server_scene(game, desc);
+        if (!spawn) {
+            return std::unexpected(spawn.error());
         }
-        const world::Entity player = game::find_player(game.world());
-        const auto* transform = player ? player.get<world::WorldTransform>() : nullptr;
-        auto session = game::ServerSession::create(
-            game, transform != nullptr ? transform->position() : math::DVec3{});
+        auto session = game::ServerSession::create(game, *spawn);
         if (!session) {
             return std::unexpected(session.error());
         }

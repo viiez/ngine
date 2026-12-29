@@ -93,17 +93,36 @@ TEST_CASE("Benchmark comes with a server test up to the goal of 64 players", "[b
     CHECK(ngine::filesystem::exists(std::string{NGINE_BENCHMARK_ASSETS "/../"} + desc->scene));
 }
 
-TEST_CASE("Benchmark scenes do not take the load of a server", "[benchmark]") {
-    auto text = ngine::filesystem::read_text(NGINE_BENCHMARK_ASSETS "/stress/flight.json");
+TEST_CASE("Benchmark comes with a game to host, alone and with other players", "[benchmark]") {
+    const auto text = ngine::filesystem::read_text(NGINE_BENCHMARK_ASSETS "/host/playground.json");
     REQUIRE(text);
-    const auto at = text->find("\"flight\"");
-    REQUIRE(at != std::string::npos);
-    text->replace(at, std::string_view{"\"flight\""}.size(), "\"players\"");
     const auto value = json::parse(*text);
     REQUIRE(value);
-    const auto scene = benchmark::parse_scene(*value);
-    REQUIRE_FALSE(scene);
-    CHECK(scene.error().find("benchmark/server") != std::string::npos);
+    const auto desc = benchmark::parse_server(*value, benchmark::StressKind::Hosting);
+    REQUIRE(desc);
+    CHECK(desc->stress.stages == std::vector<f64>{1.0, 4.0, 8.0, 16.0});
+    CHECK(ngine::filesystem::exists(std::string{NGINE_BENCHMARK_ASSETS "/../"} + desc->scene));
+
+    const auto server = benchmark::parse_server(*value);
+    REQUIRE_FALSE(server);
+    CHECK(server.error().find("kind must be players") != std::string::npos);
+}
+
+TEST_CASE("Benchmark scenes do not take the load of a server or host", "[benchmark]") {
+    const auto file = ngine::filesystem::read_text(NGINE_BENCHMARK_ASSETS "/stress/flight.json");
+    REQUIRE(file);
+    const auto at = file->find("\"flight\"");
+    REQUIRE(at != std::string::npos);
+    for (const std::string_view kind : {"\"players\"", "\"hosting\""}) {
+        CAPTURE(kind);
+        std::string text = *file;
+        text.replace(at, std::string_view{"\"flight\""}.size(), kind);
+        const auto value = json::parse(text);
+        REQUIRE(value);
+        const auto scene = benchmark::parse_scene(*value);
+        REQUIRE_FALSE(scene);
+        CHECK(scene.error().find("benchmark/host") != std::string::npos);
+    }
 }
 
 TEST_CASE("Benchmark report lists ticks and bandwidth of a server without GPU", "[benchmark]") {

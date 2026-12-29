@@ -80,8 +80,8 @@ ctest --preset linux-clang-debug --parallel 4
 
 - Benchmark: `ngine_benchmark` aus `linux-clang-release` bzw. `windows-msvc-release` (`--list`,
   `--preset "1080p High"`, `--compare vorher.json nachher.json`); Szenen und Vorgaben in
-  `assets/benchmark/`. Server mit Bots: `--server all`; einzelne CPU-Funktionen: `ngine_bench`
-  (Catch2, nicht in `ctest`). Vorher `ngine_cook` ausführen. Paket ohne Entwicklungsumgebung:
+  `assets/benchmark/`. Server mit Bots: `--server all`; Spielen als Host mit Skripten: `--host all`;
+  einzelne CPU-Funktionen: `ngine_bench` (Catch2, nicht in `ctest`). Vorher `ngine_cook` ausführen. Paket ohne Entwicklungsumgebung:
   Presets `linux-clang-benchmark` und `windows-msvc-benchmark` oder Artefakt der CI. Einzelheiten in
   [apps.md](docs/modules/apps.md#benchmark-r72).
 - ThreadSanitizer: Preset `linux-clang-tsan`, Tests

@@ -70,7 +70,9 @@ $steps = @(
     @{ Name = '16-1080p-ultra'; Exe = $benchmark; Minutes = 8; Text = '1080p Ultra'
         Arguments = '--preset "1080p High" --quality ultra --warmup 20 --runs 2 --detail' },
     @{ Name = '17-1440p-high-upscaled'; Exe = $benchmark; Minutes = 6; Text = '1440p High, upscaled'
-        Arguments = '--preset "1440p Ultra" --quality high --scene-scale 0.67 --warmup 20 --runs 2 --detail' }
+        Arguments = '--preset "1440p Ultra" --quality high --scene-scale 0.67 --warmup 20 --runs 2 --detail' },
+    @{ Name = '18-host'; Exe = $benchmark; Minutes = 6; Text = 'Hosting a game with scripts, sound and up to 16 players'
+        Arguments = '--host all --warmup 20 --detail' }
 )
 $steps = @($steps | Where-Object {
         $name = $_.Name

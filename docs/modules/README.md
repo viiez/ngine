@@ -23,7 +23,7 @@ python3 tools/module_map/generate.py
 | [`ngine.replication`](replication.md) | Schnappschüsse, Vorhersage, Terrain übers Netz | Laufzeit | `math`, `reflect`, `world`, `terrain`, `net`, `input`, `serialize` | 1 | 3 962 (16) | – | 33 | `terrain.cpp` (566) |
 | [`ngine.asset`](asset.md) | Asset-IDs, Laden von glTF und Texturen, Ressourcen-Manager | Daten | `math`, `meshlet`, `jobs`, `filesystem`¹, `serialize`¹ | 6 | 3 730 (17) | – | 25 | `gltf_fastgltf.cpp` (860) |
 | [`ngine.script`](script.md) | C# über hostfxr, Bindungen, Skriptsystem | Spielrahmen | `reflect`, `world`, `terrain`, `input`, `physics`, `math`, `audio`, `animation`, `scene`¹, `serialize`¹, `filesystem`¹, `platform`¹, `voxel`¹ | 1 | 3 715 (17) | 2 511 C# | 17 | `runtime.cpp` (797) |
-| [`ngine.game`](game.md) | Rahmen für ein Spiel ohne GPU: Spielwelt, Spielfigur, Server, Client, Vorhersage | Spielrahmen | `math`, `reflect`, `jobs`, `filesystem`, `input`, `asset`, `voxel`, `world`, `terrain`, `scene`, `physics`, `audio`, `animation`, `net`, `replication`, `script` | 0 | 3 697 (29) | – | 18 | `prediction.cpp` (418) |
+| [`ngine.game`](game.md) | Rahmen für ein Spiel ohne GPU: Spielwelt, Spielfigur, Server, Client, Vorhersage | Spielrahmen | `math`, `reflect`, `jobs`, `filesystem`, `input`, `asset`, `voxel`, `world`, `terrain`, `scene`, `physics`, `audio`, `animation`, `net`, `replication`, `script` | 0 | 3 698 (29) | – | 18 | `prediction.cpp` (419) |
 | [`ngine.physics`](physics.md) | Physik mit Jolt | Laufzeit | `math`, `reflect`, `jobs`, `world`, `terrain` | 2 | 3 531 (9) | – | 27 | `jolt.cppm` (885) |
 | [`ngine.edit`](edit.md) | Editor-Logik ohne UI: Dokument, Verlauf, Befehle | Werkzeuge | `math`, `reflect`, `world`, `terrain`, `scene`, `serialize`¹ | 0 | 2 951 (16) | – | 38 | `commands.cpp` (648) |
 | [`ngine.scene`](scene.md) | Was eine Szene zeigt (Kamera, Lichter, Tageszeit), Szenen und Prefabs als Datei | Welt | `math`, `reflect`, `serialize`, `asset`, `world`, `terrain`¹, `filesystem`¹ | 4 | 2 920 (9) | – | 29 | `prefab.cpp` (928) |
@@ -54,13 +54,13 @@ python3 tools/module_map/generate.py
 
 | Ordner | Aufgabe | C++ (Dateien) | C# | Tests | Größte Datei |
 | --- | --- | --- | --- | --- | --- |
-| [`apps/benchmark`](apps.md) | Benchmark `ngine_benchmark`: Szenen, Vorgaben, Läufe, Bericht, Vergleich | 5 812 (25) | – | 50 | `report.cppm` (1 074) |
-| [`apps/common`](apps.md) | Gemeinsamer Code der Anwendungen: Inhalt der Sandbox, Szene mit Renderer, Bots | 2 707 (11) | – | 11 | `model_scene.cppm` (977) |
+| [`apps/benchmark`](apps.md) | Benchmark `ngine_benchmark`: Szenen, Vorgaben, Läufe, Bericht, Vergleich | 6 320 (26) | – | 51 | `report.cppm` (1 083) |
+| [`apps/common`](apps.md) | Gemeinsamer Code der Anwendungen: Inhalt der Sandbox, Szene mit Renderer, Bots | 2 706 (11) | – | 11 | `model_scene.cppm` (977) |
 | [`apps/cook`](apps.md) | Kommandozeile `ngine_cook` | 83 (1) | – | 0 | `main.cpp` (83) |
 | [`apps/editor`](apps.md) | Editor | 4 436 (16) | – | 0 | `main.cpp` (998) |
 | [`apps/sandbox`](apps.md) | Testanwendung | 3 466 (13) | 48 | 0 | `options.cppm` (524) |
 
-**Summe:** 90 098 Zeilen C++, 7 440 Zeilen Slang, 2 559 Zeilen C#, 718 Testfälle.
+**Summe:** 90 606 Zeilen C++, 7 440 Zeilen Slang, 2 559 Zeilen C#, 719 Testfälle.
 
 ### Größte Dateien
 
@@ -68,7 +68,7 @@ python3 tools/module_map/generate.py
 | --- | --- |
 | `engine/render/renderer_detail.cppm` | 1 591 |
 | `engine/render/renderer.cpp` | 1 120 |
-| `apps/benchmark/report.cppm` | 1 074 |
+| `apps/benchmark/report.cppm` | 1 083 |
 | `apps/editor/main.cpp` | 998 |
 | `apps/common/model_scene.cppm` | 977 |
 | `engine/voxel/surface_nets.cpp` | 940 |

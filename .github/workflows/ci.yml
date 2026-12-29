@@ -882,8 +882,9 @@ jobs:
             --out $out/benchmark-raytracing.json
           stdbuf -oL "$exe" --headless --scenes valley --realtime --no-mesh-shaders --runs 1 --warmup 0 \
             --view 400 --width 640 --height 360 --validation --out $out/benchmark-realtime.json
-          # Stresstests: je Last die ersten zwei Stufen, damit auch der Wechsel der Stufe läuft.
-          stdbuf -oL "$exe" --headless --stress all --stages 2 --settle 4 --runs 1 --warmup 0 \
+          # Stresstests und Spielen als Host mit Skripten: je Last die ersten zwei Stufen, damit auch
+          # der Wechsel der Stufe läuft.
+          stdbuf -oL "$exe" --headless --stress all --host all --stages 2 --settle 4 --runs 1 --warmup 0 \
             --step 1 --view 400 --quality low --width 320 --height 180 --validation \
             --out $out/benchmark-stress.json --markdown $out/benchmark-stress.md
           cat $out/benchmark-stress.md >> "$GITHUB_STEP_SUMMARY"
@@ -932,8 +933,8 @@ jobs:
           assert len(run['frame_ms']) >= 2 and run['camera_hash'] == '0' * 16
           # Stresstests: Jede Last kommt an, und mehr Last kommt als mehr an.
           tests = {test['name']: test['stages'] for test in stress['stress']}
-          assert sorted(tests) == ['bodies', 'digging', 'figures', 'flight', 'lights',
-                                   'objects', 'plants', 'view'], sorted(tests)
+          assert sorted(tests) == ['bodies', 'digging', 'figures', 'flight', 'host-playground',
+                                   'lights', 'objects', 'plants', 'view'], sorted(tests)
           for name, stages in tests.items():
               assert len(stages) == 2, name
               runs = [stage['runs'][0] for stage in stages]
@@ -941,7 +942,7 @@ jobs:
                   print(f"{name}: load {stage['load']}, reached {run['reached']},",
                         f"{len(run['frame_ms'])} frames, terrain {run['terrain_lag_m']:.1f} m behind")
                   assert len(run['main_thread_ms']) == len(run['frame_ms']) >= 2, name
-                  if name in ('figures', 'bodies', 'lights', 'objects'):
+                  if name in ('figures', 'bodies', 'lights', 'objects', 'host-playground'):
                       assert run['reached'] >= stage['load'], name
               if name != 'flight':
                   assert runs[1]['reached'] > runs[0]['reached'], name

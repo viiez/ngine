@@ -1,0 +1,7 @@
+{
+  "format": "ngine.benchmark-server",
+  "version": 1,
+  "title": "Hosting the playground",
+  "scene": "scenes/playground.json",
+  "stress": {"kind": "hosting", "stages": [1, 4, 8, 16], "budget_ms": 8, "seconds": 20}
+}
