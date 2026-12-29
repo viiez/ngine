@@ -8,11 +8,14 @@ tests/<system>/ und sucht die größte Datei. Das Ergebnis ersetzt den Teil zwis
 
 Aufruf aus der Wurzel des Repositorys:  python3 tools/module_map/generate.py
 Mit --check ändert das Skript nichts und endet mit Fehler, wenn die Landkarte veraltet ist.
-Mit --structure prüft es nur, ob jedes Modul unter engine/ in MODULES steht und eine Seite unter
-docs/modules/ hat (so in der CI: Zahlen veralten mit jedem Commit, die Struktur soll es nicht).
+Mit --structure prüft es nur die Struktur (so in der CI: Zahlen veralten mit jedem Commit, die
+Struktur soll es nicht): Jedes Modul unter engine/ steht in MODULES und hat eine Seite unter
+docs/modules/, kein Modul benutzt eines aus einer höheren Schicht, und die Importe im Code passen zu
+den Angaben in CMake (ADR 0064).
 """
 
 import glob
+import graphlib
 import os
 import re
 import sys
@@ -87,25 +90,32 @@ def link_calls(text):
         yield text[i : j - 1]
 
 
-def targets():
-    """Ziel -> {Modul: Sichtbarkeit} aus allen CMake-Dateien unter engine/ und apps/."""
+def links_in(directory):
+    """Module aus target_link_libraries aller Ziele in einem Ordner, mit Sichtbarkeit."""
     result = {}
-    for cm in glob.glob(os.path.join(ROOT, "engine", "**", "CMakeLists.txt"), recursive=True) + glob.glob(
-        os.path.join(ROOT, "apps", "**", "CMakeLists.txt"), recursive=True
-    ):
-        text = re.sub(r"#.*", "", read(cm))
-        for call in link_calls(text):
-            tokens = call.split()
-            if not tokens:
-                continue
+    own = os.path.basename(directory)
+    for cm in glob.glob(os.path.join(directory, "**", "CMakeLists.txt"), recursive=True):
+        for call in link_calls(re.sub(r"#.*", "", read(cm))):
             visibility = "PRIVATE"
-            for token in tokens[1:]:
+            for token in call.split()[1:]:
                 if token in ("PUBLIC", "PRIVATE", "INTERFACE"):
                     visibility = token
                     continue
                 m = re.match(r"ngine::([a-z_]+)$", token)
-                if m and "ngine_" + m.group(1) != tokens[0]:
-                    result.setdefault(tokens[0], {})[m.group(1)] = visibility
+                if m and m.group(1) != own and result.get(m.group(1)) != "PUBLIC":
+                    result[m.group(1)] = visibility
+    return result
+
+
+def imports_in(directory):
+    """Module, die der Code eines Ordners importiert oder deren Header er einbindet -> erste Datei dazu."""
+    result = {}
+    own = os.path.basename(directory)
+    pattern = r"^\s*(?:(?:export\s+)?import\s+ngine\.|#\s*include\s+<ngine/)([a-z_]+)"
+    for f in sorted(sources(directory)):
+        for name in re.findall(pattern, read(f), re.M):
+            if name != own:
+                result.setdefault(name, os.path.relpath(f, ROOT))
     return result
 
 
@@ -132,18 +142,10 @@ def largest(files, base):
 
 
 def generate():
-    links = targets()
-
-    def deps(name):
-        d = dict(links.get("ngine_" + name, {}))
-        if name == "rhi":
-            d.update(links.get("ngine_rhi_vulkan", {}))
-            d.pop("rhi", None)
-        return d
-
+    links = {n: links_in(os.path.join(ROOT, "engine", n)) for n in MODULES}
     used_by = {n: 0 for n in MODULES}
     for n in MODULES:
-        for d in deps(n):
+        for d in links[n]:
             if d in used_by:
                 used_by[d] += 1
 
@@ -165,7 +167,7 @@ def generate():
     )
     out.append("| --- | --- | --- | --- | --- | --- | --- | --- | --- |")
     for cpp, n, task, layer, files, slang, cs, directory in rows:
-        d = deps(n)
+        d = links[n]
         shown = [x for x in d if x not in EVERYWHERE]
         dep_text = ", ".join(f"`{x}`" + ("¹" if d[x] == "PRIVATE" else "") for x in shown) or "–"
         other = " / ".join(x for x in (number(slang) if slang else "", f"{number(cs)} C#" if cs else "") if x)
@@ -227,7 +229,7 @@ def generate():
     out.append(
         "Direkte Abhängigkeiten aus CMake, ohne `core` und `profile`. Die Gruppen sind die Schichten "
         "aus der [Architektur](../architecture.md#schichten), von unten nach oben. Ein roter Pfeil "
-        "zeigt von einer niedrigeren Schicht auf eine höhere; es soll keinen geben."
+        "zeigt von einer niedrigeren Schicht auf eine höhere; die CI lässt keinen zu."
     )
     out.append("")
     out.append("```mermaid")
@@ -243,7 +245,7 @@ def generate():
     for n in sorted(MODULES):
         if n in EVERYWHERE:
             continue
-        for d in sorted(deps(n)):
+        for d in sorted(links[n]):
             if d in EVERYWHERE or d not in MODULES:
                 continue
             edges.append((n, d, rank[MODULES[d][1]] > rank[MODULES[n][1]]))
@@ -281,8 +283,40 @@ def structure_errors():
     return errors
 
 
+def dependency_errors(links, imports, layer_of):
+    """Pfeile nach oben, Zyklen und Unterschiede zwischen Importen und CMake.
+
+    links: Modul -> Module aus CMake, imports: Modul -> {Modul: Datei}, layer_of: Modul -> Schicht.
+    """
+    errors = []
+    rank = {layer: i for i, layer in enumerate(LAYERS)}
+    graph = {n: set(links[n]) | set(imports[n]) for n in layer_of}
+    for n in sorted(graph):
+        cmake = f"engine/{n}/CMakeLists.txt"
+        for d in sorted(graph[n]):
+            where = imports[n].get(d, cmake)
+            if d not in layer_of:
+                errors.append(f"{where}: ngine.{d} is not a module of the engine")
+            elif rank[layer_of[d]] > rank[layer_of[n]]:
+                errors.append(f"{where}: {n} ({layer_of[n]}) must not use {d} from the higher layer {layer_of[d]}")
+            elif d not in links[n]:
+                errors.append(f"{where}: imports ngine.{d}, but {cmake} does not link ngine::{d}")
+            elif d not in imports[n]:
+                errors.append(f"{cmake}: links ngine::{d}, but nothing in engine/{n}/ imports ngine.{d}")
+    try:
+        graphlib.TopologicalSorter(graph).prepare()
+    except graphlib.CycleError as error:
+        errors.append("Modules depend on each other: " + " -> ".join(reversed(error.args[1])))
+    return errors
+
+
 def main():
-    errors = structure_errors()
+    folders = {n: os.path.join(ROOT, "engine", n) for n in MODULES}
+    errors = structure_errors() + dependency_errors(
+        {n: links_in(folder) for n, folder in folders.items()},
+        {n: imports_in(folder) for n, folder in folders.items()},
+        {n: layer for n, (_, layer) in MODULES.items()},
+    )
     for error in errors:
         print(error)
     if errors:

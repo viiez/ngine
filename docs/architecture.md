@@ -50,7 +50,9 @@ Eingaben der UI (`apps/editor/input.cppm`).
 
 ## Regeln
 
-- **Abhängigkeiten nur nach unten.** Ein Modul darf kein Modul einer höheren Schicht importieren.
+- **Abhängigkeiten nur nach unten.** Ein Modul darf kein Modul einer höheren Schicht importieren, und
+  `target_link_libraries` nennt genau die Module, die der Code importiert. Die CI prüft beides mit
+  `python3 tools/module_map/generate.py --structure`.
 - **Fremdbibliotheken nur in Adaptern** ([ADR 0009](adr/0009-third-party-behind-interfaces.md)). Ein
   Adapter bindet die Bibliothek im globalen Modulfragment ein und exportiert nur Engine-Typen.
 - **Headless zuerst.** Alles unterhalb des Renderings muss ohne Fenster und GPU laufen, weil der

@@ -17,12 +17,12 @@ python3 tools/module_map/generate.py
 
 | Modul | Aufgabe | Schicht | Hängt ab von | Genutzt von | C++ (Dateien) | Slang / C# | Tests | Größte Datei |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| [`ngine.render`](render.md) | Render-Graph und alle Pässe des Renderers | Laufzeit | `math`, `rhi`, `reflect`, `world`, `terrain`, `scene`, `asset`, `meshlet`, `animation`, `shaders`¹, `filesystem`¹ | 1 | 16 509 (62) | – | 159 | `renderer_detail.cppm` (1 591) |
-| [`ngine.voxel`](voxel.md) | Dichtefeld, Surface Nets, Generator, LOD (ohne GPU) | Daten | `math`, `meshlet`, `jobs` | 2 | 5 582 (23) | – | 49 | `surface_nets.cpp` (940) |
+| [`ngine.render`](render.md) | Render-Graph und alle Pässe des Renderers | Laufzeit | `math`, `rhi`, `reflect`, `world`, `terrain`, `scene`, `asset`, `meshlet`, `animation`, `jobs`¹, `shaders`¹, `filesystem`¹, `voxel`¹ | 1 | 16 509 (62) | – | 159 | `renderer_detail.cppm` (1 591) |
+| [`ngine.voxel`](voxel.md) | Dichtefeld, Surface Nets, Generator, LOD (ohne GPU) | Daten | `math`, `meshlet`, `jobs` | 4 | 5 582 (23) | – | 49 | `surface_nets.cpp` (940) |
 | [`ngine.rhi`](rhi.md) | Schnittstelle zur GPU, Vulkan-Backend als `ngine::rhi_vulkan` | Plattform und RHI | – | 4 | 5 167 (19) | – | 29 | `vulkan/device.cpp` (768) |
 | [`ngine.replication`](replication.md) | Schnappschüsse, Vorhersage, Terrain übers Netz | Laufzeit | `math`, `reflect`, `world`, `terrain`, `net`, `input`, `serialize` | 1 | 3 962 (16) | – | 33 | `terrain.cpp` (566) |
 | [`ngine.asset`](asset.md) | Asset-IDs, Laden von glTF und Texturen, Ressourcen-Manager | Daten | `math`, `meshlet`, `jobs`, `filesystem`¹, `serialize`¹ | 6 | 3 730 (17) | – | 25 | `gltf_fastgltf.cpp` (860) |
-| [`ngine.script`](script.md) | C# über hostfxr, Bindungen, Skriptsystem | Spielrahmen | `reflect`, `world`, `terrain`, `input`, `physics`, `math`, `audio`, `animation`, `scene`¹, `serialize`¹, `filesystem`¹, `platform`¹ | 1 | 3 715 (17) | 2 511 C# | 17 | `runtime.cpp` (797) |
+| [`ngine.script`](script.md) | C# über hostfxr, Bindungen, Skriptsystem | Spielrahmen | `reflect`, `world`, `terrain`, `input`, `physics`, `math`, `audio`, `animation`, `scene`¹, `serialize`¹, `filesystem`¹, `platform`¹, `voxel`¹ | 1 | 3 715 (17) | 2 511 C# | 17 | `runtime.cpp` (797) |
 | [`ngine.game`](game.md) | Rahmen für ein Spiel ohne GPU: Spielwelt, Spielfigur, Server, Client, Vorhersage | Spielrahmen | `math`, `reflect`, `jobs`, `filesystem`, `input`, `asset`, `voxel`, `world`, `terrain`, `scene`, `physics`, `audio`, `animation`, `net`, `replication`, `script` | 0 | 3 697 (29) | – | 18 | `prediction.cpp` (418) |
 | [`ngine.physics`](physics.md) | Physik mit Jolt | Laufzeit | `math`, `reflect`, `jobs`, `world`, `terrain` | 2 | 3 531 (9) | – | 27 | `jolt.cppm` (885) |
 | [`ngine.edit`](edit.md) | Editor-Logik ohne UI: Dokument, Verlauf, Befehle | Werkzeuge | `math`, `reflect`, `world`, `terrain`, `scene`, `serialize`¹ | 0 | 2 951 (16) | – | 38 | `commands.cpp` (648) |
@@ -38,7 +38,7 @@ python3 tools/module_map/generate.py
 | [`ngine.cook`](cook.md) | Kochen von Modellen und Texturen (Asset-Pipeline) | Werkzeuge | `asset`, `jobs`, `math`¹, `meshlet`¹, `filesystem`¹, `terrain`¹ | 0 | 873 (5) | – | 12 | `cooker.cpp` (378) |
 | [`ngine.core`](core.md) | Zahlentypen, Log, Prüfungen, Version, Ereignisse | Core | – | 29 | 833 (12) | – | 14 | `log.cpp` (216) |
 | [`ngine.input`](input.md) | Eingabe als Aktionen | Plattform und RHI | `platform`, `reflect`, `filesystem`¹, `serialize`¹ | 3 | 785 (3) | – | 9 | `actions.cpp` (553) |
-| [`ngine.jobs`](jobs.md) | Job-System mit Work-Stealing, `TaskGraph`, `parallel_for` | Core | `memory`¹ | 8 | 785 (7) | – | 15 | `system.cpp` (265) |
+| [`ngine.jobs`](jobs.md) | Job-System mit Work-Stealing, `TaskGraph`, `parallel_for` | Core | `memory`¹ | 9 | 785 (7) | – | 15 | `system.cpp` (265) |
 | [`ngine.reflect`](reflect.md) | Typinformationen und Registry der Komponenten | Core | – | 13 | 765 (4) | – | 9 | `registry.cpp` (276) |
 | [`ngine.shaders`](shaders.md) | Eingebaute Slang-Shader als SPIR-V | Plattform und RHI | `rhi` | 2 | 677 (1) | 7 440 | 0 | `shaders.cppm` (677) |
 | [`ngine.filesystem`](filesystem.md) | Dateien atomar lesen und schreiben, Benutzerordner | Plattform und RHI | – | 11 | 666 (7) | – | 14 | `filesystem.cpp` (329) |
@@ -79,7 +79,7 @@ python3 tools/module_map/generate.py
 
 ### Abhängigkeiten
 
-Direkte Abhängigkeiten aus CMake, ohne `core` und `profile`. Die Gruppen sind die Schichten aus der [Architektur](../architecture.md#schichten), von unten nach oben. Ein roter Pfeil zeigt von einer niedrigeren Schicht auf eine höhere; es soll keinen geben.
+Direkte Abhängigkeiten aus CMake, ohne `core` und `profile`. Die Gruppen sind die Schichten aus der [Architektur](../architecture.md#schichten), von unten nach oben. Ein roter Pfeil zeigt von einer niedrigeren Schicht auf eine höhere; die CI lässt keinen zu.
 
 ```mermaid
 flowchart BT
@@ -188,6 +188,7 @@ flowchart BT
     render --> animation
     render --> asset
     render --> filesystem
+    render --> jobs
     render --> math
     render --> meshlet
     render --> reflect
@@ -195,6 +196,7 @@ flowchart BT
     render --> scene
     render --> shaders
     render --> terrain
+    render --> voxel
     render --> world
     replication --> input
     replication --> math
@@ -221,6 +223,7 @@ flowchart BT
     script --> scene
     script --> serialize
     script --> terrain
+    script --> voxel
     script --> world
     serialize --> reflect
     shader_compiler --> filesystem
@@ -264,8 +267,8 @@ Beobachtungen aus der Landkarte (R7.1) und was das Architektur-Review in
    1 800 Zeilen). Wie viel Code die Tests wirklich ausführen, zeigt die
    Abdeckung mit llvm-cov ([R7.1](../iterations/R7.1-inventory-tools-ci.md)).
 5. **Kleinigkeiten:** Die Sandbox bindet `editor_ui`; `voxel` nutzt in der Engine nur `world`,
-   die Apps importieren es aber direkt; der Generator der Bindungen für C# (`ngine_bindgen`)
-   hängt am Renderer.
+   die Apps importieren es aber direkt. Der Generator der Bindungen für C# (`ngine_bindgen`)
+   hing am Renderer; das ist mit dem Umzug gelöst.
 
 ## Seiten je Modul
 
@@ -282,3 +285,5 @@ Anwendungen eine gemeinsame ([apps.md](apps.md)). Jede Seite hat denselben Aufba
 
 Wer eine Schnittstelle ändert oder ein Modul anlegt, ändert die Seite im selben PR; ein neues Modul
 kommt zusätzlich in `MODULES` in `tools/module_map/generate.py`, das sonst mit einer Meldung abbricht.
+`target_link_libraries` nennt genau die Module, die der Code importiert, und keines aus einer höheren Schicht.
+Das prüft die CI mit demselben Werkzeug (`--structure`).
