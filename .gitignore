@@ -14,3 +14,4 @@
 
 # Lokale CMake-Einstellungen
 CMakeUserPresets.json
+__pycache__/

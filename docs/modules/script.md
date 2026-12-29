@@ -19,8 +19,8 @@ Server und Client im selben Prozess (R5.5).
 Dazu `engine/script/managed/` (C#-Seite `NGine.Scripting`) und `bindgen/` (Werkzeug, das die
 Bindungen beim Bauen erzeugt).
 
-**Abhängigkeiten:** `reflect`, `world`, `input`, `physics`, `math`, `audio`, `animation`; privat
-`serialize`, `filesystem`, `platform`. Das Werkzeug `ngine_bindgen` hängt zusätzlich am Renderer.
+**Abhängigkeiten:** `reflect`, `world`, `terrain`, `input`, `physics`, `math`, `audio`, `animation`; privat
+`scene`, `voxel`, `serialize`, `filesystem`, `platform`.
 
 **Threading:** Skripte laufen im Thread der Welt; das ist der, der die Laufzeit gestartet hat. Jeder
 Zugriff auf die Engine aus einem anderen Thread wirft eine Ausnahme, also auch nach einem `await`

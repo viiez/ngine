@@ -74,5 +74,5 @@ target_sources(ngine_render
 target_link_libraries(ngine_render
     PUBLIC ngine::core ngine::math ngine::rhi ngine::reflect ngine::world ngine::terrain ngine::scene ngine::asset
            ngine::meshlet ngine::animation
-    PRIVATE ngine::profile ngine::shaders ngine::filesystem)
+    PRIVATE ngine::profile ngine::jobs ngine::shaders ngine::filesystem ngine::voxel)
 ngine_set_compiler_options(ngine_render)

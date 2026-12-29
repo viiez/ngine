@@ -55,8 +55,9 @@ jobs:
           echo "code=$code" >> "$GITHUB_OUTPUT"
           echo "package=$package" >> "$GITHUB_OUTPUT"
 
-      # Läuft auch bei reinen Doku-PRs: Links müssen Ziele haben, jedes Modul eine Seite.
-      - name: Check docs
+      # Läuft auch bei reinen Doku-PRs: Links müssen Ziele haben, jedes Modul eine Seite. Kein Modul
+      # benutzt eines aus einer höheren Schicht, und CMake nennt, was der Code importiert (ADR 0064).
+      - name: Check docs and layers
         run: |
           python3 tools/docs/check_links.py
           python3 tools/module_map/generate.py --structure
@@ -67,6 +68,7 @@ jobs:
           python3 tools/benchmark/evaluate_test.py
           python3 tools/analysis/compare_images_test.py
           python3 tools/analysis/clang_tidy_run_test.py
+          python3 tools/module_map/generate_test.py
 
   build:
     name: ${{ matrix.name }}
