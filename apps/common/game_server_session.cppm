@@ -41,7 +41,6 @@ import ngine.script;
 import ngine.world;
 import app.game_world;
 import app.net_client;
-import app.physics;
 import app.player;
 import app.prediction;
 import :shared;

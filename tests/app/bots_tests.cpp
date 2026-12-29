@@ -15,13 +15,15 @@ import ngine.terrain;
 import app.bots;
 import app.game_server;
 import app.game_world;
+import app.playground;
 
 using namespace ngine;
 
 // Bots (R5.2, R7.2) gegen einen echten Server über UDP auf localhost: Sandbox --bots und der
 // Server-Benchmark bauen darauf.
 TEST_CASE("Bots join a server over UDP, walk and receive the world", "[app][net]") {
-    app::GameWorld game{{.worker_count = 1, .deterministic = true}};
+    app::GameWorld game{
+        {.content = app::sandbox_content(), .worker_count = 1, .deterministic = true}};
     game.world().create("Terrain").set(terrain::Terrain{.size_x = 4,
                                                         .size_y = 2,
                                                         .size_z = 4,
@@ -86,7 +88,8 @@ TEST_CASE("Bots join a server over UDP, walk and receive the world", "[app][net]
 // dieselbe Belegung. Wer andere Aktionen schickt, bleibt stehen, weil sich seine Werte nicht
 // zuordnen lassen.
 TEST_CASE("The server takes commands with the actions it was given", "[app][net]") {
-    app::GameWorld game{{.worker_count = 1, .deterministic = true}};
+    app::GameWorld game{
+        {.content = app::sandbox_content(), .worker_count = 1, .deterministic = true}};
     game.world().create("Terrain").set(terrain::Terrain{.size_x = 4,
                                                         .size_y = 2,
                                                         .size_z = 4,

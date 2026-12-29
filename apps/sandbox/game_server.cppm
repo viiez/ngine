@@ -51,13 +51,13 @@ import ngine.script;
 import ngine.world;
 import app.game_world;
 import app.input_bindings;
-import app.physics;
 import app.player;
 import app.prediction;
 import app.scripting;
 import app.bots;
 import app.game_server;
 import app.net_client;
+import app.playground;
 import sandbox.playground;
 
 namespace sandbox {
@@ -87,8 +87,10 @@ export int run_game_server(const GameServerOptions& options) {
     // Vor der Welt angelegt, damit sie nach deren Skripten endet.
     const std::unique_ptr<script::ScriptRuntime> runtime =
         options.scripts ? app::start_script_runtime() : nullptr;
-    app::GameWorld game{
-        {.database = options.database, .cache = options.cache, .deterministic = true}};
+    app::GameWorld game{{.content = app::sandbox_content(),
+                         .database = options.database,
+                         .cache = options.cache,
+                         .deterministic = true}};
     world::World& world = game.world();
     game.animation().set_rendering(false);
     // Parameter der Automaten für die Clients (R5.2).
@@ -112,7 +114,7 @@ export int run_game_server(const GameServerOptions& options) {
             spawn = player.get<world::WorldTransform>()->position();
         }
     } else {
-        spawn = game.load_playground({}, options.bodies).spawn;
+        spawn = app::load_playground(game, {}, options.bodies).spawn;
     }
     if ((options.time || options.timelapse) &&
         !scene::set_time_of_day(world, options.time, options.timelapse)) {
@@ -192,7 +194,10 @@ class HeadlessClient {
 public:
     HeadlessClient(const asset::AssetDatabase* database, const asset::AssetCache* cache,
                    script::ScriptRuntime* runtime, jobs::JobSystem* jobs = nullptr)
-        : game_{{.database = database, .cache = cache, .jobs = jobs}},
+        : game_{{.content = app::sandbox_content(),
+                 .database = database,
+                 .cache = cache,
+                 .jobs = jobs}},
           actions_{app::InputBindings{}.load()} {
         game_.animation().set_rendering(false);
         game_.animation().set_parameter_sync(animation::ParameterSync::Follow);
@@ -361,13 +366,15 @@ export struct ListenServerOptions {
 export int run_listen_server(const ListenServerOptions& options) {
     // Der Client zuerst: Seine Welt besitzt das Job-System, das der Server mitbenutzt.
     HeadlessClient client{options.database, options.cache, options.runtime};
-    auto created = app::ListenServer::create({.database = options.database,
-                                              .cache = options.cache,
-                                              .jobs = &client.game().jobs(),
-                                              .runtime = options.runtime,
-                                              .load = {},
-                                              .port = options.port.value_or(app::default_game_port),
-                                              .actions = client.actions()});
+    auto created = app::ListenServer::create(
+        {.content = app::sandbox_content(),
+         .database = options.database,
+         .cache = options.cache,
+         .jobs = &client.game().jobs(),
+         .runtime = options.runtime,
+         .load = [](app::GameWorld& game) { return app::load_playground(game).spawn; },
+         .port = options.port.value_or(app::default_game_port),
+         .actions = client.actions()});
     if (!created) {
         log::error("{}", created.error());
         return 1;

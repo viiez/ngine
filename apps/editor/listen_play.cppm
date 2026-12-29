@@ -31,6 +31,7 @@ import app.game_server;
 import app.model_scene;
 import app.net_client;
 import app.player;
+import app.playground;
 import app.prediction;
 
 namespace editor {
@@ -60,7 +61,8 @@ public:
         play->schema_ = std::make_unique<replication::Schema>(scene.game().types());
 
         auto hosted = app::ListenServer::create(
-            {.database = desc.database,
+            {.content = app::sandbox_content(),
+             .database = desc.database,
              .cache = desc.cache,
              .jobs = &scene.game().jobs(),
              .runtime = desc.runtime,

@@ -88,8 +88,10 @@ import ngine.rhi;
 import ngine.script;
 import ngine.world;
 import ngine.terrain;
+import app.collider_debug;
+import app.model_shapes;
+import app.playground;
 import app.prefabs;
-import app.physics;
 import app.player;
 import app.terrain_materials;
 export import app.game_world;
@@ -221,11 +223,8 @@ public:
 
     // Wirft eine Kugel aus der Kamera in Blickrichtung (Aktion throw auf dem Spielplatz).
     void throw_ball() {
-        const Vec3 forward = view_rotation_ * Vec3{0.0f, 0.0f, -1.0f};
         // Von der Figur aus deren Auge, damit die Schulterkamera nicht in die eigene Kapsel wirft.
-        world::Entity ball =
-            app::add_ball(world_, throw_origin_ + math::to_f64(forward * 0.8f), forward * 18.0f);
-        ball.set(world::Name{"Throw"});
+        app::throw_ball(world_, throw_origin_, view_rotation_);
     }
 
     // Skripte aus assets/scripts (R4.4, GameWorld::enable_scripts()): runtime muss die Szene
@@ -761,7 +760,10 @@ private:
         : renderer_{std::move(renderer)},
           // Wenige Worker reichen für die Systeme der Szene und das Laden im Hintergrund; die
           // Hauptarbeit macht die GPU.
-          game_{{.database = assets.database, .cache = assets.loading.cache, .worker_count = 2}},
+          game_{{.content = sandbox_content(),
+                 .database = assets.database,
+                 .cache = assets.loading.cache,
+                 .worker_count = 2}},
           world_{game_.world()}, jobs_{game_.jobs()}, resources_{game_.resources()},
           prefabs_{game_.prefabs()}, simulation_{game_.simulation()}, shapes_{game_.shapes()},
           physics_{game_.physics()}, animation_{game_.animation()}, origin_{origin}, mode_{mode},
@@ -847,7 +849,7 @@ private:
     // Spielplatz (R4.2, R4.3), siehe create_playground().
     Result<void> build_playground(u32 extra_bodies) {
         renderer_->shadows.distance = 80.0f;
-        const PlaygroundInfo info = game_.load_playground(origin_, extra_bodies);
+        const PlaygroundInfo info = load_playground(game_, origin_, extra_bodies);
         const DVec3 spawn = info.spawn;
         playground_ = true;
         free_camera_.position = spawn + DVec3{0.0, 4.0, 8.0};

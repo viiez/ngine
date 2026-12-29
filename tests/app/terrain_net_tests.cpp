@@ -21,7 +21,7 @@ import ngine.voxel;
 import ngine.world;
 import ngine.terrain;
 import app.game_world;
-import app.physics;
+import app.playground;
 
 // Terrain übers Netz (R5.4, NET-06): Server und Clients im selben Prozess über localhost. Der
 // Server gräbt (wie für zwei Spieler zugleich) und verteilt die Deltas mit TerrainSender; die

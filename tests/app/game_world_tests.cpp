@@ -8,11 +8,13 @@ import ngine.input;
 import ngine.math;
 import ngine.physics;
 import ngine.platform;
+import ngine.reflect;
 import ngine.render;
 import ngine.scene;
 import ngine.world;
 import app.game_world;
 import app.player;
+import app.playground;
 
 using namespace ngine;
 
@@ -36,7 +38,8 @@ struct Run {
 // Zwei Figuren mit eigenen Aktionen (wie zwei Spieler auf dem Server): Eine hält W, die andere
 // nichts. Ohne Skripte steuert GameWorld::steer_players() sie in C++.
 Run run_two_players(u32 frames) {
-    app::GameWorld game{{.worker_count = 2, .deterministic = true}};
+    app::GameWorld game{
+        {.content = app::sandbox_content(), .worker_count = 2, .deterministic = true}};
     add_ground(game.world());
     world::Entity walker = game.spawn_figure({-2.0, 0.0, 0.0}, "Runner");
     world::Entity stander = game.spawn_figure({2.0, 0.0, 0.0}, "Stander");
@@ -73,8 +76,9 @@ struct Places {
 };
 
 Places playground_places(const asset::AssetDatabase& database, math::DVec3 origin) {
-    app::GameWorld game{{.database = &database, .worker_count = 1}};
-    REQUIRE(game.load_playground(origin).from_scene);
+    app::GameWorld game{
+        {.content = app::sandbox_content(), .database = &database, .worker_count = 1}};
+    REQUIRE(app::load_playground(game, origin).from_scene);
     Places places;
     game.world().each<const world::WorldTransform>([&](const world::WorldTransform& transform) {
         places.transforms.push_back(transform.position());
@@ -100,6 +104,41 @@ TEST_CASE("Game world computes the same result twice", "[game]") {
     CHECK(a.checksum == b.checksum);
 }
 
+TEST_CASE("Game content brings its types, systems and figure", "[game]") {
+    // Was ein Spiel beiträgt, kommt nur über GameContent herein (R7.3, E2).
+    struct Heat {
+        f32 value = 0.0f;
+    };
+    app::GameContent content;
+    content.register_types = [](reflect::TypeRegistry& types) {
+        types.add<Heat>("Heat").field("value", &Heat::value);
+    };
+    content.setup = [](app::GameWorld& game) {
+        game.simulation().add<Heat>("Heat", [](Heat& heat) { heat.value += 1.0f; },
+                                    {.phase = world::Phase::Fixed});
+    };
+    content.spawn_figure = [](app::GameWorld& game, math::DVec3 position) {
+        return game.world().create().set(world::Transform{.position = position}).set(Heat{});
+    };
+    app::GameWorld game{{.content = content, .worker_count = 1}};
+    CHECK(game.types().find("Heat") != nullptr);
+    CHECK(game.types().find("Orbit") == nullptr);
+    const world::Entity figure = game.spawn_figure({1.0, 2.0, 3.0}, "Stove");
+    REQUIRE(figure);
+    CHECK(figure.name() == "Stove");
+    for (int i = 0; i < 3; ++i) {
+        (void)game.update(1.0 / 60.0);
+    }
+    CHECK(figure.get<Heat>()->value == 3.0f);
+}
+
+TEST_CASE("Game world without content spawns a plain figure", "[game]") {
+    app::GameWorld game{{.worker_count = 1}};
+    const world::Entity figure = game.spawn_figure({0.0, 0.0, 0.0});
+    CHECK(app::find_player(game.world()) == figure);
+    CHECK_FALSE(game.spawn_prefab("prefabs/player.prefab", {0.0, 0.0, 0.0}));
+}
+
 TEST_CASE("Playground scene moves as a whole", "[game]") {
     // Fern vom Ursprung (--far) steht dieselbe Szene, nicht der ältere Spielplatz aus Code: Der
     // Bildvergleich der CI hält beide nebeneinander.
@@ -121,7 +160,7 @@ TEST_CASE("Playground scene moves as a whole", "[game]") {
 }
 
 TEST_CASE("Orbit moves along its path in fixed steps", "[game]") {
-    app::GameWorld game{{.worker_count = 1}};
+    app::GameWorld game{{.content = app::sandbox_content(), .worker_count = 1}};
     const app::Orbit orbit{.radius_x = 2.0f, .radius_z = 2.0f, .speed = 1.0f};
     world::Entity moon = game.world().create("Moon");
     moon.set(world::Transform{.position = app::orbit_position(orbit)}).set(orbit);
@@ -137,7 +176,7 @@ TEST_CASE("Orbit moves along its path in fixed steps", "[game]") {
 
 TEST_CASE("Flashlight follows the view of its figure", "[game]") {
     // Die Taschenlampe (R6.3) zeigt dorthin, wohin die Figur blickt, und sitzt neben dem Auge.
-    app::GameWorld game{{.worker_count = 1}};
+    app::GameWorld game{{.content = app::sandbox_content(), .worker_count = 1}};
     world::Entity figure = game.spawn_figure({10.0, 2.0, -4.0});
     world::Entity lamp;
     game.world().each<const app::Flashlight>(

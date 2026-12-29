@@ -26,6 +26,7 @@ import ngine.world;
 import ngine.terrain;
 import ngine.scene;
 import app.game_world;
+import app.playground;
 import app.model_scene;
 import benchmark.path;
 import benchmark.scene;
@@ -219,7 +220,7 @@ public:
     }
 
 private:
-    reflect::TypeRegistry types_{app::make_game_types()};
+    reflect::TypeRegistry types_{app::make_game_types(app::sandbox_content())};
     world::World world_{types_};
     jobs::JobSystem jobs_;
     world::Entity terrain_;

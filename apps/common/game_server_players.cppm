@@ -19,7 +19,7 @@ module;
 #include <vector>
 
 // GameServer verwaltet die Spieler: Der erste Client übernimmt die Figur aus der Szene, jeder
-// weitere bekommt eine neue aus prefabs/player.prefab neben dem Startpunkt; geht er, endet
+// weitere bekommt eine neue (GameContent::spawn_figure) neben dem Startpunkt; geht er, endet
 // seine Figur (die aus der Szene bleibt stehen). Jeder Client schickt pro festem Schritt einen
 // nummerierten Befehl mit Aktionen und Blick (R5.3); der Server prüft ihn und arbeitet pro Bild
 // genau einen aus der Warteschlange ab. Mit jedem Schnappschuss bekommt jeder Client den Stand
@@ -45,7 +45,6 @@ import ngine.world;
 import ngine.terrain;
 import app.game_world;
 import app.net_client;
-import app.physics;
 import app.player;
 import app.prediction;
 
@@ -83,7 +82,7 @@ public:
                math::DVec3 spawn, input::ActionMap actions)
         : game_{&game}, server_{&server}, scene_figure_{scene_figure}, spawn_{spawn},
           map_{std::move(actions)}, map_hash_{map_.hash()}, look_{map_.find("look")},
-          dig_{map_.find("dig")}, throw_{map_.find("throw")} {}
+          dig_{map_.find("dig")} {}
 
     // Die Figur der Szene gehört der Spur (--track) und keinem Client.
     void reserve_scene_figure() {
@@ -164,10 +163,10 @@ public:
             if (dig_ && *dig_ < player.latest.size() && player.latest[*dig_].down) {
                 player.dug = true;
             }
-            if (throw_ && *throw_ < player.latest.size() && player.latest[*throw_].pressed) {
-                throw_ball(player.figure);
-            }
             player.actions->apply(player.latest);
+            if (const auto& on_command = game_->content().on_command) {
+                on_command(*game_, game_->world().entity(player.figure), *player.actions);
+            }
         }
     }
 
@@ -239,28 +238,6 @@ public:
 
     [[nodiscard]] const replication::TerrainSender& terrain() const noexcept {
         return terrain_;
-    }
-
-    // Kugel aus dem Auge der Figur in Blickrichtung, wie ModelScene::throw_ball() lokal.
-    void throw_ball(u64 figure_id) {
-        world::World& world = game_->world();
-        const world::Entity figure = world.entity(figure_id);
-        const auto* transform = figure ? figure.get<world::WorldTransform>() : nullptr;
-        const auto* input = figure ? figure.get<PlayerInput>() : nullptr;
-        if (transform == nullptr || input == nullptr) {
-            return;
-        }
-        f32 eye = input->eye_height;
-        if (const auto* motion = figure.get<physics::CharacterMotion>();
-            motion != nullptr && motion->crouched) {
-            eye *= 0.6f;
-        }
-        const math::Vec3 forward = view_rotation(*input) * math::Vec3{0.0f, 0.0f, -1.0f};
-        const math::DVec3 origin =
-            transform->position() + math::DVec3{0.0, static_cast<f64>(eye), 0.0};
-        world::Entity ball =
-            add_ball(world, origin + math::to_f64(forward * 0.8f), forward * 18.0f);
-        ball.set(world::Name{"Throw"});
     }
 
     // Mittelpunkt der Relevanz jedes Clients: seine Figur.
@@ -379,7 +356,6 @@ private:
     u32 map_hash_;
     std::optional<usize> look_;
     std::optional<usize> dig_;
-    std::optional<usize> throw_;
     u32 spawned_ = 0;
     std::map<net::ConnectionId, ConnectedPlayer> players_;
     replication::TerrainSender terrain_;
