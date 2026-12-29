@@ -24,7 +24,7 @@ target_sources(ngine_replication
         terrain.cpp)
 
 target_link_libraries(ngine_replication
-    PUBLIC ngine::core ngine::math ngine::reflect ngine::world ngine::net ngine::input
+    PUBLIC ngine::core ngine::math ngine::reflect ngine::world ngine::terrain ngine::net ngine::input
         ngine::serialize
     PRIVATE ngine::profile)
 ngine_set_compiler_options(ngine_replication)

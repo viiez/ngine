@@ -9,6 +9,7 @@ import ngine.math;
 import ngine.physics;
 import ngine.platform;
 import ngine.render;
+import ngine.scene;
 import ngine.world;
 import app.game_world;
 import app.player;
@@ -143,13 +144,13 @@ TEST_CASE("Flashlight follows the view of its figure", "[game]") {
         [&](world::Entity entity, const app::Flashlight&) { lamp = entity; });
     REQUIRE(lamp);
     REQUIRE(lamp.parent() == figure);
-    auto* spot = lamp.get_mut<render::SpotLight>();
+    auto* spot = lamp.get_mut<scene::SpotLight>();
     REQUIRE(spot != nullptr);
     CHECK_FALSE(spot->active);
     CHECK(spot->cast_shadows);
     CHECK(spot->shadow_priority);
     spot->active = true;
-    lamp.modified<render::SpotLight>();
+    lamp.modified<scene::SpotLight>();
 
     auto* input = figure.get_mut<app::PlayerInput>();
     input->yaw = 1.0f;

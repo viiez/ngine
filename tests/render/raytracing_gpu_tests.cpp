@@ -16,6 +16,7 @@ import ngine.rhi.vulkan;
 import ngine.asset;
 import ngine.world;
 import ngine.render;
+import ngine.scene;
 
 // Raytracing und globale Beleuchtung im Renderer (R6.6, ADR 0061) über lavapipe: Strukturen,
 // Verdeckung, indirektes Licht in einem Raum mit Öffnung, Bau mit Budget und der Rückfall ohne
@@ -30,8 +31,7 @@ namespace {
 
 reflect::TypeRegistry make_types() {
     reflect::TypeRegistry types;
-    world::register_types(types);
-    render::register_types(types);
+    scene::register_types(types);
     return types;
 }
 
@@ -144,13 +144,13 @@ world::Entity look_at(world::World& world, DVec3 eye, DVec3 target) {
     return world.create("Camera")
         .set(world::Transform{.position = eye,
                               .rotation = math::look_rotation(forward, {0.0f, 1.0f, 0.0f})})
-        .set(render::Camera{.fov_y = math::radians(60.0f)});
+        .set(scene::Camera{.fov_y = math::radians(60.0f)});
 }
 
 world::Entity sun_from_above(world::World& world, f32 intensity = 3.0f) {
     return world.create("Sun")
         .set(world::Transform{.rotation = math::look_rotation({0, -1, 0}, {0, 0, -1})})
-        .set(render::DirectionalLight{.intensity = intensity});
+        .set(scene::DirectionalLight{.intensity = intensity});
 }
 
 } // namespace
@@ -171,10 +171,10 @@ TEST_CASE("Ray tracing builds structures and falls back without the tier", "[ren
     const DVec3 origin{-2.0e6, 20.0, 5.0e6};
     world.create("Ground")
         .set(world::Transform{.position = origin + DVec3{0.0, -0.1, 0.0}})
-        .set(render::MeshRenderer{.mesh = ground});
+        .set(scene::MeshRenderer{.mesh = ground});
     world.create("Cube")
         .set(world::Transform{.position = origin + DVec3{0.0, 1.5, 0.0}})
-        .set(render::MeshRenderer{.mesh = cube});
+        .set(scene::MeshRenderer{.mesh = cube});
     sun_from_above(world);
     look_at(world, origin + DVec3{0.0, 3.0, 6.0}, origin);
 
@@ -260,11 +260,10 @@ TEST_CASE("Rays trace a scene without any instance", "[render][gpu][rays]") {
     const render::Material grey{.base_color = {0.8f, 0.8f, 0.8f, 1.0f}, .roughness = 0.9f};
     world.create("Ground")
         .set(world::Transform{.position = origin + DVec3{0.0, -0.1, 0.0}})
-        .set(
-            render::MeshRenderer{.mesh = scene->mesh(asset::make_box({10.0f, 0.1f, 10.0f}), grey)});
+        .set(scene::MeshRenderer{.mesh = scene->mesh(asset::make_box({10.0f, 0.1f, 10.0f}), grey)});
     world.create("Cube")
         .set(world::Transform{.position = origin + DVec3{0.0, 1.5, 0.0}})
-        .set(render::MeshRenderer{.mesh = scene->mesh(asset::make_box({0.5f, 0.5f, 0.5f}), grey)});
+        .set(scene::MeshRenderer{.mesh = scene->mesh(asset::make_box({0.5f, 0.5f, 0.5f}), grey)});
     const auto pixels = scene->render(world);
     CHECK(r.stats().ray_instances == 2);
     CHECK(red_at(pixels, world, origin + DVec3{2.0, 0.0, 0.5}) > 150);
@@ -291,10 +290,10 @@ TEST_CASE("Ambient occlusion darkens the corner next to a box", "[render][gpu][r
     const DVec3 origin{1.0e6, 0.0, 1.0e6};
     world.create("Ground")
         .set(world::Transform{.position = origin + DVec3{0.0, -0.1, 0.0}})
-        .set(render::MeshRenderer{.mesh = ground});
+        .set(scene::MeshRenderer{.mesh = ground});
     world.create("Crate")
         .set(world::Transform{.position = origin + DVec3{0.0, 1.0, 0.0}})
-        .set(render::MeshRenderer{.mesh = cube});
+        .set(scene::MeshRenderer{.mesh = cube});
     look_at(world, origin + DVec3{2.5, 3.5, 5.0}, origin + DVec3{0.0, 0.5, 1.0});
 
     const DVec3 corner = origin + DVec3{0.0, 0.0, 1.08};
@@ -338,10 +337,10 @@ TEST_CASE("Ambient occlusion settles over frames with temporal AA", "[render][gp
     const DVec3 origin{-2.0e6, 0.0, 3.0e6};
     world.create("Ground")
         .set(world::Transform{.position = origin + DVec3{0.0, -0.1, 0.0}})
-        .set(render::MeshRenderer{.mesh = ground});
+        .set(scene::MeshRenderer{.mesh = ground});
     world.create("Crate")
         .set(world::Transform{.position = origin + DVec3{0.0, 1.0, 0.0}})
-        .set(render::MeshRenderer{.mesh = cube});
+        .set(scene::MeshRenderer{.mesh = cube});
     look_at(world, origin + DVec3{2.5, 3.5, 5.0}, origin + DVec3{0.0, 0.5, 1.0});
 
     std::vector<u8> previous;
@@ -389,7 +388,7 @@ TEST_CASE("Light through an opening brightens a closed room indirectly", "[rende
     const auto place = [&](const char* name, asset::AssetRef mesh, DVec3 at) {
         world.create(name)
             .set(world::Transform{.position = origin + at})
-            .set(render::MeshRenderer{.mesh = mesh});
+            .set(scene::MeshRenderer{.mesh = mesh});
     };
     place("Ground", floor, {0.0, -0.1, 0.0});
     place("West wall", side, {-2.1, 1.5, 0.0});
@@ -462,8 +461,8 @@ TEST_CASE("Structures are built over several frames within the budget", "[render
         const f32 half = 0.2f + 0.1f * static_cast<f32>(i);
         world.create("Crate")
             .set(world::Transform{.position = origin + DVec3{-3.0 + 2.0 * i, half, -2.0 * i}})
-            .set(render::MeshRenderer{.mesh =
-                                          scene->mesh(asset::make_box({half, half, half}), grey)});
+            .set(scene::MeshRenderer{.mesh =
+                                         scene->mesh(asset::make_box({half, half, half}), grey)});
     }
     sun_from_above(world);
     look_at(world, origin + DVec3{0.0, 4.0, 6.0}, origin + DVec3{0.0, 0.0, -3.0});

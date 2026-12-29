@@ -19,6 +19,7 @@ module ngine.render;
 
 import ngine.core;
 import ngine.math;
+import ngine.scene;
 import ngine.profile;
 import ngine.rhi;
 import ngine.asset;
@@ -388,7 +389,7 @@ world::Entity spawn_model(world::World& world, const asset::Model& model, asset:
                                     .rotation = node.rotation,
                                     .scale = node.scale});
         if (node.mesh && *node.mesh < model.meshes.size()) {
-            entity.set(MeshRenderer{.mesh = {.asset = model_id, .index = *node.mesh}});
+            entity.set(scene::MeshRenderer{.mesh = {.asset = model_id, .index = *node.mesh}});
         }
         entity.set_parent(parent);
         for (const u32 child : node.children) {

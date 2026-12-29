@@ -8,10 +8,10 @@ import ngine.core;
 import ngine.filesystem;
 import ngine.math;
 import ngine.reflect;
-import ngine.render;
 import ngine.serialize;
 import ngine.voxel;
 import ngine.world;
+import ngine.terrain;
 import ngine.scene;
 import benchmark.path;
 import benchmark.scene;
@@ -27,7 +27,6 @@ namespace json = ngine::json;
 TEST_CASE("Benchmark flights stay out of solid ground", "[benchmark]") {
     ngine::reflect::TypeRegistry types;
     ngine::scene::register_types(types);
-    ngine::render::register_types(types);
     const std::string folder = NGINE_BENCHMARK_ASSETS "/scenes";
     const auto entries = ngine::filesystem::list_directory(folder);
     REQUIRE(entries);
@@ -48,9 +47,9 @@ TEST_CASE("Benchmark flights stay out of solid ground", "[benchmark]") {
         REQUIRE(ngine::scene::load_scene(world, json::write(scene->world)));
         std::optional<ngine::voxel::Generator> generator;
         DVec3 origin;
-        world.each<ngine::world::Terrain>(
-            [&](ngine::world::Entity terrain, ngine::world::Terrain& desc) {
-                generator.emplace(ngine::world::generator_desc(desc));
+        world.each<ngine::terrain::Terrain>(
+            [&](ngine::world::Entity terrain, ngine::terrain::Terrain& desc) {
+                generator.emplace(ngine::terrain::generator_desc(desc));
                 if (const auto* transform = terrain.get<ngine::world::Transform>()) {
                     origin = transform->position;
                 }

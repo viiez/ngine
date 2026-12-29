@@ -19,7 +19,9 @@ import ngine.asset;
 import ngine.jobs;
 import ngine.voxel;
 import ngine.world;
+import ngine.terrain;
 import ngine.render;
+import ngine.scene;
 
 // Ruhiges Bild und Auflösung (R6.7, ADR 0062) über lavapipe: Denoiser gegen Schlieren der
 // Verdeckung (TD-90) und Korn im indirekten Licht (TD-89), Hochskalieren mit TAAU und Auswahl,
@@ -34,8 +36,7 @@ namespace {
 
 reflect::TypeRegistry make_types() {
     reflect::TypeRegistry types;
-    world::register_types(types);
-    render::register_types(types);
+    scene::register_types(types);
     return types;
 }
 
@@ -118,7 +119,7 @@ struct CalmScene {
     }
 
     std::vector<u8> render(world::World& world) {
-        render::apply_time_of_day(world);
+        scene::apply_time_of_day(world);
         world::update_transforms(world);
         render::TexturePool pool{*device};
         render::RenderGraph graph;
@@ -191,13 +192,13 @@ world::Entity look_at(world::World& world, DVec3 eye, DVec3 target) {
     return world.create("Camera")
         .set(world::Transform{.position = eye,
                               .rotation = math::look_rotation(forward, {0.0f, 1.0f, 0.0f})})
-        .set(render::Camera{.fov_y = math::radians(60.0f)});
+        .set(scene::Camera{.fov_y = math::radians(60.0f)});
 }
 
 world::Entity sun_from_above(world::World& world, f32 intensity = 3.0f) {
     return world.create("Sun")
         .set(world::Transform{.rotation = math::look_rotation({0, -1, 0}, {0, 0, -1})})
-        .set(render::DirectionalLight{.intensity = intensity});
+        .set(scene::DirectionalLight{.intensity = intensity});
 }
 
 } // namespace
@@ -224,9 +225,9 @@ TEST_CASE("Occlusion leaves no trail behind a moving box", "[render][gpu][rays]"
     const DVec3 origin{4.0e6, 0.0, -1.0e6};
     world.create("Ground")
         .set(world::Transform{.position = origin + DVec3{0.0, -0.1, 0.0}})
-        .set(render::MeshRenderer{.mesh = ground});
+        .set(scene::MeshRenderer{.mesh = ground});
     world::Entity box = world.create("Crate");
-    box.set(render::MeshRenderer{.mesh = cube});
+    box.set(scene::MeshRenderer{.mesh = cube});
     look_at(world, origin + DVec3{0.0, 4.0, 5.5}, origin + DVec3{0.0, 0.0, 0.5});
     const DVec3 start_corner = origin + DVec3{-1.5, 0.0, 0.83};
     const DVec3 end_corner = origin + DVec3{1.5, 0.0, 0.83};
@@ -319,15 +320,15 @@ TEST_CASE("Indirect light is smooth on a flat wall and steady over frames", "[re
     const DVec3 origin{-3.0e6, 10.0, 2.0e6};
     world.create("Ground")
         .set(world::Transform{.position = origin + DVec3{0.0, -0.1, 0.0}})
-        .set(render::MeshRenderer{.mesh = floor});
+        .set(scene::MeshRenderer{.mesh = floor});
     // Die Wand steht im Schatten ihrer selbst und sieht nur den hellen Boden.
     world.create("Wall")
         .set(world::Transform{.position = origin + DVec3{0.0, 1.5, -1.0}})
-        .set(render::MeshRenderer{.mesh = wall});
+        .set(scene::MeshRenderer{.mesh = wall});
     world.create("Sun")
         .set(world::Transform{
             .rotation = math::look_rotation(math::normalize(Vec3{0.0f, -1.0f, -0.6f}), {0, 0, -1})})
-        .set(render::DirectionalLight{.intensity = 6.0f});
+        .set(scene::DirectionalLight{.intensity = 6.0f});
     look_at(world, origin + DVec3{0.0, 1.5, 2.8}, origin + DVec3{0.0, 1.3, -1.0});
 
     const auto measure = [&](bool denoise) {
@@ -380,10 +381,10 @@ TEST_CASE("Upscaled frames fill the target and picking still hits", "[render][gp
     const DVec3 origin{0.0, 0.0, 0.0};
     world.create("Ground")
         .set(world::Transform{.position = origin + DVec3{0.0, -0.1, 0.0}})
-        .set(render::MeshRenderer{.mesh = ground});
+        .set(scene::MeshRenderer{.mesh = ground});
     const world::Entity box = world.create("Crate")
                                   .set(world::Transform{.position = origin + DVec3{0.0, 0.5, 0.0}})
-                                  .set(render::MeshRenderer{.mesh = cube});
+                                  .set(scene::MeshRenderer{.mesh = cube});
     sun_from_above(world);
     look_at(world, origin + DVec3{0.0, 2.5, 4.0}, origin + DVec3{0.0, 0.3, 0.0});
 
@@ -442,7 +443,7 @@ TEST_CASE("Dynamic resolution follows the GPU time", "[render][gpu]") {
     world::World world{types};
     world.create("Ground")
         .set(world::Transform{.position = {0.0, -0.1, 0.0}})
-        .set(render::MeshRenderer{.mesh = ground});
+        .set(scene::MeshRenderer{.mesh = ground});
     sun_from_above(world);
     look_at(world, {0.0, 2.5, 4.0}, {0.0, 0.0, 0.0});
 
@@ -484,28 +485,28 @@ TEST_CASE("Far trees and bushes are drawn as impostors", "[render][gpu]") {
     world::World world{types};
     // Ebenes Gras mit lichtem Wald aus der eingebauten Tabelle, ohne Gras: Zwischen den Pflanzen
     // ist Boden zu sehen.
-    world::VegetationTable table = world::standard_vegetation();
-    for (world::VegetationKind& kind : table.kinds) {
+    terrain::VegetationTable table = terrain::standard_vegetation();
+    for (terrain::VegetationKind& kind : table.kinds) {
         kind.density = 0.3f;
         kind.cluster = 0.0f;
         kind.materials |= 1u << voxel::sand;
     }
     table.grass.materials = 0;
     world.create("Terrain")
-        .set(world::Terrain{.size_x = 4,
-                            .size_y = 1,
-                            .size_z = 4,
-                            .shape = world::TerrainShape::Flat,
-                            .ground = 4.0f})
-        .set(world::Vegetation{});
-    (void)world::update_terrains(world, jobs, {.vegetation = &table});
-    (void)render::create_sky(world, render::TimeOfDay{.hours = 13.0},
-                             render::Atmosphere{.fog = false});
+        .set(terrain::Terrain{.size_x = 4,
+                              .size_y = 1,
+                              .size_z = 4,
+                              .shape = terrain::TerrainShape::Flat,
+                              .ground = 4.0f})
+        .set(terrain::Vegetation{});
+    (void)terrain::update_terrains(world, jobs, {.vegetation = &table});
+    (void)scene::create_sky(world, scene::TimeOfDay{.hours = 13.0},
+                            scene::Atmosphere{.fog = false});
     world.create("Camera")
         .set(world::Transform{
             .position = {0.0, 30.0, 40.0},
             .rotation = math::look_rotation(math::normalize(Vec3{0.0f, -0.6f, -1.0f}), {0, 1, 0})})
-        .set(render::Camera{.fov_y = math::radians(60.0f)});
+        .set(scene::Camera{.fov_y = math::radians(60.0f)});
 
     // Ohne Pflanzen: nur Boden und Himmel.
     r.vegetation = false;

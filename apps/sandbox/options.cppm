@@ -122,6 +122,7 @@ import ngine.core;
 import ngine.math;
 import ngine.net;
 import ngine.render;
+import ngine.scene;
 import ngine.world;
 import app.command_line;
 
@@ -336,8 +337,8 @@ void apply_time_options(ngine::world::World& world, const Options& options) {
     if (options.danger) {
         // Wie das Skript Gefahr bei voller Gefahr, mit Stärke f (R6.8).
         const f32 f = std::clamp(*options.danger, 0.0f, 1.0f);
-        world.each<render::Camera, render::PostProcess>(
-            [&](render::Camera&, render::PostProcess& post) {
+        world.each<scene::Camera, scene::PostProcess>(
+            [&](scene::Camera&, scene::PostProcess& post) {
                 post.dof_blur = 0.012f * f;
                 post.focus_distance = 2.5f;
                 post.focus_range = 1.25f;
@@ -350,19 +351,19 @@ void apply_time_options(ngine::world::World& world, const Options& options) {
     }
     if (options.lens_flare) {
         const f32 f = std::clamp(*options.lens_flare, 0.0f, 1.0f);
-        world.each<render::Camera, render::PostProcess>(
-            [&](render::Camera&, render::PostProcess& post) { post.lens_flare = f; });
+        world.each<scene::Camera, scene::PostProcess>(
+            [&](scene::Camera&, scene::PostProcess& post) { post.lens_flare = f; });
     }
     if (options.wind_speed) {
-        world.each<render::Wind>([&](world::Entity entity, render::Wind& wind) {
+        world.each<scene::Wind>([&](world::Entity entity, scene::Wind& wind) {
             wind.speed = std::max(*options.wind_speed, 0.0f);
-            entity.modified<render::Wind>();
+            entity.modified<scene::Wind>();
         });
     }
     if (options.fog_density) {
-        world.each<render::Atmosphere>([&](world::Entity entity, render::Atmosphere& atmosphere) {
+        world.each<scene::Atmosphere>([&](world::Entity entity, scene::Atmosphere& atmosphere) {
             atmosphere.fog_density = *options.fog_density;
-            entity.modified<render::Atmosphere>();
+            entity.modified<scene::Atmosphere>();
         });
     }
     std::optional<f64> hours = options.time;
@@ -372,7 +373,7 @@ void apply_time_options(ngine::world::World& world, const Options& options) {
     if (!hours && !options.timelapse) {
         return;
     }
-    if (render::set_time_of_day(world, hours, options.timelapse)) {
+    if (scene::set_time_of_day(world, hours, options.timelapse)) {
         if (hours) {
             log::info("Time of day: {:02}:{:02}", static_cast<i32>(*hours) % 24,
                       static_cast<i32>((*hours - std::floor(*hours)) * 60.0));
@@ -477,7 +478,7 @@ Options parse_options(std::span<char*> args) {
     cli.flag("--show-lights", o.show_lights);
     cli.flag("--night", o.night);
     cli.values("--time", 1, [&o](std::span<const std::string_view> values) {
-        o.time = render::parse_time_of_day(values[0]);
+        o.time = scene::parse_time_of_day(values[0]);
         return o.time.has_value();
     });
     cli.optional_value("--timelapse", o.timelapse, 1440.0f);

@@ -7,7 +7,7 @@ module;
 #include <utility>
 #include <vector>
 
-module ngine.world;
+module ngine.terrain;
 
 import ngine.core;
 import ngine.filesystem;
@@ -15,19 +15,19 @@ import ngine.math;
 import ngine.reflect;
 import ngine.serialize;
 
-namespace ngine::world {
+namespace ngine::terrain {
 
 namespace {
 
 reflect::TypeRegistry material_types() {
     reflect::TypeRegistry types;
-    register_terrain_material_types(types);
+    register_material_types(types);
     return types;
 }
 
 } // namespace
 
-void register_terrain_material_types(reflect::TypeRegistry& types) {
+void register_material_types(reflect::TypeRegistry& types) {
     if (types.find<TerrainMaterial>() != nullptr) {
         return;
     }
@@ -146,4 +146,4 @@ Result<void> save_terrain_materials_file(const TerrainMaterials& table, std::str
     return filesystem::write_text(path, write_terrain_materials(table));
 }
 
-} // namespace ngine::world
+} // namespace ngine::terrain

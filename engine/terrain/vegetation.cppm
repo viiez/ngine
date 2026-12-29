@@ -13,14 +13,14 @@ module;
 //
 //   { "format": "ngine.vegetation", "version": 1,
 //     "grass": { ... }, "kinds": [ { "name": "Broadleaf", ... }, ... ] }
-export module ngine.world:vegetation;
+export module ngine.terrain:vegetation;
 
 import ngine.core;
 import ngine.math;
 import ngine.reflect;
 import ngine.voxel;
 
-export namespace ngine::world {
+export namespace ngine::terrain {
 
 inline constexpr std::string_view vegetation_format = "ngine.vegetation";
 inline constexpr i64 vegetation_version = 1;
@@ -136,7 +136,7 @@ inline constexpr usize max_vegetation_kinds = 64;
 [[nodiscard]] Result<void> save_vegetation_file(const VegetationTable& table,
                                                 std::string_view path);
 
-// Registriert Vegetation, PlantShape, VegetationKind und GrassDesc (aus register_terrain_types()).
+// Registriert Vegetation, PlantShape, VegetationKind und GrassDesc (aus register_types()).
 void register_vegetation_types(reflect::TypeRegistry& types);
 
-} // namespace ngine::world
+} // namespace ngine::terrain

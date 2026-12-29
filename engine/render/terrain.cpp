@@ -16,6 +16,7 @@ import ngine.rhi;
 import ngine.voxel;
 import ngine.meshlet;
 import ngine.world;
+import ngine.terrain;
 
 namespace ngine::render {
 
@@ -63,7 +64,7 @@ void TerrainMeshes::release(TerrainChunkGpu& chunk) {
     chunk = {};
 }
 
-bool TerrainMeshes::upload(const world::ChunkMesh& mesh, TerrainChunkGpu& chunk) {
+bool TerrainMeshes::upload(const terrain::ChunkMesh& mesh, TerrainChunkGpu& chunk) {
     chunk.version = mesh.version;
     if (mesh.mesh.indices.empty()) {
         return true;
@@ -129,7 +130,8 @@ bool TerrainMeshes::upload(const world::ChunkMesh& mesh, TerrainChunkGpu& chunk)
 namespace {
 
 // Übernimmt die Pflanzen des Chunks aus der Welt, wenn sich ihre Fassung geändert hat (R6.5).
-void take_plants(const world::TerrainData& data, voxel::ChunkCoord coord, TerrainChunkGpu& chunk) {
+void take_plants(const terrain::TerrainData& data, voxel::ChunkCoord coord,
+                 TerrainChunkGpu& chunk) {
     const auto found = data.plants.find(coord);
     const u64 version = found != data.plants.end() ? found->second.version : 0;
     if (chunk.plants_version == version) {
@@ -146,7 +148,7 @@ void take_plants(const world::TerrainData& data, voxel::ChunkCoord coord, Terrai
 } // namespace
 
 const std::map<voxel::ChunkCoord, TerrainChunkGpu>&
-TerrainMeshes::sync(const world::TerrainData& data, u64 frame, u32& uploads) {
+TerrainMeshes::sync(const terrain::TerrainData& data, u64 frame, u32& uploads) {
     if (budget_frame_ != frame) {
         budget_frame_ = frame;
         budget_left_ = upload_budget;

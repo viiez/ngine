@@ -42,6 +42,7 @@ import ngine.render;
 import ngine.replication;
 import ngine.script;
 import ngine.world;
+import ngine.terrain;
 import app.game_world;
 import app.net_client;
 import app.physics;
@@ -212,15 +213,15 @@ public:
         NGINE_PROFILE_SYSTEM("GameServer::send_terrain");
         world::World& world = game_->world();
         std::vector<u64> terrains;
-        world.each<const world::Terrain>([&](world::Entity entity, const world::Terrain&) {
-            auto deltas = world::terrain_deltas(entity);
+        world.each<const terrain::Terrain>([&](world::Entity entity, const terrain::Terrain&) {
+            auto deltas = terrain::terrain_deltas(entity);
             if (!deltas) {
                 // Noch ohne Laufzeitdaten; kommt mit dem nächsten update_terrains().
                 return;
             }
             terrains.push_back(entity.id());
             terrain_.update_terrain(entity.id(), std::move(deltas),
-                                    world::terrain_world(entity, math::DVec3{0.0, 0.0, 0.0}));
+                                    terrain::terrain_world(entity, math::DVec3{0.0, 0.0, 0.0}));
         });
         terrain_.retain_terrains(terrains);
         for (auto& [client, player] : players_) {

@@ -12,6 +12,7 @@ import ngine.core;
 import ngine.edit;
 import ngine.math;
 import ngine.render;
+import ngine.scene;
 import ngine.world;
 
 namespace editor {
@@ -50,15 +51,15 @@ export void draw_overlay(render::DebugDraw& debug, render::Renderer& renderer,
         }
     };
 
-    world.each<const world::WorldTransform, const render::PointLight>(
+    world.each<const world::WorldTransform, const scene::PointLight>(
         [&](world::Entity entity, const world::WorldTransform& transform,
-            const render::PointLight& light) {
+            const scene::PointLight& light) {
             debug.sphere(transform.position(), 0.25f, light.color, 12);
             label(entity, transform.position());
         });
-    world.each<const world::WorldTransform, const render::SpotLight>(
+    world.each<const world::WorldTransform, const scene::SpotLight>(
         [&](world::Entity entity, const world::WorldTransform& transform,
-            const render::SpotLight& light) {
+            const scene::SpotLight& light) {
             debug.sphere(transform.position(), 0.25f, light.color, 12);
             label(entity, transform.position());
             const f32 length = light.range > 0.0f ? std::min(light.range, 5.0f) : 5.0f;
@@ -66,9 +67,9 @@ export void draw_overlay(render::DebugDraw& debug, render::Renderer& renderer,
                        transform.position() + math::to_f64(forward_of(transform) * length),
                        light.color);
         });
-    world.each<const world::WorldTransform, const render::DirectionalLight>(
+    world.each<const world::WorldTransform, const scene::DirectionalLight>(
         [&](world::Entity entity, const world::WorldTransform& transform,
-            const render::DirectionalLight& light) {
+            const scene::DirectionalLight& light) {
             // Die Sonne hat keinen Ort: Pfeil über dem Ursprung in Richtung des Lichts.
             const DVec3 start{0.0, 6.0, 0.0};
             debug.line(start, start + math::to_f64(forward_of(transform) * 3.0f), light.color);
@@ -84,7 +85,7 @@ export void draw_overlay(render::DebugDraw& debug, render::Renderer& renderer,
     if (transform == nullptr) {
         return;
     }
-    const auto* component = entity.get<render::MeshRenderer>();
+    const auto* component = entity.get<scene::MeshRenderer>();
     if (const render::GpuMesh* mesh =
             component != nullptr ? renderer.find_mesh(component->mesh) : nullptr) {
         debug.box(transform->value, mesh->bounds_min, mesh->bounds_max, selection_color);

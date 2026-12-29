@@ -19,6 +19,7 @@ import ngine.rhi.vulkan;
 import ngine.asset;
 import ngine.world;
 import ngine.render;
+import ngine.scene;
 import ngine.animation;
 
 // Skinning auf der GPU (R4.6): Eine Säule aus zwei Knochen, deren oberer Teil der Clip um 90° zur
@@ -163,19 +164,18 @@ std::optional<Picture> draw_column(bool baseline, bool animate) {
     r.set_animation(&animation);
 
     reflect::TypeRegistry types;
-    world::register_types(types);
-    render::register_types(types);
+    scene::register_types(types);
     animation::register_types(types);
     world::World world{types};
     world::Entity column = world.create("Pillar");
     column.set(world::Transform{})
-        .set(render::MeshRenderer{.mesh = {.asset = model_id, .index = 0}});
+        .set(scene::MeshRenderer{.mesh = {.asset = model_id, .index = 0}});
     if (animate) {
         column.set(animation::Animator{.graph = graph_id});
     }
     world.create("Camera")
         .set(world::Transform{.position = {0.0, 1.0, 4.0}})
-        .set(render::Camera{.fov_y = math::radians(45.0f)});
+        .set(scene::Camera{.fov_y = math::radians(45.0f)});
     world::update_transforms(world);
 
     render::TexturePool pool{*device};

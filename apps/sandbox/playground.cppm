@@ -39,8 +39,8 @@ import ngine.math;
 import ngine.physics;
 import ngine.profile;
 import ngine.reflect;
-import ngine.render;
 import ngine.world;
+import ngine.terrain;
 import ngine.scene;
 import ngine.audio;
 import ngine.animation;
@@ -110,7 +110,7 @@ private:
         world::World& world = game_->world();
         world::Entity terrain;
         world::Entity box;
-        world.each<const world::Terrain>([&](world::Entity entity, const world::Terrain&) {
+        world.each<const terrain::Terrain>([&](world::Entity entity, const terrain::Terrain&) {
             if (!terrain || entity.id() < terrain.id()) {
                 terrain = entity;
             }
@@ -373,12 +373,12 @@ void add_fire_and_traces(world::World& world, const app::PlaygroundLayout& layou
             .set(world::Transform{
                 .position = {-0.5, -0.05, 0.0},
                 .rotation = math::angle_axis(0.5f * std::numbers::pi_v<f32>, {0.0f, 0.0f, 1.0f})})
-            .set(render::Decal{.shape = render::DecalShape::Blood,
-                               .size = {0.8f, 0.4f, 0.75f},
-                               .color = {0.55f, 0.02f, 0.02f},
-                               .opacity = 0.95f,
-                               .roughness = 0.25f,
-                               .rotation = 0.35f})
+            .set(scene::Decal{.shape = scene::DecalShape::Blood,
+                              .size = {0.8f, 0.4f, 0.75f},
+                              .color = {0.55f, 0.02f, 0.02f},
+                              .opacity = 0.95f,
+                              .roughness = 0.25f,
+                              .rotation = 0.35f})
             .set_parent(first_box);
     }
     const DVec3 drops[] = {{1.3, 0.0, -1.1}, {0.6, 0.0, -0.3}, {-0.1, 0.0, 0.5}, {-0.8, 0.0, 1.1}};
@@ -386,20 +386,20 @@ void add_fire_and_traces(world::World& world, const app::PlaygroundLayout& layou
         world.create(std::format("Blood drop {}", i + 1))
             .set(world::Transform{.position = layout.platform + drops[i],
                                   .rotation = yaw(0.7f * static_cast<f32>(i))})
-            .set(render::Decal{.shape = render::DecalShape::BloodDrops,
-                               .size = {0.7f, 0.6f, 0.7f},
-                               .color = {0.5f, 0.02f, 0.02f},
-                               .opacity = 0.9f,
-                               .roughness = 0.3f});
+            .set(scene::Decal{.shape = scene::DecalShape::BloodDrops,
+                              .size = {0.7f, 0.6f, 0.7f},
+                              .color = {0.5f, 0.02f, 0.02f},
+                              .opacity = 0.9f,
+                              .roughness = 0.3f});
     }
     const DVec3 sign = layout.platform + DVec3{-4.5, 0.0, -1.5};
     world.create("Symbol")
         .set(world::Transform{.position = sign, .rotation = yaw(0.3f)})
-        .set(render::Decal{.shape = render::DecalShape::Symbol,
-                           .size = {1.8f, 0.6f, 1.8f},
-                           .color = {0.35f, 0.03f, 0.02f},
-                           .opacity = 0.85f,
-                           .roughness = 0.6f});
+        .set(scene::Decal{.shape = scene::DecalShape::Symbol,
+                          .size = {1.8f, 0.6f, 1.8f},
+                          .color = {0.35f, 0.03f, 0.02f},
+                          .opacity = 0.85f,
+                          .roughness = 0.6f});
     // Zehn Schritte, abwechselnd links und rechts; die ersten drei auf der Ebene, die übrigen im
     // Gelände mit einer hohen Box, die Unebenheiten erreicht.
     const f64 heading = 0.425;
@@ -417,12 +417,12 @@ void add_fire_and_traces(world::World& world, const app::PlaygroundLayout& layou
             .set(world::Transform{.position = position,
                                   .rotation =
                                       yaw(static_cast<f32>(heading) + std::numbers::pi_v<f32>)})
-            .set(render::Decal{.shape = render::DecalShape::Footprint,
-                               .size = {0.16f, on_platform ? 0.5f : 2.4f, 0.34f},
-                               .color = on_platform ? math::Vec3{0.25f, 0.05f, 0.04f}
-                                                    : math::Vec3{0.22f, 0.18f, 0.14f},
-                               .opacity = 0.8f,
-                               .roughness = 0.9f});
+            .set(scene::Decal{.shape = scene::DecalShape::Footprint,
+                              .size = {0.16f, on_platform ? 0.5f : 2.4f, 0.34f},
+                              .color = on_platform ? math::Vec3{0.25f, 0.05f, 0.04f}
+                                                   : math::Vec3{0.22f, 0.18f, 0.14f},
+                              .opacity = 0.8f,
+                              .roughness = 0.9f});
     }
     world.create("Danger")
         .set(world::Transform{.position = sign})
@@ -434,7 +434,6 @@ void add_fire_and_traces(world::World& world, const app::PlaygroundLayout& layou
 export int save_playground(const std::string& path, const asset::AssetDatabase* database) {
     reflect::TypeRegistry types;
     scene::register_types(types);
-    render::register_types(types);
     physics::register_types(types);
     app::register_types(types);
     app::register_player_types(types);

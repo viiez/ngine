@@ -17,6 +17,7 @@ import ngine.math;
 import ngine.net;
 import ngine.replication;
 import ngine.world;
+import ngine.terrain;
 import app.game_server;
 import app.game_world;
 import app.net_client;
@@ -45,12 +46,12 @@ public:
 // Kleine Welt statt des Spielplatzes: flaches Terrain um den Ursprung (32 m breit, Boden auf 10 m),
 // die Figuren kommen neben den Startpunkt in der Mitte.
 std::expected<math::DVec3, std::string> small_world(app::GameWorld& game) {
-    game.world().create("Terrain").set(world::Terrain{.size_x = 2,
-                                                      .size_y = 2,
-                                                      .size_z = 2,
-                                                      .shape = world::TerrainShape::Flat,
-                                                      .seed = 3,
-                                                      .ground = 10.0f});
+    game.world().create("Terrain").set(terrain::Terrain{.size_x = 2,
+                                                        .size_y = 2,
+                                                        .size_z = 2,
+                                                        .shape = terrain::TerrainShape::Flat,
+                                                        .seed = 3,
+                                                        .ground = 10.0f});
     return math::DVec3{0.0, 11.0, 0.0};
 }
 

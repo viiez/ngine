@@ -19,6 +19,7 @@ import ngine.math;
 import ngine.physics;
 import ngine.voxel;
 import ngine.world;
+import ngine.terrain;
 import ngine.audio;
 import ngine.animation;
 import :game_api;
@@ -36,7 +37,7 @@ struct Context {
     const physics::PhysicsWorld* physics = nullptr;
     audio::AudioSystem* audio = nullptr;
     audio::AudioEngine* audio_engine = nullptr;
-    const world::TerrainMaterials* materials = nullptr;
+    const terrain::TerrainMaterials* materials = nullptr;
     animation::AnimationSystem* animation = nullptr;
     const ScriptNet* net = nullptr;
     std::vector<events::Subscription> subscriptions;
@@ -166,17 +167,17 @@ i32 api_terrain_edit(u64 terrain, const f64* point, f32 radius, i32 add, i32 mat
         return -1;
     }
     world::Entity entity = world->entity(terrain);
-    if (!entity.has<world::Terrain>()) {
+    if (!entity.has<terrain::Terrain>()) {
         return -1;
     }
-    const math::DVec3 center = world::terrain_voxels(entity, dvec3(point));
+    const math::DVec3 center = terrain::terrain_voxels(entity, dvec3(point));
     const voxel::Brush brush{
         .mode = add != 0 ? voxel::BrushMode::Add : voxel::BrushMode::Remove,
         .center = {static_cast<f32>(center.x), static_cast<f32>(center.y),
                    static_cast<f32>(center.z)},
         .radius = static_cast<f32>(static_cast<f64>(radius) / voxel::voxel_size),
         .material = static_cast<voxel::Material>(std::clamp(material, 1, 255))};
-    const voxel::TerrainEdit edit = world::edit_terrain(entity, brush);
+    const voxel::TerrainEdit edit = terrain::edit_terrain(entity, brush);
     return edit.empty() ? 0 : 1;
 }
 
@@ -237,11 +238,11 @@ f32 api_bus_volume(i32 bus) {
 }
 
 u64 api_footstep_sound(u32 material) {
-    const world::TerrainMaterials* materials = context().materials;
+    const terrain::TerrainMaterials* materials = context().materials;
     if (materials == nullptr) {
         return 0;
     }
-    const world::TerrainMaterial* entry = materials->find(material);
+    const terrain::TerrainMaterial* entry = materials->find(material);
     return entry != nullptr ? entry->footstep_sounds : 0;
 }
 
@@ -364,7 +365,7 @@ void bind_script_physics(const physics::PhysicsWorld* physics) {
 }
 
 void bind_script_audio(audio::AudioSystem* audio, audio::AudioEngine* engine,
-                       const world::TerrainMaterials* materials) {
+                       const terrain::TerrainMaterials* materials) {
     Context& c = context();
     c.audio = audio;
     c.audio_engine = engine;

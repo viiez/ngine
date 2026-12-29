@@ -23,6 +23,7 @@ import ngine.rhi;
 import ngine.asset;
 import ngine.voxel;
 import ngine.world;
+import ngine.terrain;
 import :renderer_detail;
 
 namespace ngine::render {
@@ -91,7 +92,7 @@ bool palette_has(const std::array<u32, 2>& palette, u32 mask) {
 
 } // namespace
 
-std::optional<u32> RendererCore::plant_set(const world::VegetationTable& table) {
+std::optional<u32> RendererCore::plant_set(const terrain::VegetationTable& table) {
     for (u32 i = 0; i < plant_sets.size(); ++i) {
         if (plant_sets[i].table == table) {
             plant_sets[i].last_used = frame_number;
@@ -102,7 +103,7 @@ std::optional<u32> RendererCore::plant_set(const world::VegetationTable& table) 
         return std::nullopt;
     }
     detail::PlantSet set{.table = table, .kinds = {}, .materials = {}, .last_used = frame_number};
-    for (const world::VegetationKind& kind : table.kinds) {
+    for (const terrain::VegetationKind& kind : table.kinds) {
         const PlantModel model = build_plant_model(kind);
         const u32 trunk =
             materials.add({.base_color = math::extend(kind.trunk_color, 1.0f), .roughness = 0.9f});
@@ -169,11 +170,11 @@ void RendererCore::collect_vegetation(const Renderer& renderer, DVec3 origin, DV
     update_impostors(impostors_on, impostor_end, distance);
 
     for (const detail::DrawnChunk& drawn : drawn_chunks) {
-        const world::TerrainData& data = *drawn.data;
+        const terrain::TerrainData& data = *drawn.data;
         if (!data.plant_source) {
             continue;
         }
-        const world::VegetationTable& table = data.plant_source->table;
+        const terrain::VegetationTable& table = data.plant_source->table;
         const std::optional<u32> set_index = plant_set(table);
         if (!set_index) {
             continue;
@@ -186,7 +187,7 @@ void RendererCore::collect_vegetation(const Renderer& renderer, DVec3 origin, DV
             low + DVec3{1.0, 1.0, 1.0} * (static_cast<f64>(voxel::chunk_voxels) * scale);
 
         // Gras auf Chunks der Stufen 0 und 1 in der Nähe, wenn ihre Palette ein Gras-Material hat.
-        const world::GrassDesc& lawn = table.grass;
+        const terrain::GrassDesc& lawn = table.grass;
         if (grass_on && lawn.enabled && data.plant_source->vegetation.grass && coord.level <= 1 &&
             drawn.gpu->index_count > 0 && palette_has(drawn.gpu->palette, lawn.materials) &&
             !outside(planes, math::to_f32(low - camera), math::to_f32(high - camera))) {
@@ -230,7 +231,7 @@ void RendererCore::collect_vegetation(const Renderer& renderer, DVec3 origin, DV
         bool any_impostor = false;
         u64 impostor_mask = 0;
         for (u32 k = 0; k < table.kinds.size() && k < set.kinds.size(); ++k) {
-            const world::VegetationKind& kind = table.kinds[k];
+            const terrain::VegetationKind& kind = table.kinds[k];
             reach_end = std::max(reach_end, plant_distance(kind, distance));
             // Eigenes Modell der Art, sobald es geladen ist; bis dahin die eingebaute Form.
             const GpuMesh* gpu_mesh = kind.model != 0 ? mesh({.asset = kind.model}) : nullptr;
@@ -326,7 +327,7 @@ void RendererCore::collect_vegetation(const Renderer& renderer, DVec3 origin, DV
                 plant.rank >= renderer.vegetation_density) {
                 continue;
             }
-            const world::VegetationKind& kind = table.kinds[plant.kind];
+            const terrain::VegetationKind& kind = table.kinds[plant.kind];
             const GpuMesh* gpu_mesh = kind_meshes[plant.kind];
             if (gpu_mesh == nullptr || gpu_mesh->index_buffer == nullptr) {
                 continue;
@@ -390,7 +391,7 @@ void RendererCore::collect_vegetation(const Renderer& renderer, DVec3 origin, DV
 
     // Werte des Grases je Tabelle.
     for (u32 i = 0; i < plant_sets.size(); ++i) {
-        const world::GrassDesc& lawn = plant_sets[i].table.grass;
+        const terrain::GrassDesc& lawn = plant_sets[i].table.grass;
         const f32 slope = std::clamp(lawn.max_slope, 0.0f, 90.0f) * 0.017453292f;
         grass_values[i] = {
             .color_base = math::extend(lawn.color_base, lawn.height),

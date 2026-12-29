@@ -71,6 +71,7 @@ import ngine.math;
 import ngine.jobs;
 import ngine.profile;
 import ngine.world;
+import ngine.terrain;
 import :components;
 import :physics_world;
 
@@ -329,7 +330,8 @@ private:
 
 // ---------------------------------------------------------------------------------------------
 // Materialien des Terrains (R4.3): Jedes Dreieck einer Chunk-Form trägt die Nummer seines
-// Voxel-Materials; Reibung und Rückprall kommen aus der Materialtabelle (world::TerrainMaterials).
+// Voxel-Materials; Reibung und Rückprall kommen aus der Materialtabelle
+// (terrain::TerrainMaterials).
 
 class TerrainSurface final : public JPH::PhysicsMaterial {
 public:
@@ -344,7 +346,7 @@ struct SurfaceValues {
     f32 friction = 0.7f;
     f32 restitution = 0.0f;
 };
-using SurfaceTable = std::array<SurfaceValues, world::max_terrain_materials>;
+using SurfaceTable = std::array<SurfaceValues, terrain::max_terrain_materials>;
 
 // Nummer des Voxel-Materials an einer Stelle einer Form, wenn sie zum Terrain gehört.
 std::optional<voxel::Material> terrain_material(const JPH::Shape& shape, JPH::SubShapeID id) {
@@ -563,7 +565,7 @@ struct TrunkCollider {
 // Eine Form im Bau. Der Job schreibt shape und setzt done; der Hauptthread liest erst danach.
 struct TerrainBuild {
     u64 version = 0;
-    // Fassung der Pflanzen des Chunks (world::ChunkPlants::version, 0 ohne), seit R6.5.
+    // Fassung der Pflanzen des Chunks (terrain::ChunkPlants::version, 0 ohne), seit R6.5.
     u64 plants = 0;
     std::vector<TrunkCollider> trunks;
     // Eingaben des Jobs; er verbraucht sie.
@@ -725,7 +727,7 @@ struct PhysicsWorld::Impl {
     ContactCollector contacts;
     std::unique_ptr<JPH::PhysicsSystem> system;
     // Ein Material pro Voxel-Material und ihre Werte aus der Tabelle (R4.3).
-    std::array<JPH::Ref<TerrainSurface>, world::max_terrain_materials> surfaces;
+    std::array<JPH::Ref<TerrainSurface>, terrain::max_terrain_materials> surfaces;
     SurfaceTable surface_values{};
 
     world::ComponentId transform_id{};
@@ -847,13 +849,13 @@ struct PhysicsWorld::Impl {
 
     // Chunks der Stufe 0 eines Terrains, die eine Form brauchen: mit Netz und im Radius um einen
     // Anker. Sortiert.
-    std::vector<voxel::ChunkCoord> needed_chunks(const world::TerrainData& data, math::DVec3 base,
+    std::vector<voxel::ChunkCoord> needed_chunks(const terrain::TerrainData& data, math::DVec3 base,
                                                  std::span<const math::DVec3> anchors) const;
 
     // Startet einen Job, der die Form aus dem Netz baut; seit R6.5 mit den Stämmen der Bäume aus
     // plants (nullptr: keine), Arten aus table.
-    void start_build(TerrainChunk& chunk, voxel::ChunkCoord coord, const world::ChunkMesh& mesh,
-                     const world::ChunkPlants* plants, const world::VegetationTable* table);
+    void start_build(TerrainChunk& chunk, voxel::ChunkCoord coord, const terrain::ChunkMesh& mesh,
+                     const terrain::ChunkPlants* plants, const terrain::VegetationTable* table);
 
     // Setzt eine fertige Form ein; liefert, ob sich die Kollision geändert hat.
     bool finish_build(u64 terrain_entity, const TerrainRecord& terrain, voxel::ChunkCoord coord,
@@ -872,7 +874,7 @@ struct PhysicsWorld::Impl {
 
     JPH::Ref<JPH::Shape> query_shape(const QueryShape& shape) const;
 
-    void set_terrain_materials(const world::TerrainMaterials& table);
+    void set_terrain_materials(const terrain::TerrainMaterials& table);
 
     [[nodiscard]] u64 entity_of(JPH::BodyID id) const;
 

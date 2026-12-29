@@ -6,7 +6,7 @@ target_sources(ngine_app_common PUBLIC FILE_SET CXX_MODULES FILES
     bots.cppm game_server.cppm
     game_server_shared.cppm game_server_players.cppm game_server_session.cppm game_server_listen.cppm)
 target_link_libraries(ngine_app_common PUBLIC
-    ngine::core ngine::math ngine::profile ngine::reflect ngine::world ngine::scene ngine::asset ngine::rhi
+    ngine::core ngine::math ngine::profile ngine::reflect ngine::world ngine::terrain ngine::scene ngine::asset ngine::rhi
     ngine::render ngine::filesystem ngine::jobs ngine::input ngine::platform ngine::physics ngine::voxel ngine::script ngine::audio
     ngine::animation ngine::net ngine::replication)
 ngine_set_compiler_options(ngine_app_common)

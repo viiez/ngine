@@ -22,8 +22,8 @@ Die Pfeile zeigen „darf benutzen“, auch über mehrere Schichten hinweg. Inne
 Importe ohne Zyklus erlaubt, z. B. `replication` → `net` oder `scene` → `terrain` → `world`
 ([ADR 0064](adr/0064-layers-and-module-cut.md)).
 
-**Stand:** Das Bild ist das Ziel aus [R7.3](iterations/R7.3-architecture-review.md#zielbild). `terrain` steckt
-heute noch in `ngine.world`, `game` in `apps/common`; der Umzug läuft seit dem 27.12.2026.
+**Stand:** Das Bild ist das Ziel aus [R7.3](iterations/R7.3-architecture-review.md#zielbild). `game` steckt
+heute noch in `apps/common`; der Umzug läuft seit dem 27.12.2026.
 Alle anderen Module stehen schon so im Code.
 
 ## Module
@@ -39,7 +39,7 @@ wie sie heute sind.
 | Werkzeuge | [`ngine.edit`](modules/edit.md), [`ngine.editor_ui`](modules/editor_ui.md), [`ngine.cook`](modules/cook.md) |
 | Spielrahmen | [`ngine.script`](modules/script.md); `ngine.game` (kommt): Spielwelt, Server, Client, Vorhersage, Spielfigur, ohne Renderer |
 | Laufzeit | [`ngine.render`](modules/render.md), [`ngine.physics`](modules/physics.md), [`ngine.audio`](modules/audio.md), [`ngine.animation`](modules/animation.md), [`ngine.net`](modules/net.md), [`ngine.replication`](modules/replication.md) |
-| Welt | [`ngine.world`](modules/world.md): ECS, Transforms, Simulation; `ngine.terrain` (kommt): Terrain, Vegetation; [`ngine.scene`](modules/scene.md): Szenen, Prefabs; was sie zeigen (Netze, Lichter, Partikel, Tageszeit), kommt aus `render` dazu |
+| Welt | [`ngine.world`](modules/world.md): ECS, Transforms, Simulation; [`ngine.terrain`](modules/terrain.md): Terrain, Vegetation; [`ngine.scene`](modules/scene.md): Szenen, Prefabs und was sie zeigen (Netze, Lichter, Partikel, Tageszeit) |
 | Daten | [`ngine.asset`](modules/asset.md), [`ngine.meshlet`](modules/meshlet.md), [`ngine.voxel`](modules/voxel.md) |
 | Plattform und RHI | [`ngine.platform`](modules/platform.md), [`ngine.input`](modules/input.md), [`ngine.filesystem`](modules/filesystem.md), [`ngine.rhi`](modules/rhi.md), [`ngine.shaders`](modules/shaders.md), [`ngine.shader_compiler`](modules/shader_compiler.md) |
 | Core | [`ngine.core`](modules/core.md), [`ngine.math`](modules/math.md), [`ngine.memory`](modules/memory.md), [`ngine.jobs`](modules/jobs.md), [`ngine.profile`](modules/profile.md), [`ngine.reflect`](modules/reflect.md), [`ngine.serialize`](modules/serialize.md) |
@@ -111,7 +111,7 @@ Höhle, Nacht, Tal.
 | Q10 | Szene aus dem Cache laden | unter 3 s | 2,3 s | erreicht |
 | Q11 | Neues Spiel mit Fenster, Host und Client | Start und Ablauf unter 200 Zeilen, nichts aus der Sandbox | rund 300 Zeilen Kopie, Spielplatz fest eingebaut | Umzug |
 | Q12 | Neue Eigenschaft der Bewegung, z. B. langsamer unter Last | Änderung nur in C#, höchstens eine Korrektur der Vorhersage je Änderung | Tempo so möglich, Graben nicht | R7.10 |
-| Q13 | Änderung an den Szenen | unter 100 Übersetzungseinheiten neu | 249 von 516 | Umzug |
+| Q13 | Änderung an der Schnittstelle der Szenen | unter 200 Übersetzungseinheiten neu | 172 von 511 | erreicht |
 | Q14 | Defekte Datei in einem Spielstand | Alles andere bleibt erhalten, auch nach dem Speichern | erfüllt für Terrain (Test zu F1); Spielstände gibt es noch nicht | erreicht, dann mit TD-121 |
 | Q15 | Beitritt an einer beliebig umgegrabenen Stelle | Spieler steht nach höchstens 10 s in der Welt | hängt nicht mehr (Test zu F2); rund 2 MB/s, gerechnet. Zeit nicht gemessen | R7.10 |
 

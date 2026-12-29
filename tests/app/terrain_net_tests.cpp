@@ -19,6 +19,7 @@ import ngine.reflect;
 import ngine.replication;
 import ngine.voxel;
 import ngine.world;
+import ngine.terrain;
 import app.game_world;
 import app.physics;
 
@@ -89,14 +90,14 @@ struct TerrainSession {
     explicit TerrainSession(bool vegetation = false) : ground{vegetation ? 16.0 : 10.0} {
         world::World& world = server.world();
         terrain = world.create("Terrain");
-        terrain.set(world::Terrain{.size_x = 4,
-                                   .size_y = 2,
-                                   .size_z = 4,
-                                   .shape = world::TerrainShape::Flat,
-                                   .seed = 7,
-                                   .ground = static_cast<f32>(ground)});
+        terrain.set(terrain::Terrain{.size_x = 4,
+                                     .size_y = 2,
+                                     .size_z = 4,
+                                     .shape = terrain::TerrainShape::Flat,
+                                     .seed = 7,
+                                     .ground = static_cast<f32>(ground)});
         if (vegetation) {
-            terrain.set(world::Vegetation{});
+            terrain.set(terrain::Vegetation{});
         }
         box = app::add_box(world, {2.0, ground + 0.6, 2.0}, "Crate");
         replication::register_types(server.types());
@@ -108,7 +109,8 @@ struct TerrainSession {
         REQUIRE(bound);
         port = *bound;
         replication = std::make_unique<replication::Server>(*transport, world, *schema);
-        const std::array<const reflect::TypeInfo*, 1> global{&server.types().get<world::Terrain>()};
+        const std::array<const reflect::TypeInfo*, 1> global{
+            &server.types().get<terrain::Terrain>()};
         replication->set_global(global);
         // Erst stehen lassen: Terrain, Kollision und Kiste in Ruhe.
         for (int i = 0; i < 60; ++i) {
@@ -135,8 +137,8 @@ struct TerrainSession {
         (void)server.update(1.0 / 60.0);
         if (frame_++ % 2 == 0) {
             replication->send_snapshot();
-            sender.update_terrain(terrain.id(), world::terrain_deltas(terrain),
-                                  world::terrain_world(terrain, math::DVec3{0.0, 0.0, 0.0}));
+            sender.update_terrain(terrain.id(), terrain::terrain_deltas(terrain),
+                                  terrain::terrain_world(terrain, math::DVec3{0.0, 0.0, 0.0}));
             for (const net::ConnectionId id : known) {
                 sender.send(id, 0, false, [&](std::span<const std::byte> message) {
                     return replication->send(id, message, net::Delivery::Reliable);
@@ -163,8 +165,8 @@ struct TerrainSession {
 
     // Pinsel an einem Punkt der Welt, wie ein Spieler auf dem Server.
     void dig(math::DVec3 at, f32 radius) {
-        const math::DVec3 center = world::terrain_voxels(terrain, at);
-        const voxel::TerrainEdit edit = world::edit_terrain(
+        const math::DVec3 center = terrain::terrain_voxels(terrain, at);
+        const voxel::TerrainEdit edit = terrain::edit_terrain(
             terrain, {.mode = voxel::BrushMode::Remove,
                       .center = {static_cast<f32>(center.x), static_cast<f32>(center.y),
                                  static_cast<f32>(center.z)},
@@ -178,8 +180,8 @@ struct TerrainSession {
         if (!mirrored) {
             return false;
         }
-        const auto mine = world::terrain_deltas(mirrored);
-        const auto truth = world::terrain_deltas(terrain);
+        const auto mine = terrain::terrain_deltas(mirrored);
+        const auto truth = terrain::terrain_deltas(terrain);
         if (!mine || !truth || mine->size() != truth->size()) {
             return false;
         }
@@ -252,14 +254,14 @@ void two_pits_and_a_late_joiner() {
 }
 
 // Pflanzen eines Terrains (R6.5): Server und Client rechnen sie selbst aus denselben Samples.
-const world::TerrainData* terrain_data(world::Entity terrain) {
-    const auto* state = terrain ? terrain.get<world::TerrainState>() : nullptr;
+const terrain::TerrainData* terrain_data(world::Entity terrain) {
+    const auto* state = terrain ? terrain.get<terrain::TerrainState>() : nullptr;
     return state != nullptr ? state->data.get() : nullptr;
 }
 
 bool same_plants(world::Entity server, world::Entity client) {
-    const world::TerrainData* truth = terrain_data(server);
-    const world::TerrainData* mine = terrain_data(client);
+    const terrain::TerrainData* truth = terrain_data(server);
+    const terrain::TerrainData* mine = terrain_data(client);
     if (truth == nullptr || mine == nullptr || !mine->plant_source ||
         truth->plants.size() != mine->plants.size()) {
         return false;
@@ -274,7 +276,7 @@ bool same_plants(world::Entity server, world::Entity client) {
 }
 
 u32 plants_near(world::Entity terrain, math::DVec3 voxels, f64 radius) {
-    const world::TerrainData* data = terrain_data(terrain);
+    const terrain::TerrainData* data = terrain_data(terrain);
     u32 count = 0;
     if (data == nullptr) {
         return count;
@@ -301,12 +303,12 @@ TEST_CASE("Server and two clients grow the same plants and a pit takes them for 
                same_plants(session.terrain, a.entity(session.terrain.id())) &&
                same_plants(session.terrain, b.entity(session.terrain.id()));
     }));
-    const world::TerrainData& truth = *terrain_data(session.terrain);
+    const terrain::TerrainData& truth = *terrain_data(session.terrain);
     REQUIRE(truth.stats.plants > 10);
 
     // Grube an einem Baum oder Busch: Er verschwindet auf dem Server und bei beiden Clients.
     const voxel::Plant plant = truth.plants.begin()->second.plants.front();
-    const math::DVec3 at = world::terrain_world(session.terrain, {plant.x, plant.y, plant.z});
+    const math::DVec3 at = terrain::terrain_world(session.terrain, {plant.x, plant.y, plant.z});
     const math::DVec3 voxels{plant.x, plant.y, plant.z};
     REQUIRE(plants_near(session.terrain, voxels, 1.0) > 0);
     session.dig(at, 2.0f);

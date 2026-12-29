@@ -15,6 +15,7 @@ export module ngine.edit:document;
 import ngine.core;
 import ngine.reflect;
 import ngine.world;
+import ngine.terrain;
 import ngine.scene;
 
 export namespace ngine::edit {

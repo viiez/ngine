@@ -19,6 +19,7 @@ module ngine.render;
 
 import ngine.core;
 import ngine.math;
+import ngine.scene;
 import ngine.profile;
 import ngine.rhi;
 import :renderer_detail;
@@ -69,7 +70,7 @@ PostFrame RendererCore::post_frame(const std::optional<CameraView>& camera,
     post.show_motion = renderer.show_motion;
     post.sharpen = renderer.temporal_aa ? std::max(renderer.sharpen, 0.0f) : 0.0f;
     if (camera->post) {
-        const PostProcess& camera_post = *camera->post;
+        const scene::PostProcess& camera_post = *camera->post;
         post.bloom =
             renderer.bloom && camera_post.bloom_intensity > 0.0f && renderer.bloom_levels > 0;
         post.bloom_levels = std::clamp(renderer.bloom_levels, 1u, 8u);
@@ -144,7 +145,7 @@ bool RendererCore::ensure_exposure() {
     return true;
 }
 
-void RendererCore::ensure_lut(const PostProcess& post) {
+void RendererCore::ensure_lut(const scene::PostProcess& post) {
     if (lut && lut_source && grading_is_identity(*lut_source) == grading_is_identity(post) &&
         lut_source->contrast == post.contrast && lut_source->saturation == post.saturation &&
         lut_source->temperature == post.temperature && lut_source->tint == post.tint &&

@@ -8,6 +8,7 @@ export module ngine.edit:terrain;
 import ngine.core;
 import ngine.math;
 import ngine.world;
+import ngine.terrain;
 import :document;
 
 // Voxel-Werkzeuge des Editors ohne UI (EDIT-08, R3.4): Pinsel zum Formen und Bemalen eines
@@ -19,7 +20,7 @@ export namespace ngine::edit {
 // Beschriftung im Verlauf, z. B. „Abtragen“.
 [[nodiscard]] std::string brush_label(voxel::BrushMode mode);
 
-// Befehl aus einer schon angewendeten Änderung (world::edit_terrain()). Ausführen setzt die
+// Befehl aus einer schon angewendeten Änderung (terrain::edit_terrain()). Ausführen setzt die
 // Deltas nachher, Rücknehmen die vorher. Er verschmilzt mit dem nächsten Befehl desselben Pinsels
 // am selben Terrain.
 [[nodiscard]] std::unique_ptr<Command> terrain_edit(EntityId terrain, voxel::TerrainEdit edit,

@@ -16,6 +16,7 @@ import ngine.rhi;
 import ngine.asset;
 import ngine.voxel;
 import ngine.world;
+import ngine.terrain;
 import :renderer_detail;
 import :raytracing;
 
@@ -24,10 +25,10 @@ namespace ngine::render {
 using math::Vec3;
 using math::Vec4;
 
-std::vector<TerrainMaterial> terrain_materials_from(const world::TerrainMaterials& table) {
+std::vector<TerrainMaterial> terrain_materials_from(const terrain::TerrainMaterials& table) {
     std::vector<TerrainMaterial> result;
     result.reserve(table.materials.size());
-    for (const world::TerrainMaterial& material : table.materials) {
+    for (const terrain::TerrainMaterial& material : table.materials) {
         result.push_back({.name = material.name,
                           .color = material.color,
                           .roughness = material.roughness,
@@ -41,7 +42,7 @@ std::vector<TerrainMaterial> terrain_materials_from(const world::TerrainMaterial
 
 std::vector<TerrainMaterial> default_terrain_materials() {
     // Seit R4.3 aus der eingebauten Tabelle der Welt (eine Quelle für Renderer und Physik).
-    return terrain_materials_from(world::standard_terrain_materials());
+    return terrain_materials_from(terrain::standard_terrain_materials());
 }
 
 const TerrainMaterial& terrain_material_or_missing(const std::vector<TerrainMaterial>& materials,
@@ -52,9 +53,9 @@ const TerrainMaterial& terrain_material_or_missing(const std::vector<TerrainMate
 
 void RendererCore::collect_terrain(world::World& world, math::DVec3 origin, math::DVec3 camera) {
     drawn_chunks.clear();
-    world.each<const world::WorldTransform, const world::TerrainState>(
+    world.each<const world::WorldTransform, const terrain::TerrainState>(
         [&](world::Entity entity, const world::WorldTransform& transform,
-            const world::TerrainState& state) {
+            const terrain::TerrainState& state) {
             if (!state.data) {
                 return;
             }

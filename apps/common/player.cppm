@@ -20,6 +20,7 @@ import ngine.physics;
 import ngine.reflect;
 import ngine.voxel;
 import ngine.world;
+import ngine.terrain;
 
 namespace app {
 
@@ -311,7 +312,7 @@ export std::optional<DigTarget> dig_target(world::World& world, world::Entity pl
         return std::nullopt;
     }
     const world::Entity entity = world.entity(hit->entity);
-    if (!entity || !entity.has<world::Terrain>()) {
+    if (!entity || !entity.has<terrain::Terrain>()) {
         return std::nullopt;
     }
     return DigTarget{.terrain = entity, .point = hit->point};
@@ -340,7 +341,7 @@ export std::optional<DigTarget> figure_dig_target(world::World& world, world::En
         return std::nullopt;
     }
     const world::Entity entity = world.entity(hit->entity);
-    if (!entity || !entity.has<world::Terrain>()) {
+    if (!entity || !entity.has<terrain::Terrain>()) {
         return std::nullopt;
     }
     return DigTarget{.terrain = entity, .point = hit->point};
@@ -348,7 +349,7 @@ export std::optional<DigTarget> figure_dig_target(world::World& world, world::En
 
 // Pinsel am Ziel: Kugel mit dig_radius abtragen (oder mit add Erde auftragen).
 export voxel::Brush dig_brush(const DigTarget& target, const PlayerInput& input, bool add) {
-    const DVec3 center = world::terrain_voxels(target.terrain, target.point);
+    const DVec3 center = terrain::terrain_voxels(target.terrain, target.point);
     return voxel::Brush{
         .mode = add ? voxel::BrushMode::Add : voxel::BrushMode::Remove,
         .center = {static_cast<f32>(center.x), static_cast<f32>(center.y),
@@ -359,7 +360,7 @@ export voxel::Brush dig_brush(const DigTarget& target, const PlayerInput& input,
 
 // Trägt am Ziel eine Kugel ab (oder mit add auf).
 export void dig(const DigTarget& target, const PlayerInput& input, bool add) {
-    (void)world::edit_terrain(target.terrain, dig_brush(target, input, add));
+    (void)terrain::edit_terrain(target.terrain, dig_brush(target, input, add));
 }
 
 // Takt des Grabens bei gehaltener Taste, wie DigPause im Skript PlayerController: nach einem

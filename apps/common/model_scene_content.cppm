@@ -20,6 +20,7 @@ import ngine.math;
 import ngine.render;
 import ngine.voxel;
 import ngine.world;
+import ngine.terrain;
 import ngine.scene;
 import app.prefabs;
 import app.game_world;
@@ -63,8 +64,8 @@ std::optional<std::pair<Vec3, Vec3>> world_bounds(world::World& world, render::R
     Vec3 low{big, big, big};
     Vec3 high{-big, -big, -big};
     bool any = false;
-    world.each<const world::WorldTransform, const render::MeshRenderer>(
-        [&](const world::WorldTransform& transform, const render::MeshRenderer& component) {
+    world.each<const world::WorldTransform, const scene::MeshRenderer>(
+        [&](const world::WorldTransform& transform, const scene::MeshRenderer& component) {
             const render::GpuMesh* mesh = renderer.find_mesh(component.mesh);
             if (mesh == nullptr || mesh->submeshes.empty()) {
                 return;
@@ -160,7 +161,7 @@ asset::Model default_model() {
 void add_sun(world::World& world) {
     world.create("Sun")
         .set(world::Transform{.rotation = shine_along(-to_sun)})
-        .set(render::DirectionalLight{.color = {1.0f, 0.95f, 0.88f}, .intensity = 3.0f});
+        .set(scene::DirectionalLight{.color = {1.0f, 0.95f, 0.88f}, .intensity = 3.0f});
 }
 
 // 7 × 7 Kugeln: Roughness wächst nach rechts, Metallic nach oben.
@@ -175,7 +176,7 @@ void build_spheres(world::World& world, DVec3 origin) {
                 .set(
                     world::Transform{.position = {static_cast<f64>(column) * grid_spacing - half,
                                                   static_cast<f64>(row) * grid_spacing + 1.2, 0.0}})
-                .set(render::MeshRenderer{
+                .set(scene::MeshRenderer{
                     .mesh = default_ref(sphere_mesh),
                     .material = default_ref(first_sphere_material + row * grid_size + column)});
             entity.set_parent(root);
@@ -205,8 +206,8 @@ void add_lanterns(world::World& world, DVec3 origin, asset::AssetId id, PrefabLi
         if (i == 3) {
             for (const auto& [node, entity] : scene::instance_nodes(world, lantern->id())) {
                 world::Entity member = world.entity(entity);
-                if (const auto* light = member.get<render::PointLight>()) {
-                    render::PointLight cold = *light;
+                if (const auto* light = member.get<scene::PointLight>()) {
+                    scene::PointLight cold = *light;
                     cold.color = {0.45f, 0.65f, 1.0f};
                     member.set(cold);
                 }
@@ -224,8 +225,8 @@ void draw_chunk_bounds(world::World& world, render::DebugDraw& debug) {
                                           {0.7f, 0.2f, 0.8f},
                                           {0.25f, 0.4f, 0.95f},
                                           {0.2f, 0.85f, 0.85f}}};
-    world.each<const world::WorldTransform, const world::TerrainState>(
-        [&](const world::WorldTransform& transform, const world::TerrainState& terrain) {
+    world.each<const world::WorldTransform, const terrain::TerrainState>(
+        [&](const world::WorldTransform& transform, const terrain::TerrainState& terrain) {
             for (const auto& [coord, mesh] : terrain.data->meshes) {
                 const DVec3 corner = transform.position() + voxel::chunk_position(coord);
                 const f64 size = voxel::chunk_size * static_cast<f64>(1u << coord.level);
@@ -239,18 +240,18 @@ void draw_chunk_bounds(world::World& world, render::DebugDraw& debug) {
 // Achsenkreuz im Ursprung.
 void draw_scene_debug(world::World& world, render::Renderer& renderer, DVec3 origin) {
     render::DebugDraw& debug = renderer.debug();
-    world.each<const world::WorldTransform, const render::MeshRenderer>(
-        [&](const world::WorldTransform& transform, const render::MeshRenderer& component) {
+    world.each<const world::WorldTransform, const scene::MeshRenderer>(
+        [&](const world::WorldTransform& transform, const scene::MeshRenderer& component) {
             if (const render::GpuMesh* mesh = renderer.find_mesh(component.mesh)) {
                 debug.box(transform.value, mesh->bounds_min, mesh->bounds_max, {0.9f, 0.8f, 0.2f});
             }
         });
-    world.each<const world::WorldTransform, const render::PointLight>(
-        [&](const world::WorldTransform& transform, const render::PointLight& light) {
+    world.each<const world::WorldTransform, const scene::PointLight>(
+        [&](const world::WorldTransform& transform, const scene::PointLight& light) {
             debug.sphere(transform.position(), 0.35f, light.color, 16);
         });
-    world.each<const world::WorldTransform, const render::SpotLight>(
-        [&](const world::WorldTransform& transform, const render::SpotLight& light) {
+    world.each<const world::WorldTransform, const scene::SpotLight>(
+        [&](const world::WorldTransform& transform, const scene::SpotLight& light) {
             const Vec3 direction = -math::normalize(transform.value.linear[2]);
             debug.sphere(transform.position(), 0.35f, light.color, 16);
             debug.line(transform.position(),
@@ -275,11 +276,11 @@ void build_default_world(world::World& world, DVec3 origin, const DefaultSceneAs
     if (const asset::AssetId ground = assets.ground; ground != 0) {
         world.create("Ground")
             .set(world::Transform{.position = origin})
-            .set(render::MeshRenderer{.mesh = {.asset = ground, .index = 0}});
+            .set(scene::MeshRenderer{.mesh = {.asset = ground, .index = 0}});
     } else {
         world.create("Ground")
             .set(world::Transform{.position = origin + DVec3{0.0, -0.1, 0.0}})
-            .set(render::MeshRenderer{.mesh = default_ref(ground_mesh)});
+            .set(scene::MeshRenderer{.mesh = default_ref(ground_mesh)});
     }
     build_spheres(world, origin);
 
@@ -289,9 +290,9 @@ void build_default_world(world::World& world, DVec3 origin, const DefaultSceneAs
         const f64 z = -4.0 - static_cast<f64>(i / 2) * 7.0;
         world.create(std::format("Pillar {}", i))
             .set(world::Transform{.position = origin + DVec3{side, 3.0, z}})
-            .set(render::MeshRenderer{.mesh = pillar != 0
-                                                  ? asset::AssetRef{.asset = pillar, .index = 0}
-                                                  : default_ref(pillar_mesh)});
+            .set(scene::MeshRenderer{.mesh = pillar != 0
+                                                 ? asset::AssetRef{.asset = pillar, .index = 0}
+                                                 : default_ref(pillar_mesh)});
     }
     add_lanterns(world, origin, assets.lantern, prefabs);
 
@@ -310,21 +311,21 @@ void build_default_world(world::World& world, DVec3 origin, const DefaultSceneAs
             .set(world::Transform{.position = orbit_position(orbit)})
             .set(orbit)
             .set(world::Interpolated{})
-            .set(render::PointLight{
+            .set(scene::PointLight{
                 .color = color, .intensity = 10.0f, .range = 9.0f, .cast_shadows = true})
-            .set(render::MeshRenderer{.mesh = default_ref(bulb_mesh),
-                                      .material = default_ref(first_glow_material + i),
-                                      .cast_shadows = false});
+            .set(scene::MeshRenderer{.mesh = default_ref(bulb_mesh),
+                                     .material = default_ref(first_glow_material + i),
+                                     .cast_shadows = false});
     }
     world.create("Spot")
         .set(world::Transform{.position = origin + DVec3{0.0, 9.0, 9.0},
                               .rotation = shine_along({0.0f, -1.0f, -0.35f})})
-        .set(render::SpotLight{.color = {1.0f, 0.85f, 0.6f},
-                               .intensity = 200.0f,
-                               .range = 25.0f,
-                               .inner_angle = 0.15f,
-                               .outer_angle = 0.35f,
-                               .cast_shadows = true});
+        .set(scene::SpotLight{.color = {1.0f, 0.85f, 0.6f},
+                              .intensity = 200.0f,
+                              .range = 25.0f,
+                              .inner_angle = 0.15f,
+                              .outer_angle = 0.35f,
+                              .cast_shadows = true});
 }
 
 // Feld aus count Punktlichtern ohne Netz um base (R6.3, --lights): ein Raster mit 3 m Abstand,
@@ -337,7 +338,7 @@ export void add_light_field(world::World& world, DVec3 base, u32 count) {
         const f64 z = -2.0 - static_cast<f64>(i / columns) * 3.0;
         world.create(std::format("Light field {}", i + 1))
             .set(world::Transform{.position = base + DVec3{x, 1.5, z}})
-            .set(render::PointLight{
+            .set(scene::PointLight{
                 .color = hue(static_cast<f32>(i % 13) / 13.0f), .intensity = 6.0f, .range = 5.0f});
     }
 }

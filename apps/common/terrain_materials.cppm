@@ -7,13 +7,14 @@ module;
 // Materialtabelle des Terrains für Sandbox und Editor (R4.3): terrain/default.terrain-materials
 // aus dem Asset-Ordner, im laufenden Betrieb neu geladen, wenn sich die Datei ändert (auch wenn
 // der Editor sie speichert). Ohne Datei gilt die eingebaute Tabelle
-// (world::standard_terrain_materials()). Renderer und Physik bekommen dieselbe Tabelle.
+// (terrain::standard_terrain_materials()). Renderer und Physik bekommen dieselbe Tabelle.
 export module app.terrain_materials;
 
 import ngine.core;
 import ngine.asset;
 import ngine.filesystem;
 import ngine.world;
+import ngine.terrain;
 
 namespace app {
 
@@ -36,7 +37,7 @@ public:
         table_ = load();
     }
 
-    [[nodiscard]] const world::TerrainMaterials& table() const noexcept {
+    [[nodiscard]] const terrain::TerrainMaterials& table() const noexcept {
         return table_;
     }
     // Datei der Tabelle, leer ohne Asset-Ordner.
@@ -57,7 +58,7 @@ public:
         if (!changed) {
             return false;
         }
-        auto table = world::load_terrain_materials_file(path_);
+        auto table = terrain::load_terrain_materials_file(path_);
         if (!table) {
             log::warn("Terrain materials: {}", table.error());
             return false;
@@ -71,14 +72,14 @@ public:
     }
 
     // Übernimmt eine Tabelle sofort (Editor), ohne sie zu speichern.
-    void set(world::TerrainMaterials table) {
+    void set(terrain::TerrainMaterials table) {
         table_ = std::move(table);
     }
 
 private:
-    [[nodiscard]] world::TerrainMaterials load() const {
+    [[nodiscard]] terrain::TerrainMaterials load() const {
         if (!path_.empty()) {
-            auto table = world::load_terrain_materials_file(path_);
+            auto table = terrain::load_terrain_materials_file(path_);
             if (table) {
                 log::info("Terrain materials from {} ({} materials)", path_,
                           table->materials.size());
@@ -86,12 +87,12 @@ private:
             }
             log::warn("Terrain materials: {}; using the built-in table", table.error());
         }
-        return world::standard_terrain_materials();
+        return terrain::standard_terrain_materials();
     }
 
     std::string path_;
     std::optional<filesystem::FileWatcher> watcher_;
-    world::TerrainMaterials table_;
+    terrain::TerrainMaterials table_;
 };
 
 } // namespace app

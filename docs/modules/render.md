@@ -11,10 +11,9 @@ Partikel, Nachbearbeitung und Hochskalieren. Kennt nie Vulkan, nur `ngine.rhi`
 | --- | --- |
 | Rahmen | `:graph` (`RenderGraph`, `PassBuilder`, `PassContext`, `Plan` mit Barrieren und Lebensdauern), `:pool` (`TexturePool` für transiente Texturen), `:profiler` (`GpuProfiler`, Zeiten je Pass) |
 | Renderer | `:renderer` (`Renderer` mit `add_passes()`, `apply_settings()`, `reload_shaders()`, `request_pick()`, `stats()`; `Lighting`, `GpuFrame`, `RenderStats`, `GpuModel`), `:settings` (`RenderSettings`, Qualitätsstufen) |
-| Komponenten | `:components` (`Camera`, `PostProcess`, `MeshRenderer`, `DirectionalLight`, `PointLight`, `SpotLight`, `ParticleEmitter`, `Decal`; in der Reflection registriert) |
 | Daten auf der GPU | `:geometry` (`RangeAllocator`, `GeometryBuffer`), `:meshes` (`MeshStore`), `:materials` (`MaterialStore`), `:instances` (`InstanceTable`), `:culling` (`GpuMeshlet`, `GpuInstance`, `GpuView`), `:terrain` (`TerrainMeshes`) |
 | Licht | `:lights` (`LightList`, `GpuLight`), `:shadows` (Kaskaden), `:local_shadows` (Schatten-Atlas), `:clusters` (Froxel-Gitter) |
-| Welt | `:sky` (`TimeOfDay`, `Atmosphere`), `:vegetation` (`Wind`, `PlantModel`), `:impostors`, `:raytracing` (`RayTable`, `ProbeCascade`), `:effects` (`ParticleAllocator`, `GpuDecal`, `IesProfile`) |
+| Welt | `:sky` (Nebel, sphärische Harmonische), `:vegetation` (`WindFrame`, `PlantModel`), `:impostors`, `:raytracing` (`RayTable`, `ProbeCascade`), `:effects` (`ParticleAllocator`, `GpuDecal`, `IesProfile`) |
 | Bild | `:post` (`DynamicResolution`), `:debug_draw` (`DebugDraw`) |
 
 `:renderer_detail` ist intern (1 590 Zeilen): `RendererCore` mit allen Pipelines, Puffern und
@@ -46,7 +45,7 @@ Push-Constant-Structs, die die Passes in `*_pass.cpp` teilen.
 - Shader liegen in `ngine::shaders` (Slang), Push Constants höchstens 128 Bytes und gleich aufgebaut
   wie das Struct in `renderer_detail.cppm`.
 
-**Tests:** `tests/render/` (168 Testfälle, davon 50 mit `[gpu]`; ohne Vulkan-Treiber übersprungen, in
+**Tests:** `tests/render/` (159 Testfälle, davon 50 mit `[gpu]`; ohne Vulkan-Treiber übersprungen, in
 der CI über lavapipe).
 
 ## Im Detail
@@ -290,7 +289,8 @@ flowchart LR
 ### Himmel, Tag-Nacht und Nebel (R6.4)
 
 Atmosphäre, Uhr und Nebel ([ADR 0059](../adr/0059-atmosphere-time-of-day-volumetric-fog.md)).
-Komponenten und Rechnungen ohne GPU stehen in der Partition `:sky` (`sky.cpp`), die Pässe in
+Komponenten, Uhr und Stand von Sonne und Mond stehen in [`ngine.scene`](scene.md) (`:sky`), Nebel und
+Umgebungslicht ohne GPU in der Partition `:sky` (`sky.cpp`), die Pässe in
 `sky_pass.cpp`, die Shader in `sky.slang` (gemeinsame Rechnungen), `atmosphere.slang` und
 `fog.slang`.
 
@@ -338,7 +338,7 @@ flowchart LR
 ### Vegetation und Wind (R6.5)
 
 Pflanzen und Wind ([ADR 0060](../adr/0060-vegetation-deterministic-distribution.md)). Die Verteilung
-steht in `ngine.voxel:vegetation`, die Arten und die Komponente in `ngine.world:vegetation`, Wind,
+steht in `ngine.voxel:vegetation`, die Arten und die Komponente in `ngine.terrain:vegetation`, Wind,
 Formen und Rechnungen ohne GPU in `ngine.render:vegetation` (`vegetation.cpp`), das Zeichnen in
 `vegetation_pass.cpp`, die Shader in `wind.slang` und `grass.slang`.
 
@@ -378,7 +378,7 @@ flowchart LR
 - **Gras:** `collect_vegetation()` legt je Chunk der Stufen 0 und 1 im Bild einen `GrassDraw` an
   (Push Constants `GrassPush`, Werte je Tabelle in `GpuGrass`), `draw_grass()` zeichnet im Pass
   „Grass“ (`grass_pass_name`) nach dem Vorwärts-Pass mit `draw(Dreiecke × 9, Plätze)`.
-- **Wind:** `render::Wind` ist reflektiert, repliziert und steht in `app::global_components()`.
+- **Wind:** `scene::Wind` ist reflektiert, repliziert und steht in `app::global_components()`.
   `wind_frame()` rechnet Richtung, Stärke und den Versatz des Felds (kamerarelativ, eingerastet auf
   acht Böen, Zeit auf 600 s) für diesen und den letzten Frame; `wind_bend()` und `wind_gust()` sind
   die Rechnungen des Shaders für Tests. `sky_pass.cpp` nimmt `wind_velocity()` als Wind des Nebels.

@@ -37,7 +37,6 @@ namespace {
 reflect::TypeRegistry make_types() {
     reflect::TypeRegistry types;
     scene::register_types(types);
-    render::register_types(types);
     return types;
 }
 
@@ -76,13 +75,13 @@ TEST_CASE("Renderer uses the first active camera", "[render]") {
     world::World world{types};
     CHECK_FALSE(render::find_camera(world));
 
-    world.create("Off").set(world::Transform{}).set(render::Camera{.active = false});
+    world.create("Off").set(world::Transform{}).set(scene::Camera{.active = false});
     // 10 000 km vom Ursprung, um 90° nach links gedreht: blickt entlang -x.
     const math::DVec3 far{1.0e7, 0.0, 0.0};
     world.create("Camera")
         .set(world::Transform{.position = far,
                               .rotation = math::angle_axis(math::radians(90.0f), {0, 1, 0})})
-        .set(render::Camera{.near_plane = 0.5f, .exposure = 2.0f});
+        .set(scene::Camera{.near_plane = 0.5f, .exposure = 2.0f});
     world::update_transforms(world);
 
     const auto camera = render::find_camera(world);
@@ -108,19 +107,19 @@ TEST_CASE("Renderer uses the first active camera", "[render]") {
 
 TEST_CASE("MeshRenderer is saved with scenes as asset references", "[render]") {
     const auto types = make_types();
-    CHECK_FALSE(types.get<render::MeshRenderer>().transient);
-    CHECK_FALSE(types.get<render::Camera>().transient);
+    CHECK_FALSE(types.get<scene::MeshRenderer>().transient);
+    CHECK_FALSE(types.get<scene::Camera>().transient);
 
     world::World world{types};
     world.create("Crate")
         .set(world::Transform{})
-        .set(render::MeshRenderer{.mesh = {.asset = 1234567890123ull, .index = 2},
-                                  .material = {.asset = 99, .index = 1}});
+        .set(scene::MeshRenderer{.mesh = {.asset = 1234567890123ull, .index = 2},
+                                 .material = {.asset = 99, .index = 1}});
     const std::string text = scene::save_scene(world);
     world::World loaded{types};
     REQUIRE(scene::load_scene(loaded, text));
     bool found = false;
-    loaded.each<const render::MeshRenderer>([&](const render::MeshRenderer& renderer) {
+    loaded.each<const scene::MeshRenderer>([&](const scene::MeshRenderer& renderer) {
         found = true;
         CHECK(renderer.mesh.asset == 1234567890123ull);
         CHECK(renderer.mesh.index == 2);
@@ -185,14 +184,14 @@ TEST_CASE("Renderer draws a PBR sphere with tone mapping", "[render][gpu]") {
     const math::DVec3 origin{5.0e6, 2.0e3, -3.0e6};
     world.create("Ball")
         .set(world::Transform{.position = origin})
-        .set(render::MeshRenderer{.mesh = sphere_ref});
+        .set(scene::MeshRenderer{.mesh = sphere_ref});
     world.create("Camera")
         .set(world::Transform{.position = origin + math::DVec3{0.0, 0.0, 3.0}})
-        .set(render::Camera{.fov_y = math::radians(45.0f)});
+        .set(scene::Camera{.fov_y = math::radians(45.0f)});
     // Leuchtet entlang -x, also von rechts.
     world.create("Sun")
         .set(world::Transform{.rotation = math::look_rotation({-1.0f, 0.0f, 0.0f}, {0, 1, 0})})
-        .set(render::DirectionalLight{.intensity = 3.0f});
+        .set(scene::DirectionalLight{.intensity = 3.0f});
     world::update_transforms(world);
     r.shadows.resolution = 256;
 
@@ -263,16 +262,16 @@ TEST_CASE("Renderer picks the entity under a pixel from the ID buffer", "[render
     // Zwei Würfel nebeneinander, der rechte steht vor einem dritten, der verdeckt bleibt.
     const world::Entity left = world.create("Left")
                                    .set(world::Transform{.position = {-1.0, 0.0, 0.0}})
-                                   .set(render::MeshRenderer{.mesh = box_ref});
+                                   .set(scene::MeshRenderer{.mesh = box_ref});
     const world::Entity right = world.create("Right")
                                     .set(world::Transform{.position = {1.0, 0.0, 0.0}})
-                                    .set(render::MeshRenderer{.mesh = box_ref});
+                                    .set(scene::MeshRenderer{.mesh = box_ref});
     world.create("Hidden")
         .set(world::Transform{.position = {1.0, 0.0, -3.0}})
-        .set(render::MeshRenderer{.mesh = box_ref});
+        .set(scene::MeshRenderer{.mesh = box_ref});
     world.create("Camera")
         .set(world::Transform{.position = {0.0, 0.0, 5.0}})
-        .set(render::Camera{.fov_y = math::radians(45.0f)});
+        .set(scene::Camera{.fov_y = math::radians(45.0f)});
     world::update_transforms(world);
 
     render::TexturePool pool{*device};
@@ -347,13 +346,13 @@ TEST_CASE("Renderer loads glTF models by asset id in the background", "[render][
     world::World world{types};
     world.create("Crate")
         .set(world::Transform{})
-        .set(render::MeshRenderer{.mesh = {.asset = crate->id, .index = 0}});
+        .set(scene::MeshRenderer{.mesh = {.asset = crate->id, .index = 0}});
     world.create("Camera")
         .set(world::Transform{.position = {0.0, 0.0, 3.0}})
-        .set(render::Camera{.fov_y = math::radians(45.0f)});
+        .set(scene::Camera{.fov_y = math::radians(45.0f)});
     world.create("Sun")
         .set(world::Transform{.rotation = math::look_rotation({0.0f, -0.5f, -1.0f}, {0, 1, 0})})
-        .set(render::DirectionalLight{.intensity = 3.0f});
+        .set(scene::DirectionalLight{.intensity = 3.0f});
     world::update_transforms(world);
 
     render::TexturePool pool{*device};
@@ -503,13 +502,13 @@ TEST_CASE("Renderer culls meshlets hidden inside a cave", "[render][gpu]") {
 
     const auto types = make_types();
     world::World world{types};
-    world.create("Cave").set(world::Transform{}).set(render::MeshRenderer{.mesh = box_ref});
+    world.create("Cave").set(world::Transform{}).set(scene::MeshRenderer{.mesh = box_ref});
     world.create("Ball")
         .set(world::Transform{.position = {0.0, 0.0, -20.0}})
-        .set(render::MeshRenderer{.mesh = sphere_ref});
+        .set(scene::MeshRenderer{.mesh = sphere_ref});
     world.create("Camera")
         .set(world::Transform{.position = {0.0, 0.0, 2.0}})
-        .set(render::Camera{.fov_y = math::radians(60.0f)});
+        .set(scene::Camera{.fov_y = math::radians(60.0f)});
     world::update_transforms(world);
 
     render::TexturePool pool{*device};
@@ -600,16 +599,16 @@ TEST_CASE("Renderer culls and sorts transparent meshes on the GPU", "[render][gp
     // Vor der Kamera: grün hinten, blau vorn (in der Welt in umgekehrter Reihenfolge angelegt).
     world::Entity front = world.create("Blue");
     front.set(world::Transform{.position = origin + math::DVec3{0.0, 0.0, -2.0}})
-        .set(render::MeshRenderer{.mesh = blue});
+        .set(scene::MeshRenderer{.mesh = blue});
     world.create("Green")
         .set(world::Transform{.position = origin + math::DVec3{0.0, 0.0, -4.0}})
-        .set(render::MeshRenderer{.mesh = green});
+        .set(scene::MeshRenderer{.mesh = green});
     world.create("Back")
         .set(world::Transform{.position = origin + math::DVec3{0.0, 0.0, 5.0}})
-        .set(render::MeshRenderer{.mesh = green});
+        .set(scene::MeshRenderer{.mesh = green});
     world.create("Camera")
         .set(world::Transform{.position = origin})
-        .set(render::Camera{.fov_y = math::radians(45.0f)});
+        .set(scene::Camera{.fov_y = math::radians(45.0f)});
     world::update_transforms(world);
 
     render::TexturePool pool{*device};

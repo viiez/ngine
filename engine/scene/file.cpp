@@ -16,6 +16,7 @@ module ngine.scene;
 
 import ngine.core;
 import ngine.reflect;
+import ngine.terrain;
 import ngine.serialize;
 import ngine.filesystem;
 
@@ -617,7 +618,7 @@ Result<void> save_scene_file(const world::World& world, std::string_view path,
         return written;
     }
     // Änderungen am Terrain liegen als Regionen-Dateien neben der Szene (R3.4).
-    return world::save_terrain_deltas(world, path);
+    return terrain::save_terrain_deltas(world, path);
 }
 
 Result<usize> load_scene_file(world::World& world, std::string_view path,
@@ -641,7 +642,7 @@ Result<usize> load_scene_file(world::World& world, std::string_view path,
     // Deltas der Terrains aus ihren Ordnern neben der Szene (R3.4). Fehlen sie oder sind sie
     // beschädigt, lädt die Szene trotzdem, nur ohne diese Änderungen. Lässt sich eine Datei nicht
     // öffnen, ist das ein Fehler: Die Welt sähe unverändert aus, und Speichern löschte die Deltas.
-    if (auto deltas = world::load_terrain_deltas(world, path); !deltas) {
+    if (auto deltas = terrain::load_terrain_deltas(world, path); !deltas) {
         return std::unexpected(std::format("Terrain deltas: {}", deltas.error()));
     } else if (*deltas > 0) {
         log::info("Terrain deltas loaded: {} chunks", *deltas);

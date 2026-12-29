@@ -18,6 +18,7 @@ import ngine.audio;
 import ngine.animation;
 import ngine.reflect;
 import ngine.world;
+import ngine.terrain;
 import :runtime;
 
 export namespace ngine::script {
@@ -137,7 +138,7 @@ public:
     void bind_input(u64 entity, const input::ActionState* actions);
     // Audio und Materialtabelle für die Skripte (R4.5); nullptr löst sie.
     void bind_audio(audio::AudioSystem* audio, audio::AudioEngine* engine,
-                    const world::TerrainMaterials* materials = nullptr);
+                    const terrain::TerrainMaterials* materials = nullptr);
     // Animation für die Skripte (R4.6); nullptr löst sie.
     void bind_animation(animation::AnimationSystem* animation);
     // Netz für die Skripte auf dem Server (R5.5, Net.Broadcast, Einmal-Klänge); muss gebunden

@@ -64,6 +64,7 @@ import ngine.math;
 import ngine.jobs;
 import ngine.profile;
 import ngine.world;
+import ngine.terrain;
 import :jolt;
 
 namespace ngine::physics {
@@ -91,8 +92,8 @@ std::vector<math::DVec3> PhysicsWorld::Impl::terrain_anchors() {
     for (const auto& [entity, record] : characters) {
         anchors.push_back(from_jolt(record.character->GetPosition()));
     }
-    world->each<const world::TerrainObserver, const world::WorldTransform>(
-        [&](world::Entity, const world::TerrainObserver& observer,
+    world->each<const terrain::TerrainObserver, const world::WorldTransform>(
+        [&](world::Entity, const terrain::TerrainObserver& observer,
             const world::WorldTransform& transform) {
             if (observer.active) {
                 anchors.push_back(transform.position());
@@ -104,7 +105,7 @@ std::vector<math::DVec3> PhysicsWorld::Impl::terrain_anchors() {
 // Chunks der Stufe 0 eines Terrains, die eine Form brauchen: mit Netz und im Radius um einen
 // Anker. Sortiert.
 std::vector<voxel::ChunkCoord>
-PhysicsWorld::Impl::needed_chunks(const world::TerrainData& data, math::DVec3 base,
+PhysicsWorld::Impl::needed_chunks(const terrain::TerrainData& data, math::DVec3 base,
                                   std::span<const math::DVec3> anchors) const {
     const f64 radius = static_cast<f64>(std::max(settings.terrain_radius, 0.0f));
     const auto reach = static_cast<i32>(std::ceil(radius / voxel::chunk_size));
@@ -152,8 +153,9 @@ PhysicsWorld::Impl::needed_chunks(const world::TerrainData& data, math::DVec3 ba
 
 // Startet einen Job, der die Form aus dem Netz baut.
 void PhysicsWorld::Impl::start_build(TerrainChunk& chunk, voxel::ChunkCoord coord,
-                                     const world::ChunkMesh& mesh, const world::ChunkPlants* plants,
-                                     const world::VegetationTable* table) {
+                                     const terrain::ChunkMesh& mesh,
+                                     const terrain::ChunkPlants* plants,
+                                     const terrain::VegetationTable* table) {
     auto build = std::make_shared<TerrainBuild>();
     build->version = mesh.version;
     // Stämme der Bäume (R6.5): Kapseln aus derselben Verteilung wie im Renderer, relativ zur Ecke
@@ -165,7 +167,7 @@ void PhysicsWorld::Impl::start_build(TerrainChunk& chunk, voxel::ChunkCoord coor
             if (plant.kind >= table->kinds.size()) {
                 continue;
             }
-            const world::VegetationKind& kind = table->kinds[plant.kind];
+            const terrain::VegetationKind& kind = table->kinds[plant.kind];
             const f32 radius = kind.trunk_radius * plant.scale;
             const f32 height = kind.trunk_height * plant.scale;
             if (!(radius > 0.0f) || !(height > radius * 2.0f)) {
@@ -291,12 +293,12 @@ void PhysicsWorld::Impl::sync_terrains() {
     NGINE_PROFILE_SYSTEM("PhysicsWorld::sync_terrains");
     struct Live {
         u64 entity;
-        std::shared_ptr<world::TerrainData> data;
+        std::shared_ptr<terrain::TerrainData> data;
         math::DVec3 base;
     };
     std::vector<Live> live;
-    world->each<const world::TerrainState, const world::WorldTransform>(
-        [&](world::Entity entity, const world::TerrainState& state,
+    world->each<const terrain::TerrainState, const world::WorldTransform>(
+        [&](world::Entity entity, const terrain::TerrainState& state,
             const world::WorldTransform& transform) {
             if (state.data) {
                 live.push_back(Live{entity.id(), state.data, transform.position()});
@@ -354,14 +356,14 @@ void PhysicsWorld::Impl::sync_terrains() {
         }
         const std::vector<voxel::ChunkCoord> needed = needed_chunks(*l.data, l.base, anchors);
         // Stämme der Bäume (R6.5) aus den Pflanzen der Welt; ihre Fassung gehört zur Form.
-        const world::VegetationTable* table =
+        const terrain::VegetationTable* table =
             l.data->plant_source ? &l.data->plant_source->table : nullptr;
         for (const voxel::ChunkCoord coord : needed) {
             TerrainChunk& chunk = terrain.chunks[coord];
             chunk.unused = 0;
-            const world::ChunkMesh& mesh = l.data->meshes.at(coord);
+            const terrain::ChunkMesh& mesh = l.data->meshes.at(coord);
             const auto found = l.data->plants.find(coord);
-            const world::ChunkPlants* plants =
+            const terrain::ChunkPlants* plants =
                 found != l.data->plants.end() && table != nullptr ? &found->second : nullptr;
             const u64 plants_version = plants != nullptr ? plants->version : 0;
             const bool current = chunk.version == mesh.version && chunk.plants == plants_version;
@@ -435,11 +437,11 @@ bool PhysicsWorld::Impl::missing_ground(math::DVec3 position) const {
     for (const auto& [entity, terrain] : terrains) {
         const world::Entity handle = world->entity(entity);
         const auto* state =
-            static_cast<const world::TerrainState*>(world->get(entity, terrain_state_id));
+            static_cast<const terrain::TerrainState*>(world->get(entity, terrain_state_id));
         if (state == nullptr || !state->data || !handle) {
             continue;
         }
-        const world::TerrainData& data = *state->data;
+        const terrain::TerrainData& data = *state->data;
         const math::DVec3 local = (position - terrain.base) * (1.0 / voxel::voxel_size);
         const voxel::ChunkCoord at = voxel::chunk_of(static_cast<i64>(std::floor(local.x)),
                                                      static_cast<i64>(std::floor(local.y)),

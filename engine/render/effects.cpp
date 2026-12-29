@@ -18,6 +18,7 @@ module ngine.render;
 
 import ngine.core;
 import ngine.math;
+import ngine.scene;
 import ngine.asset;
 
 namespace ngine::render {
@@ -124,14 +125,14 @@ f32 length2(Vec2 p) {
 }
 
 // Ein Bild eines Flipbooks: Helligkeit und Dichte einer Form zum Anteil t des Lebens.
-std::pair<f32, f32> flipbook_texel(ParticleShape shape, Vec2 p, f32 t, u32 frame) {
+std::pair<f32, f32> flipbook_texel(scene::ParticleShape shape, Vec2 p, f32 t, u32 frame) {
     const f32 r = length2(p);
     const f32 border = saturate(1.0f - r);
     switch (shape) {
-    case ParticleShape::Glow: {
+    case scene::ParticleShape::Glow: {
         return {1.0f, border * border};
     }
-    case ParticleShape::Flame: {
+    case scene::ParticleShape::Flame: {
         // Zunge von unten (y = -0,8) bis zur Spitze, deren Rand flackert; im Leben kleiner.
         const f32 scale = 1.0f - 0.45f * t;
         const f32 y = p.y / scale;
@@ -146,7 +147,7 @@ std::pair<f32, f32> flipbook_texel(ParticleShape shape, Vec2 p, f32 t, u32 frame
         const f32 core = 1.0f - smoothstep(0.0f, width + 0.05f, std::abs(x)) * 0.45f;
         return {core * (1.0f - 0.35f * height), inside * detail * border};
     }
-    case ParticleShape::Smoke: {
+    case scene::ParticleShape::Smoke: {
         // Weiche Wolke aus Rauschen, die im Leben aufgeht und dünner wird; oben heller (Licht von
         // oben), unten dunkler.
         const f32 grow = 0.65f + 0.35f * t;
@@ -155,12 +156,12 @@ std::pair<f32, f32> flipbook_texel(ParticleShape shape, Vec2 p, f32 t, u32 frame
         const f32 density = saturate((n * 1.6f - q * 1.2f) * 1.8f) * (1.0f - 0.35f * t);
         return {0.72f + 0.28f * saturate(p.y * 0.5f + 0.5f), density * border * border};
     }
-    case ParticleShape::Spark: {
+    case scene::ParticleShape::Spark: {
         // Schmaler Strich entlang y; der Shader streckt ihn entlang der Bewegung.
         const f32 a = std::exp(-(p.x * p.x * 60.0f + p.y * p.y * 3.0f));
         return {1.0f, a * border};
     }
-    case ParticleShape::Dust: {
+    case scene::ParticleShape::Dust: {
         const f32 n = fbm(p.x * 4.0f + static_cast<f32>(frame) * 0.3f, p.y * 4.0f, 41u);
         const f32 clumps = smoothstep(0.42f, 0.7f, n);
         return {0.85f + 0.15f * n, clumps * border * (1.0f - 0.5f * t)};
@@ -179,11 +180,11 @@ f32 segment_distance(Vec2 p, Vec2 a, Vec2 b) {
 }
 
 // Farbe und Deckung eines Decals an der Stelle p ([-1, 1]).
-std::pair<Vec3, f32> decal_texel(DecalShape shape, Vec2 p) {
+std::pair<Vec3, f32> decal_texel(scene::DecalShape shape, Vec2 p) {
     const f32 r = length2(p);
     const f32 angle = std::atan2(p.y, p.x);
     switch (shape) {
-    case DecalShape::Blood: {
+    case scene::DecalShape::Blood: {
         // Lache mit ausgefranstem Rand und Spritzern ringsum.
         const f32 edge =
             0.42f +
@@ -200,7 +201,7 @@ std::pair<Vec3, f32> decal_texel(DecalShape shape, Vec2 p) {
         const f32 shade = 0.75f + 0.25f * fbm(p.x * 5.0f, p.y * 5.0f, 9u);
         return {Vec3{0.32f, 0.012f, 0.01f} * shade, a * smoothstep(1.0f, 0.95f, r)};
     }
-    case DecalShape::BloodDrops: {
+    case scene::DecalShape::BloodDrops: {
         // Tropfen entlang x, kleiner werdend, in Laufrichtung länglich.
         f32 a = 0.0f;
         for (u32 i = 0; i < 8; ++i) {
@@ -215,7 +216,7 @@ std::pair<Vec3, f32> decal_texel(DecalShape shape, Vec2 p) {
         return {Vec3{0.3f, 0.01f, 0.01f},
                 a * smoothstep(1.0f, 0.95f, std::max(std::abs(p.x), std::abs(p.y)))};
     }
-    case DecalShape::Footprint: {
+    case scene::DecalShape::Footprint: {
         // Sohle eines Stiefels, Spitze nach oben: Ballen und Ferse, quer gerillt.
         const Vec2 ball{p.x / 0.3f, (p.y - 0.3f) / 0.48f};
         const Vec2 heel{p.x / 0.24f, (p.y + 0.56f) / 0.3f};
@@ -225,7 +226,7 @@ std::pair<Vec3, f32> decal_texel(DecalShape shape, Vec2 p) {
         const f32 dirt = 0.7f + 0.3f * fbm(p.x * 6.0f, p.y * 6.0f, 19u);
         return {Vec3{0.07f, 0.05f, 0.035f}, sole * tread * dirt * 0.85f};
     }
-    case DecalShape::Symbol: {
+    case scene::DecalShape::Symbol: {
         // Eingeritzter Kreis mit Pentagramm, zittrige Linien.
         const f32 jitter = (fbm(p.x * 9.0f, p.y * 9.0f, 29u) - 0.5f) * 0.03f;
         f32 d = std::abs(r - 0.72f + jitter);
@@ -241,7 +242,7 @@ std::pair<Vec3, f32> decal_texel(DecalShape shape, Vec2 p) {
         const f32 a = smoothstep(0.035f, 0.02f, d) * (0.7f + 0.3f * fbm(p.x * 20.0f, p.y, 31u));
         return {Vec3{0.03f, 0.02f, 0.018f}, a};
     }
-    case DecalShape::Scorch: {
+    case scene::DecalShape::Scorch: {
         // Brandfleck: innen schwarz, zum ausgefransten Rand braun und dünner.
         const f32 n = fbm(p.x * 3.0f + 9.0f, p.y * 3.0f + 9.0f, 37u);
         const f32 a = saturate((0.95f - r + (n - 0.5f) * 0.5f) * 2.2f);
@@ -253,12 +254,12 @@ std::pair<Vec3, f32> decal_texel(DecalShape shape, Vec2 p) {
     return {Vec3{}, 0.0f};
 }
 
-Vec3 cookie_texel(LightCookie cookie, Vec2 p) {
+Vec3 cookie_texel(scene::LightCookie cookie, Vec2 p) {
     const f32 r = length2(p);
     const f32 edge = smoothstep(1.0f, 0.88f, r);
     switch (cookie) {
-    case LightCookie::None: return Vec3{1.0f, 1.0f, 1.0f} * edge;
-    case LightCookie::Flashlight: {
+    case scene::LightCookie::None: return Vec3{1.0f, 1.0f, 1.0f} * edge;
+    case scene::LightCookie::Flashlight: {
         // Heller Kern mit schwachem Hof, ein dunkler Ring zwischen beiden, Ringe des Reflektors
         // nach außen, ein dunkler Fleck in der Mitte (Glühbirne) und Schmutz auf dem Glas. Kräftig
         // genug, dass man das Muster auf einer Wand in einigen Metern erkennt.
@@ -271,7 +272,7 @@ Vec3 cookie_texel(LightCookie cookie, Vec2 p) {
         // Wärmer am Rand, wie bei einer alten Lampe.
         return Vec3{1.0f, 0.96f - 0.08f * r, 0.9f - 0.2f * r} * (v * edge);
     }
-    case LightCookie::Window: {
+    case scene::LightCookie::Window: {
         // Vier Scheiben mit Kreuz und Rahmen.
         const f32 bars = std::min(smoothstep(0.035f, 0.06f, std::abs(p.x)),
                                   smoothstep(0.035f, 0.06f, std::abs(p.y)));
@@ -279,7 +280,7 @@ Vec3 cookie_texel(LightCookie cookie, Vec2 p) {
         const f32 glass = 0.85f + 0.15f * fbm(p.x * 3.0f, p.y * 8.0f, 47u);
         return Vec3{1.0f, 1.0f, 1.0f} * (bars * frame * glass);
     }
-    case LightCookie::Leaves: {
+    case scene::LightCookie::Leaves: {
         const f32 n = fbm(p.x * 3.5f + 1.0f, p.y * 3.5f + 2.0f, 53u);
         const f32 gaps = smoothstep(0.48f, 0.6f, n);
         return Vec3{0.9f, 1.0f, 0.85f} * ((0.12f + 0.88f * gaps) * edge);
@@ -337,16 +338,18 @@ std::pair<usize, f32> locate(const std::vector<f32>& axis, f32 value) {
 asset::Image make_particle_atlas(u32 frame_size) {
     frame_size = std::max(frame_size, 4u);
     const u32 tile = frame_size * flipbook_columns;
-    asset::Image image = blank_image("Particles (Flipbooks)", tile * particle_shape_count, tile);
-    for (u32 shape = 0; shape < particle_shape_count; ++shape) {
+    asset::Image image =
+        blank_image("Particles (Flipbooks)", tile * scene::particle_shape_count, tile);
+    for (u32 shape = 0; shape < scene::particle_shape_count; ++shape) {
         for (u32 frame = 0; frame < flipbook_frames; ++frame) {
             const f32 t = static_cast<f32>(frame) / static_cast<f32>(flipbook_frames - 1);
             const u32 x0 = shape * tile + (frame % flipbook_columns) * frame_size;
             const u32 y0 = (frame / flipbook_columns) * frame_size;
             for (u32 y = 0; y < frame_size; ++y) {
                 for (u32 x = 0; x < frame_size; ++x) {
-                    const auto [brightness, alpha] = flipbook_texel(
-                        static_cast<ParticleShape>(shape), tile_point(x, y, frame_size), t, frame);
+                    const auto [brightness, alpha] =
+                        flipbook_texel(static_cast<scene::ParticleShape>(shape),
+                                       tile_point(x, y, frame_size), t, frame);
                     put(image, x0 + x, y0 + y, Vec3{brightness, brightness, brightness}, alpha,
                         false);
                 }
@@ -356,7 +359,7 @@ asset::Image make_particle_atlas(u32 frame_size) {
     return image;
 }
 
-u32 particle_capacity(const ParticleEmitter& emitter) {
+u32 particle_capacity(const scene::ParticleEmitter& emitter) {
     const f64 life = std::max(static_cast<f64>(emitter.lifetime), 0.0) *
                      (1.0 + std::clamp(static_cast<f64>(emitter.lifetime_spread), 0.0, 1.0));
     const f64 steady = std::ceil(std::max(static_cast<f64>(emitter.rate), 0.0) * life);
@@ -451,12 +454,12 @@ f32 particle_random(u32 seed, u32 index) {
 
 asset::Image make_decal_atlas(u32 tile) {
     tile = std::max(tile, 4u);
-    asset::Image image = blank_image("Decals", tile * decal_shape_count, tile);
-    for (u32 shape = 0; shape < decal_shape_count; ++shape) {
+    asset::Image image = blank_image("Decals", tile * scene::decal_shape_count, tile);
+    for (u32 shape = 0; shape < scene::decal_shape_count; ++shape) {
         for (u32 y = 0; y < tile; ++y) {
             for (u32 x = 0; x < tile; ++x) {
                 const auto [color, alpha] =
-                    decal_texel(static_cast<DecalShape>(shape), tile_point(x, y, tile));
+                    decal_texel(static_cast<scene::DecalShape>(shape), tile_point(x, y, tile));
                 put(image, shape * tile + x, y, color, alpha, true);
             }
         }
@@ -464,7 +467,8 @@ asset::Image make_decal_atlas(u32 tile) {
     return image;
 }
 
-GpuDecal make_gpu_decal(const math::Affine& transform, const Decal& decal, math::DVec3 origin) {
+GpuDecal make_gpu_decal(const math::Affine& transform, const scene::Decal& decal,
+                        math::DVec3 origin) {
     const Vec3 size{std::max(std::abs(decal.size.x), 1e-3f),
                     std::max(std::abs(decal.size.y), 1e-3f),
                     std::max(std::abs(decal.size.z), 1e-3f)};
@@ -501,7 +505,7 @@ std::optional<Vec2> decal_uv(const GpuDecal& decal, Vec3 point) {
 
 // --- Lichtmasken ------------------------------------------------------------------------------
 
-asset::Image make_light_cookie(LightCookie cookie, u32 size) {
+asset::Image make_light_cookie(scene::LightCookie cookie, u32 size) {
     size = std::max(size, 4u);
     asset::Image image = blank_image("Light Mask", size, size);
     for (u32 y = 0; y < size; ++y) {
@@ -663,7 +667,7 @@ asset::Image bake_ies(const IesProfile& profile, u32 width, u32 height) {
 
 // --- Kameraeffekte ----------------------------------------------------------------------------
 
-f32 circle_of_confusion(f32 depth, const PostProcess& post) {
+f32 circle_of_confusion(f32 depth, const scene::PostProcess& post) {
     if (!(post.dof_blur > 0.0f)) {
         return 0.0f;
     }
@@ -680,15 +684,15 @@ f32 circle_of_confusion(f32 depth, const PostProcess& post) {
     return post.dof_blur * t;
 }
 
-bool has_depth_of_field(const PostProcess& post) {
+bool has_depth_of_field(const scene::PostProcess& post) {
     return post.dof_blur > 0.0f;
 }
 
-bool has_motion_blur(const PostProcess& post) {
+bool has_motion_blur(const scene::PostProcess& post) {
     return post.motion_blur > 0.0f;
 }
 
-bool has_lens_flare(const PostProcess& post) {
+bool has_lens_flare(const scene::PostProcess& post) {
     return post.lens_flare > 0.0f && post.bloom_intensity > 0.0f;
 }
 

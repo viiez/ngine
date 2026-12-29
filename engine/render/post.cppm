@@ -13,7 +13,7 @@ export module ngine.render:post;
 import ngine.core;
 import ngine.math;
 import ngine.rhi;
-import :components;
+import ngine.scene;
 
 export namespace ngine::render {
 
@@ -70,18 +70,18 @@ private:
 [[nodiscard]] f32 exposure_from_ev(f32 ev);
 
 // Ob eine Farbkorrektur nichts ändert (dann spart das Tone Mapping die Tabelle).
-[[nodiscard]] bool grading_is_identity(const PostProcess& post);
+[[nodiscard]] bool grading_is_identity(const scene::PostProcess& post);
 
 // Farbkorrektur einer Farbe nach dem Tone Mapping (linear, 0 bis 1): Filter und Weißabgleich,
 // Kontrast um Mittelgrau (in Gamma 2.2), Sättigung um die Helligkeit.
-[[nodiscard]] math::Vec3 grade_color(math::Vec3 color, const PostProcess& post);
+[[nodiscard]] math::Vec3 grade_color(math::Vec3 color, const scene::PostProcess& post);
 
 // Kantenlänge der Farbtabelle.
 inline constexpr u32 lut_size = 32;
 
 // Farbtabelle als Streifen von lut_size Schichten (Breite lut_size², Höhe lut_size), RGBA mit
 // halber Genauigkeit wie Format::RGBA16Float: Schicht b, Spalte r, Zeile g.
-[[nodiscard]] std::vector<u16> make_lut(const PostProcess& post);
+[[nodiscard]] std::vector<u16> make_lut(const scene::PostProcess& post);
 
 // Zahl in halbe Genauigkeit (IEEE 754 binary16, gerundet).
 [[nodiscard]] u16 to_half(f32 value);

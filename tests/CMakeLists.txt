@@ -62,8 +62,9 @@ add_executable(ngine_tests
     scene/file_tests.cpp
     world/transform_tests.cpp
     scene/prefab_tests.cpp
-    world/terrain_tests.cpp
-    world/vegetation_tests.cpp
+    scene/sky_tests.cpp
+    terrain/component_tests.cpp
+    terrain/vegetation_tests.cpp
     physics/physics_tests.cpp
     audio/audio_tests.cpp
     animation/animation_tests.cpp
@@ -86,7 +87,7 @@ add_executable(ngine_tests
     shader_compiler/shader_compiler_tests.cpp)
 target_link_libraries(ngine_tests PRIVATE
     ngine::core ngine::filesystem ngine::math ngine::memory ngine::jobs ngine::profile ngine::reflect
-    ngine::serialize ngine::world ngine::scene ngine::asset ngine::meshlet ngine::voxel ngine::script ngine::net ngine::replication ngine::rhi ngine::rhi_vulkan ngine::render ngine::shaders ngine::editor_ui ngine::edit ngine::shader_compiler ngine::cook ngine::input ngine::platform ngine::physics ngine::audio ngine::animation
+    ngine::serialize ngine::world ngine::terrain ngine::scene ngine::asset ngine::meshlet ngine::voxel ngine::script ngine::net ngine::replication ngine::rhi ngine::rhi_vulkan ngine::render ngine::shaders ngine::editor_ui ngine::edit ngine::shader_compiler ngine::cook ngine::input ngine::platform ngine::physics ngine::audio ngine::animation
     Catch2::Catch2WithMain glm::glm-header-only)
 ngine_set_compiler_options(ngine_tests)
 # Simulation der Apps ohne GPU (R5.1, app::GameWorld); nur wenn apps/common gebaut wird.
@@ -118,7 +119,7 @@ set_source_files_properties(shader_compiler/shader_compiler_tests.cpp PROPERTIES
 ngine_copy_slang_runtime(ngine_tests)
 # Beispiel-Assets für den Test des Ladens über Asset-IDs.
 set_source_files_properties(render/renderer_tests.cpp cook/cook_tests.cpp input/input_tests.cpp
-    world/terrain_tests.cpp world/vegetation_tests.cpp script/script_tests.cpp PROPERTIES
+    terrain/component_tests.cpp terrain/vegetation_tests.cpp script/script_tests.cpp PROPERTIES
     COMPILE_DEFINITIONS "NGINE_ASSET_SOURCE_DIR=\"${PROJECT_SOURCE_DIR}/assets\"")
 set_source_files_properties(platform/process_tests.cpp PROPERTIES
     COMPILE_DEFINITIONS "NGINE_CMAKE_COMMAND=\"${CMAKE_COMMAND}\";NGINE_TEST_DIR=\"${CMAKE_CURRENT_SOURCE_DIR}\"")

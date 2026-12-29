@@ -22,6 +22,7 @@ import ngine.audio;
 import ngine.animation;
 import ngine.reflect;
 import ngine.world;
+import ngine.terrain;
 
 export namespace ngine::script {
 
@@ -100,7 +101,7 @@ public:
     void bind_physics(const physics::PhysicsWorld* physics, events::EventBus* bus = nullptr);
     // Audio für NGine.Audio und die Materialtabelle für Schritte (R4.5); nullptr löst sie.
     void bind_audio(audio::AudioSystem* audio, audio::AudioEngine* engine,
-                    const world::TerrainMaterials* materials = nullptr);
+                    const terrain::TerrainMaterials* materials = nullptr);
     // Animation für NGine.Animator (R4.6); nullptr löst sie.
     void bind_animation(animation::AnimationSystem* animation);
     // Felder der laufenden Skripte in ihre Komponenten schreiben (vor Speichern, Snapshot,

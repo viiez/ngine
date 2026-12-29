@@ -12,6 +12,7 @@ import ngine.core;
 import ngine.input;
 import ngine.physics;
 import ngine.world;
+import ngine.terrain;
 import ngine.audio;
 import ngine.animation;
 import :runtime;
@@ -130,7 +131,7 @@ void set_script_input_fixed(bool fixed);
 void bind_script_physics(const physics::PhysicsWorld* physics);
 // Audio und Materialtabelle für Skripte (R4.5); nullptr löst sie.
 void bind_script_audio(audio::AudioSystem* audio, audio::AudioEngine* engine,
-                       const world::TerrainMaterials* materials);
+                       const terrain::TerrainMaterials* materials);
 // Animation für Skripte (R4.6); nullptr löst sie.
 void bind_script_animation(animation::AnimationSystem* animation);
 // Netz für Skripte auf dem Server (R5.5); nullptr löst es.

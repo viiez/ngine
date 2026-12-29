@@ -13,6 +13,7 @@ import ngine.math;
 import ngine.reflect;
 import ngine.voxel;
 import ngine.world;
+import ngine.terrain;
 import ngine.scene;
 import ngine.edit;
 
@@ -42,32 +43,33 @@ struct Fixture {
         auto created = edit::create_entity(document, "Terrain");
         REQUIRE(document.execute(std::move(created.command)));
         id = created.id;
-        terrain().set(world::Terrain{.size_x = 4,
-                                     .size_z = 4,
-                                     .seed = 3,
-                                     .streaming = streaming,
-                                     .view_distance = 160.0f,
-                                     .detail = 1.0f});
+        terrain().set(terrain::Terrain{.size_x = 4,
+                                       .size_z = 4,
+                                       .seed = 3,
+                                       .streaming = streaming,
+                                       .view_distance = 160.0f,
+                                       .detail = 1.0f});
         update();
         return created.id;
     }
     world::Entity terrain() {
         return world.entity(document.entity_of(id));
     }
-    const world::TerrainData& data() {
-        return *terrain().get<world::TerrainState>()->data;
+    const terrain::TerrainData& data() {
+        return *terrain().get<terrain::TerrainState>()->data;
     }
     void update() {
         const DVec3 observer{0.0, 20.0, 0.0};
         // Grobe Blätter, die nach Änderungen neu entstehen, kommen einen Aufruf später.
         for (int i = 0; i < 3; ++i) {
             (void)world::update_transforms(world);
-            (void)world::update_terrains(world, jobs, {.observers = {&observer, 1}, .wait = true});
+            (void)terrain::update_terrains(world, jobs,
+                                           {.observers = {&observer, 1}, .wait = true});
         }
     }
     DVec3 surface() {
         const auto hit =
-            world::raycast_terrain(terrain(), {0.0, 80.0, 0.0}, {0.0f, -1.0f, 0.0f}, 200.0);
+            terrain::raycast_terrain(terrain(), {0.0, 80.0, 0.0}, {0.0f, -1.0f, 0.0f}, 200.0);
         REQUIRE(hit);
         return *hit;
     }
@@ -178,21 +180,21 @@ TEST_CASE("Play, delete and undo keep the deltas of a terrain", "[edit][terrain]
     REQUIRE(tool.stroke(f.document, f.id, ground, 0.016f));
     tool.end_stroke();
     f.update();
-    const auto deltas = world::terrain_deltas(f.terrain());
+    const auto deltas = terrain::terrain_deltas(f.terrain());
     REQUIRE(deltas);
     const u64 dug = f.samples();
 
     // Spielen: Was beim Spielen gegraben wird, ist danach weg, die Änderung davor bleibt.
     REQUIRE(f.document.begin_play());
-    static_cast<void>(world::edit_terrain(
+    static_cast<void>(terrain::edit_terrain(
         f.terrain(),
         {.mode = voxel::BrushMode::Add,
          .center = {120.0f, static_cast<f32>(ground.y / voxel::voxel_size) + 30.0f, 120.0f},
          .radius = 6.0f}));
-    CHECK(world::terrain_deltas(f.terrain())->size() > deltas->size());
+    CHECK(terrain::terrain_deltas(f.terrain())->size() > deltas->size());
     REQUIRE(f.document.end_play());
     f.update();
-    CHECK(world::terrain_deltas(f.terrain())->size() == deltas->size());
+    CHECK(terrain::terrain_deltas(f.terrain())->size() == deltas->size());
     CHECK(f.samples() == dug);
 
     // Löschen und Undo: Das Terrain kommt mit seinen Deltas zurück; der Pinsel ist rückgängig
@@ -204,7 +206,7 @@ TEST_CASE("Play, delete and undo keep the deltas of a terrain", "[edit][terrain]
     CHECK(f.samples() == dug);
     REQUIRE(f.document.undo());
     f.update();
-    CHECK(world::terrain_deltas(f.terrain())->empty());
+    CHECK(terrain::terrain_deltas(f.terrain())->empty());
 }
 
 TEST_CASE("A damaged region file costs neither the other regions nor itself", "[edit][terrain]") {
@@ -217,8 +219,8 @@ TEST_CASE("A damaged region file costs neither the other regions nor itself", "[
     {
         Fixture f;
         f.add_terrain();
-        static_cast<void>(world::edit_terrain(f.terrain(), near_brush));
-        static_cast<void>(world::edit_terrain(f.terrain(), far_brush));
+        static_cast<void>(terrain::edit_terrain(f.terrain(), near_brush));
+        static_cast<void>(terrain::edit_terrain(f.terrain(), far_brush));
         REQUIRE(filesystem::create_directories(filesystem::parent_path(path)));
         REQUIRE(f.document.save(path));
     }
@@ -244,7 +246,7 @@ TEST_CASE("A damaged region file costs neither the other regions nor itself", "[
 
     const auto open = [&](Fixture& f) {
         REQUIRE(f.document.open(path));
-        f.world.each<const world::Terrain>([&](world::Entity entity, const world::Terrain&) {
+        f.world.each<const terrain::Terrain>([&](world::Entity entity, const terrain::Terrain&) {
             f.id = f.document.id_of(entity.id());
         });
         REQUIRE(f.id != 0);
@@ -254,21 +256,21 @@ TEST_CASE("A damaged region file costs neither the other regions nor itself", "[
         Fixture f;
         open(f);
         // Die andere Region ist da, und Speichern lässt beide Dateien stehen.
-        CHECK(world::terrain_deltas(f.terrain())->contains(chunk(far_brush)));
+        CHECK(terrain::terrain_deltas(f.terrain())->contains(chunk(far_brush)));
         REQUIRE(f.document.save(path));
         CHECK(filesystem::read_file(near_file) == damaged);
         CHECK(filesystem::exists(far_file));
 
         // Neue Änderung in der beschädigten Region: Die alte Datei liegt danach daneben.
-        static_cast<void>(world::edit_terrain(f.terrain(), near_brush));
+        static_cast<void>(terrain::edit_terrain(f.terrain(), near_brush));
         REQUIRE(f.document.save(path));
         CHECK(filesystem::read_file(near_file + ".damaged") == damaged);
     }
     {
         Fixture f;
         open(f);
-        CHECK(world::terrain_deltas(f.terrain())->contains(chunk(near_brush)));
-        CHECK(world::terrain_deltas(f.terrain())->contains(chunk(far_brush)));
+        CHECK(terrain::terrain_deltas(f.terrain())->contains(chunk(near_brush)));
+        CHECK(terrain::terrain_deltas(f.terrain())->contains(chunk(far_brush)));
         // Noch einmal speichern legt nichts mehr beiseite.
         REQUIRE(f.document.save(path));
         CHECK_FALSE(filesystem::exists(near_file + ".damaged2"));
@@ -291,7 +293,7 @@ TEST_CASE("Saving a scene writes region files and opening restores the changes",
         REQUIRE(tool.stroke(f.document, f.id, ground, 0.016f));
         tool.end_stroke();
         // Zweite Änderung weit weg in einer anderen Region.
-        static_cast<void>(world::edit_terrain(
+        static_cast<void>(terrain::edit_terrain(
             f.terrain(),
             {.mode = voxel::BrushMode::Add, .center = {-300.0f, 40.0f, 0.0f}, .radius = 4.0f}));
         f.update();
@@ -301,7 +303,7 @@ TEST_CASE("Saving a scene writes region files and opening restores the changes",
         REQUIRE(f.document.save(path));
         CHECK_FALSE(f.document.dirty());
         // Der Ordner heißt wie die Szene und steht im Terrain.
-        folder = f.terrain().get<world::Terrain>()->deltas;
+        folder = f.terrain().get<terrain::Terrain>()->deltas;
         CHECK(folder == "world.terrain");
         const std::string dir = filesystem::join(filesystem::parent_path(path), folder);
         const auto files = filesystem::list_directory(dir);
@@ -314,7 +316,7 @@ TEST_CASE("Saving a scene writes region files and opening restores the changes",
     {
         Fixture f;
         REQUIRE(f.document.open(path));
-        f.world.each<const world::Terrain>([&](world::Entity entity, const world::Terrain&) {
+        f.world.each<const terrain::Terrain>([&](world::Entity entity, const terrain::Terrain&) {
             f.id = f.document.id_of(entity.id());
         });
         REQUIRE(f.id != 0);
@@ -323,7 +325,7 @@ TEST_CASE("Saving a scene writes region files and opening restores the changes",
         CHECK(f.samples() == dug);
 
         // Alles rückgängig machen und speichern: Die Regionen-Dateien verschwinden.
-        world::set_terrain_deltas(f.terrain(), nullptr);
+        terrain::set_terrain_deltas(f.terrain(), nullptr);
         REQUIRE(f.document.save(path));
         const auto files =
             filesystem::list_directory(filesystem::join(filesystem::parent_path(path), folder));

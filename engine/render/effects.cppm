@@ -16,7 +16,7 @@ export module ngine.render:effects;
 import ngine.core;
 import ngine.math;
 import ngine.asset;
-import :components;
+import ngine.scene;
 
 export namespace ngine::render {
 
@@ -37,7 +37,7 @@ inline constexpr u32 max_particles_per_emitter = 16384;
 
 // Plätze, die ein Emitter braucht: was in einer Lebensdauer (mit Streuung) entsteht, dazu der
 // Ausbruch, mindestens 1, höchstens max_particles_per_emitter.
-[[nodiscard]] u32 particle_capacity(const ParticleEmitter& emitter);
+[[nodiscard]] u32 particle_capacity(const scene::ParticleEmitter& emitter);
 
 // Bereich eines Emitters im Puffer der Partikel.
 struct ParticleRange {
@@ -116,7 +116,7 @@ struct GpuDecal {
 static_assert(sizeof(GpuDecal) == 112);
 
 // Decal an der Lage transform (mit Skalierung) relativ zu origin (Kamera).
-[[nodiscard]] GpuDecal make_gpu_decal(const math::Affine& transform, const Decal& decal,
+[[nodiscard]] GpuDecal make_gpu_decal(const math::Affine& transform, const scene::Decal& decal,
                                       math::DVec3 origin);
 
 // Koordinaten im Bild des Decals (0 bis 1, vor der Kachel im Atlas) für einen kamerarelativen
@@ -127,7 +127,7 @@ static_assert(sizeof(GpuDecal) == 112);
 
 // Eingebaute Lichtmasken: 256 × 256, RGBA8 linear, außerhalb des Kreises schwarz.
 inline constexpr u32 cookie_size = 256;
-[[nodiscard]] asset::Image make_light_cookie(LightCookie cookie, u32 size = cookie_size);
+[[nodiscard]] asset::Image make_light_cookie(scene::LightCookie cookie, u32 size = cookie_size);
 
 // Achsen quer zur Richtung eines Lichts (wie light_basis() in lighting.slang): rechts und oben.
 struct LightBasis {
@@ -170,12 +170,12 @@ inline constexpr u32 ies_height = 64;
 // Radius der Unschärfe in Anteilen der Bildhöhe in einer Tiefe (m) entlang der Blickrichtung (wie
 // coc() in camera.slang): 0 im scharfen Bereich focus_distance ± focus_range, nach außen weich
 // ansteigend bis dof_blur.
-[[nodiscard]] f32 circle_of_confusion(f32 depth, const PostProcess& post);
+[[nodiscard]] f32 circle_of_confusion(f32 depth, const scene::PostProcess& post);
 
 // Ob die Kameraeffekte einer Kamera etwas tun.
-[[nodiscard]] bool has_depth_of_field(const PostProcess& post);
-[[nodiscard]] bool has_motion_blur(const PostProcess& post);
-[[nodiscard]] bool has_lens_flare(const PostProcess& post);
+[[nodiscard]] bool has_depth_of_field(const scene::PostProcess& post);
+[[nodiscard]] bool has_motion_blur(const scene::PostProcess& post);
+[[nodiscard]] bool has_lens_flare(const scene::PostProcess& post);
 
 // Linsenreflexe (wie flare.slang, nach dem bildbasierten Lens Flare in Unreal und dem Screen
 // Space Lens Flare in Unitys HDRP): Jeder Geist ist eine um die Bildmitte skalierte, meist

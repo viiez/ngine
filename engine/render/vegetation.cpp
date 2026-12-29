@@ -12,8 +12,10 @@ module ngine.render;
 
 import ngine.core;
 import ngine.math;
+import ngine.scene;
 import ngine.asset;
 import ngine.world;
+import ngine.terrain;
 
 namespace ngine::render {
 
@@ -30,7 +32,7 @@ f64 wrap(f64 x, f64 period) noexcept {
     return x - std::floor(x / period) * period;
 }
 
-Vec2 wind_direction(const Wind& wind) noexcept {
+Vec2 wind_direction(const scene::Wind& wind) noexcept {
     const f32 length =
         std::sqrt(wind.direction.x * wind.direction.x + wind.direction.z * wind.direction.z);
     if (length < 1e-6f) {
@@ -39,7 +41,7 @@ Vec2 wind_direction(const Wind& wind) noexcept {
     return {wind.direction.x / length, wind.direction.z / length};
 }
 
-f32 gust_size_of(const Wind& wind) noexcept {
+f32 gust_size_of(const scene::Wind& wind) noexcept {
     return std::max(wind.gust_size, 0.1f);
 }
 
@@ -156,7 +158,8 @@ f32 horizontal_radius(const asset::Primitive& primitive) {
 
 } // namespace
 
-WindFrame wind_frame(const Wind& wind, math::DVec3 camera, f64 time, f64 previous_time) noexcept {
+WindFrame wind_frame(const scene::Wind& wind, math::DVec3 camera, f64 time,
+                     f64 previous_time) noexcept {
     const Vec2 direction = wind_direction(wind);
     const f32 speed = std::max(wind.speed, 0.0f);
     const f32 size = gust_size_of(wind);
@@ -176,7 +179,7 @@ WindFrame wind_frame(const Wind& wind, math::DVec3 camera, f64 time, f64 previou
                          static_cast<f32>(wrap(previous_time, wind_period))}};
 }
 
-Vec3 wind_velocity(const Wind& wind) noexcept {
+Vec3 wind_velocity(const scene::Wind& wind) noexcept {
     const Vec2 direction = wind_direction(wind);
     const f32 speed = std::max(wind.speed, 0.0f);
     return {direction.x * speed, 0.0f, direction.y * speed};
@@ -204,16 +207,16 @@ Vec2 wind_bend(const WindFrame& frame, Vec3 root, f32 phase, bool previous) noex
     return {along.x - w.y * across, along.y + w.x * across};
 }
 
-f32 wind_max_bend(const Wind& wind) noexcept {
+f32 wind_max_bend(const scene::Wind& wind) noexcept {
     // Stärke höchstens (1 + gusts) × speed / 10; Flattern höchstens 0,32 längs und 0,192 quer.
     const f32 strength =
         std::max(wind.speed, 0.0f) / 10.0f * (1.0f + std::clamp(wind.gusts, 0.0f, 1.0f));
     return strength * 1.34f;
 }
 
-std::optional<Wind> find_wind(world::World& world) {
-    std::optional<Wind> found;
-    world.each<const Wind>([&](const Wind& wind) {
+std::optional<scene::Wind> find_wind(world::World& world) {
+    std::optional<scene::Wind> found;
+    world.each<const scene::Wind>([&](const scene::Wind& wind) {
         if (!found) {
             found = wind;
         }
@@ -221,12 +224,12 @@ std::optional<Wind> find_wind(world::World& world) {
     return found;
 }
 
-PlantModel build_plant_model(const world::VegetationKind& kind) {
+PlantModel build_plant_model(const terrain::VegetationKind& kind) {
     PlantModel model;
     const f32 height = std::max(kind.height, 0.05f);
     model.height = height;
     switch (kind.shape) {
-    case world::PlantShape::Bush: {
+    case terrain::PlantShape::Bush: {
         // Drei Ballen dicht am Boden.
         const f32 r = height * 0.55f;
         add_lump(model.crown, {0.0f, height * 0.45f, 0.0f}, {r, height * 0.5f, r}, 10, 7);
@@ -236,7 +239,7 @@ PlantModel build_plant_model(const world::VegetationKind& kind) {
                  {r * 0.55f, height * 0.3f, r * 0.55f}, 8, 6);
         break;
     }
-    case world::PlantShape::Broadleaf: {
+    case terrain::PlantShape::Broadleaf: {
         const f32 trunk_height =
             kind.trunk_height > 0.0f ? std::min(kind.trunk_height, height * 0.8f) : height * 0.45f;
         const f32 trunk_radius = kind.trunk_radius > 0.0f ? kind.trunk_radius : height * 0.03f;
@@ -258,7 +261,7 @@ PlantModel build_plant_model(const world::VegetationKind& kind) {
         }
         break;
     }
-    case world::PlantShape::Conifer: {
+    case terrain::PlantShape::Conifer: {
         const f32 trunk_height =
             kind.trunk_height > 0.0f ? std::min(kind.trunk_height, height * 0.8f) : height * 0.35f;
         const f32 trunk_radius = kind.trunk_radius > 0.0f ? kind.trunk_radius : height * 0.025f;
@@ -280,7 +283,7 @@ PlantModel build_plant_model(const world::VegetationKind& kind) {
     return model;
 }
 
-f32 plant_distance(const world::VegetationKind& kind, f32 distance) noexcept {
+f32 plant_distance(const terrain::VegetationKind& kind, f32 distance) noexcept {
     return kind.height * std::max(kind.max_scale, kind.min_scale) < 2.0f ? distance * 0.4f
                                                                          : distance;
 }

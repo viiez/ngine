@@ -15,8 +15,7 @@ struct Name {
 };
 
 // Registriert Name, Transform, WorldTransform, Interpolated und die Typen ihrer Felder. Muss vor
-// dem ersten World-Objekt laufen. Das Terrain hat eine eigene
-// Funktion (register_terrain_types()).
+// dem ersten World-Objekt laufen.
 //
 // Für alle register_types() der Engine gilt: Sie registrieren mit, was sie aus Modulen darunter
 // brauchen, und mehrfaches Aufrufen schadet nicht.

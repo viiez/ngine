@@ -27,6 +27,7 @@ import ngine.rhi;
 import ngine.asset;
 import ngine.voxel;
 import ngine.world;
+import ngine.terrain;
 import ngine.animation;
 import :debug_draw;
 import :geometry;
@@ -39,7 +40,7 @@ import :culling;
 import :instances;
 import :renderer;
 import :settings;
-import :components;
+import ngine.scene;
 import :shadows;
 import :sky;
 import :terrain;
@@ -172,7 +173,7 @@ struct PostFrame {
     // Bewegungsvektoren statt des Bilds zeigen.
     bool show_motion = false;
     // Einstellungen der Kamera, wenn sie welche hat (für die Farbtabelle).
-    std::optional<PostProcess> settings;
+    std::optional<scene::PostProcess> settings;
     // Kameraeffekte (R6.8, nur mit Renderer::camera_effects): eigene Pässe für Tiefenschärfe und
     // Bewegungsunschärfe mit ihren Proben, der Rest im Tone Mapping. near_plane: nahe Ebene der
     // Kamera (Tiefe aus dem Tiefenpuffer).
@@ -775,7 +776,7 @@ struct GrassDraw {
 
 // Ein Chunk, den collect_terrain() in diesem Frame gesetzt hat; Pflanzen und Gras folgen ihm.
 struct DrawnChunk {
-    const world::TerrainData* data = nullptr;
+    const terrain::TerrainData* data = nullptr;
     u64 entity = 0;
     math::DVec3 base;
     voxel::ChunkCoord coord;
@@ -791,7 +792,7 @@ struct DrawnChunk {
 // Hauptthread liest die Ergebnisse erst, wenn baked gilt, lädt sie im Hintergrund hoch (ticket)
 // und gibt den Impostor frei, sobald der Upload erledigt ist.
 struct ImpostorBake {
-    world::VegetationKind desc;
+    terrain::VegetationKind desc;
     // Form und ihre Teile (Spannen in model).
     PlantModel model;
     std::vector<ImpostorPart> parts;
@@ -872,7 +873,7 @@ struct ImpostorChunk {
 
 // Netze der Arten einer Tabelle der Vegetation und die Werte ihres Grases.
 struct PlantSet {
-    world::VegetationTable table;
+    terrain::VegetationTable table;
     std::vector<PlantKindGpu> kinds;
     std::vector<u32> materials;
     u64 last_used = 0;
@@ -1094,7 +1095,7 @@ struct RendererCore {
     bool exposure_valid = false;
     // Farbtabelle und die Werte, aus denen sie entstand.
     std::unique_ptr<rhi::Texture> lut;
-    std::optional<PostProcess> lut_source;
+    std::optional<scene::PostProcess> lut_source;
     // Dynamische Auflösung (R6.7): Regler und ob er im letzten Frame lief.
     DynamicResolution dynamic_resolution;
     bool dynamic_resolution_on = false;
@@ -1192,7 +1193,7 @@ struct RendererCore {
     std::vector<std::unique_ptr<rhi::Buffer>> impostor_kind_buffers;
     std::unique_ptr<rhi::Pipeline> impostor;
     // Wind dieses Frames (nur mit Renderer::wind) und die Zeit des letzten Frames.
-    std::optional<Wind> wind;
+    std::optional<scene::Wind> wind;
     WindFrame wind_values{};
     std::optional<f64> wind_time;
 
@@ -1239,8 +1240,8 @@ struct RendererCore {
     u32 particle_atlas = rhi::invalid_index;
     u32 decal_atlas = rhi::invalid_index;
     u32 lens_dirt_texture = rhi::invalid_index;
-    std::array<u32, light_cookie_count> cookie_textures{rhi::invalid_index, rhi::invalid_index,
-                                                        rhi::invalid_index, rhi::invalid_index};
+    std::array<u32, scene::light_cookie_count> cookie_textures{
+        rhi::invalid_index, rhi::invalid_index, rhi::invalid_index, rhi::invalid_index};
     // Partikel: ein Puffer für alle Emitter, Fächer und Liste der Sortierung, Befehl zum Zeichnen,
     // feste Indizes für Vierecke; Emitter dieses Bilds je Platz. Bereiche je Entity über Bilder.
     std::unique_ptr<rhi::Buffer> particle_buffer;
@@ -1344,7 +1345,7 @@ struct RendererCore {
 
     // Netze und Materialien der Arten einer Tabelle (neu, wenn es die Tabelle noch nicht gibt);
     // Index in plant_sets oder nichts, wenn schon max_plant_sets andere in Gebrauch sind.
-    std::optional<u32> plant_set(const world::VegetationTable& table);
+    std::optional<u32> plant_set(const terrain::VegetationTable& table);
     // Setzt Bäume und Büsche der Chunks aus drawn_chunks als Instanzen (Lage relativ zum Anker
     // origin) und sammelt die Chunks mit Gras; schreibt die Werte des Grases in den Puffer des
     // Platzes. Gibt Netze von Tabellen frei, die niemand mehr braucht.
@@ -1362,7 +1363,7 @@ struct RendererCore {
     // Impostors gebraucht werden; das Backen kostet je Art bis 100 ms.
     void update_impostors(bool wanted, f32 impostor_end, f32 distance);
     // Lädt einen fertig gebackenen Atlas hoch bzw. gibt ihn frei, wenn der Upload erledigt ist.
-    void finish_impostor(detail::PlantKindGpu& kind, const world::VegetationKind& desc);
+    void finish_impostor(detail::PlantKindGpu& kind, const terrain::VegetationKind& desc);
     // Gibt die Atlanten der Arten einer Tabelle frei.
     void release_impostors(detail::PlantSet& set);
     // Pflanzen eines Chunks als Impostor: Puffer neu bei neuer Fassung, Draw, wenn der Chunk in
@@ -1561,7 +1562,7 @@ struct RendererCore {
     bool ensure_history(rhi::Extent2D extent);
     // Puffer der automatischen Belichtung und die Farbtabelle zu post.
     bool ensure_exposure();
-    void ensure_lut(const PostProcess& post);
+    void ensure_lut(const scene::PostProcess& post);
     // TAA, Bloom und Belichtung; liefert das geglättete HDR-Bild und die oberste Stufe des Bloom
     // (oder ein leeres Handle).
     struct PostTargets {

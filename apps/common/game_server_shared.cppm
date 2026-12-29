@@ -34,10 +34,11 @@ import ngine.net;
 import ngine.physics;
 import ngine.profile;
 import ngine.reflect;
-import ngine.render;
+import ngine.scene;
 import ngine.replication;
 import ngine.script;
 import ngine.world;
+import ngine.terrain;
 import app.game_world;
 import app.net_client;
 import app.physics;
@@ -111,9 +112,9 @@ make_client_scripts(script::ScriptRuntime* runtime, reflect::TypeRegistry& types
 // Komponenten, deren Entities jeder Client sieht, egal wie weit weg: Terrain, Sonne und Mond,
 // seit R6.4 Tageszeit und Atmosphäre, seit R6.5 der Wind.
 export std::vector<const reflect::TypeInfo*> global_components(const reflect::TypeRegistry& types) {
-    return {&types.get<world::Terrain>(), &types.get<render::DirectionalLight>(),
-            &types.get<render::TimeOfDay>(), &types.get<render::Atmosphere>(),
-            &types.get<render::Wind>()};
+    return {&types.get<terrain::Terrain>(), &types.get<scene::DirectionalLight>(),
+            &types.get<scene::TimeOfDay>(), &types.get<scene::Atmosphere>(),
+            &types.get<scene::Wind>()};
 }
 
 } // namespace app

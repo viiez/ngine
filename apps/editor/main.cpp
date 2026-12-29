@@ -84,6 +84,7 @@ import ngine.rhi;
 import ngine.script;
 import ngine.rhi.vulkan;
 import ngine.world;
+import ngine.terrain;
 import ngine.scene;
 import ngine.editor_ui;
 import app.model_scene;
@@ -665,9 +666,9 @@ int run(const Options& options, const std::shared_ptr<log::RingSink>& log_ring) 
                         terrain != 0) {
                         const world::Entity entity =
                             document.world().entity(document.entity_of(terrain));
-                        if (const auto* state = entity.get<world::TerrainState>();
+                        if (const auto* state = entity.get<terrain::TerrainState>();
                             state != nullptr && state->data) {
-                            const world::TerrainStats& terrain_stats = state->data->stats;
+                            const terrain::TerrainStats& terrain_stats = state->data->stats;
                             ui::text(std::format("Terrain: {} chunks, {} triangles",
                                                  terrain_stats.chunks, terrain_stats.triangles));
                             ui::text(std::format(

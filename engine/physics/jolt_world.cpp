@@ -63,6 +63,7 @@ import ngine.math;
 import ngine.jobs;
 import ngine.profile;
 import ngine.world;
+import ngine.terrain;
 import :jolt;
 
 namespace ngine::physics {
@@ -77,7 +78,7 @@ PhysicsWorld::Impl::Impl(world::World& w, jobs::JobSystem& j, PhysicsSettings s)
     body_id = w.component<RigidBody>();
     collider_id = w.component<Collider>();
     interpolated_id = w.component<world::Interpolated>();
-    terrain_state_id = w.component<world::TerrainState>();
+    terrain_state_id = w.component<terrain::TerrainState>();
     character_id = w.component<CharacterController>();
     motion_id = w.component<CharacterMotion>();
     predicted_id = w.component<Predicted>();
@@ -102,7 +103,7 @@ void PhysicsWorld::Impl::create_system() {
     for (usize i = 0; i < surfaces.size(); ++i) {
         surfaces[i] = new TerrainSurface{static_cast<voxel::Material>(i)};
     }
-    set_terrain_materials(world::standard_terrain_materials());
+    set_terrain_materials(terrain::standard_terrain_materials());
     contacts.surfaces = &surface_values;
 }
 
@@ -675,9 +676,9 @@ void PhysicsWorld::Impl::publish(std::vector<ContactEnded>& ended, std::vector<T
     }
 }
 
-void PhysicsWorld::Impl::set_terrain_materials(const world::TerrainMaterials& table) {
+void PhysicsWorld::Impl::set_terrain_materials(const terrain::TerrainMaterials& table) {
     for (usize i = 0; i < surface_values.size(); ++i) {
-        const world::TerrainMaterial* material = table.find(static_cast<u32>(i));
+        const terrain::TerrainMaterial* material = table.find(static_cast<u32>(i));
         surface_values[i] = material != nullptr
                                 ? SurfaceValues{.friction = material->friction,
                                                 .restitution = material->restitution}
@@ -697,7 +698,7 @@ void PhysicsWorld::set_shape_source(ShapeSource source) {
     impl_->shape_cache.clear();
 }
 
-void PhysicsWorld::set_terrain_materials(const world::TerrainMaterials& table) {
+void PhysicsWorld::set_terrain_materials(const terrain::TerrainMaterials& table) {
     impl_->set_terrain_materials(table);
 }
 

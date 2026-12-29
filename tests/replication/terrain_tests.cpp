@@ -14,6 +14,7 @@ import ngine.reflect;
 import ngine.replication;
 import ngine.voxel;
 import ngine.world;
+import ngine.terrain;
 
 // Terrain übers Netz (R5.4, ADR 0054): Nachricht, Sender des Servers und Empfänger des Clients mit
 // vorhergesagten Pinseln, ohne Netz.
@@ -74,17 +75,17 @@ reflect::TypeRegistry make_types() {
 struct ClientWorld {
     explicit ClientWorld(u64 server_id) {
         terrain = world.create("Terrain");
-        terrain.set(world::Terrain{.size_x = 4,
-                                   .size_y = 2,
-                                   .size_z = 4,
-                                   .shape = world::TerrainShape::Flat,
-                                   .seed = 7,
-                                   .ground = 10.0f});
+        terrain.set(terrain::Terrain{.size_x = 4,
+                                     .size_y = 2,
+                                     .size_z = 4,
+                                     .shape = terrain::TerrainShape::Flat,
+                                     .seed = 7,
+                                     .ground = 10.0f});
         terrain.set(replication::Replicated{.server_id = server_id});
         this->server_id = server_id;
     }
     void build() {
-        (void)world::update_terrains(world, jobs, {.wait = true});
+        (void)terrain::update_terrains(world, jobs, {.wait = true});
     }
     [[nodiscard]] u64 local(u64 id) const {
         return id == server_id ? terrain.id() : 0;
@@ -93,7 +94,7 @@ struct ClientWorld {
         return receiver.apply(world, [this](u64 id) { return local(id); });
     }
     [[nodiscard]] std::shared_ptr<const voxel::ChunkDelta> delta(voxel::ChunkCoord c) const {
-        const auto map = world::terrain_deltas(terrain);
+        const auto map = terrain::terrain_deltas(terrain);
         if (!map) {
             return nullptr;
         }
@@ -335,7 +336,7 @@ TEST_CASE("Terrain receiver waits for its terrain and applies server deltas", "[
     // Deltas des Servers für dasselbe Terrain.
     ClientWorld server{77};
     server.build();
-    const voxel::TerrainEdit edit = world::edit_terrain(server.terrain, dig_brush(32.0f, 32.0f));
+    const voxel::TerrainEdit edit = terrain::edit_terrain(server.terrain, dig_brush(32.0f, 32.0f));
     REQUIRE_FALSE(edit.empty());
     replication::TerrainMessage message{.terrain = 77, .acknowledged = 0, .complete = true,
                                         .chunks = {}};
@@ -359,8 +360,8 @@ TEST_CASE("Terrain receiver waits for its terrain and applies server deltas", "[
         CHECK(same(client.delta(change.coord), change.after));
         CHECK(same(receiver.confirmed(77, change.coord), change.after));
     }
-    CHECK(world::terrain_deltas(client.terrain)->size() ==
-          world::terrain_deltas(server.terrain)->size());
+    CHECK(terrain::terrain_deltas(client.terrain)->size() ==
+          terrain::terrain_deltas(server.terrain)->size());
 }
 
 TEST_CASE("Predicted brushes stay until confirmed and roll back otherwise", "[replication]") {
@@ -372,7 +373,7 @@ TEST_CASE("Predicted brushes stay until confirmed and roll back otherwise", "[re
 
     // Befehl 10 gräbt beim Client sofort.
     receiver.predict(client.terrain, 10, dig_brush(32.0f, 32.0f));
-    REQUIRE(world::terrain_deltas(client.terrain)->size() > 0);
+    REQUIRE(terrain::terrain_deltas(client.terrain)->size() > 0);
     CHECK(receiver.stats().predicted == 1);
 
     // Der Server bestätigt Befehl 9: Die Grube bleibt.
@@ -380,10 +381,10 @@ TEST_CASE("Predicted brushes stay until confirmed and roll back otherwise", "[re
         {.terrain = 77, .acknowledged = 9, .complete = true, .chunks = {}})));
     CHECK(client.apply(receiver) == 1);
     CHECK(receiver.stats().predicted == 1);
-    CHECK(world::terrain_deltas(client.terrain)->size() > 0);
+    CHECK(terrain::terrain_deltas(client.terrain)->size() > 0);
 
     // Der Server gräbt im selben Befehl an derselben Stelle und bestätigt ihn: gleiches Ergebnis.
-    const voxel::TerrainEdit edit = world::edit_terrain(server.terrain, dig_brush(32.0f, 32.0f));
+    const voxel::TerrainEdit edit = terrain::edit_terrain(server.terrain, dig_brush(32.0f, 32.0f));
     replication::TerrainMessage confirm{.terrain = 77, .acknowledged = 10, .complete = true,
                                         .chunks = {}};
     for (const voxel::DeltaChange& change : edit.changes) {
@@ -401,17 +402,17 @@ TEST_CASE("Predicted brushes stay until confirmed and roll back otherwise", "[re
     // Befehl 11 gräbt beim Client woanders, der Server nicht (Strahl traf eine Kiste): Die
     // Bestätigung nimmt die Grube zurück.
     receiver.predict(client.terrain, 11, dig_brush(-20.0f, -20.0f));
-    const usize with_prediction = world::terrain_deltas(client.terrain)->size();
+    const usize with_prediction = terrain::terrain_deltas(client.terrain)->size();
     CHECK(with_prediction > edit.changes.size());
     REQUIRE(receiver.receive(replication::encode_terrain(
         {.terrain = 77, .acknowledged = 11, .complete = true, .chunks = {}})));
     CHECK(client.apply(receiver) == 1);
     CHECK(receiver.stats().mismatched == 1);
-    CHECK(world::terrain_deltas(client.terrain)->size() == edit.changes.size());
+    CHECK(terrain::terrain_deltas(client.terrain)->size() == edit.changes.size());
 
     // Offene Pinsel nach der Bestätigung bleiben über Deltas des Servers hinweg stehen.
     receiver.predict(client.terrain, 13, dig_brush(-20.0f, -20.0f));
-    const voxel::TerrainEdit other = world::edit_terrain(server.terrain, dig_brush(48.0f, 8.0f));
+    const voxel::TerrainEdit other = terrain::edit_terrain(server.terrain, dig_brush(48.0f, 8.0f));
     replication::TerrainMessage foreign{.terrain = 77, .acknowledged = 12, .complete = true,
                                         .chunks = {}};
     for (const voxel::DeltaChange& change : other.changes) {
@@ -420,8 +421,8 @@ TEST_CASE("Predicted brushes stay until confirmed and roll back otherwise", "[re
     REQUIRE(receiver.receive(replication::encode_terrain(foreign)));
     CHECK(client.apply(receiver) == 1);
     CHECK(receiver.stats().predicted == 1);
-    CHECK(world::terrain_deltas(client.terrain)->size() >
-          world::terrain_deltas(server.terrain)->size());
+    CHECK(terrain::terrain_deltas(client.terrain)->size() >
+          terrain::terrain_deltas(server.terrain)->size());
 
     // Bestätigt der Server lange nicht, verfällt der Pinsel.
     receiver.expire(client.world, 13 + 59);
@@ -429,6 +430,6 @@ TEST_CASE("Predicted brushes stay until confirmed and roll back otherwise", "[re
     receiver.expire(client.world, 13 + 60);
     CHECK(receiver.stats().predicted == 0);
     CHECK(receiver.stats().expired == 1);
-    CHECK(world::terrain_deltas(client.terrain)->size() ==
-          world::terrain_deltas(server.terrain)->size());
+    CHECK(terrain::terrain_deltas(client.terrain)->size() ==
+          terrain::terrain_deltas(server.terrain)->size());
 }

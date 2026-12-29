@@ -13,6 +13,7 @@ import ngine.math;
 import ngine.rhi;
 import ngine.asset;
 import ngine.world;
+import ngine.terrain;
 import ngine.voxel;
 import :geometry;
 
@@ -50,11 +51,11 @@ struct GpuTerrainMaterial {
 static_assert(sizeof(GpuTerrainMaterial) == 48);
 
 // Standardtabelle ohne Texturen: 1 Gras, 2 Fels, 3 Erde, 4 Sand (wie voxel::grass usw.), aus
-// world::standard_terrain_materials().
+// terrain::standard_terrain_materials().
 [[nodiscard]] std::vector<TerrainMaterial> default_terrain_materials();
 // Aussehen aus der Materialtabelle des Terrains (Asset, R4.3).
 [[nodiscard]] std::vector<TerrainMaterial>
-terrain_materials_from(const world::TerrainMaterials& table);
+terrain_materials_from(const terrain::TerrainMaterials& table);
 // Material mit der Nummer index aus der Tabelle; fehlt es (Voxel mit einer Nummer, die die Tabelle
 // nicht mehr kennt, etwa nach einem ungespeicherten Material), ein auffälliges Ersatzmaterial ohne
 // Texturen.
@@ -67,7 +68,7 @@ struct TerrainChunkGpu {
     GeometryRange indices;
     // Meshlets des Netzes (pack_meshlets(), R3.5).
     GeometryRange meshlets;
-    // Fassung des Netzes (world::ChunkMesh::version), die hochgeladen ist.
+    // Fassung des Netzes (terrain::ChunkMesh::version), die hochgeladen ist.
     u64 version = 0;
     u64 vertex_address = 0;
     const rhi::Buffer* index_buffer = nullptr;
@@ -77,7 +78,7 @@ struct TerrainChunkGpu {
     u32 meshlet_count = 0;
     // Materialpalette des Netzes (voxel::Mesh::palette), vier Materialnummern je Wort.
     std::array<u32, 2> palette{};
-    // Pflanzen zu diesem Netz (R6.5): Kopie aus world::TerrainData::plants mit ihrer Fassung (0
+    // Pflanzen zu diesem Netz (R6.5): Kopie aus terrain::TerrainData::plants mit ihrer Fassung (0
     // heißt keine). Sie wechseln mit dem Netz, damit Pflanzen nicht verschwinden, solange das alte
     // Netz noch gezeichnet wird und das neue hochlädt.
     std::vector<voxel::Plant> plants;
@@ -86,7 +87,7 @@ struct TerrainChunkGpu {
 
 // Hält die Netze der Chunks aller Terrains in den Geometriepuffern des Renderers (R3.1): lädt neue
 // Fassungen hoch, gibt veraltete und verschwundene frei. Der Renderer kennt keine Dichtefelder,
-// nur fertige Netze aus world::TerrainData.
+// nur fertige Netze aus terrain::TerrainData.
 //
 // Seit R3.3 mit Budget pro Frame (TD-39): Neue Fassungen landen zuerst in eigenen Bereichen,
 // höchstens upload_budget Bytes pro Frame (mindestens ein Netz). Gezeichnet werden sie erst, wenn
@@ -101,7 +102,7 @@ public:
 
     // Gleicht die Netze von data mit der GPU ab und liefert die Chunks mit Netz. uploads zählt
     // die hochgeladenen Netze. frame: laufende Nummer des Frames.
-    const std::map<voxel::ChunkCoord, TerrainChunkGpu>& sync(const world::TerrainData& data,
+    const std::map<voxel::ChunkCoord, TerrainChunkGpu>& sync(const terrain::TerrainData& data,
                                                              u64 frame, u32& uploads);
     // Gibt Terrains frei, die seit zwei Frames niemand abgeglichen hat.
     void collect(u64 frame);
@@ -123,7 +124,7 @@ private:
     };
     void release(TerrainChunkGpu& chunk);
     // Lädt mesh nach chunk hoch; false, wenn der Platz fehlt.
-    bool upload(const world::ChunkMesh& mesh, TerrainChunkGpu& chunk);
+    bool upload(const terrain::ChunkMesh& mesh, TerrainChunkGpu& chunk);
 
     GeometryBuffer* geometry_;
     std::unordered_map<u64, Entry> terrains_;

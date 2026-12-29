@@ -9,6 +9,7 @@ module ngine.render;
 
 import ngine.core;
 import ngine.math;
+import ngine.scene;
 import ngine.world;
 
 namespace ngine::render {
@@ -48,8 +49,8 @@ LightList collect_lights(world::World& world, math::DVec3 origin, f64 time) {
         return flicker > 0.0f ? flicker_factor(flicker, time, flicker_phase(position)) : 1.0f;
     };
 
-    world.each<const world::WorldTransform, const DirectionalLight>(
-        [&](const world::WorldTransform& transform, const DirectionalLight& light) {
+    world.each<const world::WorldTransform, const scene::DirectionalLight>(
+        [&](const world::WorldTransform& transform, const scene::DirectionalLight& light) {
             if (!light.active) {
                 return;
             }
@@ -65,8 +66,8 @@ LightList collect_lights(world::World& world, math::DVec3 origin, f64 time) {
                         .direction = math::extend(direction, light_mask_bits(no_light_mask)),
                         .spot = {0.0f, 0.0f, -1.0f, light_mask_bits(no_light_mask)}});
         });
-    world.each<const world::WorldTransform, const PointLight>(
-        [&](const world::WorldTransform& transform, const PointLight& light) {
+    world.each<const world::WorldTransform, const scene::PointLight>(
+        [&](const world::WorldTransform& transform, const scene::PointLight& light) {
             if (!light.active) {
                 return;
             }
@@ -89,8 +90,8 @@ LightList collect_lights(world::World& world, math::DVec3 origin, f64 time) {
                                         .priority = light.shadow_priority});
             }
         });
-    world.each<const world::WorldTransform, const SpotLight>(
-        [&](const world::WorldTransform& transform, const SpotLight& light) {
+    world.each<const world::WorldTransform, const scene::SpotLight>(
+        [&](const world::WorldTransform& transform, const scene::SpotLight& light) {
             if (!light.active) {
                 return;
             }
@@ -107,8 +108,8 @@ LightList collect_lights(world::World& world, math::DVec3 origin, f64 time) {
                  .color_type = math::extend(light.color * intensity, light_type(LightType::Spot)),
                  .direction = math::extend(direction, light_mask_bits(no_light_mask)),
                  .spot = {scale, -cos_outer * scale, -1.0f, light_mask_bits(no_light_mask)}});
-            if (pushed && (light.cookie != LightCookie::None || light.cookie_texture.valid() ||
-                           light.ies.valid())) {
+            if (pushed && (light.cookie != scene::LightCookie::None ||
+                           light.cookie_texture.valid() || light.ies.valid())) {
                 list.masks.push_back({.light = index,
                                       .cookie = light.cookie,
                                       .cookie_texture = light.cookie_texture,
@@ -125,8 +126,8 @@ LightList collect_lights(world::World& world, math::DVec3 origin, f64 time) {
             }
         });
     // Feuer und Glut (R6.8): Licht eines Emitters als flackerndes Punktlicht ohne Schatten.
-    world.each<const world::WorldTransform, const ParticleEmitter>(
-        [&](const world::WorldTransform& transform, const ParticleEmitter& emitter) {
+    world.each<const world::WorldTransform, const scene::ParticleEmitter>(
+        [&](const world::WorldTransform& transform, const scene::ParticleEmitter& emitter) {
             if (!emitter.active || emitter.light_intensity <= 0.0f) {
                 return;
             }

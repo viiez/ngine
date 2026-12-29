@@ -9,17 +9,17 @@ module;
 #include <string_view>
 #include <vector>
 
-export module ngine.world:terrain;
+export module ngine.terrain:component;
 
 import ngine.core;
 import ngine.jobs;
 import ngine.math;
 import ngine.reflect;
 export import ngine.voxel;
-import :ecs;
+import ngine.world;
 import :vegetation;
 
-export namespace ngine::world {
+export namespace ngine::terrain {
 
 // Welche Regeln des Generators gelten (voxel::GeneratorDesc, R3.2).
 enum class TerrainShape : u8 {
@@ -195,50 +195,52 @@ struct TerrainUpdate {
 // mit neuem Netz neu (Stufe 0 bis 2, in Jobs), wenn das Terrain Vegetation hat. Läuft wie
 // update_transforms() nach Schedule::run(), einmal pro Frame. Liefert die Zahl der neu gemeshten
 // Chunks.
-usize update_terrains(World& world, jobs::JobSystem& jobs, const TerrainUpdate& update = {});
+usize update_terrains(world::World& world, jobs::JobSystem& jobs, const TerrainUpdate& update = {});
 
 // --- Bearbeiten (R3.4) --------------------------------------------------------------------------
 // Alle Funktionen tun nichts, solange das Terrain keine Laufzeitdaten hat (vor dem ersten
 // update_terrains()).
 
 // Lage in der Welt in Voxeln relativ zum Ursprung des Terrains und zurück.
-[[nodiscard]] math::DVec3 terrain_voxels(Entity terrain, math::DVec3 world_position);
-[[nodiscard]] math::DVec3 terrain_world(Entity terrain, math::DVec3 voxels);
+[[nodiscard]] math::DVec3 terrain_voxels(world::Entity terrain, math::DVec3 world_position);
+[[nodiscard]] math::DVec3 terrain_world(world::Entity terrain, math::DVec3 voxels);
 
 // Erste Oberfläche entlang eines Strahls (Weltkoordinaten, direction normiert, max_distance in
 // Metern); bei endlosen Terrains auch in groben Stufen.
-[[nodiscard]] std::optional<math::DVec3> raycast_terrain(Entity terrain, math::DVec3 origin,
+[[nodiscard]] std::optional<math::DVec3> raycast_terrain(world::Entity terrain, math::DVec3 origin,
                                                          math::Vec3 direction, f64 max_distance);
 
 // Wendet einen Pinsel an (Mitte und Radius in Voxeln relativ zum Ursprung des Terrains) und hält
 // die Deltas aktuell; neue Netze kommen mit dem nächsten update_terrains(), grobe Stufen etwas
 // später. Liefert die geänderten Deltas für Undo.
-voxel::TerrainEdit edit_terrain(Entity terrain, const voxel::Brush& brush);
+voxel::TerrainEdit edit_terrain(world::Entity terrain, const voxel::Brush& brush);
 // Setzt Deltas einzelner Chunks auf after bzw. before (Undo, Redo).
-void restore_terrain(Entity terrain, std::span<const voxel::DeltaChange> changes, bool after);
+void restore_terrain(world::Entity terrain, std::span<const voxel::DeltaChange> changes,
+                     bool after);
 
 // Alle Deltas eines Terrains (für Spielen, Löschen und Undo); nullptr ohne Laufzeitdaten.
-[[nodiscard]] std::shared_ptr<const voxel::DeltaMap> terrain_deltas(Entity terrain);
+[[nodiscard]] std::shared_ptr<const voxel::DeltaMap> terrain_deltas(world::Entity terrain);
 // Ersetzt alle Deltas; legt die Laufzeitdaten bei Bedarf an. Das Terrain entsteht neu.
-void set_terrain_deltas(Entity terrain, std::shared_ptr<const voxel::DeltaMap> deltas);
+void set_terrain_deltas(world::Entity terrain, std::shared_ptr<const voxel::DeltaMap> deltas);
 
 // --- Speichern (R3.4) ---------------------------------------------------------------------------
 
 // Gibt jedem Terrain mit Deltas ohne Ordner einen freien Namen aus dem Namen der Szene
 // („<szene>.terrain“, „<szene>.terrain2“, …). Liefert, wie viele Namen vergeben wurden.
-usize assign_terrain_folders(World& world, std::string_view scene_path);
+usize assign_terrain_folders(world::World& world, std::string_view scene_path);
 // Schreibt die Deltas aller Terrains als Regionen-Dateien in ihren Ordner neben der Szene und
 // entfernt Regionen ohne Deltas (aus save_scene_file()). Regionen, die sich nicht lesen lassen,
 // löscht und überschreibt es nie: Sie bleiben liegen oder, wenn es dort neue Deltas gibt, unter
 // „<Name>.damaged“.
-[[nodiscard]] Result<void> save_terrain_deltas(const World& world, std::string_view scene_path);
+[[nodiscard]] Result<void> save_terrain_deltas(const world::World& world,
+                                               std::string_view scene_path);
 // Lädt die Deltas aller Terrains ohne Laufzeitdaten aus ihrem Ordner (aus load_scene_file()).
 // Liefert die Zahl der geladenen Chunks mit Delta. Eine beschädigte Region lässt es mit einer
 // Meldung im Log aus; einen Fehler gibt es, wenn sich Ordner oder Dateien nicht öffnen lassen.
-[[nodiscard]] Result<usize> load_terrain_deltas(World& world, std::string_view scene_path);
+[[nodiscard]] Result<usize> load_terrain_deltas(world::World& world, std::string_view scene_path);
 
 // Registriert alle Typen des Terrains (Terrain, TerrainObserver, TerrainState, Materialien,
 // Vegetation) und die der Welt.
-void register_terrain_types(reflect::TypeRegistry& types);
+void register_types(reflect::TypeRegistry& types);
 
-} // namespace ngine::world
+} // namespace ngine::terrain

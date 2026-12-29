@@ -12,6 +12,7 @@ import ngine.math;
 import ngine.reflect;
 import ngine.jobs;
 import ngine.world;
+import ngine.terrain;
 import ngine.scene;
 import ngine.physics;
 import ngine.edit;
@@ -512,11 +513,11 @@ namespace {
 world::Entity add_flat_terrain(world::World& world, math::DVec3 origin) {
     world::Entity terrain = world.create("Terrain");
     terrain.set(world::Transform{.position = origin})
-        .set(world::Terrain{.size_x = 2,
-                            .size_y = 1,
-                            .size_z = 2,
-                            .shape = world::TerrainShape::Flat,
-                            .ground = 8.0f});
+        .set(terrain::Terrain{.size_x = 2,
+                              .size_y = 1,
+                              .size_z = 2,
+                              .shape = terrain::TerrainShape::Flat,
+                              .ground = 8.0f});
     return terrain;
 }
 
@@ -531,7 +532,7 @@ world::Entity add_box(world::World& world, math::DVec3 position) {
 // Ein Bild: Terrain aktuell halten, dann die Simulation.
 void frame(world::World& world, jobs::JobSystem& jobs, world::Simulation& simulation) {
     world::update_transforms(world);
-    (void)world::update_terrains(world, jobs);
+    (void)terrain::update_terrains(world, jobs);
     simulation.advance(1.0 / 60.0);
 }
 
@@ -596,12 +597,12 @@ TEST_CASE("Digging under a box lets it fall", "[physics]") {
     REQUIRE_FALSE(physics.is_active(box.id()));
 
     // Eine Grube von 3 m Radius unter der Kiste: Die Form wird ersetzt, die Kiste wacht auf.
-    const math::DVec3 center = world::terrain_voxels(terrain, {2.0, 8.0, 2.0});
+    const math::DVec3 center = terrain::terrain_voxels(terrain, {2.0, 8.0, 2.0});
     const voxel::Brush brush{.mode = voxel::BrushMode::Remove,
                              .center = {static_cast<f32>(center.x), static_cast<f32>(center.y),
                                         static_cast<f32>(center.z)},
                              .radius = 6.0f};
-    (void)world::edit_terrain(terrain, brush);
+    (void)terrain::edit_terrain(terrain, brush);
     for (i32 i = 0; i < 120; ++i) {
         frame(world, jobs, simulation);
     }
@@ -626,12 +627,12 @@ TEST_CASE("Without waiting for rebuilds the old terrain shape holds until the ne
     REQUIRE_THAT(box.get<world::Transform>()->position.y, WithinAbs(8.5, 0.05));
 
     // Nach dem Pinsel entstehen die neuen Formen im Hintergrund; bis dahin trägt die alte.
-    const math::DVec3 center = world::terrain_voxels(terrain, {2.0, 8.0, 2.0});
-    (void)world::edit_terrain(terrain, {.mode = voxel::BrushMode::Remove,
-                                        .center = {static_cast<f32>(center.x),
-                                                   static_cast<f32>(center.y),
-                                                   static_cast<f32>(center.z)},
-                                        .radius = 6.0f});
+    const math::DVec3 center = terrain::terrain_voxels(terrain, {2.0, 8.0, 2.0});
+    (void)terrain::edit_terrain(terrain,
+                                {.mode = voxel::BrushMode::Remove,
+                                 .center = {static_cast<f32>(center.x), static_cast<f32>(center.y),
+                                            static_cast<f32>(center.z)},
+                                 .radius = 6.0f});
     frame(world, jobs, simulation);
     CHECK(physics.stats().terrain_building > 0);
     CHECK_THAT(box.get<world::Transform>()->position.y, WithinAbs(8.5, 0.05));
@@ -897,7 +898,7 @@ TEST_CASE("Terrain materials set friction, ray hits and the ground of characters
         world::Simulation simulation{world, jobs};
         physics::PhysicsWorld physics{world, jobs, {.wait_for_terrain = true}};
         physics::add_to(simulation, physics);
-        world::TerrainMaterials table = world::standard_terrain_materials();
+        terrain::TerrainMaterials table = terrain::standard_terrain_materials();
         table.materials[voxel::sand].friction = friction;
         physics.set_terrain_materials(table);
         for (i32 i = 0; i < 120; ++i) {
@@ -936,12 +937,12 @@ TEST_CASE("Tree trunks collide in the terrain shapes of level 0", "[physics]") {
     const auto types = make_types();
     world::World world{types};
     world::Entity terrain = add_flat_terrain(world, {});
-    terrain.set(world::Vegetation{});
+    terrain.set(terrain::Vegetation{});
     // Ein Baum alle 6 m, Stamm 0,3 m dick und 3 m hoch; die Ebene liegt unter der Höhe des
     // Sands.
-    world::VegetationTable table;
+    terrain::VegetationTable table;
     table.kinds.push_back({.name = "tree",
-                           .shape = world::PlantShape::Broadleaf,
+                           .shape = terrain::PlantShape::Broadleaf,
                            .spacing = 6.0f,
                            .density = 1.0f,
                            .materials = (1u << voxel::grass) | (1u << voxel::sand),
@@ -958,7 +959,7 @@ TEST_CASE("Tree trunks collide in the terrain shapes of level 0", "[physics]") {
     physics::add_to(simulation, physics);
     const auto step = [&] {
         world::update_transforms(world);
-        (void)world::update_terrains(world, jobs, {.vegetation = &table});
+        (void)terrain::update_terrains(world, jobs, {.vegetation = &table});
         simulation.advance(1.0 / 60.0);
     };
     for (i32 i = 0; i < 10; ++i) {
@@ -975,7 +976,7 @@ TEST_CASE("Tree trunks collide in the terrain shapes of level 0", "[physics]") {
 
     // Ein Baum in einem Chunk mit Form: Ein Strahl auf Hüfthöhe trifft seinen Stamm, über dem
     // Stamm geht er durch.
-    const world::TerrainData& data = *terrain.get<world::TerrainState>()->data;
+    const terrain::TerrainData& data = *terrain.get<terrain::TerrainState>()->data;
     std::optional<math::DVec3> tree;
     for (const physics::TerrainChunkShape& shape : physics.terrain_shapes()) {
         const auto found = data.plants.find({shape.x, shape.y, shape.z, 0});
@@ -995,7 +996,7 @@ TEST_CASE("Tree trunks collide in the terrain shapes of level 0", "[physics]") {
     CHECK_FALSE(physics.raycast(*tree + math::DVec3{-2.0, 3.5, 0.0}, {1.0f, 0.0f, 0.0f}, 2.5f));
 
     // Ohne Vegetation fallen die Stämme weg, der Boden bleibt.
-    terrain.remove<world::Vegetation>();
+    terrain.remove<terrain::Vegetation>();
     for (i32 i = 0; i < 5; ++i) {
         step();
     }

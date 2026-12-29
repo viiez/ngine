@@ -16,7 +16,9 @@ import ngine.asset;
 import ngine.jobs;
 import ngine.voxel;
 import ngine.world;
+import ngine.terrain;
 import ngine.render;
+import ngine.scene;
 
 // Vegetation und Wind (R6.5) über lavapipe: Bäume und Büsche als Instanzen, Gras im eigenen Pass,
 // Wind bewegt beides, Schalter des Renderers nehmen sie heraus. Mit und ohne Mesh Shader, ohne
@@ -30,8 +32,7 @@ namespace {
 
 reflect::TypeRegistry make_types() {
     reflect::TypeRegistry types;
-    world::register_types(types);
-    render::register_types(types);
+    scene::register_types(types);
     return types;
 }
 
@@ -84,7 +85,7 @@ struct PlantScene {
     }
 
     std::vector<u8> render(world::World& world) {
-        render::apply_time_of_day(world);
+        scene::apply_time_of_day(world);
         world::update_transforms(world);
         render::TexturePool pool{*device};
         render::RenderGraph graph;
@@ -108,15 +109,15 @@ usize changed(const std::vector<u8>& a, const std::vector<u8>& b) {
 // Ebenes Gras mit dichtem Wald und Gras aus der eingebauten Tabelle, Himmel mit Wind, Kamera
 // knapp über dem Boden.
 struct Meadow {
-    world::VegetationTable table;
+    terrain::VegetationTable table;
     world::Entity terrain;
     world::Entity camera;
 };
 
 Meadow build_meadow(world::World& world, jobs::JobSystem& jobs) {
     Meadow meadow;
-    meadow.table = world::standard_vegetation();
-    for (world::VegetationKind& kind : meadow.table.kinds) {
+    meadow.table = terrain::standard_vegetation();
+    for (terrain::VegetationKind& kind : meadow.table.kinds) {
         kind.density = 1.0f;
         kind.cluster = 0.0f;
         kind.spacing *= 0.6f;
@@ -124,22 +125,22 @@ Meadow build_meadow(world::World& world, jobs::JobSystem& jobs) {
     }
     meadow.table.grass.materials |= 1u << voxel::sand;
     meadow.terrain = world.create("Terrain")
-                         .set(world::Terrain{.size_x = 4,
-                                             .size_y = 1,
-                                             .size_z = 4,
-                                             .shape = world::TerrainShape::Flat,
-                                             .ground = 4.0f})
-                         .set(world::Vegetation{});
-    (void)world::update_terrains(world, jobs, {.vegetation = &meadow.table});
-    world::Entity sky = render::create_sky(world, render::TimeOfDay{.hours = 13.0},
-                                           render::Atmosphere{.fog = false});
-    sky.set(render::Wind{.speed = 9.0f});
+                         .set(terrain::Terrain{.size_x = 4,
+                                               .size_y = 1,
+                                               .size_z = 4,
+                                               .shape = terrain::TerrainShape::Flat,
+                                               .ground = 4.0f})
+                         .set(terrain::Vegetation{});
+    (void)terrain::update_terrains(world, jobs, {.vegetation = &meadow.table});
+    world::Entity sky =
+        scene::create_sky(world, scene::TimeOfDay{.hours = 13.0}, scene::Atmosphere{.fog = false});
+    sky.set(scene::Wind{.speed = 9.0f});
     meadow.camera =
         world.create("Camera")
             .set(world::Transform{.position = {0.0, 5.6, 14.0},
                                   .rotation = math::look_rotation(
                                       math::normalize(Vec3{0.0f, -0.25f, -1.0f}), {0, 1, 0})})
-            .set(render::Camera{.fov_y = math::radians(60.0f)});
+            .set(scene::Camera{.fov_y = math::radians(60.0f)});
     return meadow;
 }
 
@@ -155,7 +156,7 @@ TEST_CASE("Trees, bushes and grass are drawn and the wind moves them", "[render]
     world::World world{types};
     jobs::JobSystem jobs{{.worker_count = 2}};
     const Meadow meadow = build_meadow(world, jobs);
-    const world::TerrainData& data = *meadow.terrain.get<world::TerrainState>()->data;
+    const terrain::TerrainData& data = *meadow.terrain.get<terrain::TerrainState>()->data;
     REQUIRE(data.stats.plants > 10);
 
     render::Renderer& r = *scene->renderer;
@@ -211,11 +212,11 @@ TEST_CASE("Plants have their materials in the first frame that shows them", "[re
     world::World world{types};
     jobs::JobSystem jobs{{.worker_count = 2}};
     Meadow meadow = build_meadow(world, jobs);
-    for (world::VegetationKind& kind : meadow.table.kinds) {
+    for (terrain::VegetationKind& kind : meadow.table.kinds) {
         kind.color = {0.6f, 0.02f, 0.02f};
         kind.trunk_color = kind.color;
     }
-    (void)world::update_terrains(world, jobs, {.vegetation = &meadow.table});
+    (void)terrain::update_terrains(world, jobs, {.vegetation = &meadow.table});
 
     render::Renderer& r = *scene->renderer;
     r.wind = false;
@@ -283,7 +284,7 @@ TEST_CASE("Plants stay with the shown terrain mesh until the new one is uploaded
     world::World world{types};
     jobs::JobSystem jobs{{.worker_count = 2}};
     Meadow meadow = build_meadow(world, jobs);
-    const world::TerrainData& data = *meadow.terrain.get<world::TerrainState>()->data;
+    const terrain::TerrainData& data = *meadow.terrain.get<terrain::TerrainState>()->data;
     REQUIRE(data.plants.size() > 2);
 
     render::GeometryBuffer geometry{**created};
@@ -319,10 +320,10 @@ TEST_CASE("Plants stay with the shown terrain mesh until the new one is uploaded
     for (const auto& [coord, chunk] : sync()) {
         before[coord] = chunk.plants;
     }
-    (void)world::edit_terrain(
+    (void)terrain::edit_terrain(
         meadow.terrain,
         {.mode = voxel::BrushMode::Remove, .center = {0.0f, 8.0f, 0.0f}, .radius = 10.0f});
-    (void)world::update_terrains(world, jobs, {.vegetation = &meadow.table});
+    (void)terrain::update_terrains(world, jobs, {.vegetation = &meadow.table});
     const auto& waiting = sync();
     CHECK_FALSE(same_as_world(waiting));
     for (const auto& [coord, chunk] : waiting) {
@@ -334,8 +335,8 @@ TEST_CASE("Plants stay with the shown terrain mesh until the new one is uploaded
     CHECK(same_as_world(sync()));
 
     // Ohne neues Netz (andere Dichte) folgen die Pflanzen sofort.
-    meadow.terrain.set(world::Vegetation{.density = 0.3f});
-    (void)world::update_terrains(world, jobs, {.vegetation = &meadow.table});
+    meadow.terrain.set(terrain::Vegetation{.density = 0.3f});
+    (void)terrain::update_terrains(world, jobs, {.vegetation = &meadow.table});
     CHECK(same_as_world(sync()));
     (*created)->wait_idle();
 }

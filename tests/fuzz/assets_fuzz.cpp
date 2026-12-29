@@ -28,6 +28,7 @@ import ngine.audio;
 import ngine.input;
 import ngine.render;
 import ngine.world;
+import ngine.terrain;
 import ngine.scene;
 import fuzz.support;
 
@@ -198,8 +199,8 @@ extern "C" int LLVMFuzzerTestOneInput(const std::uint8_t* data, std::size_t size
         break;
     case Part::SoundSet: (void)audio::parse_sound_set(text); break;
     case Part::Prefab: (void)scene::parse_prefab(text); break;
-    case Part::TerrainMaterials: (void)world::parse_terrain_materials(text); break;
-    case Part::Vegetation: (void)world::parse_vegetation(text); break;
+    case Part::TerrainMaterials: (void)terrain::parse_terrain_materials(text); break;
+    case Part::Vegetation: (void)terrain::parse_vegetation(text); break;
     case Part::Input: (void)input::ActionMap::parse(text); break;
     case Part::Ies:
     case Part::Count: (void)render::parse_ies(text); break;

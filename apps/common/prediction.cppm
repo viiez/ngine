@@ -47,6 +47,7 @@ import ngine.physics;
 import ngine.reflect;
 import ngine.replication;
 import ngine.world;
+import ngine.terrain;
 import app.game_world;
 import app.player;
 
@@ -183,8 +184,8 @@ public:
         }
         figure_ = local;
         entity.set(physics::Predicted{});
-        if (!entity.has<world::TerrainObserver>()) {
-            entity.set(world::TerrainObserver{});
+        if (!entity.has<terrain::TerrainObserver>()) {
+            entity.set(terrain::TerrainObserver{});
         }
         const reflect::TypeRegistry& types = game_->types();
         const std::array<const reflect::TypeInfo*, 3> owned{types.find<world::Transform>(),
@@ -343,8 +344,8 @@ public:
             return true;
         }
         bool any = false;
-        game_->world().each<const world::Terrain>(
-            [&](world::Entity, const world::Terrain&) { any = true; });
+        game_->world().each<const terrain::Terrain>(
+            [&](world::Entity, const terrain::Terrain&) { any = true; });
         return !any;
     }
     // Die eigene Figur ist bekannt und lebt (der Spiegel kann sie zwischen zwei Bildern beenden).
@@ -533,7 +534,7 @@ private:
         if (terrain_ != nullptr) {
             terrain_->predict(target->terrain, command.number, brush);
         } else {
-            (void)world::edit_terrain(target->terrain, brush);
+            (void)terrain::edit_terrain(target->terrain, brush);
         }
         dig_timer_.used();
         ++digs_;

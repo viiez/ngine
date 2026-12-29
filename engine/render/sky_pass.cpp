@@ -18,6 +18,7 @@ module ngine.render;
 
 import ngine.core;
 import ngine.math;
+import ngine.scene;
 import ngine.rhi;
 import ngine.world;
 import :renderer_detail;
@@ -40,7 +41,7 @@ math::Vec4 vec4(math::Vec3 v, f32 w) {
 
 // Werte der Luft, aus denen die Tabellen entstehen: Ändern sie sich, rechnet der Renderer die
 // Tabellen neu.
-std::array<f32, 16> table_values(const Atmosphere& a) {
+std::array<f32, 16> table_values(const scene::Atmosphere& a) {
     return {a.planet_radius,
             a.atmosphere_height,
             a.rayleigh_scattering.x,
@@ -143,10 +144,11 @@ SkyFrame RendererCore::prepare_sky(world::World& world, const std::optional<Came
     gpu.screen = {static_cast<f32>(extent.width), static_cast<f32>(extent.height),
                   static_cast<f32>(frame_number % 4096), 0.0f};
 
-    const std::optional<SkySetup> setup = renderer.sky ? find_sky(world) : std::nullopt;
+    const std::optional<scene::SkySetup> setup =
+        renderer.sky ? scene::find_sky(world) : std::nullopt;
     if (camera && setup) {
-        const Atmosphere& a = setup->atmosphere;
-        const TimeOfDay& t = setup->time;
+        const scene::Atmosphere& a = setup->atmosphere;
+        const scene::TimeOfDay& t = setup->time;
         result.active = true;
         const std::array<f32, 16> values = table_values(a);
         result.tables = !tables_valid || !table_source || *table_source != values;
@@ -163,13 +165,13 @@ SkyFrame RendererCore::prepare_sky(world::World& world, const std::optional<Came
                    std::clamp(altitude, 0.0f, top - bottom - 0.01f), 0.0f};
         gpu.ozone = vec4(a.ozone_absorption * 1.0e-3f, 0.0f);
         gpu.ground = vec4(a.ground_albedo, std::max(a.min_ambient, 0.0f));
-        gpu.sun = vec4(sun_direction(t), 1.0f);
+        gpu.sun = vec4(scene::sun_direction(t), 1.0f);
         gpu.sun_illuminance =
             vec4(a.sun_color * std::max(a.sun_intensity, 0.0f), std::max(a.star_brightness, 0.0f));
-        gpu.moon = vec4(moon_direction(t), 1.0f);
+        gpu.moon = vec4(scene::moon_direction(t), 1.0f);
         gpu.moon_illuminance = vec4(a.moon_color * std::max(a.moon_intensity, 0.0f), 0.0f);
         // Welt in den Raum der Sterne: die Umkehrung der Drehung, also ihre Zeilen.
-        const math::Mat3 stars = star_rotation(t);
+        const math::Mat3 stars = scene::star_rotation(t);
         for (u32 row = 0; row < 3; ++row) {
             gpu.star_rows[row] = {stars[0][row], stars[1][row], stars[2][row], 0.0f};
         }
@@ -189,8 +191,8 @@ SkyFrame RendererCore::prepare_sky(world::World& world, const std::optional<Came
                    std::max(a.fog_falloff, 0.0f), std::clamp(a.fog_noise, 0.0f, 1.0f)};
         // Rauschen in der Welt verankert und vom Wind geschoben; seit R6.5 vom Wind der Welt,
         // wenn es einen gibt (sonst Atmosphere::fog_wind).
-        Atmosphere drift = a;
-        if (const std::optional<Wind> world_wind = find_wind(world)) {
+        scene::Atmosphere drift = a;
+        if (const std::optional<scene::Wind> world_wind = find_wind(world)) {
             drift.fog_wind = wind_velocity(*world_wind);
         }
         gpu.fog_noise = vec4(fog_noise_offset(drift, camera->position, time),

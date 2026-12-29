@@ -25,6 +25,7 @@ import ngine.math;
 import ngine.physics;
 import ngine.render;
 import ngine.world;
+import ngine.terrain;
 import ngine.scene;
 import app.player;
 
@@ -366,7 +367,7 @@ export world::Entity add_box(world::World& world, DVec3 position, std::string na
     box.set(world::Transform{.position = position})
         .set(physics::RigidBody{.mass = 20.0f})
         .set(physics::Collider{.shape = physics::ShapeType::Box})
-        .set(render::MeshRenderer{.mesh = playground_ref(playground_box)});
+        .set(scene::MeshRenderer{.mesh = playground_ref(playground_box)});
     return box;
 }
 
@@ -376,17 +377,17 @@ export world::Entity add_ball(world::World& world, DVec3 position, Vec3 velocity
     ball.set(world::Transform{.position = position})
         .set(physics::RigidBody{.mass = 5.0f, .restitution = 0.3f, .linear_velocity = velocity})
         .set(physics::Collider{.shape = physics::ShapeType::Sphere, .radius = ball_radius})
-        .set(render::MeshRenderer{.mesh = playground_ref(playground_ball)});
+        .set(scene::MeshRenderer{.mesh = playground_ref(playground_ball)});
     return ball;
 }
 
 // Terrain des Spielplatzes (R4.3): endlos mit festem Startwert, Hügel, Felsen und Höhlen. Die
 // Sichtweite ist kleiner als im Benchmark, damit der Start schnell bleibt.
-export world::Terrain playground_terrain() {
-    return world::Terrain{.shape = world::TerrainShape::Procedural,
-                          .seed = 7,
-                          .streaming = true,
-                          .view_distance = 600.0f};
+export terrain::Terrain playground_terrain() {
+    return terrain::Terrain{.shape = terrain::TerrainShape::Procedural,
+                            .seed = 7,
+                            .streaming = true,
+                            .view_distance = 600.0f};
 }
 
 // Radius der Lichtung ohne Bäume um den Startpunkt der Figur (R6.5) in Metern.
@@ -420,7 +421,7 @@ export void add_playground_audio(world::World& world, const PlaygroundLayout& la
                                   .scale = {0.6f, 0.4f, 0.4f}})
             .set(physics::RigidBody{.motion = physics::MotionType::Static})
             .set(physics::Collider{.shape = physics::ShapeType::Box})
-            .set(render::MeshRenderer{.mesh = playground_ref(playground_box)})
+            .set(scene::MeshRenderer{.mesh = playground_ref(playground_box)})
             .set(audio::AudioSource{.sound = radio,
                                     .volume = 0.8f,
                                     .loop = true,
@@ -444,24 +445,24 @@ export world::Entity add_player(world::World& world, DVec3 position, f32 yaw = 0
     player.set(world::Transform{.position = position})
         .set(physics::CharacterController{})
         .set(PlayerInput{.yaw = yaw})
-        .set(world::TerrainObserver{})
+        .set(terrain::TerrainObserver{})
         .set(world::Interpolated{});
     world::Entity body = world.create("Body");
     body.set(world::Transform{})
-        .set(render::MeshRenderer{.mesh = playground_ref(playground_figure)});
+        .set(scene::MeshRenderer{.mesh = playground_ref(playground_figure)});
     body.set_parent(player);
     // Taschenlampe (R6.3), aus wie im Prefab; dort schaltet sie das Skript Taschenlampe.
     world::Entity lamp = world.create("Flashlight");
     lamp.set(world::Transform{})
         .set(Flashlight{})
-        .set(render::SpotLight{.color = {1.0f, 0.9f, 0.75f},
-                               .intensity = 60.0f,
-                               .range = 18.0f,
-                               .inner_angle = 0.22f,
-                               .outer_angle = 0.42f,
-                               .active = false,
-                               .cast_shadows = true,
-                               .shadow_priority = true});
+        .set(scene::SpotLight{.color = {1.0f, 0.9f, 0.75f},
+                              .intensity = 60.0f,
+                              .range = 18.0f,
+                              .inner_angle = 0.22f,
+                              .outer_angle = 0.42f,
+                              .active = false,
+                              .cast_shadows = true,
+                              .shadow_priority = true});
     lamp.set_parent(player);
     return player;
 }
@@ -487,16 +488,16 @@ export world::Entity spawn_player(world::World& world, DVec3 position, const sce
 // R6.3 fest stand (Südwesten, gut 40 Grad hoch). Den Nebel legt build_playground() nach der Lage
 // der Ebene in die Senken.
 world::Entity add_playground_sky(world::World& world, f32 fog_height) {
-    world::Entity sky = render::create_sky(world, render::TimeOfDay{.hours = 15.5},
-                                           render::Atmosphere{.fog_height = fog_height});
+    world::Entity sky = scene::create_sky(world, scene::TimeOfDay{.hours = 15.5},
+                                          scene::Atmosphere{.fog_height = fog_height});
     // Wind (R6.5): biegt Gras und Bäume und schiebt den Nebel.
-    sky.set(render::Wind{});
+    sky.set(scene::Wind{});
     return sky;
 }
 
 // Höhe der Oberfläche unter (x, z), von oben gesucht.
 std::optional<f64> surface_height(world::Entity terrain, f64 x, f64 z, f64 top) {
-    const auto hit = world::raycast_terrain(terrain, {x, top, z}, {0.0f, -1.0f, 0.0f}, 400.0);
+    const auto hit = terrain::raycast_terrain(terrain, {x, top, z}, {0.0f, -1.0f, 0.0f}, 400.0);
     if (!hit) {
         return std::nullopt;
     }
@@ -514,12 +515,12 @@ std::optional<f64> surface_height(world::Entity terrain, f64 x, f64 z, f64 top) 
 export PlaygroundLayout build_playground(world::World& world, DVec3 origin, jobs::JobSystem& jobs) {
     PlaygroundLayout layout;
     world::Entity sky = add_playground_sky(world, static_cast<f32>(origin.y));
-    const world::Terrain terrain = playground_terrain();
+    const terrain::Terrain terrain = playground_terrain();
     layout.terrain = world.create("Terrain");
     layout.terrain.set(world::Transform{.position = origin - DVec3{0.0, terrain.ground, 0.0}})
         .set(terrain);
     (void)world::update_transforms(world);
-    (void)world::update_terrains(world, jobs, {.observers = std::span{&origin, 1}, .wait = true});
+    (void)terrain::update_terrains(world, jobs, {.observers = std::span{&origin, 1}, .wait = true});
 
     // Flachste Stelle für die Ebene: Höhen an den Ecken und in der Mitte der Grundfläche.
     const f64 top = origin.y + 200.0;
@@ -559,20 +560,20 @@ export PlaygroundLayout build_playground(world::World& world, DVec3 origin, jobs
     }
     layout.platform = best;
     // Morgennebel in den Senken unter der Ebene.
-    render::Atmosphere atmosphere = *sky.get<render::Atmosphere>();
+    scene::Atmosphere atmosphere = *sky.get<scene::Atmosphere>();
     atmosphere.fog_height = static_cast<f32>(best.y - 4.0);
     sky.set(atmosphere);
     world.create("Platform")
         .set(world::Transform{.position = best - DVec3{0.0, platform_half.y, 0.0}})
         .set(physics::RigidBody{.motion = physics::MotionType::Static, .friction = 0.8f})
         .set(physics::Collider{.shape = physics::ShapeType::Box, .half_extents = platform_half})
-        .set(render::MeshRenderer{.mesh = playground_ref(playground_platform)});
+        .set(scene::MeshRenderer{.mesh = playground_ref(playground_platform)});
     world.create("Ramp")
         .set(world::Transform{.position = best + DVec3{-8.0, 0.0, 0.0}})
         .set(physics::RigidBody{.motion = physics::MotionType::Static})
         .set(physics::Collider{
             .shape = physics::ShapeType::Mesh, .model = playground_id, .mesh = playground_ramp})
-        .set(render::MeshRenderer{.mesh = playground_ref(playground_ramp)});
+        .set(scene::MeshRenderer{.mesh = playground_ref(playground_ramp)});
     world::Entity stack = world.create("Stack");
     stack.set(world::Transform{.position = best + DVec3{2.0, 0.0, -2.0}});
     for (i32 tower = 0; tower < 4; ++tower) {
@@ -617,8 +618,8 @@ export PlaygroundLayout build_playground(world::World& world, DVec3 origin, jobs
     // Startpunkt, damit die Spur der Figur frei bleibt.
     const DVec3 terrain_position = layout.terrain.get<world::Transform>()->position;
     const DVec3 clearing = layout.spawn - terrain_position;
-    layout.terrain.set(world::Vegetation{.clearing = {clearing.x, 0.0, clearing.z},
-                                         .clearing_radius = playground_clearing});
+    layout.terrain.set(terrain::Vegetation{.clearing = {clearing.x, 0.0, clearing.z},
+                                           .clearing_radius = playground_clearing});
     return layout;
 }
 

@@ -14,22 +14,16 @@ target_sources(ngine_world
             commands.cppm
             schedule.cppm
             simulation.cppm
-            terrain.cppm
-            terrain_materials.cppm
-            vegetation.cppm
     PRIVATE
         world.cpp
         schedule.cpp
         commands.cpp
         simulation.cpp
-        transform.cpp
-        terrain.cpp
-        terrain_materials.cpp
-        vegetation.cpp)
+        transform.cpp)
 
 # flecs steckt nur in world.cpp (ADR 0009). Alle anderen sehen World, Entity und Query.
 target_link_libraries(ngine_world
-    PUBLIC ngine::core ngine::math ngine::reflect ngine::jobs ngine::voxel
-    PRIVATE ngine::filesystem ngine::serialize ngine::profile ngine::memory
+    PUBLIC ngine::core ngine::math ngine::reflect ngine::jobs
+    PRIVATE ngine::profile ngine::memory
             $<IF:$<TARGET_EXISTS:flecs::flecs>,flecs::flecs,flecs::flecs_static>)
 ngine_set_compiler_options(ngine_world)

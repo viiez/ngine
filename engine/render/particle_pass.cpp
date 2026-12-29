@@ -21,6 +21,7 @@ module ngine.render;
 
 import ngine.core;
 import ngine.math;
+import ngine.scene;
 import ngine.profile;
 import ngine.rhi;
 import ngine.world;
@@ -44,7 +45,7 @@ u32 groups_for(u32 count, u32 group) {
 constexpr u32 max_particle_budget = 1u << 20;
 
 // Seed eines Emitters aus dem Ort, an dem er zuerst erscheint (place_cell()), und seiner Form.
-u32 emitter_seed(math::DVec3 position, ParticleShape shape) {
+u32 emitter_seed(math::DVec3 position, scene::ParticleShape shape) {
     const std::array<u32, 3> cell = place_cell(position, 4);
     return (cell[0] * 73856093u) ^ (cell[1] * 19349663u) ^ (cell[2] * 83492791u) ^
            (static_cast<u32>(shape) * 2654435761u);
@@ -140,14 +141,14 @@ detail::ParticleFrame RendererCore::prepare_particles(world::World& world, const
     // Emitter nach Abstand zur Kamera; die nächsten max_emitters laufen.
     struct Candidate {
         u64 entity = 0;
-        ParticleEmitter emitter;
+        scene::ParticleEmitter emitter;
         math::Affine transform;
         f64 distance = 0.0;
     };
     std::vector<Candidate> candidates;
-    world.each<const world::WorldTransform, const ParticleEmitter>(
+    world.each<const world::WorldTransform, const scene::ParticleEmitter>(
         [&](world::Entity entity, const world::WorldTransform& transform,
-            const ParticleEmitter& emitter) {
+            const scene::ParticleEmitter& emitter) {
             const math::DVec3 offset = transform.position() - origin;
             candidates.push_back({.entity = entity.id(),
                                   .emitter = emitter,
@@ -195,7 +196,7 @@ detail::ParticleFrame RendererCore::prepare_particles(world::World& world, const
     std::vector<detail::GpuEmitter> gpu;
     gpu.reserve(candidates.size());
     for (const Candidate& candidate : candidates) {
-        const ParticleEmitter& e = candidate.emitter;
+        const scene::ParticleEmitter& e = candidate.emitter;
         const u32 wanted = std::min(particle_capacity(e), share);
         auto [it, inserted] = emitter_states.try_emplace(candidate.entity);
         detail::EmitterState& state = it->second;
@@ -242,7 +243,7 @@ detail::ParticleFrame RendererCore::prepare_particles(world::World& world, const
         if (e.additive) {
             flags |= detail::emitter_additive;
         }
-        if (e.shape == ParticleShape::Spark) {
+        if (e.shape == scene::ParticleShape::Spark) {
             flags |= detail::emitter_stretch;
         }
         if (state.fresh) {
@@ -265,9 +266,10 @@ detail::ParticleFrame RendererCore::prepare_particles(world::World& world, const
                   std::max(e.soft_distance, 0.0f)};
         g.color_start = math::extend(e.color_start, std::clamp(e.alpha_start, 0.0f, 1.0f));
         g.color_end = math::extend(e.color_end, std::clamp(e.alpha_end, 0.0f, 1.0f));
-        g.look = {std::max(e.emissive, 0.0f), std::clamp(e.fade_in, 0.0f, 1.0f),
-                  std::clamp(e.fade_out, 0.0f, 1.0f),
-                  static_cast<f32>(std::min(static_cast<u32>(e.shape), particle_shape_count - 1))};
+        g.look = {
+            std::max(e.emissive, 0.0f), std::clamp(e.fade_in, 0.0f, 1.0f),
+            std::clamp(e.fade_out, 0.0f, 1.0f),
+            static_cast<f32>(std::min(static_cast<u32>(e.shape), scene::particle_shape_count - 1))};
         g.range[0] = state.range.offset;
         g.range[1] = count;
         g.range[2] = state.next;

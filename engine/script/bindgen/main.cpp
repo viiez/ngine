@@ -15,7 +15,6 @@ import ngine.scene;
 import ngine.physics;
 import ngine.audio;
 import ngine.animation;
-import ngine.render;
 import ngine.script;
 
 using namespace ngine;
@@ -31,7 +30,7 @@ int main(int argc, char** argv) {
     physics::register_types(types);
     audio::register_types(types);
     animation::register_types(types);
-    render::register_types(types);
+    scene::register_types(types);
     const std::string source = script::generate_bindings(types);
 
     if (const auto existing = filesystem::read_text(path); existing && *existing == source) {

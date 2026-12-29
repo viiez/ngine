@@ -22,6 +22,7 @@ import ngine.physics;
 import ngine.platform;
 import ngine.reflect;
 import ngine.world;
+import ngine.terrain;
 import ngine.audio;
 import ngine.animation;
 
@@ -509,7 +510,7 @@ void ScriptSystem::bind_input(u64 entity, const input::ActionState* actions) {
 }
 
 void ScriptSystem::bind_audio(audio::AudioSystem* audio, audio::AudioEngine* engine,
-                              const world::TerrainMaterials* materials) {
+                              const terrain::TerrainMaterials* materials) {
     impl_->select();
     impl_->runtime->bind_audio(audio, engine, materials);
 }
