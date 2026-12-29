@@ -50,13 +50,14 @@ MODULES = {
     "render": ("Render-Graph und alle Pässe des Renderers", "Laufzeit"),
     "replication": ("Schnappschüsse, Vorhersage, Terrain übers Netz", "Laufzeit"),
     "script": ("C# über hostfxr, Bindungen, Skriptsystem", "Spielrahmen"),
+    "game": ("Rahmen für ein Spiel ohne GPU: Spielwelt, Spielfigur, Server, Client, Vorhersage", "Spielrahmen"),
     "cook": ("Kochen von Modellen und Texturen (Asset-Pipeline)", "Werkzeuge"),
     "edit": ("Editor-Logik ohne UI: Dokument, Verlauf, Befehle", "Werkzeuge"),
     "editor_ui": ("Editor-UI über Dear ImGui", "Werkzeuge"),
 }
 APPS = {
     "benchmark": ("Benchmark `ngine_benchmark`: Szenen, Vorgaben, Läufe, Bericht, Vergleich", "benchmark"),
-    "common": ("Gemeinsamer Code von Sandbox und Editor (Spielwelt, Server, Client, Figur)", "app"),
+    "common": ("Gemeinsamer Code der Anwendungen: Inhalt der Sandbox, Szene mit Renderer, Bots", "app"),
     "cook": ("Kommandozeile `ngine_cook`", None),
     "editor": ("Editor", None),
     "sandbox": ("Testanwendung", None),

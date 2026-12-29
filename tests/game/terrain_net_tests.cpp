@@ -12,6 +12,7 @@
 #include <vector>
 
 import ngine.core;
+import ngine.game;
 import ngine.math;
 import ngine.net;
 import ngine.physics;
@@ -20,8 +21,6 @@ import ngine.replication;
 import ngine.voxel;
 import ngine.world;
 import ngine.terrain;
-import app.game_world;
-import app.playground;
 
 // Terrain übers Netz (R5.4, NET-06): Server und Clients im selben Prozess über localhost. Der
 // Server gräbt (wie für zwei Spieler zugleich) und verteilt die Deltas mit TerrainSender; die
@@ -77,7 +76,7 @@ struct TerrainClient {
                                                        : world::Entity{};
     }
 
-    app::GameWorld game{{.worker_count = 1}};
+    game::GameWorld game{{.worker_count = 1}};
     std::unique_ptr<replication::Schema> schema;
     std::unique_ptr<net::Transport> transport;
     std::unique_ptr<replication::Client> client;
@@ -99,7 +98,10 @@ struct TerrainSession {
         if (vegetation) {
             terrain.set(terrain::Vegetation{});
         }
-        box = app::add_box(world, {2.0, ground + 0.6, 2.0}, "Crate");
+        box = world.create("Crate");
+        box.set(world::Transform{.position = {2.0, ground + 0.6, 2.0}})
+            .set(physics::RigidBody{.mass = 20.0f})
+            .set(physics::Collider{.shape = physics::ShapeType::Box});
         replication::register_types(server.types());
         schema = std::make_unique<replication::Schema>(server.types());
         auto created = net::Transport::create();
@@ -201,7 +203,7 @@ struct TerrainSession {
     }
 
     f64 ground = 10.0;
-    app::GameWorld server{{.worker_count = 2, .deterministic = true}};
+    game::GameWorld server{{.worker_count = 2, .deterministic = true}};
     world::Entity terrain;
     world::Entity box;
     std::unique_ptr<replication::Schema> schema;
@@ -294,7 +296,7 @@ u32 plants_near(world::Entity terrain, math::DVec3 voxels, f64 radius) {
 } // namespace
 
 TEST_CASE("Server and two clients grow the same plants and a pit takes them for all",
-          "[app][net]") {
+          "[game][net]") {
     TerrainSession session{true};
     TerrainClient& a = session.join();
     TerrainClient& b = session.join();
@@ -323,11 +325,11 @@ TEST_CASE("Server and two clients grow the same plants and a pit takes them for 
 }
 
 TEST_CASE("Two clients see both pits, a box falls for both and a late joiner sees all",
-          "[app][net]") {
+          "[game][net]") {
     two_pits_and_a_late_joiner();
 }
 
-TEST_CASE("Terrain deltas arrive despite lag and loss", "[app][net]") {
+TEST_CASE("Terrain deltas arrive despite lag and loss", "[game][net]") {
     // 40 ms und 5 % je Senden und Empfangen: rund 80 ms pro Richtung und 10 % Verlust.
     const SimulatedNetwork network{{.lag_ms = 40, .loss_percent = 5.0f}};
     two_pits_and_a_late_joiner();

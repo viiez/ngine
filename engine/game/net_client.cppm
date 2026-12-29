@@ -1,0 +1,169 @@
+module;
+
+#include <cstddef>
+#include <deque>
+#include <expected>
+#include <memory>
+#include <span>
+#include <string>
+#include <string_view>
+#include <utility>
+#include <vector>
+
+// Verbindung eines Clients zum Server mit Spielwelt (R5.2): Transport, Replikation in die eigene
+// Welt, welche Figur ihm gehört, Befehle zum Server und der Stand der eigenen Figur zurück (R5.3),
+// seit R5.4 die Deltas des Terrains (replication::TerrainReceiver), seit R5.5 Ereignisse und
+// Einmal-Klänge der Skripte des Servers im Takt der Interpolation und die Felder der
+// Client-Skripte. Die Sandbox mit Fenster (--client), der Client ohne Fenster (--client
+// --headless), die Bots
+// (--bots) und seit R5.5 der Client des Listen-Servers (Sandbox --host, Editor) teilen das; bis
+// R5.4 stand es in der Sandbox.
+export module ngine.game:net_client;
+
+import ngine.core;
+import ngine.audio;
+import ngine.input;
+import ngine.net;
+import ngine.scene;
+import ngine.replication;
+import ngine.script;
+import ngine.world;
+
+export namespace ngine::game {
+
+constexpr u16 default_game_port = 27020;
+
+// "host" wird zu "host:27020", "host:port" bleibt.
+std::string game_address(std::string_view address);
+
+class NetClient {
+public:
+    // Verbindet zu address (mit oder ohne Port). world und schema müssen den Client überleben.
+    [[nodiscard]] static std::expected<std::unique_ptr<NetClient>, std::string>
+    connect(world::World& world, const replication::Schema& schema, std::string_view address);
+
+    // Verbindung im Speicher zum Transport eines Servers im selben Prozess (R5.5, Listen-Server).
+    // world, schema und server müssen den Client überleben.
+    [[nodiscard]] static std::expected<std::unique_ptr<NetClient>, std::string>
+    connect_local(world::World& world, const replication::Schema& schema, net::Transport& server);
+
+    // Skripte der Client-Welt (Rolle Client): Ihre Felder überstehen das Anwenden der
+    // Schnappschüsse, Ereignisse des Servers gehen an sie. nullptr löst sie.
+    void set_scripts(script::ScriptSystem* scripts) noexcept {
+        scripts_ = scripts;
+    }
+    // Spielt Einmal-Klänge des Servers ab; nullptr (ohne Audio) verwirft sie.
+    void set_audio(audio::AudioSystem* audio) noexcept {
+        audio_ = audio;
+    }
+
+    // Einmal pro Bild: Schnappschüsse anwenden und bestätigen, Nachrichten des Spiels lesen.
+    [[nodiscard]] std::expected<void, std::string> poll();
+
+    // Nach Mirror::interpolate(): Ereignisse und Klänge, deren Tick die gezeichnete Zeit erreicht
+    // hat; zu späte sofort. Ein Ereignis für eine Entity, die der Spiegel (noch) nicht kennt,
+    // wartet bis zu event_patience Ticks auf sie.
+    // Seit R6.4 glättet es auch die Tageszeit des Servers (scene::TimeOfDayFollower).
+    void deliver();
+
+    struct EventStats {
+        u64 received = 0;
+        u64 delivered = 0;
+        // Die Entity kam nicht rechtzeitig.
+        u64 dropped = 0;
+        u64 sounds = 0;
+    };
+    [[nodiscard]] const EventStats& event_stats() const noexcept {
+        return event_stats_;
+    }
+    // So viele Ticks wartet ein Ereignis auf seine Entity (1 s).
+    static constexpr f64 event_patience = 30.0;
+
+    // Eine Nachricht des Spiels an den Server (Befehle, R5.3), unzuverlässig.
+    void send_game(std::span<const std::byte> data);
+
+    // Befehl aus den Aktionen eines festen Schritts für Clients ohne Vorhersage (Bots): Der Blick
+    // folgt der Mausbewegung, die neuesten drei Befehle gehen an den Server.
+    void send_command(const input::ActionState& actions);
+
+    // Deltas des Terrains vom Server und vorhergesagte Pinsel (R5.4).
+    [[nodiscard]] replication::TerrainReceiver& terrain() noexcept {
+        return terrain_;
+    }
+    [[nodiscard]] const replication::TerrainReceiver& terrain() const noexcept {
+        return terrain_;
+    }
+    // Ohne Terrain (Bots): Nachrichten nur zählen, nicht anwenden.
+    void set_apply_terrain(bool apply) noexcept {
+        apply_terrain_ = apply;
+    }
+    [[nodiscard]] usize terrain_bytes() const noexcept {
+        return apply_terrain_ ? static_cast<usize>(terrain_.stats().bytes) : terrain_bytes_;
+    }
+
+    // Stände der eigenen Figur, die in diesem Bild angekommen sind.
+    [[nodiscard]] std::span<const replication::OwnerState> owner_states() const noexcept {
+        return owner_states_;
+    }
+
+    void disconnect() {
+        client_.disconnect();
+    }
+
+    // Verbunden, begrüßt und mit Figur.
+    [[nodiscard]] bool ready() const noexcept {
+        return client_.state() == replication::ClientState::Ready && figure_ != 0;
+    }
+    [[nodiscard]] bool disconnected() const noexcept {
+        return client_.state() == replication::ClientState::Disconnected;
+    }
+    // Kennung der eigenen Figur auf dem Server bzw. in der eigenen Welt (0, solange unbekannt).
+    [[nodiscard]] u64 figure_on_server() const noexcept {
+        return figure_;
+    }
+    [[nodiscard]] u64 figure() const noexcept {
+        return figure_ != 0 ? client_.mirror().local_id(figure_) : 0;
+    }
+    [[nodiscard]] replication::Client& client() noexcept {
+        return client_;
+    }
+    [[nodiscard]] const replication::Client& client() const noexcept {
+        return client_;
+    }
+    [[nodiscard]] const std::string& address() const noexcept {
+        return address_;
+    }
+
+    // Eine Zeile für das Log.
+    [[nodiscard]] std::string report() const;
+
+private:
+    NetClient(std::unique_ptr<net::Transport> transport, world::World& world,
+              const replication::Schema& schema)
+        : transport_{std::move(transport)}, client_{*transport_, world, schema}, world_{&world} {}
+
+    std::unique_ptr<net::Transport> transport_;
+    replication::Client client_;
+    std::vector<replication::Received> received_;
+    std::string address_;
+    u64 figure_ = 0;
+    std::vector<replication::OwnerState> owner_states_;
+    world::World* world_;
+    replication::TerrainReceiver terrain_;
+    scene::TimeOfDayFollower time_of_day_;
+    bool apply_terrain_ = true;
+    usize terrain_bytes_ = 0;
+    u32 terrain_errors_ = 0;
+    script::ScriptSystem* scripts_ = nullptr;
+    audio::AudioSystem* audio_ = nullptr;
+    std::deque<replication::NetEvent> events_;
+    std::deque<replication::NetSound> sounds_;
+    EventStats event_stats_;
+    // Nur für send_command().
+    std::vector<replication::Command> recent_;
+    u32 next_command_ = 1;
+    f32 yaw_ = 0.0f;
+    f32 pitch_ = 0.0f;
+};
+
+} // namespace ngine::game

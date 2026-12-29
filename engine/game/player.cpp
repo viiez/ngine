@@ -1,67 +1,35 @@
 module;
 
 #include <algorithm>
-#include <cmath>
 #include <optional>
 #include <span>
 #include <string_view>
 
-// Spielfigur in Sandbox und Editor (R4.3): Steuerung aus den Aktionen, Kamera in Ich- und
-// Schulterperspektive und Graben mit dem Pinsel aus R3.4. Die Bewegung selbst rechnet die Physik
-// (physics::CharacterController); hier entstehen nur die Wünsche (CharacterMotion) und die
-// Kamera. In R4.4 übernimmt ein C#-Skript die Steuerung; bis dahin teilen Sandbox und Editor diesen
-// Code.
-export module app.player;
+module ngine.game;
 
 import ngine.core;
 import ngine.input;
 import ngine.math;
 import ngine.physics;
 import ngine.reflect;
-import ngine.voxel;
 import ngine.world;
 import ngine.terrain;
+import ngine.voxel;
 
-namespace app {
+namespace ngine::game {
 
-using namespace ngine;
 using math::DVec3;
 using math::Vec3;
 
-export enum class CameraView : u8 { FirstPerson, Shoulder };
+namespace {
 
-// Markiert die Figur, die der Spieler steuert, und hält ihren Blick. Gehört zur Szene (Prefab
-// prefabs/player.prefab); yaw und pitch sind der Blick beim Speichern.
-export struct PlayerInput {
-    // Blick um die Hochachse und nach oben (+) bzw. unten, im Bogenmaß.
-    f32 yaw = 0.0f;
-    f32 pitch = 0.0f;
-    CameraView view = CameraView::FirstPerson;
-    // Augenhöhe über dem Fußpunkt, stehend; geduckt im selben Verhältnis wie die Kapsel.
-    f32 eye_height = 1.6f;
-    // Schulterkamera: Abstand hinter und neben dem Auge.
-    f32 shoulder_distance = 3.0f;
-    f32 shoulder_side = 0.5f;
-    // Graben: Radius des Pinsels und Reichweite in Metern.
-    f32 dig_radius = 0.8f;
-    f32 dig_reach = 6.0f;
-    // Empfindlichkeit des Blicks (Bogenmaß pro Pixel der Maus).
-    f32 look_speed = 0.0025f;
-};
+[[nodiscard]] math::Quat yaw_rotation(f32 yaw) {
+    return math::angle_axis(yaw, {0.0f, 1.0f, 0.0f});
+}
 
-// Taschenlampe einer Spielfigur (R6.3): gehört an ein Kind der Figur mit SpotLight. Sie hängt
-// neben dem Auge und folgt dem Blick nach oben und unten (aim_flashlights()); die Drehung um die
-// Hochachse erbt sie von der Figur. An und aus schaltet das Skript Taschenlampe über
-// SpotLight::active, das mit der Figur repliziert ist.
-export struct Flashlight {
-    // Höhe über dem Fußpunkt (stehend; geduckt im selben Verhältnis wie die Kapsel), nach rechts
-    // und nach vorn in Metern.
-    f32 height = 1.35f;
-    f32 side = 0.3f;
-    f32 forward = 0.4f;
-};
+} // namespace
 
-export void register_player_types(reflect::TypeRegistry& types) {
+void register_types(reflect::TypeRegistry& types) {
     if (types.find<CameraView>() == nullptr) {
         types.add<CameraView>("CameraView")
             .value("FirstPerson", CameraView::FirstPerson)
@@ -106,26 +74,7 @@ export void register_player_types(reflect::TypeRegistry& types) {
     }
 }
 
-// Eingaben eines Bildes für die Figur, unabhängig von der Plattformschicht.
-export struct PlayerControls {
-    // Rechts (+) und vor (+), -1 bis 1.
-    f32 right = 0.0f;
-    f32 forward = 0.0f;
-    // Drehung seit dem letzten Bild in Pixeln der Maus (der Stick liefert dasselbe Maß).
-    f32 look_x = 0.0f;
-    f32 look_y = 0.0f;
-    bool run = false;
-    bool crouch = false;
-    // Flanken dieses Bildes.
-    bool jump = false;
-    bool switch_view = false;
-    // Gehalten.
-    bool dig = false;
-};
-
-// Liest die Aktionen move, look, fast, crouch, jump, camera und dig (Belegung in
-// assets/input/default.input).
-export PlayerControls player_controls(const input::ActionState& actions) {
+PlayerControls player_controls(const input::ActionState& actions) {
     const input::ActionValue& move = actions.value("move");
     const input::ActionValue& look = actions.value("look");
     return PlayerControls{.right = move.x,
@@ -139,10 +88,8 @@ export PlayerControls player_controls(const input::ActionState& actions) {
                           .dig = actions.down("dig")};
 }
 
-// Dasselbe aus den Werten eines Befehls (R5.3) in der Reihenfolge der Belegung map. Ein Befehl hat
-// keine Mausbewegung, der Blick steht in ihm selbst.
-export PlayerControls player_controls(const input::ActionMap& map,
-                                      std::span<const input::ActionValue> values) {
+PlayerControls player_controls(const input::ActionMap& map,
+                               std::span<const input::ActionValue> values) {
     const auto value = [&](std::string_view name) {
         const auto index = map.find(name);
         return index && *index < values.size() ? values[*index] : input::ActionValue{};
@@ -157,8 +104,7 @@ export PlayerControls player_controls(const input::ActionMap& map,
                           .dig = value("dig").down};
 }
 
-// Erste Figur mit PlayerInput und CharacterController (kleinste Kennung), sonst eine leere Entity.
-export world::Entity find_player(world::World& world) {
+world::Entity find_player(world::World& world) {
     u64 best = 0;
     world.each<const PlayerInput, const physics::CharacterController>(
         [&](world::Entity entity, const PlayerInput&, const physics::CharacterController&) {
@@ -169,8 +115,7 @@ export world::Entity find_player(world::World& world) {
     return best != 0 ? world.entity(best) : world::Entity{};
 }
 
-// Spielfigur ohne Körper: Kapsel mit CharacterController, PlayerInput und TerrainObserver.
-export world::Entity create_figure(world::World& world, DVec3 position, f32 yaw = 0.0f) {
+world::Entity create_figure(world::World& world, DVec3 position, f32 yaw) {
     return world.create("Player")
         .set(world::Transform{.position = position})
         .set(physics::CharacterController{})
@@ -179,20 +124,11 @@ export world::Entity create_figure(world::World& world, DVec3 position, f32 yaw 
         .set(world::Interpolated{});
 }
 
-[[nodiscard]] math::Quat yaw_rotation(f32 yaw) {
-    return math::angle_axis(yaw, {0.0f, 1.0f, 0.0f});
-}
-
-// Blickrichtung aus yaw und pitch (−z ist vorn).
-export math::Quat view_rotation(const PlayerInput& player) {
+math::Quat view_rotation(const PlayerInput& player) {
     return yaw_rotation(player.yaw) * math::angle_axis(player.pitch, {1.0f, 0.0f, 0.0f});
 }
 
-export void apply_motion(world::Entity player, f32 yaw, const PlayerControls& controls);
-
-// Überträgt die Eingaben eines Bildes auf die Figur: Blick, Drehung um die Hochachse, Wünsche an
-// die Physik. Springen bleibt gesetzt, bis die Physik es im nächsten festen Schritt verbraucht.
-export void apply_controls(world::Entity player, const PlayerControls& controls) {
+void apply_controls(world::Entity player, const PlayerControls& controls) {
     auto* input = player.get_mut<PlayerInput>();
     if (input == nullptr) {
         return;
@@ -209,9 +145,7 @@ export void apply_controls(world::Entity player, const PlayerControls& controls)
     apply_motion(player, input->yaw, controls);
 }
 
-// Nur die Wünsche an die Physik aus Blickrichtung yaw und controls, ohne Blick und Drehung zu
-// ändern (Vorhersage, R5.3: beim Neurechnen gemerkter Befehle).
-export void apply_motion(world::Entity player, f32 yaw, const PlayerControls& controls) {
+void apply_motion(world::Entity player, f32 yaw, const PlayerControls& controls) {
     auto* motion = player.get_mut<physics::CharacterMotion>();
     if (motion == nullptr) {
         // Die Physik legt den Zustand im ersten Schritt an.
@@ -231,11 +165,7 @@ export void apply_motion(world::Entity player, f32 yaw, const PlayerControls& co
     motion->jump = motion->jump || controls.jump;
 }
 
-// Richtet die Taschenlampen aller Figuren nach ihrem Blick aus (R6.3): Lage neben dem Auge,
-// Neigung nach pitch. Server und Clients rechnen es selbst aus PlayerInput, auch für fremde
-// Figuren; so folgt der Kegel der eigenen Figur ohne Verzögerung durch das Netz. Vor
-// update_transforms() aufrufen.
-export void aim_flashlights(world::World& world) {
+void aim_flashlights(world::World& world) {
     world.each<const Flashlight>([](world::Entity entity, const Flashlight& lamp) {
         const world::Entity figure = entity.parent();
         const auto* input = figure ? figure.get<PlayerInput>() : nullptr;
@@ -257,17 +187,7 @@ export void aim_flashlights(world::World& world) {
     });
 }
 
-// Lage der Kamera einer Figur.
-export struct PlayerView {
-    DVec3 position{0.0, 0.0, 0.0};
-    math::Quat rotation{0.0f, 0.0f, 0.0f, 1.0f};
-    // Auge der Figur (Ausgang für Strahlen wie das Graben).
-    DVec3 eye{0.0, 0.0, 0.0};
-};
-
-// Kamera aus der gezeichneten Lage der Figur (WorldTransform, interpoliert). Die Schulterkamera
-// rückt vor Wänden heran.
-export PlayerView player_view(world::Entity player, const physics::PhysicsWorld& physics) {
+PlayerView player_view(world::Entity player, const physics::PhysicsWorld& physics) {
     PlayerView view;
     const auto* input = player.get<PlayerInput>();
     const auto* transform = player.get<world::WorldTransform>();
@@ -300,15 +220,8 @@ export PlayerView player_view(world::Entity player, const physics::PhysicsWorld&
     return view;
 }
 
-// Was das Graben treffen würde: Punkt auf einem Terrain entlang des Blicks aus dem Auge.
-export struct DigTarget {
-    world::Entity terrain;
-    DVec3 point{0.0, 0.0, 0.0};
-};
-
-export std::optional<DigTarget> dig_target(world::World& world, world::Entity player,
-                                           const PlayerView& view,
-                                           const physics::PhysicsWorld& physics) {
+std::optional<DigTarget> dig_target(world::World& world, world::Entity player,
+                                    const PlayerView& view, const physics::PhysicsWorld& physics) {
     const auto* input = player.get<PlayerInput>();
     if (input == nullptr) {
         return std::nullopt;
@@ -328,11 +241,8 @@ export std::optional<DigTarget> dig_target(world::World& world, world::Entity pl
     return DigTarget{.terrain = entity, .point = hit->point};
 }
 
-// Ziel des Grabens wie im Skript PlayerController (R5.4): Strahl aus dem Auge der Figur (Transform,
-// nicht die gezeichnete Lage) in ihrem Blick, so lang wie dig_reach. So graben Server und
-// Vorhersage des Clients nach demselben Befehl an derselben Stelle; die Kamera zählt nicht.
-export std::optional<DigTarget> figure_dig_target(world::World& world, world::Entity player,
-                                                  const physics::PhysicsWorld& physics) {
+std::optional<DigTarget> figure_dig_target(world::World& world, world::Entity player,
+                                           const physics::PhysicsWorld& physics) {
     const auto* input = player.get<PlayerInput>();
     const auto* transform = player.get<world::Transform>();
     if (input == nullptr || transform == nullptr) {
@@ -357,8 +267,7 @@ export std::optional<DigTarget> figure_dig_target(world::World& world, world::En
     return DigTarget{.terrain = entity, .point = hit->point};
 }
 
-// Pinsel am Ziel: Kugel mit dig_radius abtragen (oder mit add Erde auftragen).
-export voxel::Brush dig_brush(const DigTarget& target, const PlayerInput& input, bool add) {
+voxel::Brush dig_brush(const DigTarget& target, const PlayerInput& input, bool add) {
     const DVec3 center = terrain::terrain_voxels(target.terrain, target.point);
     return voxel::Brush{
         .mode = add ? voxel::BrushMode::Add : voxel::BrushMode::Remove,
@@ -368,27 +277,13 @@ export voxel::Brush dig_brush(const DigTarget& target, const PlayerInput& input,
         .material = voxel::earth};
 }
 
-// Trägt am Ziel eine Kugel ab (oder mit add auf).
-export void dig(const DigTarget& target, const PlayerInput& input, bool add) {
+void dig(const DigTarget& target, const PlayerInput& input, bool add) {
     (void)terrain::edit_terrain(target.terrain, dig_brush(target, input, add));
 }
 
-// Takt des Grabens bei gehaltener Taste, wie DigPause im Skript PlayerController: nach einem
-// Pinselstrich pause Sekunden nichts. Gezählt wird in f32 wie im Skript, damit Server und
-// Vorhersage im selben Befehl graben (R5.4).
-export struct DigTimer {
-    f32 pause = 0.15f;
-    f32 cooldown = 0.0f;
+bool DigTimer::ready(f32 dt, bool down) {
+    cooldown = std::max(cooldown - dt, 0.0f);
+    return down && cooldown <= 0.0f;
+}
 
-    // Einmal pro Bild bzw. festem Schritt: ob jetzt gegraben werden darf.
-    [[nodiscard]] bool ready(f32 dt, bool down) {
-        cooldown = std::max(cooldown - dt, 0.0f);
-        return down && cooldown <= 0.0f;
-    }
-    // Nach einem Pinselstrich, der etwas getroffen hat.
-    void used() {
-        cooldown = pause;
-    }
-};
-
-} // namespace app
+} // namespace ngine::game

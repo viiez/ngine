@@ -30,6 +30,7 @@ export module benchmark.server_run;
 import ngine.animation;
 import ngine.asset;
 import ngine.core;
+import ngine.game;
 import ngine.math;
 import ngine.net;
 import ngine.platform;
@@ -37,9 +38,6 @@ import ngine.profile;
 import ngine.replication;
 import ngine.world;
 import app.bots;
-import app.game_server;
-import app.game_world;
-import app.player;
 import app.playground;
 import benchmark.path;
 import benchmark.record;
@@ -79,16 +77,16 @@ public:
     create(const ServerDesc& desc, const asset::AssetDatabase* database,
            const asset::AssetCache* cache) {
         std::unique_ptr<ServerBench> bench{new ServerBench{database, cache}};
-        app::GameWorld& game = bench->game_;
+        game::GameWorld& game = bench->game_;
         game.animation().set_rendering(false);
         game.animation().set_parameter_sync(animation::ParameterSync::Publish);
         if (auto loaded = game.load_scene(desc.scene); !loaded) {
             return std::unexpected(loaded.error());
         }
-        const world::Entity player = app::find_player(game.world());
+        const world::Entity player = game::find_player(game.world());
         const auto* transform = player ? player.get<world::WorldTransform>() : nullptr;
-        auto session = app::ServerSession::create(game, transform != nullptr ? transform->position()
-                                                                             : math::DVec3{});
+        auto session = game::ServerSession::create(
+            game, transform != nullptr ? transform->position() : math::DVec3{});
         if (!session) {
             return std::unexpected(session.error());
         }
@@ -228,12 +226,12 @@ private:
         return result;
     }
 
-    app::GameWorld game_;
-    std::unique_ptr<app::ServerSession> session_;
+    game::GameWorld game_;
+    std::unique_ptr<game::ServerSession> session_;
     std::string address_;
     // Enden vor dem Server, mit dem sie verbunden sind.
     std::vector<std::unique_ptr<app::Bot>> bots_;
-    app::TickClock clock_;
+    game::TickClock clock_;
     std::array<profile::SectionTime, profile::max_sections> sections_{};
 };
 

@@ -40,10 +40,10 @@ Tests in `tests/<name>/` (Catch2) und Seite `docs/modules/<name>.md`.
 - **Daten:** `asset`, `meshlet`, `voxel`
 - **Welt:** `world`, `terrain`, `scene`
 - **Laufzeit:** `render`, `physics`, `audio`, `animation`, `net`, `replication`
-- **Spielrahmen:** `script` (`game` kommt aus `apps/common`, ADR 0064)
+- **Spielrahmen:** `script`, `game` (Spielwelt ohne GPU, Server, Client, Spielfigur)
 - **Werkzeuge:** `edit`, `editor_ui`, `cook`
 - **Anwendungen** ([apps.md](docs/modules/apps.md)): `apps/sandbox`, `apps/editor`, `apps/cook`,
-  `apps/benchmark`, `apps/common` (Spielwelt ohne GPU, Server, Client, gemeinsam für alle)
+  `apps/benchmark`, `apps/common` (Inhalt der Sandbox, Szene mit Renderer, gemeinsam für alle)
 
 ## Dokumentation (Docs as Code)
 
@@ -85,7 +85,7 @@ ctest --preset linux-clang-debug --parallel 4
   Presets `linux-clang-benchmark` und `windows-msvc-benchmark` oder Artefakt der CI. Einzelheiten in
   [apps.md](docs/modules/apps.md#benchmark-r72).
 - ThreadSanitizer: Preset `linux-clang-tsan`, Tests
-  `[jobs],[memory],[profile],[world],[terrain],[scene],[voxel],[physics],[audio],[animation],[game]`.
+  `[jobs],[memory],[profile],[world],[terrain],[scene],[voxel],[physics],[audio],[animation],[game]~[net]`.
 - AddressSanitizer und UBSan: Preset `linux-clang-asan` (Tests ohne GPU), auf demselben Build
   Fuzzing (`tools/fuzz/run.sh`) und clang-tidy (`tools/analysis/clang_tidy.sh`; ein Fund in
   einer geänderten Zeile bricht den PR, Fehlalarm mit `NOLINTNEXTLINE(prüfung)` und Grund);

@@ -22,7 +22,7 @@ module;
 // Formen der Chunks, damit die Summe nicht von der Zahl der Threads abhängt. --characters lässt
 // viele Figuren im Kreis laufen und misst sie; --save-playground schreibt die Szene.
 //
-// Seit R5.1 rechnet app::GameWorld die Welt wie in Sandbox, Editor und auf dem Server, aus der
+// Seit R5.1 rechnet game::GameWorld die Welt wie in Sandbox, Editor und auf dem Server, aus der
 // Szene scenes/playground.json mit allen Figuren und Skripten. Die Spur kommt als Aktionen der
 // Figur (PlaygroundTrack), so wie die Eingabe eines Spielers auf dem Server; --server --track
 // rechnet dieselbe Spur und kommt auf dieselbe Prüfsumme.
@@ -31,6 +31,7 @@ export module sandbox.playground;
 import ngine.core;
 import ngine.asset;
 import ngine.filesystem;
+import ngine.game;
 import ngine.input;
 import ngine.platform;
 import ngine.script;
@@ -45,10 +46,8 @@ import ngine.scene;
 import ngine.audio;
 import ngine.animation;
 import app.bots;
-import app.game_world;
 import app.model_scene;
 import app.paths;
-import app.player;
 import app.playground;
 import app.scripting;
 
@@ -77,7 +76,7 @@ struct Timing {
 // Ein Aufruf von apply() pro festem Schritt, vor GameWorld::update().
 export class PlaygroundTrack {
 public:
-    PlaygroundTrack(app::GameWorld& game, world::Entity figure)
+    PlaygroundTrack(game::GameWorld& game, world::Entity figure)
         : game_{&game}, figure_{figure}, actions_{input::ActionMap::standard()} {
         game.bind_player(figure, actions_);
     }
@@ -125,13 +124,13 @@ private:
             return;
         }
         const math::DVec3 at = box.get<world::Transform>()->position;
-        app::PlayerInput input;
+        game::PlayerInput input;
         input.dig_radius = 1.4f;
-        app::dig({.terrain = terrain, .point = at - math::DVec3{0.0, 0.6, 0.0}}, input, false);
+        game::dig({.terrain = terrain, .point = at - math::DVec3{0.0, 0.6, 0.0}}, input, false);
         ++dug_;
     }
 
-    app::GameWorld* game_;
+    game::GameWorld* game_;
     world::Entity figure_;
     input::ActionState actions_;
     u64 dug_ = 0;
@@ -144,10 +143,10 @@ export int run_playground_headless(u64 frames, math::DVec3 origin, u32 extra_bod
     // Vor der Welt angelegt, damit sie nach deren Skripten endet.
     const std::unique_ptr<script::ScriptRuntime> runtime =
         use_scripts ? app::start_script_runtime() : nullptr;
-    app::GameWorld game{{.content = app::sandbox_content(),
-                         .database = database,
-                         .cache = cache,
-                         .deterministic = true}};
+    game::GameWorld game{{.content = app::sandbox_content(),
+                          .database = database,
+                          .cache = cache,
+                          .deterministic = true}};
     world::World& world = game.world();
     physics::PhysicsWorld& physics = game.physics();
     world::Simulation& simulation = game.simulation();
@@ -162,7 +161,7 @@ export int run_playground_headless(u64 frames, math::DVec3 origin, u32 extra_bod
         game.enable_scripts(*runtime, nullptr, {.watch = false, .wait = true});
     }
     const app::PlaygroundInfo info = app::load_playground(game, origin, extra_bodies);
-    world::Entity player = app::find_player(world);
+    world::Entity player = game::find_player(world);
     // Audio (R4.5) über das Null-Gerät: Radio, Wind, Summen und Schritte der Figur. Es liest die
     // Welt nur; mit --no-audio bleibt die Prüfsumme gleich.
     std::optional<audio::AudioEngine> audio_engine;
@@ -438,7 +437,7 @@ void add_fire_and_traces(world::World& world, const app::PlaygroundLayout& layou
 } // namespace
 
 export int save_playground(const std::string& path, const asset::AssetDatabase* database) {
-    reflect::TypeRegistry types = app::make_game_types(app::sandbox_content());
+    reflect::TypeRegistry types = game::make_game_types(app::sandbox_content());
     // Wie die Skripte in der App nach den Typen der Engine.
     types.add<WalkFields>("Stroll")
         .field("Radius", &WalkFields::radius)

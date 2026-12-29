@@ -4,12 +4,12 @@ using NGine;
 
 namespace GameScripts;
 
-// Steuerung der Spielfigur (R4.4; bis R4.3 apply_controls() in apps/common/player.cppm). Blick,
+// Steuerung der Spielfigur (R4.4; ohne Skripte apply_controls() in ngine.game). Blick,
 // Kamera und Graben pro Bild in Update, die Bewegung im festen Schritt. Die Bewegung rechnet die
 // Physik (CharacterController), die Kamera bleibt in C++ (player_view()) und liest PlayerInput.
 // Seit R4.6 setzt das Skript auch die Parameter der Animation, seit R6.8 wirbelt jeder Pinselstrich
 // eine Staubwolke auf (eine Entity mit ParticleEmitter, nach DustDuration Sekunden wieder weg; wie
-// app::DustPuffs ohne Skript). Im Netz entsteht sie auf dem Server und kommt repliziert zu allen.
+// game::DustPuffs ohne Skript). Im Netz entsteht sie auf dem Server und kommt repliziert zu allen.
 public class PlayerController : Script
 {
     // Pause zwischen zwei Pinselstrichen beim gehaltenen Graben, in Sekunden.

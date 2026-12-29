@@ -72,7 +72,7 @@ sequenceDiagram
 
 - **Vorhersage (R5.3, [ADR 0053](../adr/0053-commands-prediction-reconciliation.md)):** Der Client
   schickt pro festem Schritt einen nummerierten Befehl (Blick und Aktionen) und rechnet seine Figur
-  mit der Physik im Modus `remote` selbst voraus (`app::PlayerPrediction`). Der Server arbeitet
+  mit der Physik im Modus `remote` selbst voraus (`game::PlayerPrediction`). Der Server arbeitet
   die Befehle über eine `CommandQueue` mit zwei Befehlen Puffer ab und meldet nach jedem
   Schnappschuss den Stand der Figur (`Owner`); der Client stellt danach seinen Takt um höchstens
   ±5 % nach. Weicht der Stand um mehr als 1 cm oder 5 cm/s ab, übernimmt der `Predictor` ihn und
@@ -81,7 +81,7 @@ sequenceDiagram
 
 - **Terrain (R5.4, [ADR 0054](../adr/0054-terrain-deltas-over-network.md)):** Gegraben wird über
   die Aktion `dig` im Befehl; der Server wirft den Strahl aus dem Auge seiner Figur
-  (`app::figure_dig_target()`, `app::DigTimer`). Mit jedem Schnappschuss vergleicht
+  (`game::figure_dig_target()`, `game::DigTimer`). Mit jedem Schnappschuss vergleicht
   `TerrainSender` die Momentaufnahme der Deltas jedes Terrains mit der vorigen und schickt jedem
   Client die geänderten Chunks: in 150 m um seine Figur sofort (höchstens 64 KB je Nachricht), den
   Rest nach Abstand mit 128 KB/s, dazu einmal „Umgebung vollständig“. Der Client setzt sie mit

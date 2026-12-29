@@ -13,13 +13,13 @@
 #include <vector>
 
 import ngine.core;
+import ngine.game;
 import ngine.math;
 import ngine.net;
 import ngine.reflect;
 import ngine.scene;
 import ngine.replication;
 import ngine.world;
-import app.game_world;
 
 // Tageszeit im Netz (R6.4, NAT-03): Der Server zählt die Uhr im festen Schritt und repliziert sie
 // als globale Komponente; zwei Clients glätten sie mit scene::TimeOfDayFollower zwischen den
@@ -64,7 +64,7 @@ struct SkyClient {
         }
     }
 
-    app::GameWorld game{{.worker_count = 1}};
+    game::GameWorld game{{.worker_count = 1}};
     std::unique_ptr<replication::Schema> schema;
     std::unique_ptr<net::Transport> transport;
     std::unique_ptr<replication::Client> client;
@@ -75,8 +75,8 @@ struct SkyClient {
 
 } // namespace
 
-TEST_CASE("Server and two clients share the time of day", "[app][net]") {
-    app::GameWorld server{{.worker_count = 1}};
+TEST_CASE("Server and two clients share the time of day", "[game][net]") {
+    game::GameWorld server{{.worker_count = 1}};
     world::World& world = server.world();
     scene::create_sky(world, scene::TimeOfDay{.hours = 17.0, .speed = speed});
     replication::register_types(server.types());

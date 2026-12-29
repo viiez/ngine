@@ -15,6 +15,7 @@ export module benchmark.scene_world;
 
 import ngine.asset;
 import ngine.core;
+import ngine.game;
 import ngine.jobs;
 import ngine.math;
 import ngine.reflect;
@@ -25,7 +26,6 @@ import ngine.voxel;
 import ngine.world;
 import ngine.terrain;
 import ngine.scene;
-import app.game_world;
 import app.playground;
 import app.model_scene;
 import benchmark.path;
@@ -220,7 +220,7 @@ public:
     }
 
 private:
-    reflect::TypeRegistry types_{app::make_game_types(app::sandbox_content())};
+    reflect::TypeRegistry types_{game::make_game_types(app::sandbox_content())};
     world::World world_{types_};
     jobs::JobSystem jobs_;
     world::Entity terrain_;

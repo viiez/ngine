@@ -16,10 +16,10 @@ import ngine.core;
 import ngine.asset;
 import ngine.edit;
 import ngine.filesystem;
+import ngine.game;
 import ngine.math;
 import ngine.world;
 import ngine.scene;
-import app.prefabs;
 
 namespace editor {
 
@@ -44,7 +44,7 @@ public:
     // Speichert den Teilbaum unter selected als neue Vorlage und macht ihn zu ihrer Instanz (ein
     // Undo-Schritt löst die Verknüpfung, die Datei bleibt).
     static void save_as_prefab(edit::SceneDocument& document, edit::EntityId selected,
-                               asset::AssetDatabase& database, app::PrefabLibrary& library) {
+                               asset::AssetDatabase& database, game::PrefabLibrary& library) {
         world::World& world = document.world();
         const u64 entity = document.entity_of(selected);
         if (entity == 0 || document.read_only()) {
@@ -115,7 +115,8 @@ public:
     // Schreibt die Instanz, zu der selected gehört, als neuen Stand ihrer Vorlage. Hot Reload lädt
     // die Datei neu und zieht die anderen Instanzen nach.
     static void apply_to_prefab(edit::SceneDocument& document, edit::EntityId selected,
-                                const asset::AssetDatabase& database, app::PrefabLibrary& library) {
+                                const asset::AssetDatabase& database,
+                                game::PrefabLibrary& library) {
         world::World& world = document.world();
         const u64 root = scene::instance_root(world, document.entity_of(selected));
         if (root == 0) {
@@ -139,7 +140,7 @@ public:
     // Instanz einer Vorlage aus dem Asset-Browser an position einfügen (ein Undo-Schritt) und
     // auswählen.
     static void insert(edit::SceneDocument& document, edit::Selection& selection,
-                       app::PrefabLibrary& library, const asset::AssetInfo& info,
+                       game::PrefabLibrary& library, const asset::AssetInfo& info,
                        math::DVec3 position) {
         if (document.read_only()) {
             return;

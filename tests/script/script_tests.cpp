@@ -849,7 +849,7 @@ TEST_CASE("Scripts build in the background and reload with their field values", 
 
 namespace {
 
-// Stellvertreter für app::PlayerInput (apps/common): dieselben Namen, die PlayerController.cs
+// Stellvertreter für game::PlayerInput (apps/common): dieselben Namen, die PlayerController.cs
 // benutzt. Die Tests bauen ohne die Anwendungen.
 enum class TestCameraView : u8 { FirstPerson, Shoulder };
 struct TestPlayerInput {

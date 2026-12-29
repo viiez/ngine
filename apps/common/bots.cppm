@@ -16,20 +16,20 @@ export module app.bots;
 
 import ngine.core;
 import ngine.asset;
+import ngine.filesystem;
+import ngine.game;
 import ngine.input;
 import ngine.platform;
 import ngine.reflect;
 import ngine.replication;
 import ngine.script;
 import ngine.world;
-import app.game_server;
-import app.game_world;
-import app.net_client;
 import app.playground;
 
 namespace app {
 
 using namespace ngine;
+using namespace ngine::game;
 
 // So viele Schritte dauert die feste Spur, danach beginnt sie von vorn.
 export inline constexpr u64 track_length = 600;
@@ -54,6 +54,31 @@ export std::vector<platform::Event> scripted_events(u64 frame) {
         events.emplace_back(platform::event::MouseMoved{.x = 0.0f, .y = 0.0f, .dx = 5.5f});
     }
     return events;
+}
+
+// Skripte für einen Bot (R5.5): Seine Registry braucht dieselben
+// Skript-Typen wie die des Servers, sonst passt das Schema nicht, sobald Skripte repliziert werden.
+// Die Skripte laufen nicht; das System muss die Registry überleben lassen (vor ihr enden).
+// nullptr ohne Laufzeit oder Projekt.
+std::unique_ptr<script::ScriptSystem> make_client_scripts(script::ScriptRuntime* runtime,
+                                                          reflect::TypeRegistry& types,
+                                                          const asset::AssetDatabase* database) {
+    if (runtime == nullptr || database == nullptr) {
+        return nullptr;
+    }
+    const std::string project = filesystem::join(database->root(), "scripts/Scripts.csproj");
+    if (!filesystem::exists(project)) {
+        return nullptr;
+    }
+    auto scripts = std::make_unique<script::ScriptSystem>(
+        *runtime, types,
+        script::ScriptSystemDesc{.project = project,
+                                 .cache_dir = filesystem::join(database->root(), ".cache/scripts"),
+                                 .build = false,
+                                 .watch = false,
+                                 .role = script::ScriptRole::Client});
+    scripts->start(true);
+    return scripts;
 }
 
 // Ein Bot. Gehört dem Thread, der frame() aufruft.
