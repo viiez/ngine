@@ -7,10 +7,10 @@ module;
 #include <string_view>
 #include <vector>
 
-export module ngine.world:scene;
+export module ngine.scene:file;
 
 import ngine.core;
-import :ecs;
+import ngine.world;
 import :prefab;
 
 // Szenen speichern und laden (WORLD-05). Eine Szene ist JSON (ADR 0020):
@@ -37,7 +37,7 @@ import :prefab;
 // die Instanz und mit "parent_node" auf den Knoten. Dazu gibt es ein binäres Format (.nscene) mit
 // demselben Inhalt, Komponenten ohne Feldnamen im Binärformat der Reflection (ADR 0020): schneller
 // zu laden, aber nur für einen Build mit denselben Komponenten.
-export namespace ngine::world {
+export namespace ngine::scene {
 
 inline constexpr std::string_view scene_format = "ngine.scene";
 inline constexpr i64 scene_version = 1;
@@ -45,19 +45,19 @@ inline constexpr std::string_view binary_scene_extension = ".nscene";
 
 // Schreibt alle Entities mit ihren reflektierten Komponenten und Eltern. prefabs liefert die
 // Vorlagen der Instanzen, gegen die die Überschreibungen gerechnet werden.
-[[nodiscard]] std::string save_scene(const World& world, const PrefabLookup& prefabs = {});
+[[nodiscard]] std::string save_scene(const world::World& world, const PrefabLookup& prefabs = {});
 
 // Legt die Entities der Szene zusätzlich zu den vorhandenen an und liefert, wie viele Einträge es
 // waren. Unbekannte Komponenten werden mit Warnung übersprungen; fehlt eine Vorlage, bleibt von der
 // Instanz nur die Wurzel mit ihren Überschreibungen als Text. Bei einem Fehler bleibt das bisher
 // Geladene in der Welt.
-[[nodiscard]] Result<usize> load_scene(World& world, std::string_view text,
+[[nodiscard]] Result<usize> load_scene(world::World& world, std::string_view text,
                                        const PrefabLookup& prefabs = {});
 
 // Dasselbe im Binärformat.
-[[nodiscard]] std::vector<std::byte> save_scene_binary(const World& world,
+[[nodiscard]] std::vector<std::byte> save_scene_binary(const world::World& world,
                                                        const PrefabLookup& prefabs = {});
-[[nodiscard]] Result<usize> load_scene_binary(World& world, std::span<const std::byte> data,
+[[nodiscard]] Result<usize> load_scene_binary(world::World& world, std::span<const std::byte> data,
                                               const PrefabLookup& prefabs = {});
 
 // Endet der Pfad auf .nscene?
@@ -65,9 +65,9 @@ inline constexpr std::string_view binary_scene_extension = ".nscene";
 
 // Speichert binär, wenn der Pfad auf .nscene endet, sonst als JSON. Laden erkennt das Format am
 // Inhalt.
-[[nodiscard]] Result<void> save_scene_file(const World& world, std::string_view path,
+[[nodiscard]] Result<void> save_scene_file(const world::World& world, std::string_view path,
                                            const PrefabLookup& prefabs = {});
-[[nodiscard]] Result<usize> load_scene_file(World& world, std::string_view path,
+[[nodiscard]] Result<usize> load_scene_file(world::World& world, std::string_view path,
                                             const PrefabLookup& prefabs = {});
 
-} // namespace ngine::world
+} // namespace ngine::scene

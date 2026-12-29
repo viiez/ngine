@@ -23,7 +23,7 @@ module;
 //     "path": [ { "t": 0, "eye": [x, y, z], "target": [x, y, z] }, ... ]
 //   }
 //
-// "world" ist eine Szene der Engine (world::load_scene(), WORLD-05): Terrain, Himmel, Lichter und
+// "world" ist eine Szene der Engine (scene::load_scene(), WORLD-05): Terrain, Himmel, Lichter und
 // was sonst reflektiert ist; fehlende Felder behalten ihre Vorgaben. Mit "heights": "ground"
 // (Vorgabe) zählt y in Metern über dem Boden an derselben Stelle (x, z), mit "absolute" in der
 // Welt; so bleibt ein Flug über dem Boden, auch wenn sich der Generator ändert. Eingriffe sind

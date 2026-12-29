@@ -14,7 +14,7 @@ module;
 #include <utility>
 #include <vector>
 
-module ngine.world;
+module ngine.scene;
 
 import ngine.core;
 import ngine.math;
@@ -22,13 +22,13 @@ import ngine.reflect;
 import ngine.serialize;
 import ngine.filesystem;
 
-namespace ngine::world {
+namespace ngine::scene {
 
 namespace {
 
 // Daten einer Komponente type an entity, nullptr ohne. Über die Besucher-Schnittstelle, damit es
 // auch auf einer konstanten Welt geht.
-const void* find_component(const World& world, u64 entity, const reflect::TypeInfo* type) {
+const void* find_component(const world::World& world, u64 entity, const reflect::TypeInfo* type) {
     if (type == nullptr) {
         return nullptr;
     }
@@ -36,33 +36,34 @@ const void* find_component(const World& world, u64 entity, const reflect::TypeIn
         const reflect::TypeInfo* type;
         const void* found = nullptr;
     } search{.type = type};
-    world.for_each_component(entity, ComponentVisitor{
-                                         .context = &search,
-                                         .visit =
-                                             [](void* context, const reflect::TypeInfo& info,
-                                                ComponentId /*component*/, const void* data) {
-                                                 auto& s = *static_cast<Search*>(context);
-                                                 if (&info == s.type) {
-                                                     s.found = data;
-                                                 }
-                                             },
-                                     });
+    world.for_each_component(entity,
+                             world::ComponentVisitor{
+                                 .context = &search,
+                                 .visit =
+                                     [](void* context, const reflect::TypeInfo& info,
+                                        world::ComponentId /*component*/, const void* data) {
+                                         auto& s = *static_cast<Search*>(context);
+                                         if (&info == s.type) {
+                                             s.found = data;
+                                         }
+                                     },
+                             });
     return search.found;
 }
 
-const PrefabInstance* instance_of(const World& world, u64 entity) {
+const PrefabInstance* instance_of(const world::World& world, u64 entity) {
     return static_cast<const PrefabInstance*>(
         find_component(world, entity, world.types().find<PrefabInstance>()));
 }
 
-const PrefabNode* node_of(const World& world, u64 entity) {
+const PrefabNode* node_of(const world::World& world, u64 entity) {
     return static_cast<const PrefabNode*>(
         find_component(world, entity, world.types().find<PrefabNode>()));
 }
 
 // Knoten der Instanz unterhalb von entity (Tiefensuche, Eltern vor Kindern). Eine verschachtelte
 // Instanz gehört nicht dazu.
-void collect_nodes(const World& world, u64 entity, std::vector<std::pair<u32, u64>>& out) {
+void collect_nodes(const world::World& world, u64 entity, std::vector<std::pair<u32, u64>>& out) {
     const PrefabNode* node = node_of(world, entity);
     if (node == nullptr) {
         return;
@@ -109,7 +110,7 @@ json::Value effective_value(const reflect::TypeInfo& type, const json::Value& pa
 }
 
 // Überschreibungen eines Knotens: Komponente → abweichende Felder.
-json::Value node_overrides(const World& world, u64 entity, const Prefab::Node* node) {
+json::Value node_overrides(const world::World& world, u64 entity, const Prefab::Node* node) {
     const json::Value current = components_to_json(world, entity);
     json::Value result{json::Object{}};
     for (const json::Member& component : *current.object()) {
@@ -177,7 +178,7 @@ const NodeOverride* find_override(const std::unordered_map<u32, NodeOverride>& b
 }
 
 // Entfernt die Komponenten aus removed (Array von Namen), auch unbekannte.
-void remove_components(World& world, u64 entity, const json::Value* removed) {
+void remove_components(world::World& world, u64 entity, const json::Value* removed) {
     if (removed == nullptr || removed->array() == nullptr) {
         return;
     }
@@ -194,7 +195,7 @@ void remove_components(World& world, u64 entity, const json::Value* removed) {
         if (unknown_type == nullptr) {
             continue;
         }
-        const ComponentId unknown = world.component(*unknown_type);
+        const world::ComponentId unknown = world.component(*unknown_type);
         auto* stored = static_cast<UnknownComponents*>(world.get_mut(entity, unknown));
         if (stored == nullptr) {
             continue;
@@ -232,8 +233,8 @@ std::vector<bool> removed_nodes(const Prefab& prefab,
 constexpr u32 max_nesting = 8;
 
 template <typename T>
-void set_value(World& world, u64 entity, const T& value) {
-    Entity{world, entity}.set(value);
+void set_value(world::World& world, u64 entity, const T& value) {
+    world::Entity{world, entity}.set(value);
 }
 
 // Warnt einmal pro Name; danach nur noch zur Fehlersuche (z. B. Skripte, die noch bauen).
@@ -254,20 +255,21 @@ void warn_unknown(std::string_view context, const std::string& name) {
 
 } // namespace
 
-json::Value components_to_json(const World& world, u64 entity) {
+json::Value components_to_json(const world::World& world, u64 entity) {
     // Reihenfolge der Registrierung statt der Anmeldung in der Welt: Welten, die Komponenten in
     // anderer Reihenfolge angemeldet haben, schreiben so denselben Text.
     std::vector<std::pair<const reflect::TypeInfo*, const void*>> found;
-    auto visit = [&](const reflect::TypeInfo& type, ComponentId /*component*/, const void* data) {
+    auto visit = [&](const reflect::TypeInfo& type, world::ComponentId /*component*/,
+                     const void* data) {
         if (!type.transient) {
             found.emplace_back(&type, data);
         }
     };
-    world.for_each_component(entity, ComponentVisitor{
+    world.for_each_component(entity, world::ComponentVisitor{
                                          .context = &visit,
                                          .visit =
                                              [](void* context, const reflect::TypeInfo& type,
-                                                ComponentId component, const void* data) {
+                                                world::ComponentId component, const void* data) {
                                                  (*static_cast<decltype(visit)*>(context))(
                                                      type, component, data);
                                              },
@@ -292,14 +294,14 @@ json::Value components_to_json(const World& world, u64 entity) {
     return components;
 }
 
-usize adopt_unknown_components(World& world) {
+usize adopt_unknown_components(world::World& world) {
     const reflect::TypeInfo* unknown_type = world.types().find<UnknownComponents>();
     if (unknown_type == nullptr) {
         return 0;
     }
-    const ComponentId unknown = world.component(*unknown_type);
+    const world::ComponentId unknown = world.component(*unknown_type);
     std::vector<std::pair<u64, std::string>> stored;
-    world.each<const UnknownComponents>([&](Entity entity, const UnknownComponents& value) {
+    world.each<const UnknownComponents>([&](world::Entity entity, const UnknownComponents& value) {
         stored.emplace_back(entity.id(), value.json);
     });
     usize adopted = 0;
@@ -315,7 +317,7 @@ usize adopt_unknown_components(World& world) {
                 rest[member.key] = std::move(member.value);
                 continue;
             }
-            const ComponentId component = world.component(*type);
+            const world::ComponentId component = world.component(*type);
             void* data = world.ensure(entity, component);
             if (auto result = serialize::from_json(member.value, data, *type); !result) {
                 log::warn("Entity {}: component '{}' no longer matches: {}", entity, member.key,
@@ -335,7 +337,7 @@ usize adopt_unknown_components(World& world) {
     return adopted;
 }
 
-Result<void> components_from_json(World& world, u64 entity, const json::Value& components,
+Result<void> components_from_json(world::World& world, u64 entity, const json::Value& components,
                                   std::string_view context) {
     if (components.object() == nullptr) {
         return std::unexpected(std::format("{}: \"components\" is not an object", context));
@@ -348,7 +350,7 @@ Result<void> components_from_json(World& world, u64 entity, const json::Value& c
             unknown[member.key] = member.value;
             continue;
         }
-        const ComponentId component = world.component(*type);
+        const world::ComponentId component = world.component(*type);
         void* data = world.ensure(entity, component);
         if (auto result = serialize::from_json(member.value, data, *type); !result) {
             return std::unexpected(std::format("{}: {}", context, result.error()));
@@ -357,7 +359,7 @@ Result<void> components_from_json(World& world, u64 entity, const json::Value& c
     }
     if (!unknown.object()->empty()) {
         // Zu schon vorhandenen unbekannten Komponenten dazu (Überschreibungen einer Vorlage).
-        const ComponentId component = world.component<UnknownComponents>();
+        const world::ComponentId component = world.component<UnknownComponents>();
         auto* stored = static_cast<UnknownComponents*>(world.ensure(entity, component));
         if (auto parsed = json::parse(stored->json); parsed && parsed->object() != nullptr) {
             for (json::Member& member : *unknown.object()) {
@@ -487,7 +489,7 @@ std::string write_prefab(const Prefab& prefab) {
     return json::write(root);
 }
 
-std::vector<PrefabLayoutNode> prefab_layout(const World& world, u64 root,
+std::vector<PrefabLayoutNode> prefab_layout(const world::World& world, u64 root,
                                             const PrefabLookup& prefabs) {
     // Ist root eine Instanz, behalten ihre Knoten die IDs: Überschreibungen in Szenen beziehen
     // sich darauf. Neue Entities zählen danach weiter.
@@ -532,7 +534,7 @@ std::vector<PrefabLayoutNode> prefab_layout(const World& world, u64 root,
     return layout;
 }
 
-Prefab make_prefab(const World& world, u64 root, const PrefabLookup& prefabs) {
+Prefab make_prefab(const world::World& world, u64 root, const PrefabLookup& prefabs) {
     Prefab prefab;
     for (const PrefabLayoutNode& entry : prefab_layout(world, root, prefabs)) {
         Prefab::Node node{.id = entry.node, .parent = entry.parent};
@@ -556,7 +558,7 @@ Prefab make_prefab(const World& world, u64 root, const PrefabLookup& prefabs) {
     return prefab;
 }
 
-u64 instance_root(const World& world, u64 entity) {
+u64 instance_root(const world::World& world, u64 entity) {
     while (entity != 0 && world.alive(entity)) {
         if (instance_of(world, entity) != nullptr) {
             return entity;
@@ -569,7 +571,7 @@ u64 instance_root(const World& world, u64 entity) {
     return 0;
 }
 
-std::vector<std::pair<u32, u64>> instance_nodes(const World& world, u64 root) {
+std::vector<std::pair<u32, u64>> instance_nodes(const world::World& world, u64 root) {
     std::vector<std::pair<u32, u64>> nodes;
     if (instance_of(world, root) == nullptr) {
         return nodes;
@@ -584,7 +586,7 @@ std::vector<std::pair<u32, u64>> instance_nodes(const World& world, u64 root) {
     return nodes;
 }
 
-std::vector<std::pair<u32, u64>> nested_instances(const World& world, u64 root) {
+std::vector<std::pair<u32, u64>> nested_instances(const world::World& world, u64 root) {
     std::vector<std::pair<u32, u64>> nested;
     for (const auto& [node, entity] : instance_nodes(world, root)) {
         for (const u64 child : world.children(entity)) {
@@ -597,7 +599,7 @@ std::vector<std::pair<u32, u64>> nested_instances(const World& world, u64 root) 
     return nested;
 }
 
-json::Value prefab_overrides(const World& world, u64 root, const Prefab& prefab,
+json::Value prefab_overrides(const world::World& world, u64 root, const Prefab& prefab,
                              const PrefabLookup& prefabs) {
     std::unordered_map<u32, u64> present;
     for (const auto& [node, entity] : instance_nodes(world, root)) {
@@ -675,8 +677,9 @@ namespace {
 
 // Legt die verschachtelte Instanz eines Knotens unter parent an; ohne Vorlage (oder zu tief) nur
 // ihre Wurzel mit den Überschreibungen als Text.
-Result<u64> create_nested(World& world, const Prefab::Node& node, const json::Value* overrides,
-                          u64 parent, const PrefabLookup& prefabs, u32 depth) {
+Result<u64> create_nested(world::World& world, const Prefab::Node& node,
+                          const json::Value* overrides, u64 parent, const PrefabLookup& prefabs,
+                          u32 depth) {
     const Prefab* nested = prefabs ? prefabs(node.prefab) : nullptr;
     if (nested != nullptr && depth < max_nesting) {
         auto instance =
@@ -706,14 +709,15 @@ Result<u64> create_nested(World& world, const Prefab::Node& node, const json::Va
 
 } // namespace
 
-Result<Entity> instantiate(World& world, const Prefab& prefab, u64 prefab_id,
-                           const json::Value* overrides, u64 parent, const PrefabLookup& prefabs) {
+Result<world::Entity> instantiate(world::World& world, const Prefab& prefab, u64 prefab_id,
+                                  const json::Value* overrides, u64 parent,
+                                  const PrefabLookup& prefabs) {
     return instantiate_at(world, prefab, prefab_id, overrides, parent, 0, prefabs);
 }
 
-Result<Entity> instantiate_at(World& world, const Prefab& prefab, u64 prefab_id,
-                              const json::Value* overrides, u64 parent, u64 root,
-                              const PrefabLookup& prefabs, u32 depth) {
+Result<world::Entity> instantiate_at(world::World& world, const Prefab& prefab, u64 prefab_id,
+                                     const json::Value* overrides, u64 parent, u64 root,
+                                     const PrefabLookup& prefabs, u32 depth) {
     if (prefab.nodes.empty()) {
         if (root != 0) {
             world.destroy(root);
@@ -724,7 +728,7 @@ Result<Entity> instantiate_at(World& world, const Prefab& prefab, u64 prefab_id,
     const std::vector<bool> removed = removed_nodes(prefab, by_node);
     std::vector<u64> created(prefab.nodes.size(), 0);
     std::vector<u64> order;
-    const auto fail = [&](std::string message) -> Result<Entity> {
+    const auto fail = [&](std::string message) -> Result<world::Entity> {
         for (auto it = order.rbegin(); it != order.rend(); ++it) {
             if (world.alive(*it)) {
                 world.destroy(*it);
@@ -774,11 +778,11 @@ Result<Entity> instantiate_at(World& world, const Prefab& prefab, u64 prefab_id,
         set_value(world, entity, PrefabNode{.node = node.id});
     }
     set_value(world, created.front(), PrefabInstance{.prefab = prefab_id});
-    return Entity{world, created.front()};
+    return world::Entity{world, created.front()};
 }
 
-usize update_instances(World& world, u64 prefab_id, const Prefab& before, const Prefab& after,
-                       const PrefabLookup& prefabs) {
+usize update_instances(world::World& world, u64 prefab_id, const Prefab& before,
+                       const Prefab& after, const PrefabLookup& prefabs) {
     if (after.nodes.empty()) {
         return 0;
     }
@@ -904,10 +908,10 @@ usize update_instances(World& world, u64 prefab_id, const Prefab& before, const 
     return roots.size();
 }
 
-void unpack_instance(World& world, u64 root) {
+void unpack_instance(world::World& world, u64 root) {
     const auto nodes = instance_nodes(world, root);
     const auto nested = nested_instances(world, root);
-    const ComponentId node_component = world.component<PrefabNode>();
+    const world::ComponentId node_component = world.component<PrefabNode>();
     for (const auto& [node, entity] : nodes) {
         world.remove(entity, node_component);
     }
@@ -920,8 +924,8 @@ void unpack_instance(World& world, u64 root) {
     world.remove(root, world.component<PrefabOverrides>());
 }
 
-void register_scene_types(reflect::TypeRegistry& types) {
-    register_terrain_types(types);
+void register_types(reflect::TypeRegistry& types) {
+    world::register_terrain_types(types);
     if (types.find<PrefabInstance>() == nullptr) {
         types.add<PrefabInstance>("PrefabInstance")
             .transient()
@@ -944,4 +948,4 @@ void register_scene_types(reflect::TypeRegistry& types) {
     }
 }
 
-} // namespace ngine::world
+} // namespace ngine::scene

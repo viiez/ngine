@@ -8,6 +8,7 @@ import ngine.core;
 import ngine.reflect;
 import ngine.filesystem;
 import ngine.world;
+import ngine.scene;
 
 using namespace ngine;
 
@@ -26,7 +27,7 @@ struct Planet {
 
 reflect::TypeRegistry make_types() {
     reflect::TypeRegistry types;
-    world::register_scene_types(types);
+    scene::register_types(types);
     types.add<Orbit>("Orbit")
         .field("radius", &Orbit::radius)
         .field("speed", &Orbit::speed)
@@ -48,19 +49,19 @@ void build_solar_system(world::World& world) {
 
 } // namespace
 
-TEST_CASE("Scenes round trip with hierarchy and components", "[world][scene]") {
+TEST_CASE("Scenes round trip with hierarchy and components", "[scene]") {
     const auto types = make_types();
     world::World original{types};
     build_solar_system(original);
-    const std::string text = world::save_scene(original);
+    const std::string text = scene::save_scene(original);
 
     world::World loaded{types};
-    const auto count = world::load_scene(loaded, text);
+    const auto count = scene::load_scene(loaded, text);
     REQUIRE(count);
     CHECK(*count == 5);
     CHECK(loaded.entity_count() == 5);
     // Dieselbe Szene ergibt denselben Text: Hierarchie, Reihenfolge und Werte sind gleich.
-    CHECK(world::save_scene(loaded) == text);
+    CHECK(scene::save_scene(loaded) == text);
 
     int moons = 0;
     loaded.each<const world::Name>([&](world::Entity entity, const world::Name& name) {
@@ -75,7 +76,7 @@ TEST_CASE("Scenes round trip with hierarchy and components", "[world][scene]") {
     CHECK(moons == 1);
 }
 
-TEST_CASE("Scene files are written and read", "[world][scene]") {
+TEST_CASE("Scene files are written and read", "[scene]") {
     const auto types = make_types();
     world::World original{types};
     build_solar_system(original);
@@ -84,19 +85,19 @@ TEST_CASE("Scene files are written and read", "[world][scene]") {
     const std::u8string base_text = base.u8string();
     const std::string dir{base_text.begin(), base_text.end()};
     const std::string path = filesystem::join(dir, "solar-system.scene.json");
-    REQUIRE(world::save_scene_file(original, path));
+    REQUIRE(scene::save_scene_file(original, path));
 
     world::World loaded{types};
-    const auto count = world::load_scene_file(loaded, path);
+    const auto count = scene::load_scene_file(loaded, path);
     REQUIRE(count);
     CHECK(*count == 5);
     static_cast<void>(filesystem::remove(dir));
 }
 
-TEST_CASE("Scenes keep unknown components and defaults for missing fields", "[world][scene]") {
+TEST_CASE("Scenes keep unknown components and defaults for missing fields", "[scene]") {
     const auto types = make_types();
     world::World world{types};
-    const auto count = world::load_scene(world, R"({
+    const auto count = scene::load_scene(world, R"({
         "format": "ngine.scene", "version": 1,
         "entities": [
             {"id": 7, "components": {"Name": {"value": "A"}, "Does not exist": {}}},
@@ -112,8 +113,7 @@ TEST_CASE("Scenes keep unknown components and defaults for missing fields", "[wo
     });
 }
 
-TEST_CASE("Unknown components survive saving and are adopted once the type exists",
-          "[world][scene]") {
+TEST_CASE("Unknown components survive saving and are adopted once the type exists", "[scene]") {
     const std::string text = R"({
         "format": "ngine.scene", "version": 1,
         "entities": [
@@ -122,16 +122,16 @@ TEST_CASE("Unknown components survive saving and are adopted once the type exist
     })";
     // Ohne den Typ (z. B. Skript fehlt): Werte bleiben als JSON und kommen beim Speichern zurück.
     reflect::TypeRegistry types;
-    world::register_scene_types(types);
+    scene::register_types(types);
     world::World world{types};
-    REQUIRE(world::load_scene(world, text));
-    const std::string saved = world::save_scene(world);
+    REQUIRE(scene::load_scene(world, text));
+    const std::string saved = scene::save_scene(world);
     CHECK(saved.find("\"Lantern\": {") != std::string::npos);
     CHECK(saved.find("\"on\": true") != std::string::npos);
     CHECK(saved.find("UnknownComponents") == std::string::npos);
     world::World again{types};
-    REQUIRE(world::load_scene(again, saved));
-    CHECK(world::save_scene(again) == saved);
+    REQUIRE(scene::load_scene(again, saved));
+    CHECK(scene::save_scene(again) == saved);
 
     // Der Typ kommt dazu (Skripte gebaut): adopt_unknown_components übernimmt die Werte.
     const reflect::TypeInfo& bool_type = *types.find("bool");
@@ -140,26 +140,26 @@ TEST_CASE("Unknown components survive saving and are adopted once the type exist
     const std::vector<reflect::TypeRegistry::CompositeField> fields{
         {.name = "on", .type = &bool_type}, {.name = "color", .type = vec3}};
     const reflect::TypeInfo& lantern = types.add_composite("Lantern", fields);
-    CHECK(world::adopt_unknown_components(world) == 1);
+    CHECK(scene::adopt_unknown_components(world) == 1);
     usize found = 0;
     world.each<const world::Name>([&](world::Entity entity, const world::Name&) {
         const void* data = world.get(entity.id(), world.component(lantern));
         REQUIRE(data != nullptr);
         CHECK(*static_cast<const bool*>(data));
-        CHECK_FALSE(entity.has<world::UnknownComponents>());
+        CHECK_FALSE(entity.has<scene::UnknownComponents>());
         ++found;
     });
     CHECK(found == 1);
-    const std::string adopted = world::save_scene(world);
+    const std::string adopted = scene::save_scene(world);
     CHECK(adopted.find("\"on\": true") != std::string::npos);
     CHECK(adopted.find("\"x\": 1.0") != std::string::npos); // jetzt mit Typ geschrieben
 }
 
-TEST_CASE("Scenes keep their order when the world reuses ids", "[world][scene]") {
+TEST_CASE("Scenes keep their order when the world reuses ids", "[scene]") {
     const auto types = make_types();
     world::World original{types};
     build_solar_system(original);
-    const std::string text = world::save_scene(original);
+    const std::string text = scene::save_scene(original);
 
     // Gelöschte Entities hinterlassen Kennungen, die die Welt in umgekehrter Reihenfolge wieder
     // vergibt (wie beim Öffnen einer Szene im Editor).
@@ -171,33 +171,33 @@ TEST_CASE("Scenes keep their order when the world reuses ids", "[world][scene]")
     for (world::Entity& entity : old) {
         entity.destroy();
     }
-    REQUIRE(world::load_scene(loaded, text));
-    CHECK(world::save_scene(loaded) == text);
+    REQUIRE(scene::load_scene(loaded, text));
+    CHECK(scene::save_scene(loaded) == text);
 }
 
-TEST_CASE("Failed scene loads leave no empty entities", "[world][scene]") {
+TEST_CASE("Failed scene loads leave no empty entities", "[scene]") {
     const auto types = make_types();
     world::World world{types};
-    CHECK_FALSE(world::load_scene(world, R"({"format": "ngine.scene", "version": 1,
+    CHECK_FALSE(scene::load_scene(world, R"({"format": "ngine.scene", "version": 1,
         "entities": [{"id": 1}, {"id": 2, "parent": 7}, {"id": 3}]})"));
     // Die erste Entity ist geladen; die zweite scheitert und bleibt wie die dritte nicht übrig
     // (seit R2.5 prüft das Laden den Elternteil, bevor es die Entity vergibt).
     CHECK(world.entity_count() == 1);
 }
 
-TEST_CASE("Invalid scenes report errors", "[world][scene]") {
+TEST_CASE("Invalid scenes report errors", "[scene]") {
     const auto types = make_types();
     world::World world{types};
-    CHECK_FALSE(world::load_scene(world, "not json"));
-    CHECK_FALSE(world::load_scene(world, R"({"format": "other", "version": 1, "entities": []})"));
+    CHECK_FALSE(scene::load_scene(world, "not json"));
+    CHECK_FALSE(scene::load_scene(world, R"({"format": "other", "version": 1, "entities": []})"));
     CHECK_FALSE(
-        world::load_scene(world, R"({"format": "ngine.scene", "version": 2, "entities": []})"));
-    CHECK_FALSE(world::load_scene(
+        scene::load_scene(world, R"({"format": "ngine.scene", "version": 2, "entities": []})"));
+    CHECK_FALSE(scene::load_scene(
         world, R"({"format": "ngine.scene", "version": 1, "entities": [{"id": 1, "parent": 2}]})"));
-    CHECK_FALSE(world::load_scene(
+    CHECK_FALSE(scene::load_scene(
         world, R"({"format": "ngine.scene", "version": 1, "entities": [{"id": 1}, {"id": 1}]})"));
 
-    const auto wrong_value = world::load_scene(world, R"({
+    const auto wrong_value = scene::load_scene(world, R"({
         "format": "ngine.scene", "version": 1,
         "entities": [{"id": 1, "components": {"Orbit": {"radius": "far"}}}]
     })");
@@ -205,10 +205,22 @@ TEST_CASE("Invalid scenes report errors", "[world][scene]") {
     CHECK(wrong_value.error().find("radius") != std::string::npos);
 }
 
-TEST_CASE("An empty world saves an empty scene", "[world][scene]") {
+TEST_CASE("An empty world saves an empty scene", "[scene]") {
     const auto types = make_types();
     const world::World world{types};
-    const std::string text = world::save_scene(world);
+    const std::string text = scene::save_scene(world);
     world::World loaded{types};
-    CHECK(world::load_scene(loaded, text) == 0u);
+    CHECK(scene::load_scene(loaded, text) == 0u);
+}
+
+TEST_CASE("Registering scene types brings everything below, also twice", "[scene]") {
+    reflect::TypeRegistry types;
+    scene::register_types(types);
+    CHECK(types.find<world::Transform>() != nullptr);
+    CHECK(types.find<world::Terrain>() != nullptr);
+    CHECK(types.find<scene::PrefabInstance>() != nullptr);
+    const usize count = types.types().size();
+    scene::register_types(types);
+    world::register_types(types);
+    CHECK(types.types().size() == count);
 }

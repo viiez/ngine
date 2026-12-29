@@ -8,6 +8,7 @@ import ngine.jobs;
 import ngine.math;
 import ngine.reflect;
 import ngine.world;
+import ngine.scene;
 
 using namespace ngine;
 using math::DVec3;
@@ -18,7 +19,7 @@ namespace {
 
 reflect::TypeRegistry make_types() {
     reflect::TypeRegistry types;
-    world::register_scene_types(types);
+    scene::register_types(types);
     return types;
 }
 
@@ -136,13 +137,13 @@ TEST_CASE("Scenes save Transform but not WorldTransform", "[world][transform][sc
         world::Entity child = world.create("Kind").set(at(DVec3{0.0, 1.0, 0.0}));
         child.set_parent(root);
         world::update_transforms(world);
-        text = world::save_scene(world);
+        text = scene::save_scene(world);
     }
     CHECK(text.find("\"Transform\"") != std::string::npos);
     CHECK(text.find("WorldTransform") == std::string::npos);
 
     world::World loaded{types};
-    REQUIRE(world::load_scene(loaded, text).has_value());
+    REQUIRE(scene::load_scene(loaded, text).has_value());
     world::update_transforms(loaded);
     usize checked = 0;
     loaded.each<const world::Name, const world::WorldTransform>(

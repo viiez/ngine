@@ -23,7 +23,7 @@ target_sources(ngine_benchmark PRIVATE FILE_SET CXX_MODULES FILES
 target_link_libraries(ngine_benchmark PRIVATE
     ngine_benchmark_core ngine::animation ngine::asset ngine::core ngine::editor_ui
     ngine::filesystem ngine::jobs ngine::math ngine::net ngine::physics ngine::platform ngine::profile
-    ngine::reflect ngine::render ngine::replication ngine::rhi ngine::rhi_vulkan ngine::serialize
+    ngine::reflect ngine::render ngine::replication ngine::rhi ngine::rhi_vulkan ngine::scene ngine::serialize
     ngine::voxel ngine::world ngine_app_common)
 ngine_set_compiler_options(ngine_benchmark)
 # Commit für den Bericht, Stand beim Konfigurieren (in der CI immer frisch).
@@ -46,7 +46,7 @@ add_executable(ngine_bench
     micro/serialize_bench.cpp micro/voxel_bench.cpp micro/world_bench.cpp)
 target_link_libraries(ngine_bench PRIVATE
     ngine_benchmark_core ngine::core ngine::filesystem ngine::jobs ngine::math ngine::platform
-    ngine::reflect ngine::render ngine::replication ngine::serialize ngine::voxel ngine::world
+    ngine::reflect ngine::render ngine::replication ngine::scene ngine::serialize ngine::voxel ngine::world
     Catch2::Catch2)
 ngine_set_compiler_options(ngine_bench)
 target_compile_definitions(ngine_bench PRIVATE NGINE_BENCHMARK_COMMIT="${NGINE_BENCHMARK_COMMIT}")

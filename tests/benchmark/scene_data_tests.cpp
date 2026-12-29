@@ -12,6 +12,7 @@ import ngine.render;
 import ngine.serialize;
 import ngine.voxel;
 import ngine.world;
+import ngine.scene;
 import benchmark.path;
 import benchmark.scene;
 
@@ -22,10 +23,10 @@ namespace json = ngine::json;
 
 // Wächter für die Daten der Szenen (R7.2): Der Flug bleibt in der Luft oder im ausgehöhlten
 // Stollen. Ändert sich der Generator, fällt hier auf, wenn eine Kamera in den Fels fliegt.
-// Geprüft am Generator ohne GPU, wie die App die Welt lädt (world::load_scene()).
+// Geprüft am Generator ohne GPU, wie die App die Welt lädt (scene::load_scene()).
 TEST_CASE("Benchmark flights stay out of solid ground", "[benchmark]") {
     ngine::reflect::TypeRegistry types;
-    ngine::world::register_scene_types(types);
+    ngine::scene::register_types(types);
     ngine::render::register_types(types);
     const std::string folder = NGINE_BENCHMARK_ASSETS "/scenes";
     const auto entries = ngine::filesystem::list_directory(folder);
@@ -44,7 +45,7 @@ TEST_CASE("Benchmark flights stay out of solid ground", "[benchmark]") {
         // Stresstests liegen in einem eigenen Ordner; Szenen zählen zur Punktzahl.
         CHECK_FALSE(scene->stress);
         ngine::world::World world{types};
-        REQUIRE(ngine::world::load_scene(world, json::write(scene->world)));
+        REQUIRE(ngine::scene::load_scene(world, json::write(scene->world)));
         std::optional<ngine::voxel::Generator> generator;
         DVec3 origin;
         world.each<ngine::world::Terrain>(

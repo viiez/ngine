@@ -1,22 +1,20 @@
 # ngine.world
 
 **Aufgabe:** Spielzustand im ECS ([ADR 0003](../adr/0003-ecs-flecs.md)) mit Hierarchie, Transforms,
-Systemen auf dem Job-System, Spielschleife mit festem Schritt, Szenen und Prefabs. Dazu das
-Voxel-Terrain als Komponente samt Streaming, Bearbeiten, Deltas und Vegetation. flecs bindet nur
-`world.cpp` ein.
+Systemen auf dem Job-System und Spielschleife mit festem Schritt. Dazu das Voxel-Terrain als
+Komponente samt Streaming, Bearbeiten, Deltas und Vegetation. flecs bindet nur `world.cpp` ein.
+Szenen und Prefabs stehen in [`ngine.scene`](scene.md).
 
 **Schnittstelle**
 
 | Partition | Inhalt |
 | --- | --- |
 | `:ecs` | `World` (besitzt Entities und Komponenten), `Entity` (Welt und 64-Bit-Kennung mit Generation), `Query`, `ComponentId`, `ComponentVisitor`, `HierarchyVisitor`, `Time` |
-| `:components` | `Name`, `register_types()` für das ECS; Terrain und Szenen haben `register_terrain_types()` und `register_scene_types()` |
+| `:components` | `Name`, `register_types()` für das ECS; das Terrain hat `register_terrain_types()` |
 | `:transform` | `Transform` (relativ zum Elternteil, Position in 64 Bit), `WorldTransform` (`math::Affine`, transient), `update_transforms()`, `world_affine()` |
 | `:schedule` | `Schedule` mit `Phase` und `SystemOptions` ([ADR 0019](../adr/0019-systems-on-job-system.md)); misst seit R7.2 die CPU-Zeit jedes Systems unter seinem Namen (`profile::SectionScope`, für den Benchmark) |
 | `:commands` | `Commands`: Strukturänderungen aus Systemen, ausgeführt nach `Schedule::run()` (WORLD-09) |
 | `:simulation` | `Simulation`: Spielschleife mit festem Schritt, Phasen und Interpolation (`Interpolated`, [ADR 0044](../adr/0044-game-loop-phases-fixed-step-commands.md)) |
-| `:scene` | `save_scene()`, `load_scene()` als JSON ([ADR 0020](../adr/0020-scene-format-json.md)) und binär (`.nscene`), `save_scene_file()` wählt nach der Endung |
-| `:prefab` | `Prefab`, `PrefabInstance`, Überschreibungen je Feld, verschachtelte Instanzen, `instantiate()`, `update_instances()`, `unpack_instance()` ([ADR 0037](../adr/0037-prefabs-field-overrides.md), [ADR 0048](../adr/0048-prefab-removals-nested-instances.md)); `UnknownComponents` hält Komponenten unbekannter Typen |
 | `:terrain` | `Terrain` (Komponente, gespeichert wird nur die Beschreibung), `TerrainObserver`, `TerrainState` (transient), `update_terrains()` mit Streaming ([ADR 0038](../adr/0038-terrain-chunks-shared-geometry.md), [ADR 0041](../adr/0041-lod-octree-surface-nets-streaming.md)), `raycast_terrain()`, `edit_terrain()`, Deltas und Regionen-Dateien ([ADR 0042](../adr/0042-terrain-deltas-region-files.md)) |
 | `:terrain_materials` | `TerrainMaterial` (Aussehen, Oberfläche für die Physik, Klang), Tabelle aus Datei |
 | `:vegetation` | `Vegetation`, Pflanzenarten und Gras, Tabelle aus Datei ([ADR 0060](../adr/0060-vegetation-deterministic-distribution.md)) |
@@ -33,10 +31,8 @@ Voxel-Terrain als Komponente samt Streaming, Bearbeiten, Deltas und Vegetation. 
 - **Abfragen** merken sich ihre Tabellen; Strukturänderungen in `each()` werden aufgeschoben.
 - **Systeme:** Aus `const` ergeben sich Lese- und Schreibzugriffe, Systeme ohne Konflikt laufen
   parallel. Vor dem Lauf sammelt der Hauptthread die Chunks; in Jobs ruft niemand flecs auf.
-- **Szenen** speichern Datei-IDs, Eltern und Komponenten nach Namen. Unbekannte Komponenten und
-  Felder werden übersprungen, Komponenten mit `transient` nicht geschrieben.
 
-**Abhängigkeiten:** `math`, `reflect`, `jobs`, `serialize`, `voxel`; privat `filesystem`, `memory`.
+**Abhängigkeiten:** `math`, `reflect`, `jobs`, `voxel`; privat `filesystem`, `serialize`, `memory`.
 Fünf Laufzeit-Systeme hängen an `world` (siehe [Landkarte](README.md#auffälligkeiten)).
 
 **Threading:** Eine Welt gehört einem Thread. Während der Systeme sind Änderungen über die Welt
@@ -54,14 +50,14 @@ dem Start nicht wachsen.
   auch die Szene nicht. `save_terrain_deltas()` überschreibt oder löscht nie eine Datei, die es nicht
   lesen kann, sondern benennt sie in `.damaged` um.
 - `update_transforms()` rechnet geänderte Teilbäume in einem Thread (TD-29).
-- Das Modul mischt das ECS mit Szene, Prefabs, Terrain und Vegetation: Mit rund 5 700 Zeilen ist
-  es das zweitgrößte. Nach R7.3 wird es geteilt ([ADR 0064](../adr/0064-layers-and-module-cut.md)).
+- Das Modul mischt das ECS noch mit Terrain und Vegetation; der Umzug nach R7.3 trennt beides
+  ([ADR 0064](../adr/0064-layers-and-module-cut.md)).
 
-**Tests:** `tests/world/` (65 Testfälle, `[world]`, auch unter ThreadSanitizer).
+**Tests:** `tests/world/` (45 Testfälle, `[world]`, auch unter ThreadSanitizer).
 
 ## Im Detail
 
-### ECS, Systeme und Szenen
+### ECS und Systeme
 
 Spielzustand lebt in `ngine.world` ([ADR 0003](../adr/0003-ecs-flecs.md)). Dahinter steckt flecs;
 nur `engine/world/world.cpp` bindet die Bibliothek ein.
@@ -72,7 +68,6 @@ flowchart LR
     world --> entity["Entity<br/>set, get, set_parent"]
     world --> query["Query&lt;const A, B&gt;<br/>each()"]
     world --> schedule["Schedule<br/>Systeme als TaskGraph"]
-    world --> scene["save_scene / load_scene<br/>JSON über ngine.serialize"]
     schedule --> jobs["ngine.jobs"]
 ```
 
@@ -81,7 +76,7 @@ flowchart LR
   und gibt flecs die Konstruktoren, Kopier- und Verschiebefunktionen aus dem `TypeInfo`.
   Anzeigenamen sind die Komponente `world::Name`; `world::register_types()` registriert sie.
   Alle `register_types()` der Engine registrieren mit, was sie aus Modulen darunter brauchen. Wer
-  Szenen oder Prefabs lädt oder speichert, ruft `world::register_scene_types()` auf.
+  Szenen oder Prefabs lädt oder speichert, ruft `scene::register_types()` auf.
 - **Entities** sind Griffe aus Welt und 64-Bit-Kennung. Kennungen tragen eine Generation, alte
   Griffe werden nach `destroy()` nicht wieder lebendig.
 - **Hierarchie** über die `ChildOf`-Beziehung von flecs: ein Elternteil pro Entity, Kinder
@@ -103,9 +98,6 @@ flowchart LR
   ergeben sich Lese- und Schreibzugriffe, Systeme ohne Konflikt laufen parallel. Vor dem Lauf
   sammelt der Hauptthread die Chunks; in Jobs ruft niemand flecs auf. Während der Systeme sind
   Änderungen über die Welt verboten.
-- **Szenen** sind JSON ([ADR 0020](../adr/0020-scene-format-json.md)) mit Datei-IDs, Eltern und
-  Komponenten nach Namen. Unbekannte Komponenten und Felder werden übersprungen, Komponenten mit
-  `transient` gar nicht erst geschrieben.
 
 Eine Welt gehört einem Thread. Die Registry muss die Welt überleben und darf nach dem Start nicht
 mehr wachsen.

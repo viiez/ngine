@@ -8,12 +8,12 @@ module;
 #include <utility>
 #include <vector>
 
-export module ngine.world:prefab;
+export module ngine.scene:prefab;
 
 import ngine.core;
 import ngine.reflect;
 import ngine.serialize;
-import :ecs;
+import ngine.world;
 
 // Prefabs (WORLD-04, ADR 0037): Vorlagen für Teilbäume aus Entities als Datei, Instanzen davon
 // in Szenen mit Überschreibungen. Eine Prefab-Datei hat das Format einer Szene mit genau einer
@@ -31,7 +31,7 @@ import :ecs;
 // speichern von einer Instanz nur die Kennung und die Abweichungen von der Vorlage
 // (Überschreibungen: Felder, entfernte Knoten und Komponenten, Überschreibungen verschachtelter
 // Instanzen); ändert sich die Vorlage, ziehen alle Instanzen nach und behalten sie.
-export namespace ngine::world {
+export namespace ngine::scene {
 
 inline constexpr std::string_view prefab_format = "ngine.prefab";
 inline constexpr i64 prefab_version = 2;
@@ -102,31 +102,33 @@ struct PrefabLayoutNode {
     std::optional<usize> parent;
     bool nested = false;
 };
-[[nodiscard]] std::vector<PrefabLayoutNode> prefab_layout(const World& world, u64 root,
+[[nodiscard]] std::vector<PrefabLayoutNode> prefab_layout(const world::World& world, u64 root,
                                                           const PrefabLookup& prefabs = {});
 
 // Vorlage aus dem Teilbaum unter root (Knoten wie prefab_layout()). Die Wurzel kommt in den
 // Ursprung (Position 0; Drehung und Größe bleiben).
-[[nodiscard]] Prefab make_prefab(const World& world, u64 root, const PrefabLookup& prefabs = {});
+[[nodiscard]] Prefab make_prefab(const world::World& world, u64 root,
+                                 const PrefabLookup& prefabs = {});
 
 // Reflektierte, nicht transiente Komponenten einer Entity als JSON-Objekt (Name → Werte), in der
 // Reihenfolge der Registrierung.
-[[nodiscard]] json::Value components_to_json(const World& world, u64 entity);
+[[nodiscard]] json::Value components_to_json(const world::World& world, u64 entity);
 // Setzt die Werte aus UnknownComponents, deren Typ es inzwischen gibt; Anzahl der Komponenten.
-usize adopt_unknown_components(World& world);
+usize adopt_unknown_components(world::World& world);
 // Setzt Komponenten aus einem JSON-Objekt; Teilobjekte ändern nur die genannten Felder.
 // Unbekannte Komponenten bleiben als UnknownComponents erhalten. context steht in Meldungen.
-[[nodiscard]] Result<void> components_from_json(World& world, u64 entity,
+[[nodiscard]] Result<void> components_from_json(world::World& world, u64 entity,
                                                 const json::Value& components,
                                                 std::string_view context);
 
 // Wurzel der Instanz, zu der entity gehört (entity selbst oder ein Vorfahr mit PrefabInstance),
 // 0 wenn sie zu keiner gehört.
-[[nodiscard]] u64 instance_root(const World& world, u64 entity);
+[[nodiscard]] u64 instance_root(const world::World& world, u64 entity);
 // Entities einer Instanz mit ihren Knoten, Eltern vor Kindern, ohne verschachtelte Instanzen.
-[[nodiscard]] std::vector<std::pair<u32, u64>> instance_nodes(const World& world, u64 root);
+[[nodiscard]] std::vector<std::pair<u32, u64>> instance_nodes(const world::World& world, u64 root);
 // Wurzeln der in der Instanz unter root verschachtelten Instanzen mit ihren Knoten.
-[[nodiscard]] std::vector<std::pair<u32, u64>> nested_instances(const World& world, u64 root);
+[[nodiscard]] std::vector<std::pair<u32, u64>> nested_instances(const world::World& world,
+                                                                u64 root);
 
 // Überschreibungen der Instanz unter root gegenüber prefab als JSON-Array, ein Eintrag pro Knoten:
 //   { "node": 2, "components": { "PointLight": { "color": ... } } }  abweichende Felder und
@@ -136,40 +138,42 @@ usize adopt_unknown_components(World& world);
 //   { "node": 4, "overrides": [ ... ] }                              verschachtelte Instanz mit
 //                                                                      eigenen Überschreibungen
 // Leeres Array ohne Abweichungen. prefabs braucht es für verschachtelte Instanzen.
-[[nodiscard]] json::Value prefab_overrides(const World& world, u64 root, const Prefab& prefab,
-                                           const PrefabLookup& prefabs = {});
+[[nodiscard]] json::Value prefab_overrides(const world::World& world, u64 root,
+                                           const Prefab& prefab, const PrefabLookup& prefabs = {});
 
 // Legt eine Instanz unter parent (0: Wurzel) an und wendet overrides an (Format wie
 // prefab_overrides(); nullptr: keine). Verschachtelte Instanzen löst prefabs auf; ohne Vorlage
 // bleibt von ihnen die Wurzel mit den Überschreibungen als Text.
-[[nodiscard]] Result<Entity> instantiate(World& world, const Prefab& prefab, u64 prefab_id,
-                                         const json::Value* overrides = nullptr, u64 parent = 0,
-                                         const PrefabLookup& prefabs = {});
+[[nodiscard]] Result<world::Entity> instantiate(world::World& world, const Prefab& prefab,
+                                                u64 prefab_id,
+                                                const json::Value* overrides = nullptr,
+                                                u64 parent = 0, const PrefabLookup& prefabs = {});
 
 // Bringt alle Instanzen von prefab_id von before auf after: Werte der Vorlage ändern sich,
 // Überschreibungen bleiben, neue Knoten kommen dazu, weggefallene verschwinden. Entities, die es
 // weiter gibt, behalten ihre Kennung; verschachtelte Instanzen entstehen neu, wenn sich ihr
 // Eintrag in der Vorlage ändert. Liefert die Zahl der Instanzen.
-usize update_instances(World& world, u64 prefab_id, const Prefab& before, const Prefab& after,
-                       const PrefabLookup& prefabs = {});
+usize update_instances(world::World& world, u64 prefab_id, const Prefab& before,
+                       const Prefab& after, const PrefabLookup& prefabs = {});
 
 // Bricht eine Instanz auf: Die Entities bleiben, wie sie sind, die Verknüpfung mit der Vorlage
 // (PrefabInstance, PrefabNode) verschwindet. Verschachtelte Instanzen bleiben eigene Instanzen.
-void unpack_instance(World& world, u64 root);
+void unpack_instance(world::World& world, u64 root);
 
 // Registriert, was Szenen und Prefabs brauchen: PrefabInstance, PrefabNode, PrefabOverrides,
 // UnknownComponents und die Typen des Terrains und der Welt. Wer Szenen oder Prefabs lädt,
 // speichert oder anlegt, ruft sie vorher auf.
-void register_scene_types(reflect::TypeRegistry& types);
+void register_types(reflect::TypeRegistry& types);
 
-} // namespace ngine::world
+} // namespace ngine::scene
 
-namespace ngine::world {
+namespace ngine::scene {
 
 // Wie instantiate(), aber mit einer schon angelegten, leeren Entity als Wurzel (0: neu anlegen).
 // Szenen laden so Instanzen an der Stelle, die ihr Eintrag in der Datei hat.
-[[nodiscard]] Result<Entity> instantiate_at(World& world, const Prefab& prefab, u64 prefab_id,
-                                            const json::Value* overrides, u64 parent, u64 root,
-                                            const PrefabLookup& prefabs = {}, u32 depth = 0);
+[[nodiscard]] Result<world::Entity> instantiate_at(world::World& world, const Prefab& prefab,
+                                                   u64 prefab_id, const json::Value* overrides,
+                                                   u64 parent, u64 root,
+                                                   const PrefabLookup& prefabs = {}, u32 depth = 0);
 
-} // namespace ngine::world
+} // namespace ngine::scene

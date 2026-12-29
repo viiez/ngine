@@ -22,8 +22,8 @@ Die Pfeile zeigen „darf benutzen“, auch über mehrere Schichten hinweg. Inne
 Importe ohne Zyklus erlaubt, z. B. `replication` → `net` oder `scene` → `terrain` → `world`
 ([ADR 0064](adr/0064-layers-and-module-cut.md)).
 
-**Stand:** Das Bild ist das Ziel aus [R7.3](iterations/R7.3-architecture-review.md#zielbild). `terrain` und
-`scene` stecken heute noch in `ngine.world`, `game` in `apps/common`; der Umzug folgt direkt nach R7.3.
+**Stand:** Das Bild ist das Ziel aus [R7.3](iterations/R7.3-architecture-review.md#zielbild). `terrain` steckt
+heute noch in `ngine.world`, `game` in `apps/common`; der Umzug läuft seit dem 27.12.2026.
 Alle anderen Module stehen schon so im Code.
 
 ## Module
@@ -39,7 +39,7 @@ wie sie heute sind.
 | Werkzeuge | [`ngine.edit`](modules/edit.md), [`ngine.editor_ui`](modules/editor_ui.md), [`ngine.cook`](modules/cook.md) |
 | Spielrahmen | [`ngine.script`](modules/script.md); `ngine.game` (kommt): Spielwelt, Server, Client, Vorhersage, Spielfigur, ohne Renderer |
 | Laufzeit | [`ngine.render`](modules/render.md), [`ngine.physics`](modules/physics.md), [`ngine.audio`](modules/audio.md), [`ngine.animation`](modules/animation.md), [`ngine.net`](modules/net.md), [`ngine.replication`](modules/replication.md) |
-| Welt | [`ngine.world`](modules/world.md): ECS, Transforms, Simulation; `ngine.terrain` (kommt): Terrain, Vegetation; `ngine.scene` (kommt): Szenen, Prefabs und was sie zeigen (Netze, Lichter, Partikel, Tageszeit) |
+| Welt | [`ngine.world`](modules/world.md): ECS, Transforms, Simulation; `ngine.terrain` (kommt): Terrain, Vegetation; [`ngine.scene`](modules/scene.md): Szenen, Prefabs; was sie zeigen (Netze, Lichter, Partikel, Tageszeit), kommt aus `render` dazu |
 | Daten | [`ngine.asset`](modules/asset.md), [`ngine.meshlet`](modules/meshlet.md), [`ngine.voxel`](modules/voxel.md) |
 | Plattform und RHI | [`ngine.platform`](modules/platform.md), [`ngine.input`](modules/input.md), [`ngine.filesystem`](modules/filesystem.md), [`ngine.rhi`](modules/rhi.md), [`ngine.shaders`](modules/shaders.md), [`ngine.shader_compiler`](modules/shader_compiler.md) |
 | Core | [`ngine.core`](modules/core.md), [`ngine.math`](modules/math.md), [`ngine.memory`](modules/memory.md), [`ngine.jobs`](modules/jobs.md), [`ngine.profile`](modules/profile.md), [`ngine.reflect`](modules/reflect.md), [`ngine.serialize`](modules/serialize.md) |

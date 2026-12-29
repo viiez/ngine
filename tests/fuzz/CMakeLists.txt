@@ -21,6 +21,7 @@ endfunction()
 ngine_add_fuzzer(ngine_fuzz_net net net_fuzz.cpp
     ngine::core ngine::math ngine::input ngine::reflect ngine::world ngine::replication)
 ngine_add_fuzzer(ngine_fuzz_serialize serialize serialize_fuzz.cpp
-    ngine::core ngine::reflect ngine::serialize ngine::world ngine::voxel)
+    ngine::core ngine::reflect ngine::serialize ngine::world ngine::scene ngine::voxel)
 ngine_add_fuzzer(ngine_fuzz_assets assets assets_fuzz.cpp
-    ngine::core ngine::asset ngine::animation ngine::audio ngine::input ngine::render ngine::world)
+    ngine::core ngine::asset ngine::animation ngine::audio ngine::input ngine::render
+    ngine::scene ngine::world)

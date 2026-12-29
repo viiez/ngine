@@ -11,6 +11,7 @@ import ngine.core;
 import ngine.filesystem;
 import ngine.reflect;
 import ngine.world;
+import ngine.scene;
 import ngine.physics;
 import ngine.audio;
 import ngine.animation;
@@ -26,7 +27,7 @@ int main(int argc, char** argv) {
     }
     const std::string path = argv[1];
     reflect::TypeRegistry types;
-    world::register_scene_types(types);
+    scene::register_types(types);
     physics::register_types(types);
     audio::register_types(types);
     animation::register_types(types);

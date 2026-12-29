@@ -10,6 +10,7 @@ import ngine.math;
 import ngine.reflect;
 import ngine.voxel;
 import ngine.world;
+import ngine.scene;
 
 // Vegetation am Terrain (R6.5, NAT-01, ADR 0060): Tabelle der Arten, Pflanzen je Chunk in
 // update_terrains(), Graben und neue Tabellen.
@@ -20,7 +21,7 @@ namespace {
 
 reflect::TypeRegistry make_types() {
     reflect::TypeRegistry types;
-    world::register_scene_types(types);
+    scene::register_types(types);
     return types;
 }
 
@@ -209,9 +210,9 @@ TEST_CASE("Scenes store vegetation with the terrain", "[world]") {
                                                                .grass = false,
                                                                .clearing = {4.0, 0.0, -2.0},
                                                                .clearing_radius = 12.0f});
-    const std::string text = world::save_scene(world);
+    const std::string text = scene::save_scene(world);
     world::World loaded{types};
-    REQUIRE(world::load_scene(loaded, text).has_value());
+    REQUIRE(scene::load_scene(loaded, text).has_value());
     u32 found = 0;
     loaded.each<const world::Vegetation>([&](const world::Vegetation& vegetation) {
         ++found;

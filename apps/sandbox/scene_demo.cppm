@@ -19,6 +19,7 @@ import ngine.jobs;
 import ngine.filesystem;
 import ngine.profile;
 import ngine.world;
+import ngine.scene;
 import sandbox.frame_stats;
 
 namespace sandbox {
@@ -49,7 +50,7 @@ constexpr u32 asteroid_count = 2000;
 constexpr f32 tau = 6.28318530718f;
 
 void register_demo_types(reflect::TypeRegistry& types) {
-    world::register_scene_types(types);
+    scene::register_types(types);
     types.add<Orbit>("Orbit")
         .field("radius", &Orbit::radius)
         .field("speed", &Orbit::speed)
@@ -182,19 +183,19 @@ export int run_scene_demo(u64 frames, std::optional<std::string> path) {
         path = filesystem::join(*dir, "sandbox.scene.json");
     }
 
-    if (auto saved = world::save_scene_file(world, *path); !saved) {
+    if (auto saved = scene::save_scene_file(world, *path); !saved) {
         log::error("Saving failed: {}", saved.error());
         return 1;
     }
     log::info("Scene saved: {}", *path);
 
     world::World loaded{types};
-    const auto count = world::load_scene_file(loaded, *path);
+    const auto count = scene::load_scene_file(loaded, *path);
     if (!count) {
         log::error("Loading failed: {}", count.error());
         return 1;
     }
-    if (world::save_scene(loaded) != world::save_scene(world)) {
+    if (scene::save_scene(loaded) != scene::save_scene(world)) {
         log::error("Loaded scene differs from the original");
         return 1;
     }

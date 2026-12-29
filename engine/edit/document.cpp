@@ -15,6 +15,7 @@ module ngine.edit;
 import ngine.core;
 import ngine.reflect;
 import ngine.world;
+import ngine.scene;
 
 namespace ngine::edit {
 
@@ -211,7 +212,7 @@ Result<usize> SceneDocument::open(std::string_view path) {
     destroy_all();
     history_.clear();
     path_.clear();
-    auto loaded = world::load_scene_file(*world_, path, prefabs_);
+    auto loaded = scene::load_scene_file(*world_, path, prefabs_);
     if (!loaded) {
         destroy_all();
     } else {
@@ -229,7 +230,7 @@ Result<void> SceneDocument::save(std::string_view path) {
     // Terrains mit Änderungen brauchen einen Ordner für ihre Deltas neben der Szene (R3.4). Der
     // Name ist kein Schritt im Verlauf; er gehört zur Datei.
     world::assign_terrain_folders(*world_, path);
-    if (auto result = world::save_scene_file(*world_, path, prefabs_); !result) {
+    if (auto result = scene::save_scene_file(*world_, path, prefabs_); !result) {
         return result;
     }
     const bool was_dirty = dirty();

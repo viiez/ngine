@@ -15,6 +15,7 @@ export module ngine.edit:document;
 import ngine.core;
 import ngine.reflect;
 import ngine.world;
+import ngine.scene;
 
 export namespace ngine::edit {
 
@@ -190,10 +191,10 @@ public:
     // --- Datei ---
     // Vorlagen der Prefab-Instanzen für Öffnen und Speichern (R2.5); ohne werden Instanzen nur
     // mit ihrer Wurzel geladen.
-    void set_prefabs(world::PrefabLookup prefabs) {
+    void set_prefabs(scene::PrefabLookup prefabs) {
         prefabs_ = std::move(prefabs);
     }
-    [[nodiscard]] const world::PrefabLookup& prefabs() const noexcept {
+    [[nodiscard]] const scene::PrefabLookup& prefabs() const noexcept {
         return prefabs_;
     }
     // Leert die Welt, lädt die Szene (JSON oder binär) und verwirft den Verlauf. Bei einem Fehler
@@ -268,7 +269,7 @@ private:
     std::string path_;
     std::optional<EntitySnapshot> play_backup_;
     bool locked_ = false;
-    world::PrefabLookup prefabs_;
+    scene::PrefabLookup prefabs_;
 };
 
 } // namespace ngine::edit

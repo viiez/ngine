@@ -14,6 +14,7 @@ import ngine.core;
 import ngine.math;
 import ngine.reflect;
 import ngine.world;
+import ngine.scene;
 import ngine.render;
 
 // Bildaufbau ohne GPU (R6.2): Jitter der TAA, Belichtung, halbe Genauigkeit, Farbkorrektur und
@@ -179,7 +180,7 @@ TEST_CASE("Color grading desaturates, warms and adds contrast", "[render][post]"
 
 TEST_CASE("PostProcess is saved with the camera", "[render][post]") {
     reflect::TypeRegistry types;
-    world::register_scene_types(types);
+    scene::register_types(types);
     render::register_types(types);
     CHECK_FALSE(types.get<PostProcess>().transient);
 
@@ -194,9 +195,9 @@ TEST_CASE("PostProcess is saved with the camera", "[render][post]") {
                          .bloom_intensity = 0.1f,
                          .saturation = 0.5f,
                          .color_filter = {1.0f, 0.9f, 0.8f}});
-    const std::string text = world::save_scene(world);
+    const std::string text = scene::save_scene(world);
     world::World loaded{types};
-    REQUIRE(world::load_scene(loaded, text));
+    REQUIRE(scene::load_scene(loaded, text));
     world::update_transforms(loaded);
     const auto camera = find_camera(loaded);
     REQUIRE(camera);
@@ -208,7 +209,7 @@ TEST_CASE("PostProcess is saved with the camera", "[render][post]") {
     CHECK(camera->post->bloom_intensity == 0.1f);
     CHECK(camera->post->saturation == 0.5f);
     CHECK(camera->post->color_filter.z == 0.8f);
-    CHECK(world::save_scene(loaded) == text);
+    CHECK(scene::save_scene(loaded) == text);
 
     // Ohne die Komponente hat die Kamera keine Nachbearbeitung.
     world::World plain{types};

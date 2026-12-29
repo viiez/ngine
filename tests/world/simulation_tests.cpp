@@ -10,6 +10,7 @@ import ngine.math;
 import ngine.reflect;
 import ngine.jobs;
 import ngine.world;
+import ngine.scene;
 
 using namespace ngine;
 using Catch::Matchers::WithinAbs;
@@ -29,7 +30,7 @@ struct Log {
 
 reflect::TypeRegistry make_types() {
     reflect::TypeRegistry types;
-    world::register_scene_types(types);
+    scene::register_types(types);
     types.add<Velocity>("Velocity").field("x", &Velocity::x);
     types.add<Counter>("Counter").field("fixed", &Counter::fixed).field("frame", &Counter::frame);
     types.add<Log>("Log").field("order", &Log::order);
@@ -247,6 +248,6 @@ TEST_CASE("Simulation interpolates only Interpolated entities", "[world][simulat
     CHECK(world::update_transforms(world) == 0);
 
     // Die Szene speichert die Lage der Simulation, nicht die gemischte.
-    const std::string saved = world::save_scene(world);
+    const std::string saved = scene::save_scene(world);
     CHECK(saved.find("Interpolated") != std::string::npos);
 }

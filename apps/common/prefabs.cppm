@@ -15,6 +15,7 @@ export module app.prefabs;
 import ngine.core;
 import ngine.asset;
 import ngine.world;
+import ngine.scene;
 
 namespace app {
 
@@ -22,21 +23,21 @@ using namespace ngine;
 
 export class PrefabLibrary {
 public:
-    // Meldet den Lader für world::Prefab an; resources muss die Bibliothek überleben.
+    // Meldet den Lader für scene::Prefab an; resources muss die Bibliothek überleben.
     explicit PrefabLibrary(asset::ResourceManager& resources) : resources_{&resources} {
-        resources.add_loader<world::Prefab, world::Prefab>(
-            [](const asset::LoadContext& context) -> Result<world::Prefab> {
-                return world::load_prefab_file(context.path);
+        resources.add_loader<scene::Prefab, scene::Prefab>(
+            [](const asset::LoadContext& context) -> Result<scene::Prefab> {
+                return scene::load_prefab_file(context.path);
             },
-            [](world::Prefab& prefab) -> Result<world::Prefab> { return std::move(prefab); });
+            [](scene::Prefab& prefab) -> Result<scene::Prefab> { return std::move(prefab); });
     }
 
     // Vorlage zu einer Kennung; lädt sie bei Bedarf sofort (wartet auf den Ressourcen-Manager).
     // nullptr, wenn es sie nicht gibt oder sie nicht lesbar ist.
-    [[nodiscard]] const world::Prefab* get(u64 id) {
+    [[nodiscard]] const scene::Prefab* get(u64 id) {
         auto it = entries_.find(id);
         if (it == entries_.end()) {
-            Entry entry{.handle = resources_->load<world::Prefab>(id), .version = 0, .applied = {}};
+            Entry entry{.handle = resources_->load<scene::Prefab>(id), .version = 0, .applied = {}};
             if (entry.handle.get() == nullptr &&
                 entry.handle.state() == asset::ResourceState::Loading) {
                 resources_->wait();
@@ -45,14 +46,14 @@ public:
                 return nullptr;
             }
             entry.version = entry.handle.version();
-            entry.applied = std::make_shared<world::Prefab>(*entry.handle.get());
+            entry.applied = std::make_shared<scene::Prefab>(*entry.handle.get());
             it = entries_.emplace(id, std::move(entry)).first;
         }
         return it->second.applied.get();
     }
 
     // Für Szenen und Dokument: Vorlagen über diese Bibliothek.
-    [[nodiscard]] world::PrefabLookup lookup() {
+    [[nodiscard]] scene::PrefabLookup lookup() {
         return [this](u64 id) { return get(id); };
     }
 
@@ -61,16 +62,16 @@ public:
     usize update(world::World& world) {
         usize updated = 0;
         for (auto& [id, entry] : entries_) {
-            const world::Prefab* current = entry.handle.get();
+            const scene::Prefab* current = entry.handle.get();
             if (current == nullptr || entry.handle.version() == entry.version) {
                 continue;
             }
             const usize count =
-                world::update_instances(world, id, *entry.applied, *current, lookup());
+                scene::update_instances(world, id, *entry.applied, *current, lookup());
             log::info("Prefab {}: {} instances updated", id, count);
             updated += count;
             entry.version = entry.handle.version();
-            entry.applied = std::make_shared<world::Prefab>(*current);
+            entry.applied = std::make_shared<scene::Prefab>(*current);
         }
         return updated;
     }
@@ -82,10 +83,10 @@ public:
 
 private:
     struct Entry {
-        asset::Handle<world::Prefab> handle;
+        asset::Handle<scene::Prefab> handle;
         u32 version = 0;
         // Stand, auf dem die Instanzen in der Welt sind.
-        std::shared_ptr<world::Prefab> applied;
+        std::shared_ptr<scene::Prefab> applied;
     };
 
     asset::ResourceManager* resources_;

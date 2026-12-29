@@ -18,27 +18,28 @@ python3 tools/module_map/generate.py
 | Modul | Aufgabe | Schicht | Hängt ab von | Genutzt von | C++ (Dateien) | Slang / C# | Tests | Größte Datei |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | [`ngine.render`](render.md) | Render-Graph und alle Pässe des Renderers | Laufzeit | `math`, `rhi`, `reflect`, `world`, `asset`, `meshlet`, `animation`, `shaders`¹, `filesystem`¹ | 1 | 17 478 (63) | – | 168 | `renderer_detail.cppm` (1 590) |
-| [`ngine.world`](world.md) | ECS (flecs), Szene, Hierarchie, Terrain-Streaming, Prefabs | Welt | `math`, `reflect`, `jobs`, `serialize`, `voxel`, `filesystem`¹, `memory`¹ | 8 | 5 740 (22) | – | 65 | `prefab.cpp` (947) |
 | [`ngine.voxel`](voxel.md) | Dichtefeld, Surface Nets, Generator, LOD (ohne GPU) | Daten | `math`, `meshlet`, `jobs` | 1 | 5 582 (23) | – | 49 | `surface_nets.cpp` (940) |
 | [`ngine.rhi`](rhi.md) | Schnittstelle zur GPU, Vulkan-Backend als `ngine::rhi_vulkan` | Plattform und RHI | – | 4 | 5 167 (19) | – | 29 | `vulkan/device.cpp` (768) |
 | [`ngine.replication`](replication.md) | Schnappschüsse, Vorhersage, Terrain übers Netz | Laufzeit | `math`, `reflect`, `world`, `net`, `input`, `serialize` | 0 | 3 959 (16) | – | 33 | `terrain.cpp` (565) |
+| [`ngine.world`](world.md) | ECS (flecs), Hierarchie, Simulation, Terrain-Streaming | Welt | `math`, `reflect`, `jobs`, `voxel`, `filesystem`¹, `serialize`¹, `memory`¹ | 9 | 3 893 (18) | – | 45 | `terrain.cpp` (730) |
 | [`ngine.asset`](asset.md) | Asset-IDs, Laden von glTF und Texturen, Ressourcen-Manager | Daten | `math`, `meshlet`, `jobs`, `filesystem`¹, `serialize`¹ | 4 | 3 730 (17) | – | 25 | `gltf_fastgltf.cpp` (860) |
-| [`ngine.script`](script.md) | C# über hostfxr, Bindungen, Skriptsystem | Spielrahmen | `reflect`, `world`, `input`, `physics`, `math`, `audio`, `animation`, `serialize`¹, `filesystem`¹, `platform`¹ | 0 | 3 708 (17) | 2 511 C# | 17 | `runtime.cpp` (796) |
+| [`ngine.script`](script.md) | C# über hostfxr, Bindungen, Skriptsystem | Spielrahmen | `reflect`, `world`, `input`, `physics`, `math`, `audio`, `animation`, `scene`¹, `serialize`¹, `filesystem`¹, `platform`¹ | 0 | 3 710 (17) | 2 511 C# | 17 | `runtime.cpp` (796) |
 | [`ngine.physics`](physics.md) | Physik mit Jolt | Laufzeit | `math`, `reflect`, `jobs`, `world` | 1 | 3 522 (9) | – | 27 | `jolt.cppm` (883) |
-| [`ngine.edit`](edit.md) | Editor-Logik ohne UI: Dokument, Verlauf, Befehle | Werkzeuge | `math`, `reflect`, `world`, `serialize`¹ | 0 | 2 942 (16) | – | 38 | `commands.cpp` (647) |
+| [`ngine.edit`](edit.md) | Editor-Logik ohne UI: Dokument, Verlauf, Befehle | Werkzeuge | `math`, `reflect`, `world`, `scene`, `serialize`¹ | 0 | 2 946 (16) | – | 38 | `commands.cpp` (647) |
 | [`ngine.audio`](audio.md) | Eigener Mixer, Klänge im Raum (miniaudio) | Laufzeit | `math`, `reflect`, `asset`, `world`, `filesystem`¹, `serialize`¹ | 1 | 2 868 (23) | – | 22 | `mixer.cpp` (454) |
 | [`ngine.editor_ui`](editor_ui.md) | Editor-UI über Dear ImGui | Werkzeuge | `rhi`, `render`, `shaders`¹ | 0 | 1 953 (11) | – | 9 | `widgets.cpp` (574) |
+| [`ngine.scene`](scene.md) | Szenen speichern und laden, Prefabs | Welt | `reflect`, `serialize`, `world`, `math`¹, `filesystem`¹ | 2 | 1 855 (5) | – | 20 | `prefab.cpp` (947) |
 | [`ngine.animation`](animation.md) | Skelette, Clips, Automat, Skinning | Laufzeit | `math`, `reflect`, `jobs`, `asset`, `world`, `filesystem`¹, `serialize`¹ | 2 | 1 788 (11) | – | 9 | `system.cpp` (378) |
 | [`ngine.platform`](platform.md) | Fenster und Ereignisse (SDL3), Prozesse, Angaben zur Hardware | Plattform und RHI | – | 2 | 1 396 (11) | – | 5 | `window_sdl.cpp` (424) |
-| [`ngine.serialize`](serialize.md) | JSON und Binärformat, auch für reflektierte Typen | Core | `reflect` | 8 | 1 378 (8) | – | 19 | `json_parse.cpp` (371) |
-| [`ngine.math`](math.md) | Vektoren, Matrizen, Quaternionen, 64-Bit-Lagen | Core | – | 12 | 943 (8) | – | 15 | `vector.cppm` (274) |
+| [`ngine.serialize`](serialize.md) | JSON und Binärformat, auch für reflektierte Typen | Core | `reflect` | 9 | 1 378 (8) | – | 19 | `json_parse.cpp` (371) |
+| [`ngine.math`](math.md) | Vektoren, Matrizen, Quaternionen, 64-Bit-Lagen | Core | – | 13 | 943 (8) | – | 15 | `vector.cppm` (274) |
 | [`ngine.cook`](cook.md) | Kochen von Modellen und Texturen (Asset-Pipeline) | Werkzeuge | `asset`, `jobs`, `math`¹, `meshlet`¹, `filesystem`¹, `world`¹ | 0 | 873 (5) | – | 12 | `cooker.cpp` (378) |
-| [`ngine.core`](core.md) | Zahlentypen, Log, Prüfungen, Version, Ereignisse | Core | – | 26 | 833 (12) | – | 14 | `log.cpp` (216) |
+| [`ngine.core`](core.md) | Zahlentypen, Log, Prüfungen, Version, Ereignisse | Core | – | 27 | 833 (12) | – | 14 | `log.cpp` (216) |
 | [`ngine.input`](input.md) | Eingabe als Aktionen | Plattform und RHI | `platform`, `reflect`, `filesystem`¹, `serialize`¹ | 2 | 785 (3) | – | 9 | `actions.cpp` (553) |
 | [`ngine.jobs`](jobs.md) | Job-System mit Work-Stealing, `TaskGraph`, `parallel_for` | Core | `memory`¹ | 6 | 785 (7) | – | 15 | `system.cpp` (265) |
-| [`ngine.reflect`](reflect.md) | Typinformationen und Registry der Komponenten | Core | – | 10 | 765 (4) | – | 9 | `registry.cpp` (276) |
+| [`ngine.reflect`](reflect.md) | Typinformationen und Registry der Komponenten | Core | – | 11 | 765 (4) | – | 9 | `registry.cpp` (276) |
 | [`ngine.shaders`](shaders.md) | Eingebaute Slang-Shader als SPIR-V | Plattform und RHI | `rhi` | 2 | 677 (1) | 7 440 | 0 | `shaders.cppm` (677) |
-| [`ngine.filesystem`](filesystem.md) | Dateien atomar lesen und schreiben, Benutzerordner | Plattform und RHI | – | 9 | 666 (7) | – | 14 | `filesystem.cpp` (329) |
+| [`ngine.filesystem`](filesystem.md) | Dateien atomar lesen und schreiben, Benutzerordner | Plattform und RHI | – | 10 | 666 (7) | – | 14 | `filesystem.cpp` (329) |
 | [`ngine.memory`](memory.md) | Allokatoren mit Budget (`std::pmr`) | Core | – | 2 | 610 (10) | – | 12 | `pool.cppm` (106) |
 | [`ngine.profile`](profile.md) | Profiling-Zonen und GPU-Zeitleisten (Tracy), CPU-Zeit je Abschnitt und Bildzeiten für den Benchmark | Core | – | 13 | 553 (8) | – | 11 | `sections.cpp` (107) |
 | [`ngine.net`](net.md) | Transport über UDP (GameNetworkingSockets) | Laufzeit | – | 1 | 507 (2) | – | 4 | `transport_gns.cpp` (383) |
@@ -51,13 +52,13 @@ python3 tools/module_map/generate.py
 
 | Ordner | Aufgabe | C++ (Dateien) | C# | Tests | Größte Datei |
 | --- | --- | --- | --- | --- | --- |
-| [`apps/benchmark`](apps.md) | Benchmark `ngine_benchmark`: Szenen, Vorgaben, Läufe, Bericht, Vergleich | 5 804 (25) | – | 50 | `report.cppm` (1 074) |
-| [`apps/common`](apps.md) | Gemeinsamer Code von Sandbox und Editor (Spielwelt, Server, Client, Figur) | 5 778 (22) | – | 24 | `model_scene.cppm` (979) |
+| [`apps/benchmark`](apps.md) | Benchmark `ngine_benchmark`: Szenen, Vorgaben, Läufe, Bericht, Vergleich | 5 806 (25) | – | 50 | `report.cppm` (1 074) |
+| [`apps/common`](apps.md) | Gemeinsamer Code von Sandbox und Editor (Spielwelt, Server, Client, Figur) | 5 782 (22) | – | 24 | `model_scene.cppm` (979) |
 | [`apps/cook`](apps.md) | Kommandozeile `ngine_cook` | 83 (1) | – | 0 | `main.cpp` (83) |
-| [`apps/editor`](apps.md) | Editor | 4 460 (16) | – | 0 | `main.cpp` (998) |
-| [`apps/sandbox`](apps.md) | Testanwendung | 3 557 (13) | 48 | 0 | `playground.cppm` (554) |
+| [`apps/editor`](apps.md) | Editor | 4 462 (16) | – | 0 | `main.cpp` (999) |
+| [`apps/sandbox`](apps.md) | Testanwendung | 3 560 (13) | 48 | 0 | `playground.cppm` (555) |
 
-**Summe:** 89 435 Zeilen C++, 7 440 Zeilen Slang, 2 559 Zeilen C#, 713 Testfälle.
+**Summe:** 89 460 Zeilen C++, 7 440 Zeilen Slang, 2 559 Zeilen C#, 713 Testfälle.
 
 ### Größte Dateien
 
@@ -66,9 +67,9 @@ python3 tools/module_map/generate.py
 | `engine/render/renderer_detail.cppm` | 1 590 |
 | `engine/render/renderer.cpp` | 1 119 |
 | `apps/benchmark/report.cppm` | 1 074 |
-| `apps/editor/main.cpp` | 998 |
+| `apps/editor/main.cpp` | 999 |
 | `apps/common/model_scene.cppm` | 979 |
-| `engine/world/prefab.cpp` | 947 |
+| `engine/scene/prefab.cpp` | 947 |
 | `engine/voxel/surface_nets.cpp` | 940 |
 | `engine/physics/jolt.cppm` | 883 |
 | `engine/physics/jolt_world.cpp` | 863 |
@@ -101,6 +102,7 @@ flowchart BT
         voxel
     end
     subgraph Welt["Welt"]
+        scene
         world
     end
     subgraph Laufzeit["Laufzeit"]
@@ -145,6 +147,7 @@ flowchart BT
     cook --> world
     edit --> math
     edit --> reflect
+    edit --> scene
     edit --> serialize
     edit --> world
     editor_ui --> render
@@ -175,6 +178,11 @@ flowchart BT
     replication --> reflect
     replication --> serialize
     replication --> world
+    scene --> filesystem
+    scene --> math
+    scene --> reflect
+    scene --> serialize
+    scene --> world
     script --> animation
     script --> audio
     script --> filesystem
@@ -183,6 +191,7 @@ flowchart BT
     script --> physics
     script --> platform
     script --> reflect
+    script --> scene
     script --> serialize
     script --> world
     serialize --> reflect

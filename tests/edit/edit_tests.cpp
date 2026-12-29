@@ -11,6 +11,7 @@ import ngine.core;
 import ngine.math;
 import ngine.reflect;
 import ngine.world;
+import ngine.scene;
 import ngine.edit;
 
 using namespace ngine;
@@ -35,7 +36,7 @@ struct Marker {
 
 reflect::TypeRegistry make_types() {
     reflect::TypeRegistry types;
-    world::register_scene_types(types);
+    scene::register_types(types);
     types.add<Shape>("Shape")
         .value("Point", Shape::Point)
         .value("Spot", Shape::Spot)
@@ -341,7 +342,7 @@ TEST_CASE("Opened scenes save to identical text without changes", "[edit][scene]
     const edit::EntityId lamp = f.add("Lamp", sun);
     f.entity(lamp).set(Lamp{.color = {0.25f, 0.5f, 1.0f}, .intensity = 2.5f, .shape = Shape::Spot});
     f.entity(sun).set(Marker{42});
-    const std::string original = world::save_scene(f.world);
+    const std::string original = scene::save_scene(f.world);
 
     // Eine zweite Welt meldet die Komponenten in anderer Reihenfolge an.
     reflect::TypeRegistry types = make_types();
@@ -355,7 +356,7 @@ TEST_CASE("Opened scenes save to identical text without changes", "[edit][scene]
     REQUIRE(opened);
     CHECK(*opened == 2);
     CHECK_FALSE(document.dirty());
-    CHECK(world::save_scene(other) == original);
+    CHECK(scene::save_scene(other) == original);
     std::remove(path.c_str());
 }
 

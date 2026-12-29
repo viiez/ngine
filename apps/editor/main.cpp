@@ -84,6 +84,7 @@ import ngine.rhi;
 import ngine.script;
 import ngine.rhi.vulkan;
 import ngine.world;
+import ngine.scene;
 import ngine.editor_ui;
 import app.model_scene;
 import app.net_client;
@@ -449,7 +450,7 @@ int run(const Options& options, const std::shared_ptr<log::RingSink>& log_ring) 
             const edit::EntityId selected = selection.current();
             const u64 entity = document.entity_of(selected);
             const bool in_instance =
-                entity != 0 && world::instance_root(document.world(), entity) != 0;
+                entity != 0 && scene::instance_root(document.world(), entity) != 0;
             const bool editable = !document.read_only();
             if (ui::begin_menu("Prefab")) {
                 if (ui::menu_item("Save as prefab", {}, nullptr,

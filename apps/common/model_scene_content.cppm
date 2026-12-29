@@ -20,6 +20,7 @@ import ngine.math;
 import ngine.render;
 import ngine.voxel;
 import ngine.world;
+import ngine.scene;
 import app.prefabs;
 import app.game_world;
 
@@ -185,14 +186,14 @@ void build_spheres(world::World& world, DVec3 origin) {
 // Vier Laternen als Instanzen von prefabs/lantern.prefab (WORLD-04) an den Ecken des Rasters;
 // die letzte leuchtet zur Probe der Überschreibungen kalt.
 void add_lanterns(world::World& world, DVec3 origin, asset::AssetId id, PrefabLibrary& prefabs) {
-    const world::Prefab* prefab = id != 0 ? prefabs.get(id) : nullptr;
+    const scene::Prefab* prefab = id != 0 ? prefabs.get(id) : nullptr;
     if (prefab == nullptr) {
         return;
     }
     constexpr DVec3 places[] = {
         {-10.0, 0.0, 6.0}, {10.0, 0.0, 6.0}, {-10.0, 0.0, -6.0}, {10.0, 0.0, -6.0}};
     for (u32 i = 0; i < 4; ++i) {
-        auto lantern = world::instantiate(world, *prefab, id);
+        auto lantern = scene::instantiate(world, *prefab, id);
         if (!lantern) {
             log::warn("Lantern: {}", lantern.error());
             return;
@@ -202,7 +203,7 @@ void add_lanterns(world::World& world, DVec3 origin, asset::AssetId id, PrefabLi
         lantern->set(transform);
         lantern->set(world::Name{std::format("Lantern {}", i + 1)});
         if (i == 3) {
-            for (const auto& [node, entity] : world::instance_nodes(world, lantern->id())) {
+            for (const auto& [node, entity] : scene::instance_nodes(world, lantern->id())) {
                 world::Entity member = world.entity(entity);
                 if (const auto* light = member.get<render::PointLight>()) {
                     render::PointLight cold = *light;
