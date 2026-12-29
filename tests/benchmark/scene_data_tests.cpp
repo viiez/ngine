@@ -25,7 +25,7 @@ namespace json = ngine::json;
 // Geprüft am Generator ohne GPU, wie die App die Welt lädt (world::load_scene()).
 TEST_CASE("Benchmark flights stay out of solid ground", "[benchmark]") {
     ngine::reflect::TypeRegistry types;
-    ngine::world::register_types(types);
+    ngine::world::register_scene_types(types);
     ngine::render::register_types(types);
     const std::string folder = NGINE_BENCHMARK_ASSETS "/scenes";
     const auto entries = ngine::filesystem::list_directory(folder);

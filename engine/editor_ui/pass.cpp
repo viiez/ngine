@@ -77,8 +77,7 @@ struct UiRenderer::Impl {
 
     // Sorgt dafür, dass buffer mindestens bytes groß ist. Der alte Puffer wird erst freigegeben,
     // wenn die GPU fertig ist (Löschliste des Device).
-    rhi::Result<void> reserve(std::unique_ptr<rhi::Buffer>& buffer, u64 bytes,
-                              rhi::BufferUsage usage) {
+    Result<void> reserve(std::unique_ptr<rhi::Buffer>& buffer, u64 bytes, rhi::BufferUsage usage) {
         if (buffer && buffer->size() >= bytes) {
             return {};
         }
@@ -93,8 +92,8 @@ struct UiRenderer::Impl {
     }
 };
 
-rhi::Result<std::unique_ptr<UiRenderer>> UiRenderer::create(rhi::Device& device,
-                                                            rhi::Format target_format) {
+Result<std::unique_ptr<UiRenderer>> UiRenderer::create(rhi::Device& device,
+                                                       rhi::Format target_format) {
     auto impl = std::make_unique<Impl>();
     impl->device = &device;
     impl->target_format = target_format;

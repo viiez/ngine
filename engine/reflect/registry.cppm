@@ -61,6 +61,11 @@ public:
     // Nimmt das zuletzt hinzugefügte Feld von der Replikation aus (Field::local).
     TypeBuilder& local();
 
+    // Wer diese Komponente bekommt, bekommt auch Required, mit Standardwert (TypeInfo::required).
+    // Required muss schon registriert sein.
+    template <typename Required>
+    TypeBuilder& require();
+
     // Markiert den Typ als nur zur Laufzeit vorhanden (TypeInfo::transient).
     TypeBuilder& transient() noexcept {
         info_->transient = true;
@@ -163,6 +168,7 @@ private:
     static void set_range(TypeInfo& owner, Range range);
     static void set_hint(TypeInfo& owner, Hint hint);
     static void set_local(TypeInfo& owner);
+    void add_required(TypeInfo& owner, TypeKey required);
     static void add_enumerator(TypeInfo& owner, std::string_view name, i64 value);
 
     struct Impl;
@@ -209,6 +215,14 @@ TypeBuilder<T>& TypeBuilder<T>::hint(Hint hint) {
 template <typename T>
 TypeBuilder<T>& TypeBuilder<T>::local() {
     TypeRegistry::set_local(*info_);
+    return *this;
+}
+
+template <typename T>
+template <typename Required>
+TypeBuilder<T>& TypeBuilder<T>::require() {
+    static_assert(!std::is_same_v<Required, T>, "A component cannot require itself");
+    registry_->add_required(*info_, type_key<Required>());
     return *this;
 }
 

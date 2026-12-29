@@ -432,7 +432,7 @@ void add_fire_and_traces(world::World& world, const app::PlaygroundLayout& layou
 
 export int save_playground(const std::string& path, const asset::AssetDatabase* database) {
     reflect::TypeRegistry types;
-    world::register_types(types);
+    world::register_scene_types(types);
     render::register_types(types);
     physics::register_types(types);
     app::register_types(types);

@@ -74,7 +74,7 @@ void MaterialStore::set(u32 index, const Material& material) {
     dirty_ = true;
 }
 
-rhi::Result<u32> MaterialStore::add_texture(const asset::Image& image, bool srgb, bool mipmaps) {
+Result<u32> MaterialStore::add_texture(const asset::Image& image, bool srgb, bool mipmaps) {
     if (image.width == 0 || image.height == 0 ||
         image.pixels.size() != usize{image.width} * image.height * 4) {
         return std::unexpected("Image without valid RGBA8 data");
@@ -95,9 +95,9 @@ rhi::Result<u32> MaterialStore::add_texture(const asset::Image& image, bool srgb
     return index;
 }
 
-rhi::Result<u32> MaterialStore::add_texture_async(rhi::Extent2D extent, rhi::Format format,
-                                                  u32 levels, std::span<const std::byte> chain,
-                                                  rhi::UploadTicket& ticket) {
+Result<u32> MaterialStore::add_texture_async(rhi::Extent2D extent, rhi::Format format, u32 levels,
+                                             std::span<const std::byte> chain,
+                                             rhi::UploadTicket& ticket) {
     if (extent.width == 0 || extent.height == 0 || levels == 0 ||
         chain.size() != rhi::mip_chain_size(extent, levels, format)) {
         return std::unexpected("Mip chain does not match the texture");
@@ -124,7 +124,7 @@ void MaterialStore::remove_texture(u32 index) {
     });
 }
 
-rhi::Result<u32> MaterialStore::sampler(const rhi::SamplerDesc& desc) {
+Result<u32> MaterialStore::sampler(const rhi::SamplerDesc& desc) {
     // Anisotropie in Achteln reicht als Schlüssel.
     const auto key =
         std::make_tuple(static_cast<u8>(desc.mag_filter), static_cast<u8>(desc.min_filter),
@@ -173,8 +173,8 @@ u64 MaterialStore::address() const {
 
 // --- MeshStore ------------------------------------------------------------------------------
 
-rhi::Result<u32> MeshStore::add(std::span<const SubmeshData> submeshes, rhi::UploadTicket* ticket,
-                                std::optional<u32> skin, u32 joint_count) {
+Result<u32> MeshStore::add(std::span<const SubmeshData> submeshes, rhi::UploadTicket* ticket,
+                           std::optional<u32> skin, u32 joint_count) {
     GpuMesh mesh;
     mesh.generation = ++generation_;
     std::vector<asset::Vertex> vertices;

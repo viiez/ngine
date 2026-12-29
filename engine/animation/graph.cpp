@@ -63,7 +63,7 @@ const json::Array* list_of(const json::Value& object, std::string_view key) {
 
 } // namespace
 
-asset::Result<AnimGraph> parse_anim_graph(std::string_view text) {
+Result<AnimGraph> parse_anim_graph(std::string_view text) {
     auto root = json::parse(text);
     if (!root) {
         return std::unexpected(std::format("Line {}: {}", root.error().line, root.error().message));
@@ -249,7 +249,7 @@ std::string write_anim_graph(const AnimGraph& graph) {
 
 void register_graph_loader(asset::ResourceManager& resources) {
     resources.add_loader<AnimGraph, AnimGraph>(
-        [](const asset::LoadContext& context) -> asset::Result<AnimGraph> {
+        [](const asset::LoadContext& context) -> Result<AnimGraph> {
             auto text = filesystem::read_text(context.path);
             if (!text) {
                 return std::unexpected(std::move(text.error()));
@@ -260,7 +260,7 @@ void register_graph_loader(asset::ResourceManager& resources) {
             }
             return std::move(*graph);
         },
-        [](AnimGraph& graph) -> asset::Result<AnimGraph> { return std::move(graph); });
+        [](AnimGraph& graph) -> Result<AnimGraph> { return std::move(graph); });
 }
 
 } // namespace ngine::animation

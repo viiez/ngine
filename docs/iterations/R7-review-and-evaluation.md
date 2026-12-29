@@ -75,7 +75,7 @@ flowchart LR
 | R7.8 Physik, Animation, Audio | Adapter für Jolt, Terrain-Kollision, Spielfigur, Animation, Mixer | `physics`, `animation`, `audio` | TD-48 (mit der SIMD-Entscheidung), TD-110, TD-122 |
 | R7.9 Scripting | Hosting von .NET, Bindungen, Aufrufkosten zwischen C++ und C# | `script` | – |
 | R7.10 Netz und Spielrahmen | Transport, Replikation, Vorhersage, Terrain übers Netz, Bandbreite; Spielwelt, Server, Client und Spielfigur | `net`, `replication`, `game` | TD-103, TD-112, TD-113, TD-115 |
-| R7.11 Apps und Editor | Sandbox, Editor, gemeinsamer Code der Apps, Logik ohne UI | `apps/`, `edit`, `editor_ui` | – |
+| R7.11 Apps und Editor | Sandbox, Editor, gemeinsamer Code der Apps, Logik ohne UI | `apps/`, `edit`, `editor_ui` | TD-123 |
 | R7.12 Fazit | Zielbild, Vision, Roadmap und Feature-Katalog anpassen; was vor dem Prototyp umgebaut sein muss und was warten kann; offene Entscheidungen (z. B. Bibliothek der Spiel-UI, UI-01); Planung von Wasser, Wolken und Wetter, Spiel-UI, Navigation und Klang; Einordnung von PLAT-07 und PLAT-08 | – | – |
 
 Zwischen R7.2 und R7.3 wird Englisch zur Fachsprache im ganzen Code (TD-107, viiez, 24.12.2026), in

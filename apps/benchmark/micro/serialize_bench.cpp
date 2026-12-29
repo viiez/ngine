@@ -19,7 +19,7 @@ using namespace ngine;
 
 TEST_CASE("Serialize", "[serialize]") {
     reflect::TypeRegistry types;
-    world::register_types(types);
+    world::register_scene_types(types);
     world::World world{types};
     constexpr i32 count = 1000;
     for (i32 i = 0; i < count; ++i) {

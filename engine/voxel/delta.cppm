@@ -26,9 +26,6 @@ import :lod;
 // Änderungen das Entladen, und gespeichert werden nur sie, nicht die Welt.
 export namespace ngine::voxel {
 
-template <typename T>
-using Result = std::expected<T, std::string>;
-
 // Die geänderten Samples eines Chunks der Stufe 0, kompakt kodiert: abwechselnd die Zahl
 // unveränderter Samples und die Zahl geänderter, beide als Varint (LEB128), nach jeder Zahl
 // geänderter Samples deren neue Werte (Dichte, Material; je 2 Bytes). Reihenfolge wie

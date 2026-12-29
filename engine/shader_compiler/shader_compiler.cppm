@@ -17,9 +17,6 @@ import ngine.rhi;
 
 export namespace ngine::shader_compiler {
 
-template <typename T>
-using Result = std::expected<T, std::string>;
-
 class Compiler {
 public:
     // Lädt die Slang-Bibliothek (dauert einige hundert Millisekunden).

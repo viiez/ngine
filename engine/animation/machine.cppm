@@ -23,8 +23,8 @@ public:
 
     // Unbekannte Clips spielen die Ruhelage, unbekannte Parameter und Zustände in Übergängen
     // lassen den Übergang weg; warnings sammelt die Meldungen dazu.
-    [[nodiscard]] static asset::Result<StateMachine>
-    create(const AnimGraph& graph, const Rig& rig, std::vector<std::string>* warnings = nullptr);
+    [[nodiscard]] static Result<StateMachine> create(const AnimGraph& graph, const Rig& rig,
+                                                     std::vector<std::string>* warnings = nullptr);
 
     // Liefert false, wenn es den Parameter nicht gibt.
     bool set_float(std::string_view name, f32 value) noexcept;

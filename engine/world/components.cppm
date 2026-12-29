@@ -14,8 +14,12 @@ struct Name {
     std::string value;
 };
 
-// Registriert die Komponenten der Welt in der Reflection. Muss vor dem ersten World-Objekt laufen;
-// mehrfaches Aufrufen schadet nicht.
+// Registriert Name, Transform, WorldTransform, Interpolated und die Typen ihrer Felder. Muss vor
+// dem ersten World-Objekt laufen. Terrain und Szenen haben eigene Funktionen
+// (register_terrain_types(), register_scene_types()).
+//
+// Für alle register_types() der Engine gilt: Sie registrieren mit, was sie aus Modulen darunter
+// brauchen, und mehrfaches Aufrufen schadet nicht.
 void register_types(reflect::TypeRegistry& types);
 
 } // namespace ngine::world

@@ -38,7 +38,7 @@ struct AudioListener {
     f32 volume = 1.0f;
 };
 
-// Registriert die Typen des Audios (nach world::register_types()).
+// Registriert die Typen des Audios und die der Welt.
 void register_types(reflect::TypeRegistry& types);
 
 } // namespace ngine::audio

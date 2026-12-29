@@ -198,7 +198,7 @@ struct ViewportTarget {
     // Frames im Zustand ShaderRead.
     bool fresh = true;
 
-    rhi::Result<void> resize(rhi::Device& device, ui::Extent extent) {
+    Result<void> resize(rhi::Device& device, ui::Extent extent) {
         auto created = device.create_texture(
             {.extent = {extent.width, extent.height},
              .format = viewport_format,

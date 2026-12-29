@@ -63,7 +63,7 @@ public:
                 .extent = {size.width, size.height}};
     }
 
-    rhi::Result<void> create_gpu(rhi::Device& device) {
+    Result<void> create_gpu(rhi::Device& device) {
         auto renderer = editor_ui::UiRenderer::create(device, device.swapchain_format());
         if (!renderer) {
             return std::unexpected(renderer.error());

@@ -25,9 +25,6 @@ import ngine.world;
 
 export namespace ngine::script {
 
-template <typename T>
-using Result = std::expected<T, std::string>;
-
 // Gleiches Layout wie NGine.Position in C#. Daten, die beide Seiten teilen, sind blittable.
 struct Position {
     f32 x = 0.0f;

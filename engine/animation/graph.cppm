@@ -104,7 +104,7 @@ struct AnimGraph {
     friend bool operator==(const AnimGraph&, const AnimGraph&) = default;
 };
 
-[[nodiscard]] asset::Result<AnimGraph> parse_anim_graph(std::string_view text);
+[[nodiscard]] Result<AnimGraph> parse_anim_graph(std::string_view text);
 [[nodiscard]] std::string write_anim_graph(const AnimGraph& graph);
 
 // Lader für AnimGraph im Ressourcen-Manager (Hot Reload wie jedes Asset).

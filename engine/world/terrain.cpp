@@ -670,6 +670,8 @@ Result<usize> load_terrain_deltas(World& world, std::string_view scene_path) {
 }
 
 void register_terrain_types(reflect::TypeRegistry& types) {
+    register_types(types);
+    register_terrain_material_types(types);
     if (types.find<TerrainShape>() == nullptr) {
         types.add<TerrainShape>("TerrainShape")
             .value("Flat", TerrainShape::Flat)
@@ -677,7 +679,10 @@ void register_terrain_types(reflect::TypeRegistry& types) {
             .value("Procedural", TerrainShape::Procedural);
     }
     if (types.find<Terrain>() == nullptr) {
-        types.add<Terrain>("Terrain")
+        types
+            .add<Terrain>("Terrain")
+            // Terrain liegt an der Position der Entity (R3.1).
+            .require<Transform>()
             .replicated()
             .field("size_x", &Terrain::size_x)
             .range(1.0, max_size, 1.0)
@@ -709,12 +714,17 @@ void register_terrain_types(reflect::TypeRegistry& types) {
             .local();
     }
     if (types.find<TerrainObserver>() == nullptr) {
-        types.add<TerrainObserver>("TerrainObserver").field("active", &TerrainObserver::active);
+        types
+            .add<TerrainObserver>("TerrainObserver")
+            // Beobachter zählen mit ihrer Weltlage (R3.3).
+            .require<Transform>()
+            .field("active", &TerrainObserver::active);
     }
     if (types.find<TerrainState>() == nullptr) {
         // Ohne Felder: entsteht zur Laufzeit aus Terrain.
         types.add<TerrainState>("TerrainState").transient();
     }
+    register_vegetation_types(types);
 }
 
 } // namespace ngine::world

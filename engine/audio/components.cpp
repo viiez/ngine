@@ -6,6 +6,7 @@ module ngine.audio;
 
 import ngine.core;
 import ngine.reflect;
+import ngine.world;
 
 namespace ngine::audio {
 
@@ -21,6 +22,7 @@ std::string_view to_string(AudioBus bus) noexcept {
 }
 
 void register_types(reflect::TypeRegistry& types) {
+    world::register_types(types);
     if (types.find<AudioBus>() == nullptr) {
         types.add<AudioBus>("AudioBus")
             .value("Master", AudioBus::Master)

@@ -68,17 +68,6 @@ Entity Commands::create(std::string_view name) {
     return Entity{*world_, id};
 }
 
-Entity Commands::instantiate(const Prefab& prefab, u64 prefab_id, Entity parent) {
-    const u64 id = pending_bit | pending_count_++;
-    records_.push_back(Record{.op = Op::Instantiate,
-                              .entity = id,
-                              .other = parent ? parent.id() : 0,
-                              .prefab = &prefab,
-                              .name = {},
-                              .prefab_id = prefab_id});
-    return Entity{*world_, id};
-}
-
 void Commands::destroy(Entity entity) {
     records_.push_back(Record{.op = Op::Destroy, .entity = entity.id()});
 }
@@ -144,17 +133,6 @@ void Commands::apply() {
         case Op::Create: {
             const Entity entity = record.name.empty() ? world.create() : world.create(record.name);
             created_[record.entity & ~pending_bit] = entity.id();
-            break;
-        }
-        case Op::Instantiate: {
-            const u64 parent = resolve(record.other);
-            auto instance = world::instantiate(world, *record.prefab, record.prefab_id, nullptr,
-                                               parent != 0 && world.alive(parent) ? parent : 0);
-            if (instance) {
-                created_[record.entity & ~pending_bit] = instance->id();
-            } else {
-                log::warn("Command buffer: cannot create prototype: {}", instance.error());
-            }
             break;
         }
         case Op::Destroy: {

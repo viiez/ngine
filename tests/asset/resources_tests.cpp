@@ -52,7 +52,7 @@ struct Text {
 
 void add_text_loader(asset::ResourceManager& resources, std::atomic<int>* reads = nullptr) {
     resources.add_loader<Text, std::string>(
-        [reads](const asset::LoadContext& context) -> asset::Result<std::string> {
+        [reads](const asset::LoadContext& context) -> Result<std::string> {
             if (reads != nullptr) {
                 ++*reads;
             }
@@ -72,7 +72,7 @@ void add_text_loader(asset::ResourceManager& resources, std::atomic<int>* reads 
             }
             return *text;
         },
-        [](std::string& text) -> asset::Result<Text> {
+        [](std::string& text) -> Result<Text> {
             if (text == "error") {
                 return std::unexpected(std::string{"broken on purpose"});
             }
@@ -332,7 +332,7 @@ TEST_CASE("Reloaded resources wait until their loader reports ready", "[asset]")
     asset::ResourceManager resources{&*database};
     bool ready = false;
     resources.add_loader<Text, std::string>(
-        [](const asset::LoadContext& context) -> asset::Result<std::string> {
+        [](const asset::LoadContext& context) -> Result<std::string> {
             CHECK(context.id != 0);
             auto text = filesystem::read_text(context.path);
             if (!text) {
@@ -340,7 +340,7 @@ TEST_CASE("Reloaded resources wait until their loader reports ready", "[asset]")
             }
             return *text;
         },
-        [](std::string& text) -> asset::Result<Text> { return Text{text}; },
+        [](std::string& text) -> Result<Text> { return Text{text}; },
         [&ready](const Text&) { return ready; });
 
     auto handle = resources.load<Text>(a);

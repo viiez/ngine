@@ -189,7 +189,7 @@ struct CharacterStep {
     bool run = false;
 };
 
-// Registriert die Komponenten der Physik in der Reflection (nach world::register_types()).
+// Registriert die Komponenten der Physik und die Typen des Terrains und der Welt.
 void register_types(reflect::TypeRegistry& types);
 
 } // namespace ngine::physics

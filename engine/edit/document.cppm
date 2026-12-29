@@ -18,9 +18,6 @@ import ngine.world;
 
 export namespace ngine::edit {
 
-template <typename T>
-using Result = std::expected<T, std::string>;
-
 // Stabile Kennung einer Entity im Dokument. Anders als die Kennung der Welt bleibt sie gleich,
 // wenn Undo eine gelöschte Entity neu anlegt; Befehle merken sich nur sie. 0 heißt: keine.
 using EntityId = u64;

@@ -33,8 +33,7 @@ using math::DVec3;
 
 namespace {
 
-rhi::Result<void> write_ppm(const std::string& path, std::span<const u8> rgba,
-                            rhi::Extent2D extent) {
+Result<void> write_ppm(const std::string& path, std::span<const u8> rgba, rhi::Extent2D extent) {
     const std::string header = std::format("P6\n{} {}\n255\n", extent.width, extent.height);
     std::vector<std::byte> data;
     data.reserve(header.size() + usize{extent.width} * extent.height * 3);

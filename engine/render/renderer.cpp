@@ -108,7 +108,7 @@ std::optional<u32> RendererCore::material(const asset::AssetRef& ref) {
     return found->instance().materials[ref.index];
 }
 
-rhi::Result<rhi::Buffer*> RendererCore::line_buffer(usize slot, usize count) {
+Result<rhi::Buffer*> RendererCore::line_buffer(usize slot, usize count) {
     std::unique_ptr<rhi::Buffer>& buffer = lines[slot];
     const u64 needed = std::max<u64>(count, 1024) * sizeof(GpuDebugLine);
     if (!buffer || buffer->size() < needed) {
@@ -256,8 +256,7 @@ void RendererCore::collect_meshes(world::World& world, math::DVec3 origin, math:
 
 // --- Renderer -------------------------------------------------------------------------------
 
-rhi::Result<std::unique_ptr<Renderer>> Renderer::create(rhi::Device& device,
-                                                        rhi::Format target_format) {
+Result<std::unique_ptr<Renderer>> Renderer::create(rhi::Device& device, rhi::Format target_format) {
     auto impl = std::make_unique<Impl>(device);
     impl->target_format = target_format;
 
@@ -305,7 +304,7 @@ rhi::Result<std::unique_ptr<Renderer>> Renderer::create(rhi::Device& device,
         return std::unexpected(result.error());
     }
 
-    const auto buffer = [&](u64 size) -> rhi::Result<std::unique_ptr<rhi::Buffer>> {
+    const auto buffer = [&](u64 size) -> Result<std::unique_ptr<rhi::Buffer>> {
         return device.create_buffer({.size = size,
                                      .usage = rhi::BufferUsage::Storage,
                                      .memory = rhi::MemoryUsage::CpuWrite});
@@ -441,7 +440,7 @@ const std::vector<TerrainMaterial>& Renderer::terrain_materials() const noexcept
     return impl_->terrain_materials;
 }
 
-rhi::Result<void> Renderer::reload_shaders(const ShaderSource& source) {
+Result<void> Renderer::reload_shaders(const ShaderSource& source) {
     return impl_->reload_shaders(source);
 }
 DebugDraw& Renderer::debug() noexcept {

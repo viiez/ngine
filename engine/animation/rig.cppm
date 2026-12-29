@@ -50,7 +50,7 @@ struct Rig {
     [[nodiscard]] std::optional<u32> find_node(std::string_view name) const noexcept;
 };
 
-[[nodiscard]] asset::Result<Rig> make_rig(const asset::Model& model);
+[[nodiscard]] Result<Rig> make_rig(const asset::Model& model);
 
 // Pose eines Clips zur Zeit time (in Sekunden, auf [0, Dauer] geklemmt): Ruhelage, überschrieben
 // von den Spuren des Clips. pose wird auf die Zahl der Knoten gebracht.

@@ -106,7 +106,7 @@ void write_enum(void* value, usize size, i64 number) {
     }
 }
 
-void report(const edit::Result<bool>& result) {
+void report(const Result<bool>& result) {
     if (!result) {
         log::error("{}", result.error());
     }

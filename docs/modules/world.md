@@ -10,7 +10,7 @@ Voxel-Terrain als Komponente samt Streaming, Bearbeiten, Deltas und Vegetation. 
 | Partition | Inhalt |
 | --- | --- |
 | `:ecs` | `World` (besitzt Entities und Komponenten), `Entity` (Welt und 64-Bit-Kennung mit Generation), `Query`, `ComponentId`, `ComponentVisitor`, `HierarchyVisitor`, `Time` |
-| `:components` | `Name`, `register_types()` |
+| `:components` | `Name`, `register_types()` für das ECS; Terrain und Szenen haben `register_terrain_types()` und `register_scene_types()` |
 | `:transform` | `Transform` (relativ zum Elternteil, Position in 64 Bit), `WorldTransform` (`math::Affine`, transient), `update_transforms()`, `world_affine()` |
 | `:schedule` | `Schedule` mit `Phase` und `SystemOptions` ([ADR 0019](../adr/0019-systems-on-job-system.md)); misst seit R7.2 die CPU-Zeit jedes Systems unter seinem Namen (`profile::SectionScope`, für den Benchmark) |
 | `:commands` | `Commands`: Strukturänderungen aus Systemen, ausgeführt nach `Schedule::run()` (WORLD-09) |
@@ -26,7 +26,8 @@ Voxel-Terrain als Komponente samt Streaming, Bearbeiten, Deltas und Vegetation. 
 - **Komponenten** sind Structs aus der Reflection; die Welt meldet sie beim ersten Gebrauch bei
   flecs an und gibt flecs Konstruktoren, Kopier- und Verschiebefunktionen aus dem `TypeInfo`.
 - **Hierarchie** über `ChildOf` von flecs: ein Elternteil je Entity, Kinder verschwinden mit ihm.
-- **Transforms:** `WorldTransform` kommt über `World::require()` dazu und wird nach
+- **Transforms:** `WorldTransform` kommt mit `Transform` (`require<WorldTransform>()` in der
+  Reflection) und wird nach
   `Schedule::run()` von `update_transforms()` berechnet, Eltern vor Kindern und seit R2.3 nur für
   geänderte Teilbäume (Änderungserkennung von flecs je Tabelle).
 - **Abfragen** merken sich ihre Tabellen; Strukturänderungen in `each()` werden aufgeschoben.
@@ -56,7 +57,7 @@ dem Start nicht wachsen.
 - Das Modul mischt das ECS mit Szene, Prefabs, Terrain und Vegetation: Mit rund 5 700 Zeilen ist
   es das zweitgrößte. Nach R7.3 wird es geteilt ([ADR 0064](../adr/0064-layers-and-module-cut.md)).
 
-**Tests:** `tests/world/` (62 Testfälle, `[world]`, auch unter ThreadSanitizer).
+**Tests:** `tests/world/` (65 Testfälle, `[world]`, auch unter ThreadSanitizer).
 
 ## Im Detail
 
@@ -79,14 +80,16 @@ flowchart LR
   ([ADR 0018](../adr/0018-own-reflection.md)). Die Welt meldet sie beim ersten Gebrauch bei flecs an
   und gibt flecs die Konstruktoren, Kopier- und Verschiebefunktionen aus dem `TypeInfo`.
   Anzeigenamen sind die Komponente `world::Name`; `world::register_types()` registriert sie.
+  Alle `register_types()` der Engine registrieren mit, was sie aus Modulen darunter brauchen. Wer
+  Szenen oder Prefabs lädt oder speichert, ruft `world::register_scene_types()` auf.
 - **Entities** sind Griffe aus Welt und 64-Bit-Kennung. Kennungen tragen eine Generation, alte
   Griffe werden nach `destroy()` nicht wieder lebendig.
 - **Hierarchie** über die `ChildOf`-Beziehung von flecs: ein Elternteil pro Entity, Kinder
   verschwinden mit dem Elternteil.
 - **Transforms** ([ADR 0025](../adr/0025-own-math-mixed-precision.md)): `Transform` ist die Lage
   relativ zum Elternteil mit 64-Bit-Position und wird gespeichert. `WorldTransform` (ein
-  `math::Affine`) kommt über `World::require()` automatisch dazu, ist `transient` und wird von
-  `update_transforms()` nach `Schedule::run()` berechnet: eine Abfrage mit Cascade besucht Eltern
+  `math::Affine`) kommt über die Angabe `require<WorldTransform>()` in der Reflection automatisch
+  dazu, ist `transient` und wird von `update_transforms()` nach `Schedule::run()` berechnet: eine Abfrage mit Cascade besucht Eltern
   vor Kindern. Seit R2.3 nur geänderte Teilbäume (`World::for_each_parent_first_changed()`): Die
   Änderungserkennung von flecs meldet Tabellen, deren `Transform` geschrieben wurde oder die neue,
   umgehängte oder gelöschte Entities haben; flecs sieht keine Änderung beim Elternteil, deshalb

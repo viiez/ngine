@@ -121,6 +121,8 @@ struct TypeInfo {
     std::vector<Field> fields;
     // Nur bei Kind::Enum, in der Reihenfolge der Registrierung.
     std::vector<Enumerator> enumerators;
+    // Komponenten, die eine Entity mit dieser automatisch dazubekommt (TypeBuilder::require()).
+    std::vector<const TypeInfo*> required;
     // Platz in der Reihenfolge der Registrierung (TypeRegistry::types()). Fest, solange die
     // Registry lebt; taugt als Index in Arrays pro Typ.
     u32 index = 0;

@@ -20,9 +20,6 @@ import ngine.jobs;
 
 export namespace ngine::cook {
 
-template <typename T>
-using Result = std::expected<T, std::string>;
-
 // Tangenten nach MikkTSpace, dem Standard, mit dem Werkzeuge Normalenkarten backen. Eckpunkte,
 // an denen Dreiecke verschiedene Tangenten brauchen (UV-Nähte, Spiegelungen), werden geteilt;
 // Indizes zeigen danach auf die neuen Eckpunkte. Normalen und Texturkoordinaten müssen stimmen.

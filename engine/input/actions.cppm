@@ -17,9 +17,6 @@ import ngine.reflect;
 
 export namespace ngine::input {
 
-template <typename T>
-using Result = std::expected<T, std::string>;
-
 // Art einer Aktion.
 enum class ActionKind : u8 {
     // Taste: Wert 0 bis 1, gedrückt ab der Hälfte (z. B. jump).

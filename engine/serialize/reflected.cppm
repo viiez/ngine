@@ -14,9 +14,6 @@ import :binary;
 // einem TypeInfo; die Templates darüber sind nur Bequemlichkeit.
 export namespace ngine::serialize {
 
-template <typename T>
-using Result = std::expected<T, std::string>;
-
 // Structs werden zu Objekten mit einem Schlüssel pro Feld, Grundtypen zu JSON-Werten.
 [[nodiscard]] json::Value to_json(const void* object, const reflect::TypeInfo& type);
 

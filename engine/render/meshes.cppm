@@ -84,10 +84,9 @@ public:
     // wenn das Ticket erledigt ist.
     // skin: Skin des Netzes im Modell (R4.6), mit joint_count Gelenken; nur wenn alle Teilnetze
     // Gewichte haben, wird das Netz verformbar.
-    [[nodiscard]] rhi::Result<u32> add(std::span<const SubmeshData> submeshes,
-                                       rhi::UploadTicket* ticket = nullptr,
-                                       std::optional<u32> skin = std::nullopt,
-                                       u32 joint_count = 0);
+    [[nodiscard]] Result<u32> add(std::span<const SubmeshData> submeshes,
+                                  rhi::UploadTicket* ticket = nullptr,
+                                  std::optional<u32> skin = std::nullopt, u32 joint_count = 0);
     // Gibt ein Mesh frei (seine Bereiche, sobald die Frames im Flug fertig sind); add() vergibt
     // den Index neu.
     void remove(u32 index);

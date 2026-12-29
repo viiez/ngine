@@ -33,9 +33,6 @@ import :ecs;
 // Instanzen); ändert sich die Vorlage, ziehen alle Instanzen nach und behalten sie.
 export namespace ngine::world {
 
-template <typename T>
-using Result = std::expected<T, std::string>;
-
 inline constexpr std::string_view prefab_format = "ngine.prefab";
 inline constexpr i64 prefab_version = 2;
 
@@ -160,8 +157,10 @@ usize update_instances(World& world, u64 prefab_id, const Prefab& before, const 
 // (PrefabInstance, PrefabNode) verschwindet. Verschachtelte Instanzen bleiben eigene Instanzen.
 void unpack_instance(World& world, u64 root);
 
-// Registriert PrefabInstance, PrefabNode und PrefabOverrides (aus world::register_types()).
-void register_prefab_types(reflect::TypeRegistry& types);
+// Registriert, was Szenen und Prefabs brauchen: PrefabInstance, PrefabNode, PrefabOverrides,
+// UnknownComponents und die Typen des Terrains und der Welt. Wer Szenen oder Prefabs lädt,
+// speichert oder anlegt, ruft sie vorher auf.
+void register_scene_types(reflect::TypeRegistry& types);
 
 } // namespace ngine::world
 

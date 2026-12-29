@@ -92,16 +92,16 @@ std::string write_sound_set(const SoundSet& set) {
 
 void register_loaders(asset::ResourceManager& resources) {
     resources.add_loader<Sound, Sound>(
-        [](const asset::LoadContext& context) -> asset::Result<Sound> {
+        [](const asset::LoadContext& context) -> Result<Sound> {
             auto sound = load_sound_file(context.path);
             if (!sound) {
                 return std::unexpected(std::move(sound.error()));
             }
             return std::move(*sound);
         },
-        [](Sound& sound) -> asset::Result<Sound> { return std::move(sound); });
+        [](Sound& sound) -> Result<Sound> { return std::move(sound); });
     resources.add_loader<SoundSet, SoundSet>(
-        [](const asset::LoadContext& context) -> asset::Result<SoundSet> {
+        [](const asset::LoadContext& context) -> Result<SoundSet> {
             auto text = filesystem::read_text(context.path);
             if (!text) {
                 return std::unexpected(std::move(text.error()));
@@ -112,7 +112,7 @@ void register_loaders(asset::ResourceManager& resources) {
             }
             return std::move(*set);
         },
-        [](SoundSet& set) -> asset::Result<SoundSet> { return std::move(set); });
+        [](SoundSet& set) -> Result<SoundSet> { return std::move(set); });
 }
 
 } // namespace ngine::audio

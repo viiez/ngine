@@ -148,7 +148,7 @@ public:
     // Plant den Graph. Fehler: Zugriff mit falscher Art (z. B. write() mit einem lesenden
     // Zustand), widersprüchliche Zustände in einem Pass, Lesen einer transienten Textur, bevor
     // ein Pass sie geschrieben hat.
-    [[nodiscard]] rhi::Result<void> compile();
+    [[nodiscard]] Result<void> compile();
     // Nur nach erfolgreichem compile().
     [[nodiscard]] const Plan& plan() const noexcept {
         return plan_;

@@ -153,7 +153,7 @@ bool RendererCore::tier_available(ShaderTier tier) const {
     return true;
 }
 
-rhi::Result<void> RendererCore::create_shaders() {
+Result<void> RendererCore::create_shaders() {
     for (const ShaderSpec& spec : shader_specs()) {
         // Ohne die Stufe nimmt die GPU kein SPIR-V für Task- und Mesh-Shader bzw. Ray Queries.
         if (!tier_available(spec.tier)) {
@@ -168,7 +168,7 @@ rhi::Result<void> RendererCore::create_shaders() {
     return {};
 }
 
-rhi::Result<void> RendererCore::reload_shaders(const ShaderSource& source) {
+Result<void> RendererCore::reload_shaders(const ShaderSource& source) {
     NGINE_PROFILE_ZONE("Renderer::reload_shaders");
     const std::span<const ShaderSpec> specs = shader_specs();
     // Erst alles übersetzen; ein Fehler lässt die laufenden Shader stehen.
@@ -208,7 +208,7 @@ rhi::Result<void> RendererCore::reload_shaders(const ShaderSource& source) {
     return {};
 }
 
-rhi::Result<void> RendererCore::create_pipelines() {
+Result<void> RendererCore::create_pipelines() {
     // Mit der Stufe Raytracing zeichnen die Vorwärts-Pässe immer mit den Varianten mit Ray Queries
     // (R6.6); ob ein Bild Strahlen nutzt, schalten Werte im Frame.
     const bool rays = ray_capable() && pbr_rt_fragment && terrain_rt_fragment && grass_rt_fragment;
@@ -493,7 +493,7 @@ rhi::Result<void> RendererCore::create_pipelines() {
     return {};
 }
 
-rhi::Result<void> RendererCore::create_shadow_pipelines(f32 constant, f32 slope) {
+Result<void> RendererCore::create_shadow_pipelines(f32 constant, f32 slope) {
     for (const bool masked : {false, true}) {
         auto pipeline = device->create_pipeline({
             .vertex = shadow_vertex.get(),

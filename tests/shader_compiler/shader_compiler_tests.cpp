@@ -150,7 +150,7 @@ TEST_CASE("Renderer reloads its shaders from source and keeps them on errors",
 
     // Ein Fehler lässt alles beim Alten.
     const render::ShaderSource failing = [](std::string_view, std::string_view,
-                                            rhi::ShaderStage) -> rhi::Result<std::vector<u32>> {
+                                            rhi::ShaderStage) -> Result<std::vector<u32>> {
         return std::unexpected(std::string{"on_purpose"});
     };
     const auto failed = (*renderer)->reload_shaders(failing);

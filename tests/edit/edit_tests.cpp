@@ -35,7 +35,7 @@ struct Marker {
 
 reflect::TypeRegistry make_types() {
     reflect::TypeRegistry types;
-    world::register_types(types);
+    world::register_scene_types(types);
     types.add<Shape>("Shape")
         .value("Point", Shape::Point)
         .value("Spot", Shape::Spot)

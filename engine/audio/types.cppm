@@ -11,9 +11,6 @@ import ngine.core;
 
 export namespace ngine::audio {
 
-template <typename T>
-using Result = std::expected<T, std::string>;
-
 // Busse für Lautstärken (AUD-01). Jede Stimme hängt an genau einem Bus; alle Busse außer Master
 // laufen in den Master. Die Reihenfolge ist Teil der Szenen (Enum in AudioSource).
 enum class AudioBus : u8 {

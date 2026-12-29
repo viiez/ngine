@@ -13,6 +13,7 @@ target_sources(ngine_core
             core.cppm
             types.cppm
             check.cppm
+            result.cppm
             log.cppm
             console.cppm
             events.cppm

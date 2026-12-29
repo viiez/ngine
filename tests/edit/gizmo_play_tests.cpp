@@ -32,7 +32,7 @@ struct Spinner {
 
 reflect::TypeRegistry make_types() {
     reflect::TypeRegistry types;
-    world::register_types(types);
+    world::register_scene_types(types);
     types.add<Spinner>("Spinner")
         .field("speed", &Spinner::speed)
         .field("angle", &Spinner::angle)

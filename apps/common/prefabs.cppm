@@ -25,12 +25,10 @@ public:
     // Meldet den Lader für world::Prefab an; resources muss die Bibliothek überleben.
     explicit PrefabLibrary(asset::ResourceManager& resources) : resources_{&resources} {
         resources.add_loader<world::Prefab, world::Prefab>(
-            [](const asset::LoadContext& context) -> asset::Result<world::Prefab> {
+            [](const asset::LoadContext& context) -> Result<world::Prefab> {
                 return world::load_prefab_file(context.path);
             },
-            [](world::Prefab& prefab) -> asset::Result<world::Prefab> {
-                return std::move(prefab);
-            });
+            [](world::Prefab& prefab) -> Result<world::Prefab> { return std::move(prefab); });
     }
 
     // Vorlage zu einer Kennung; lädt sie bei Bedarf sofort (wartet auf den Ressourcen-Manager).

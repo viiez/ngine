@@ -126,8 +126,7 @@ ModelTextures prepare_textures(const asset::Model& model) {
     return result;
 }
 
-asset::Result<ModelTextures> decode_textures(asset::CookedModel& cooked,
-                                             asset::TextureFormat target) {
+Result<ModelTextures> decode_textures(asset::CookedModel& cooked, asset::TextureFormat target) {
     NGINE_PROFILE_ZONE("render::decode_textures");
     ModelTextures result;
     for (asset::CookedTexture& texture : cooked.textures) {
@@ -147,8 +146,8 @@ asset::Result<ModelTextures> decode_textures(asset::CookedModel& cooked,
     return result;
 }
 
-rhi::Result<GpuModel> upload_model(Renderer& renderer, const asset::Model& model,
-                                   const ModelTextures* textures) {
+Result<GpuModel> upload_model(Renderer& renderer, const asset::Model& model,
+                              const ModelTextures* textures) {
     NGINE_PROFILE_ZONE("render::upload_model");
     MaterialStore& materials = renderer.materials();
     ModelInstance instance;
@@ -307,9 +306,8 @@ void register_loaders(asset::ResourceManager& resources, Renderer& renderer, Mod
     const asset::TextureFormat target = renderer.device().capabilities().bc_compression
                                             ? asset::TextureFormat::BC7
                                             : asset::TextureFormat::RGBA8;
-    const auto from_cooked =
-        [target](asset::CookedModel& cooked,
-                 const asset::LoadContext& context) -> asset::Result<Prepared> {
+    const auto from_cooked = [target](asset::CookedModel& cooked,
+                                      const asset::LoadContext& context) -> Result<Prepared> {
         auto textures = decode_textures(cooked, target);
         if (!textures) {
             return std::unexpected(std::format("{}: {}", context.path, textures.error()));
@@ -323,7 +321,7 @@ void register_loaders(asset::ResourceManager& resources, Renderer& renderer, Mod
     };
     resources.add_loader<GpuModel, Prepared>(
         [loading = std::move(loading),
-         from_cooked](const asset::LoadContext& context) -> asset::Result<Prepared> {
+         from_cooked](const asset::LoadContext& context) -> Result<Prepared> {
             // 1. Aktuell gekocht im Cache.
             if (loading.cache != nullptr) {
                 auto cached = loading.cache->load_model(context.id);
@@ -358,7 +356,7 @@ void register_loaders(asset::ResourceManager& resources, Renderer& renderer, Mod
             asset::ensure_meshlets(prepared.model);
             return prepared;
         },
-        [&renderer](Prepared& prepared) -> asset::Result<GpuModel> {
+        [&renderer](Prepared& prepared) -> Result<GpuModel> {
             auto uploaded = upload_model(renderer, prepared.model, &prepared.textures);
             if (!uploaded) {
                 return std::unexpected(std::move(uploaded.error()));

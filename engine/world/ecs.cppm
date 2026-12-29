@@ -265,7 +265,8 @@ public:
     [[nodiscard]] ComponentId component() {
         return component_by_key(reflect::type_key<T>());
     }
-    // Meldet den Typ bei Bedarf als Komponente an. Er muss aus types() stammen.
+    // Meldet den Typ bei Bedarf als Komponente an, samt den Komponenten, die er braucht
+    // (TypeInfo::required). Er muss aus types() stammen.
     [[nodiscard]] ComponentId component(const reflect::TypeInfo& type);
     // Wie component<T>() für einen Schlüssel aus reflect::type_key<T>().
     [[nodiscard]] ComponentId component_by_key(reflect::TypeKey key);
@@ -312,9 +313,6 @@ public:
     // berechnet wurde (TD-15). Liefert die Zahl der besuchten Entities. Wer own über get_mut()
     // ändert, muss danach modified() aufrufen, sonst bleibt die Änderung unbemerkt.
     usize for_each_parent_first_changed(ComponentId own, ComponentId out, HierarchyVisitor visitor);
-
-    // Wer component bekommt, bekommt required automatisch mit (mit Standardwert).
-    void require(ComponentId component, ComponentId required);
 
     // Besucht alle reflektierten Komponenten einer Entity in einer festen Reihenfolge. visitor
     // darf die Welt nicht verändern.

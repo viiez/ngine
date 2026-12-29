@@ -85,21 +85,21 @@ public:
 
     // Lädt ein Bild als Textur mit allen Mip-Stufen hoch; srgb für Grundfarbe und Emission.
     // Liefert den bindlosen Index.
-    [[nodiscard]] rhi::Result<u32> add_texture(const asset::Image& image, bool srgb,
-                                               bool mipmaps = true);
+    [[nodiscard]] Result<u32> add_texture(const asset::Image& image, bool srgb,
+                                          bool mipmaps = true);
     // Wie add_texture(), aber mit fertig gerechneten Mip-Stufen in format (RGBA8 aus
     // asset::mip_chain() oder BC7 aus KTX2) und im Hintergrund (Device::upload_async(), TD-17).
     // Benutzt werden darf die Textur erst, wenn das Ticket erledigt ist.
-    [[nodiscard]] rhi::Result<u32> add_texture_async(rhi::Extent2D extent, rhi::Format format,
-                                                     u32 levels, std::span<const std::byte> chain,
-                                                     rhi::UploadTicket& ticket);
+    [[nodiscard]] Result<u32> add_texture_async(rhi::Extent2D extent, rhi::Format format,
+                                                u32 levels, std::span<const std::byte> chain,
+                                                rhi::UploadTicket& ticket);
     // Gibt eine Textur aus add_texture() frei (über die Löschliste des Device).
     void remove_texture(u32 index);
     [[nodiscard]] usize texture_count() const noexcept {
         return textures_.size();
     }
     // Sampler mit dieser Beschreibung, angelegt beim ersten Gebrauch. Liefert den bindlosen Index.
-    [[nodiscard]] rhi::Result<u32> sampler(const rhi::SamplerDesc& desc);
+    [[nodiscard]] Result<u32> sampler(const rhi::SamplerDesc& desc);
 
     // Bringt geänderte Materialien in den GPU-Puffer (über Device::upload(), also vor der
     // nächsten Abgabe). Wächst das Feld, entsteht ein neuer Puffer.
