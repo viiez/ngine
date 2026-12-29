@@ -22,7 +22,9 @@ import ngine.rhi.vulkan;
 import ngine.asset;
 import ngine.jobs;
 import ngine.world;
+import ngine.terrain;
 import ngine.render;
+import ngine.scene;
 
 // Licht, Schatten und Debug-Zeichnen (R1.4): Rechnungen ohne GPU, dann Bilder über lavapipe.
 
@@ -36,8 +38,7 @@ namespace {
 
 reflect::TypeRegistry make_types() {
     reflect::TypeRegistry types;
-    world::register_types(types);
-    render::register_types(types);
+    scene::register_types(types);
     return types;
 }
 
@@ -164,18 +165,18 @@ TEST_CASE("Lights are collected relative to the camera", "[render]") {
     // Leuchtet nach unten: die Sonne steht oben.
     world.create("Sun")
         .set(world::Transform{.rotation = math::look_rotation({0, -1, 0}, {0, 0, -1})})
-        .set(render::DirectionalLight{.color = {1.0f, 0.5f, 0.25f}, .intensity = 2.0f});
+        .set(scene::DirectionalLight{.color = {1.0f, 0.5f, 0.25f}, .intensity = 2.0f});
     world.create("Moon")
         .set(world::Transform{.rotation = math::look_rotation({1, 0, 0}, {0, 1, 0})})
-        .set(render::DirectionalLight{.intensity = 0.1f});
-    world.create("Off").set(world::Transform{}).set(render::PointLight{.active = false});
+        .set(scene::DirectionalLight{.intensity = 0.1f});
+    world.create("Off").set(world::Transform{}).set(scene::PointLight{.active = false});
     world.create("Lamp")
         .set(world::Transform{.position = camera + DVec3{1.0, 2.0, 3.0}})
-        .set(render::PointLight{.color = {0.0f, 1.0f, 0.0f}, .intensity = 5.0f, .range = 8.0f});
+        .set(scene::PointLight{.color = {0.0f, 1.0f, 0.0f}, .intensity = 5.0f, .range = 8.0f});
     world.create("Spot")
         .set(world::Transform{.position = camera + DVec3{0.0, 4.0, 0.0},
                               .rotation = math::look_rotation({0, -1, 0}, {0, 0, -1})})
-        .set(render::SpotLight{.inner_angle = 0.2f, .outer_angle = 0.4f});
+        .set(scene::SpotLight{.inner_angle = 0.2f, .outer_angle = 0.4f});
     world::update_transforms(world);
 
     const render::LightList list = render::collect_lights(world, camera);
@@ -212,8 +213,8 @@ TEST_CASE("Lights are collected relative to the camera", "[render]") {
     CHECK(cone(0.3f) > 0.0f);
     CHECK(cone(0.3f) < 1.0f);
 
-    CHECK(types.find<render::PointLight>() != nullptr);
-    CHECK_FALSE(types.get<render::SpotLight>().transient);
+    CHECK(types.find<scene::PointLight>() != nullptr);
+    CHECK_FALSE(types.get<scene::SpotLight>().transient);
 }
 
 TEST_CASE("DebugDraw builds lines for shapes", "[render]") {
@@ -376,7 +377,7 @@ world::Entity look_at(world::World& world, DVec3 eye, DVec3 target) {
     return world.create("Camera")
         .set(world::Transform{.position = eye,
                               .rotation = math::look_rotation(forward, {0.0f, 1.0f, 0.0f})})
-        .set(render::Camera{.fov_y = math::radians(60.0f)});
+        .set(scene::Camera{.fov_y = math::radians(60.0f)});
 }
 
 } // namespace
@@ -398,14 +399,14 @@ TEST_CASE("Renderer casts sun shadows onto the ground", "[render][gpu]") {
     const DVec3 origin{-4.0e6, 10.0, 7.0e6};
     world.create("Ground")
         .set(world::Transform{.position = origin + DVec3{0.0, -0.1, 0.0}})
-        .set(render::MeshRenderer{.mesh = ground});
+        .set(scene::MeshRenderer{.mesh = ground});
     world.create("Cube")
         .set(world::Transform{.position = origin + DVec3{0.0, 1.5, 0.0}})
-        .set(render::MeshRenderer{.mesh = cube});
+        .set(scene::MeshRenderer{.mesh = cube});
     // Sonne genau von oben: Der Schatten liegt unter dem Würfel.
     world.create("Sun")
         .set(world::Transform{.rotation = math::look_rotation({0, -1, 0}, {0, 0, -1})})
-        .set(render::DirectionalLight{.intensity = 3.0f});
+        .set(scene::DirectionalLight{.intensity = 3.0f});
     look_at(world, origin + DVec3{0.0, 3.0, 6.0}, origin);
 
     const auto pixels = scene->render(world);
@@ -450,16 +451,16 @@ TEST_CASE("Renderer casts shadows of transparent meshes with their alpha mask", 
     const DVec3 origin{3.0e6, 10.0, -2.0e6};
     world.create("Ground")
         .set(world::Transform{.position = origin + DVec3{0.0, -0.1, 0.0}})
-        .set(render::MeshRenderer{.mesh = ground});
+        .set(scene::MeshRenderer{.mesh = ground});
     world.create("Dense")
         .set(world::Transform{.position = origin + DVec3{-1.5, 1.5, 0.0}})
-        .set(render::MeshRenderer{.mesh = dense});
+        .set(scene::MeshRenderer{.mesh = dense});
     world.create("Faint")
         .set(world::Transform{.position = origin + DVec3{1.5, 1.5, 0.0}})
-        .set(render::MeshRenderer{.mesh = faint});
+        .set(scene::MeshRenderer{.mesh = faint});
     world.create("Sun")
         .set(world::Transform{.rotation = math::look_rotation({0, -1, 0}, {0, 0, -1})})
-        .set(render::DirectionalLight{.intensity = 3.0f});
+        .set(scene::DirectionalLight{.intensity = 3.0f});
     look_at(world, origin + DVec3{0.0, 3.0, 6.0}, origin);
 
     const auto pixels = scene->render(world);
@@ -485,14 +486,14 @@ TEST_CASE("Renderer lights the ground with a point light", "[render][gpu]") {
     world::World world{types};
     world.create("Ground")
         .set(world::Transform{.position = {0.0, -0.1, 0.0}})
-        .set(render::MeshRenderer{.mesh = ground});
+        .set(scene::MeshRenderer{.mesh = ground});
     world.create("Lamp")
         .set(world::Transform{.position = {0.0, 1.0, 0.0}})
-        .set(render::PointLight{.color = {1.0f, 0.2f, 0.2f}, .intensity = 4.0f, .range = 4.0f});
+        .set(scene::PointLight{.color = {1.0f, 0.2f, 0.2f}, .intensity = 4.0f, .range = 4.0f});
     world.create("Camera")
         .set(world::Transform{.position = {0.0, 5.0, 0.0},
                               .rotation = math::look_rotation({0, -1, 0}, {0, 0, -1})})
-        .set(render::Camera{.fov_y = math::radians(60.0f)});
+        .set(scene::Camera{.fov_y = math::radians(60.0f)});
 
     const auto pixels = scene->render(world);
     const int center = red_at(pixels, world, {0.0, 0.0, 0.0});
@@ -515,7 +516,7 @@ TEST_CASE("Renderer draws debug lines with depth test", "[render][gpu]") {
     const DVec3 origin{2.0e6, 0.0, -1.0e6};
     world.create("Camera")
         .set(world::Transform{.position = origin})
-        .set(render::Camera{.fov_y = math::radians(60.0f)});
+        .set(scene::Camera{.fov_y = math::radians(60.0f)});
     render::DebugDraw& debug = scene->renderer->debug();
     debug.width = 3.0f;
     debug.line(origin + DVec3{-5.0, 0.0, -5.0}, origin + DVec3{5.0, 0.0, -5.0}, {1.0f, 0.0f, 0.0f});
@@ -550,10 +551,10 @@ TEST_CASE("Renderer draws on-top debug lines through surfaces", "[render][gpu]")
     world::World world{types};
     world.create("Wall")
         .set(world::Transform{.position = {0.0, 0.0, -3.0}})
-        .set(render::MeshRenderer{.mesh = wall});
+        .set(scene::MeshRenderer{.mesh = wall});
     world.create("Camera")
         .set(world::Transform{.position = {0.0, 0.0, 0.0}})
-        .set(render::Camera{.fov_y = math::radians(60.0f)});
+        .set(scene::Camera{.fov_y = math::radians(60.0f)});
     // Beide Linien liegen hinter der Wand: Die mit Tiefentest verdeckt sie, die andere nicht.
     render::DebugDraw& debug = scene->renderer->debug();
     debug.width = 3.0f;
@@ -599,7 +600,7 @@ TEST_CASE("Clustered lights shade like a loop over all lights", "[render][gpu]")
     const DVec3 origin{-7.0e5, 4.0, 3.0e5};
     world.create("Ground")
         .set(world::Transform{.position = origin + DVec3{0.0, -0.1, 0.0}})
-        .set(render::MeshRenderer{.mesh = ground});
+        .set(scene::MeshRenderer{.mesh = ground});
     // 96 kleine Lichter in einem Raster, dazu zwei Spots: mehr, als je eine Zelle trägt.
     u32 count = 0;
     for (int z = 0; z < 8; ++z) {
@@ -608,20 +609,20 @@ TEST_CASE("Clustered lights shade like a loop over all lights", "[render][gpu]")
             world.create("Light")
                 .set(world::Transform{.position =
                                           origin + DVec3{-8.25 + 1.5 * x, 0.4, -9.0 + 1.5 * z}})
-                .set(render::PointLight{.color = {0.5f + 0.5f * hue, 1.0f - hue, 0.3f + hue * 0.5f},
-                                        .intensity = 1.5f,
-                                        .range = 1.8f});
+                .set(scene::PointLight{.color = {0.5f + 0.5f * hue, 1.0f - hue, 0.3f + hue * 0.5f},
+                                       .intensity = 1.5f,
+                                       .range = 1.8f});
         }
     }
     for (const f64 x : {-3.0, 3.0}) {
         world.create("Spot")
             .set(world::Transform{.position = origin + DVec3{x, 4.0, 0.0},
                                   .rotation = math::look_rotation({0, -1, 0}, {0, 0, -1})})
-            .set(render::SpotLight{.color = {0.2f, 0.4f, 1.0f},
-                                   .intensity = 30.0f,
-                                   .range = 8.0f,
-                                   .inner_angle = 0.2f,
-                                   .outer_angle = 0.5f});
+            .set(scene::SpotLight{.color = {0.2f, 0.4f, 1.0f},
+                                  .intensity = 30.0f,
+                                  .range = 8.0f,
+                                  .inner_angle = 0.2f,
+                                  .outer_angle = 0.5f});
     }
     look_at(world, origin + DVec3{0.0, 7.0, 7.0}, origin + DVec3{0.0, 0.0, -2.0});
 
@@ -674,20 +675,20 @@ TEST_CASE("Spot light casts a shadow from the atlas", "[render][gpu]") {
     const DVec3 origin{1.5e6, -20.0, 2.5e6};
     world.create("Ground")
         .set(world::Transform{.position = origin + DVec3{0.0, -0.1, 0.0}})
-        .set(render::MeshRenderer{.mesh = ground});
+        .set(scene::MeshRenderer{.mesh = ground});
     world.create("Crate")
         .set(world::Transform{.position = origin + DVec3{0.0, 1.5, 0.0}})
-        .set(render::MeshRenderer{.mesh = cube});
+        .set(scene::MeshRenderer{.mesh = cube});
     // Taschenlampe von oben, ohne Sonne: nur sie macht Licht und Schatten.
     world.create("Flashlight")
         .set(world::Transform{.position = origin + DVec3{0.0, 5.0, 0.0},
                               .rotation = math::look_rotation({0, -1, 0}, {0, 0, -1})})
-        .set(render::SpotLight{.intensity = 120.0f,
-                               .range = 12.0f,
-                               .inner_angle = 0.3f,
-                               .outer_angle = 0.6f,
-                               .cast_shadows = true,
-                               .shadow_priority = true});
+        .set(scene::SpotLight{.intensity = 120.0f,
+                              .range = 12.0f,
+                              .inner_angle = 0.3f,
+                              .outer_angle = 0.6f,
+                              .cast_shadows = true,
+                              .shadow_priority = true});
     look_at(world, origin + DVec3{0.0, 3.0, 6.0}, origin);
 
     const auto pixels = scene->render(world);
@@ -724,13 +725,16 @@ TEST_CASE("Terrain casts shadows into the atlas of spot lights", "[render][gpu]"
     world::World world{types};
     jobs::JobSystem jobs{{.worker_count = 2}};
     // Ebenes Terrain mit dem Boden auf 4 m; eine Wand steht darauf und schaut nach +z.
-    world.create("Terrain").set(world::Terrain{
-        .size_x = 2, .size_y = 1, .size_z = 2, .shape = world::TerrainShape::Flat, .ground = 4.0f});
-    (void)world::update_terrains(world, jobs, {});
+    world.create("Terrain").set(terrain::Terrain{.size_x = 2,
+                                                 .size_y = 1,
+                                                 .size_z = 2,
+                                                 .shape = terrain::TerrainShape::Flat,
+                                                 .ground = 4.0f});
+    (void)terrain::update_terrains(world, jobs, {});
     const DVec3 center{12.0, 0.0, 12.0};
     world.create("Wall")
         .set(world::Transform{.position = center + DVec3{0.0, 6.0, -2.0}})
-        .set(render::MeshRenderer{.mesh = plate});
+        .set(scene::MeshRenderer{.mesh = plate});
     // Die Lampe steckt 2 m tief im Boden vor der Wand und zielt auf ihre Mitte.
     const DVec3 lamp = center + DVec3{0.0, 2.0, 2.0};
     const DVec3 aim = center + DVec3{0.0, 6.0, -1.9};
@@ -738,12 +742,12 @@ TEST_CASE("Terrain casts shadows into the atlas of spot lights", "[render][gpu]"
         .set(world::Transform{
             .position = lamp,
             .rotation = math::look_rotation(math::normalize(math::to_f32(aim - lamp)), {0, 1, 0})})
-        .set(render::SpotLight{.intensity = 200.0f,
-                               .range = 15.0f,
-                               .inner_angle = 0.3f,
-                               .outer_angle = 0.6f,
-                               .cast_shadows = true,
-                               .shadow_priority = true});
+        .set(scene::SpotLight{.intensity = 200.0f,
+                              .range = 15.0f,
+                              .inner_angle = 0.3f,
+                              .outer_angle = 0.6f,
+                              .cast_shadows = true,
+                              .shadow_priority = true});
     look_at(world, center + DVec3{0.0, 6.5, 8.0}, aim);
 
     const auto pixels = scene->render(world);
@@ -776,17 +780,17 @@ TEST_CASE("Point light casts shadows but not of its own bulb", "[render][gpu]") 
     const DVec3 origin{-2.0e6, 50.0, -3.0e6};
     world.create("Ground")
         .set(world::Transform{.position = origin + DVec3{0.0, -0.1, 0.0}})
-        .set(render::MeshRenderer{.mesh = ground});
+        .set(scene::MeshRenderer{.mesh = ground});
     world.create("Crate")
         .set(world::Transform{.position = origin + DVec3{0.0, 1.5, 0.0}})
-        .set(render::MeshRenderer{.mesh = cube});
+        .set(scene::MeshRenderer{.mesh = cube});
     world.create("Lantern")
         .set(world::Transform{.position = origin + DVec3{0.0, 3.0, 0.0}})
-        .set(render::PointLight{.intensity = 40.0f, .range = 10.0f, .cast_shadows = true});
+        .set(scene::PointLight{.intensity = 40.0f, .range = 10.0f, .cast_shadows = true});
     // Glas der Laterne um das Licht: wirft keinen Schatten, sonst bliebe alles dunkel.
     world::Entity bulb = world.create("Glass")
                              .set(world::Transform{.position = origin + DVec3{0.0, 3.0, 0.0}})
-                             .set(render::MeshRenderer{.mesh = glass, .cast_shadows = false});
+                             .set(scene::MeshRenderer{.mesh = glass, .cast_shadows = false});
     look_at(world, origin + DVec3{0.0, 3.0, 6.0}, origin);
 
     const auto pixels = scene->render(world);
@@ -799,8 +803,8 @@ TEST_CASE("Point light casts shadows but not of its own bulb", "[render][gpu]") 
     CHECK(scene->renderer->stats().local_shadow_draws >= 1);
 
     // Wirft das Glas doch Schatten, schließt es das Licht ein.
-    bulb.get_mut<render::MeshRenderer>()->cast_shadows = true;
-    bulb.modified<render::MeshRenderer>();
+    bulb.get_mut<scene::MeshRenderer>()->cast_shadows = true;
+    bulb.modified<scene::MeshRenderer>();
     const auto enclosed = scene->render(world);
     CHECK(red_at(enclosed, world, origin + DVec3{2.0, 0.0, 0.5}) < 40);
     CHECK(scene->device->validation_errors() == 0);

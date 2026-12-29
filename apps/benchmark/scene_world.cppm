@@ -23,6 +23,7 @@ import ngine.rhi;
 import ngine.serialize;
 import ngine.voxel;
 import ngine.world;
+import ngine.terrain;
 import ngine.scene;
 import app.game_world;
 import app.model_scene;
@@ -61,15 +62,15 @@ public:
             return std::unexpected("World of the scene: " + loaded.error());
         }
         bool camera = false;
-        scene->world_.each<render::Camera>([&](render::Camera&) { camera = true; });
+        scene->world_.each<scene::Camera>([&](scene::Camera&) { camera = true; });
         if (camera) {
             return std::unexpected(
                 "World of the scene: contains a camera; the benchmark sets its own");
         }
-        scene->world_.each<world::Terrain>([&](world::Entity entity, world::Terrain& terrain) {
+        scene->world_.each<terrain::Terrain>([&](world::Entity entity, terrain::Terrain& terrain) {
             if (!scene->terrain_) {
                 scene->terrain_ = entity;
-                scene->generator_.emplace(world::generator_desc(terrain));
+                scene->generator_.emplace(terrain::generator_desc(terrain));
                 if (const auto* transform = entity.get<world::Transform>()) {
                     scene->terrain_origin_ = transform->position;
                 }
@@ -77,9 +78,9 @@ public:
         });
         scene->camera_ = scene->world_.create("Benchmark camera");
         scene->camera_.set(world::Transform{})
-            .set(render::Camera{.near_plane = 0.2f})
-            .set(render::PostProcess{})
-            .set(world::TerrainObserver{});
+            .set(scene::Camera{.near_plane = 0.2f})
+            .set(scene::PostProcess{})
+            .set(terrain::TerrainObserver{});
         return scene;
     }
 
@@ -104,12 +105,12 @@ public:
     // Zeitbasis). Liefert die Zahl der neuen Netze.
     usize update_terrain(bool wait) {
         static_cast<void>(world::update_transforms(world_));
-        return world::update_terrains(world_, jobs_, {.wait = wait, .vegetation = &vegetation_});
+        return terrain::update_terrains(world_, jobs_, {.wait = wait, .vegetation = &vegetation_});
     }
 
     // Ob das Terrain seit dem letzten update_terrain() zur Kamera passt und nichts mehr lädt.
     [[nodiscard]] bool terrain_ready() const {
-        const auto* state = terrain_ ? terrain_.get<world::TerrainState>() : nullptr;
+        const auto* state = terrain_ ? terrain_.get<terrain::TerrainState>() : nullptr;
         return state == nullptr || !state->data || !state->data->streamer ||
                state->data->streamer->idle();
     }
@@ -117,13 +118,13 @@ public:
     // Wie weit das gezeigte Terrain hinter der Kamera zurückliegt, in Metern (seit dem letzten
     // update_terrain(), voxel::StreamStats::lag).
     [[nodiscard]] f64 terrain_lag() const {
-        const auto* state = terrain_ ? terrain_.get<world::TerrainState>() : nullptr;
+        const auto* state = terrain_ ? terrain_.get<terrain::TerrainState>() : nullptr;
         return state != nullptr && state->data && state->data->streamer
                    ? state->data->streamer->stats().lag * voxel::voxel_size
                    : 0.0;
     }
-    // Pflanzenarten statt world::standard_vegetation(), ab dem nächsten update_terrain().
-    void set_vegetation(world::VegetationTable table) {
+    // Pflanzenarten statt terrain::standard_vegetation(), ab dem nächsten update_terrain().
+    void set_vegetation(terrain::VegetationTable table) {
         vegetation_ = std::move(table);
     }
 
@@ -144,10 +145,10 @@ public:
         }
         for (const SphereEdit& edit : edits) {
             const auto radius = static_cast<f32>(edit.radius / voxel::voxel_size);
-            static_cast<void>(world::edit_terrain(
+            static_cast<void>(terrain::edit_terrain(
                 terrain_, {.mode = edit.mode == EditMode::Remove ? voxel::BrushMode::Remove
                                                                  : voxel::BrushMode::Add,
-                           .center = math::to_f32(world::terrain_voxels(terrain_, edit.center)),
+                           .center = math::to_f32(terrain::terrain_voxels(terrain_, edit.center)),
                            .radius = radius,
                            .material = edit.material,
                            .strength = 1.0f}));
@@ -192,7 +193,7 @@ public:
     // Pässe des Renderers in target; time ist die Zeit der Szene (Wind, Flackern), damit jeder
     // Lauf dasselbe zeigt.
     void add_passes(render::RenderGraph& graph, render::TextureHandle target, f64 time) {
-        render::apply_time_of_day(world_);
+        scene::apply_time_of_day(world_);
         static_cast<void>(world::update_transforms(world_));
         resources_->update();
         renderer_->world_time = time;
@@ -223,7 +224,7 @@ private:
     jobs::JobSystem jobs_;
     world::Entity terrain_;
     world::Entity camera_;
-    world::VegetationTable vegetation_ = world::standard_vegetation();
+    terrain::VegetationTable vegetation_ = terrain::standard_vegetation();
     std::optional<voxel::Generator> generator_;
     DVec3 terrain_origin_;
     std::unique_ptr<render::Renderer> renderer_;

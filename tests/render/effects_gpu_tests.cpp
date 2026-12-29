@@ -17,6 +17,7 @@ import ngine.rhi.vulkan;
 import ngine.asset;
 import ngine.world;
 import ngine.render;
+import ngine.scene;
 
 // Feuer, Spuren und Kamera (R6.8, ADR 0063) über lavapipe: GPU-Partikel vor und hinter Geometrie,
 // dasselbe Feuer auf zwei Renderern, Decals auf Netzen, Lichtmasken eines Spots und die
@@ -31,8 +32,7 @@ namespace {
 
 reflect::TypeRegistry make_types() {
     reflect::TypeRegistry types;
-    world::register_types(types);
-    render::register_types(types);
+    scene::register_types(types);
     return types;
 }
 
@@ -114,7 +114,7 @@ struct EffectScene {
     }
 
     Image render_with(render::Renderer& with, world::World& world) {
-        render::apply_time_of_day(world);
+        scene::apply_time_of_day(world);
         world::update_transforms(world);
         render::TexturePool pool{*device};
         render::RenderGraph graph;
@@ -229,19 +229,19 @@ world::Entity look_at(world::World& world, DVec3 eye, DVec3 target) {
     return world.create("Camera")
         .set(world::Transform{.position = eye,
                               .rotation = math::look_rotation(forward, {0.0f, 1.0f, 0.0f})})
-        .set(render::Camera{.fov_y = math::radians(60.0f)});
+        .set(scene::Camera{.fov_y = math::radians(60.0f)});
 }
 
 world::Entity sun_from_above(world::World& world, f32 intensity) {
     return world.create("Sun")
         .set(world::Transform{
             .rotation = math::look_rotation(math::normalize(Vec3{0.2f, -1.0f, -0.3f}), {0, 0, -1})})
-        .set(render::DirectionalLight{.intensity = intensity});
+        .set(scene::DirectionalLight{.intensity = intensity});
 }
 
 // Glühende Partikel ohne Wind und Schwerkraft: bleiben als Kugel um den Emitter.
-render::ParticleEmitter glow(f32 rate = 120.0f) {
-    return {.shape = render::ParticleShape::Glow,
+scene::ParticleEmitter glow(f32 rate = 120.0f) {
+    return {.shape = scene::ParticleShape::Glow,
             .rate = rate,
             .lifetime = 0.5f,
             .lifetime_spread = 0.0f,
@@ -281,7 +281,7 @@ TEST_CASE("Particles glow in front of geometry and hide behind it", "[render][gp
     const DVec3 origin{2.0e6, 0.0, 3.0e6};
     world.create("Ground")
         .set(world::Transform{.position = origin + DVec3{0.0, -0.1, 0.0}})
-        .set(render::MeshRenderer{.mesh = ground});
+        .set(scene::MeshRenderer{.mesh = ground});
     sun_from_above(world, 1.0f);
     const DVec3 eye = origin + DVec3{0.0, 2.0, 5.0};
     look_at(world, eye, origin + DVec3{0.0, 1.0, 0.0});
@@ -290,7 +290,7 @@ TEST_CASE("Particles glow in front of geometry and hide behind it", "[render][gp
     // Die Kiste steht auf 60 % des Wegs von der Kamera zum zweiten Emitter.
     world.create("Crate")
         .set(world::Transform{.position = eye + (hidden - eye) * 0.6})
-        .set(render::MeshRenderer{.mesh = cube});
+        .set(scene::MeshRenderer{.mesh = cube});
     world::Entity first = world.create("Glow").set(world::Transform{.position = open});
     world::Entity second = world.create("Hidden").set(world::Transform{.position = hidden});
 
@@ -324,7 +324,7 @@ TEST_CASE("Particles glow in front of geometry and hide behind it", "[render][gp
     CHECK(std::abs(channel_at(off, world, open, 0) - red_before) <= 2);
     // Ein Emitter aus: Seine Partikel leben aus, neue entstehen nicht.
     r.particles = true;
-    first.get_mut<render::ParticleEmitter>()->active = false;
+    first.get_mut<scene::ParticleEmitter>()->active = false;
     const Image out = frames(30);
     CHECK(std::abs(channel_at(out, world, open, 0) - red_before) <= 2);
     CHECK(scene->device->validation_errors() == 0);
@@ -347,7 +347,7 @@ TEST_CASE("Two renderers draw the same fire", "[render][gpu][effects]") {
     world::World world{types};
     const DVec3 origin{-1.0e6, 20.0, 5.0e5};
     look_at(world, origin + DVec3{0.0, 1.0, 3.0}, origin + DVec3{0.0, 0.5, 0.0});
-    render::ParticleEmitter fire = glow(200.0f);
+    scene::ParticleEmitter fire = glow(200.0f);
     fire.lifetime = 0.4f;
     fire.speed = 1.0f;
     fire.spread_angle = 0.6f;
@@ -375,8 +375,8 @@ TEST_CASE("Two renderers draw the same fire", "[render][gpu][effects]") {
     CHECK(largest <= 8);
     // Das Bild zeigt überhaupt Feuer.
     const Image empty = [&] {
-        world.each<render::ParticleEmitter>(
-            [](render::ParticleEmitter& emitter) { emitter.active = false; });
+        world.each<scene::ParticleEmitter>(
+            [](scene::ParticleEmitter& emitter) { emitter.active = false; });
         Image image;
         for (int frame = 40; frame < 60; ++frame) {
             scene->renderer->world_time = 10.0 + frame / 30.0;
@@ -405,10 +405,10 @@ TEST_CASE("Decals color boxes and stay inside their box", "[render][gpu][effects
     const DVec3 origin{3.0e6, -4.0, -2.0e6};
     world.create("Ground")
         .set(world::Transform{.position = origin + DVec3{0.0, -0.1, 0.0}})
-        .set(render::MeshRenderer{.mesh = ground});
+        .set(scene::MeshRenderer{.mesh = ground});
     world::Entity box = world.create("Crate")
                             .set(world::Transform{.position = origin + DVec3{1.2, 0.5, 0.0}})
-                            .set(render::MeshRenderer{.mesh = crate});
+                            .set(scene::MeshRenderer{.mesh = crate});
     sun_from_above(world, 3.0f);
     look_at(world, origin + DVec3{0.0, 4.0, 3.0}, origin);
     const DVec3 pool = origin + DVec3{-1.0, 0.0, 0.0};
@@ -418,16 +418,16 @@ TEST_CASE("Decals color boxes and stay inside their box", "[render][gpu][effects
     const Image clean = scene->render(world);
     world.create("Blood")
         .set(world::Transform{.position = pool})
-        .set(render::Decal{.shape = render::DecalShape::Blood,
-                           .size = {1.2f, 0.5f, 1.2f},
-                           .color = {0.35f, 0.02f, 0.02f}});
+        .set(scene::Decal{.shape = scene::DecalShape::Blood,
+                          .size = {1.2f, 0.5f, 1.2f},
+                          .color = {0.35f, 0.02f, 0.02f}});
     // Kind der Kiste: wandert mit ihr.
     world.create("Stain")
         .set(world::Transform{.position = {0.0, 0.5, 0.0}})
         .set_parent(box)
-        .set(render::Decal{.shape = render::DecalShape::Blood,
-                           .size = {0.8f, 0.4f, 0.8f},
-                           .color = {0.35f, 0.02f, 0.02f}});
+        .set(scene::Decal{.shape = scene::DecalShape::Blood,
+                          .size = {0.8f, 0.4f, 0.8f},
+                          .color = {0.35f, 0.02f, 0.02f}});
     const Image stained = scene->render(world);
     CHECK(r.stats().decals == 2);
     INFO("Ground: green " << channel_at(clean, world, pool, 1) << " -> "
@@ -463,17 +463,17 @@ TEST_CASE("A spot cookie casts a pattern", "[render][gpu][effects]") {
     const DVec3 origin{-2.0e6, 3.0, -3.0e6};
     world.create("Ground")
         .set(world::Transform{.position = origin + DVec3{0.0, -0.1, 0.0}})
-        .set(render::MeshRenderer{.mesh = ground});
+        .set(scene::MeshRenderer{.mesh = ground});
     look_at(world, origin + DVec3{0.0, 5.0, 0.01}, origin);
     world::Entity lamp =
         world.create("Lamp")
             .set(world::Transform{.position = origin + DVec3{0.0, 3.0, 0.0},
                                   .rotation = math::look_rotation({0, -1, 0}, {0, 0, -1})})
-            .set(render::SpotLight{.intensity = 30.0f, .range = 8.0f, .outer_angle = 0.6f});
+            .set(scene::SpotLight{.intensity = 30.0f, .range = 8.0f, .outer_angle = 0.6f});
 
     const Image plain = scene->render(world);
     CHECK(r.stats().masked_lights == 0);
-    lamp.get_mut<render::SpotLight>()->cookie = render::LightCookie::Window;
+    lamp.get_mut<scene::SpotLight>()->cookie = scene::LightCookie::Window;
     const Image window = scene->render(world);
     CHECK(r.stats().masked_lights == 1);
     // Das Fensterkreuz wirft Schatten in den Kegel: Kanten im hellen Fleck und weniger Licht.
@@ -511,17 +511,17 @@ TEST_CASE("Camera effects blur, darken the corners and add grain", "[render][gpu
     const DVec3 origin{1.0e6, 2.0, 1.0e6};
     world.create("Wall")
         .set(world::Transform{.position = origin})
-        .set(render::MeshRenderer{.mesh = wall});
+        .set(scene::MeshRenderer{.mesh = wall});
     // Senkrechte Streifen: viele Kanten.
     for (int i = -6; i <= 6; ++i) {
         world.create("Strip")
             .set(world::Transform{.position = origin + DVec3{0.5 * i, 0.0, 0.0}})
-            .set(render::MeshRenderer{.mesh = bar});
+            .set(scene::MeshRenderer{.mesh = bar});
     }
     sun_from_above(world, 2.0f);
     world::Entity camera = look_at(world, origin + DVec3{0.0, 0.0, 3.0}, origin);
-    camera.set(render::PostProcess{.auto_exposure = false, .bloom_intensity = 0.0f});
-    const auto post = [&] { return camera.get_mut<render::PostProcess>(); };
+    camera.set(scene::PostProcess{.auto_exposure = false, .bloom_intensity = 0.0f});
+    const auto post = [&] { return camera.get_mut<scene::PostProcess>(); };
 
     const usize low = image_size / 4;
     const usize high = image_size * 3 / 4;
@@ -619,14 +619,14 @@ TEST_CASE("Lens flare mirrors a bright light through the center", "[render][gpu]
     const DVec3 origin{-2.0e5, 1.0, 3.0e5};
     world.create("Wall")
         .set(world::Transform{.position = origin})
-        .set(render::MeshRenderer{.mesh = wall});
+        .set(scene::MeshRenderer{.mesh = wall});
     const DVec3 lamp_at = origin + DVec3{-0.9, 0.7, 0.1};
     world.create("Lamp")
         .set(world::Transform{.position = lamp_at})
-        .set(render::MeshRenderer{.mesh = lamp});
+        .set(scene::MeshRenderer{.mesh = lamp});
     world::Entity camera = look_at(world, origin + DVec3{0.0, 0.0, 3.0}, origin);
-    camera.set(render::PostProcess{.auto_exposure = false, .bloom_intensity = 0.04f});
-    const auto post = [&] { return camera.get_mut<render::PostProcess>(); };
+    camera.set(scene::PostProcess{.auto_exposure = false, .bloom_intensity = 0.04f});
+    const auto post = [&] { return camera.get_mut<scene::PostProcess>(); };
 
     const Image plain = scene->render(world);
     CHECK_FALSE(r.stats().lens_flare);
@@ -653,7 +653,7 @@ TEST_CASE("Lens flare mirrors a bright light through the center", "[render][gpu]
     const asset::AssetRef blaze = scene->mesh(asset::make_box({1.2f, 1.6f, 0.05f}), lamp_material);
     world::Entity big = world.create("Fire in front of the camera")
                             .set(world::Transform{.position = origin + DVec3{-0.9, 0.0, 0.2}})
-                            .set(render::MeshRenderer{.mesh = blaze});
+                            .set(scene::MeshRenderer{.mesh = blaze});
     post()->lens_flare = 0.0f;
     const Image near_plain = scene->render(world);
     post()->lens_flare = 1.0f;

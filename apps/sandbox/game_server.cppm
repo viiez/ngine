@@ -45,7 +45,7 @@ import ngine.physics;
 import ngine.platform;
 import ngine.profile;
 import ngine.reflect;
-import ngine.render;
+import ngine.scene;
 import ngine.replication;
 import ngine.script;
 import ngine.world;
@@ -115,13 +115,13 @@ export int run_game_server(const GameServerOptions& options) {
         spawn = game.load_playground({}, options.bodies).spawn;
     }
     if ((options.time || options.timelapse) &&
-        !render::set_time_of_day(world, options.time, options.timelapse)) {
+        !scene::set_time_of_day(world, options.time, options.timelapse)) {
         log::warn("Server: the scene has no time of day (TimeOfDay)");
     }
     if (options.fog_density) {
-        world.each<render::Atmosphere>([&](world::Entity entity, render::Atmosphere& atmosphere) {
+        world.each<scene::Atmosphere>([&](world::Entity entity, scene::Atmosphere& atmosphere) {
             atmosphere.fog_density = *options.fog_density;
-            entity.modified<render::Atmosphere>();
+            entity.modified<scene::Atmosphere>();
         });
     }
     auto created = app::ServerSession::create(game, spawn, app::InputBindings{}.load());

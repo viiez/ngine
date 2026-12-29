@@ -17,6 +17,7 @@ import ngine.core;
 import ngine.asset;
 import ngine.editor_ui;
 import ngine.world;
+import ngine.terrain;
 import app.model_scene;
 import app.terrain_materials;
 import editor.assets;
@@ -37,7 +38,7 @@ public:
         app::TerrainMaterialLibrary& library = scene.terrain_materials();
         if (ui::begin_window(terrain_materials_window, &open)) {
             // Arbeitskopie; jede Änderung geht sofort an die Bibliothek.
-            world::TerrainMaterials table = library.table();
+            terrain::TerrainMaterials table = library.table();
             bool changed = false;
             if (selected_ >= table.materials.size()) {
                 selected_ = table.materials.size() > 1 ? 1 : 0;
@@ -50,8 +51,8 @@ public:
                 }
                 ui::pop_id();
             }
-            if (ui::button("Add") && table.materials.size() < world::max_terrain_materials) {
-                world::TerrainMaterial material;
+            if (ui::button("Add") && table.materials.size() < terrain::max_terrain_materials) {
+                terrain::TerrainMaterial material;
                 material.name = std::format("Material {}", table.materials.size());
                 table.materials.push_back(std::move(material));
                 selected_ = table.materials.size() - 1;
@@ -70,7 +71,7 @@ public:
             ui::same_line();
             ui::begin_disabled(library.path().empty());
             if (ui::button("Save")) {
-                if (auto saved = world::save_terrain_materials_file(table, library.path())) {
+                if (auto saved = terrain::save_terrain_materials_file(table, library.path())) {
                     log::info("Terrain materials saved: {}", library.path());
                     dirty_ = false;
                 } else {
@@ -96,7 +97,7 @@ public:
     }
 
 private:
-    static bool draw_material(world::TerrainMaterial& material,
+    static bool draw_material(terrain::TerrainMaterial& material,
                               const asset::AssetDatabase* database) {
         bool changed = false;
         changed = ui::input_text("Name", material.name) || changed;

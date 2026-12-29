@@ -11,6 +11,7 @@ import ngine.core;
 import ngine.math;
 import ngine.jobs;
 import ngine.world;
+import ngine.terrain;
 import :components;
 
 export namespace ngine::physics {
@@ -176,7 +177,8 @@ struct StepStats {
 //   als die Physik geändert hat, versetzt den Körper und weckt ihn.
 // - Nach dem Schritt schreibt die Physik Lage und Geschwindigkeit aktiver dynamischer Körper in
 //   Transform und RigidBody; kinematische Körper fahren zu ihrem Transform.
-// - Terrains (world::Terrain) bekommen Formen aus den Netzen ihrer Chunks der Stufe 0, aber nur in
+// - Terrains (terrain::Terrain) bekommen Formen aus den Netzen ihrer Chunks der Stufe 0, aber nur
+// in
 //   PhysicsSettings::terrain_radius um Körper, Spielfiguren und Beobachter (R4.3, VOX-08). Gebaut
 //   wird in Jobs; ein dynamischer Körper, unter dem eine Form noch fehlt, bleibt eingefroren, statt
 //   durchzufallen. Nach einem Pinsel ersetzt die neue Form die alte und weckt Körper in der Nähe.
@@ -196,8 +198,9 @@ public:
     // Ereignisse gehen an bus; ohne Bus werden sie nicht gesammelt.
     void set_events(events::EventBus* bus) noexcept;
     // Reibung und Rückprall der Materialien des Terrains (Asset, R4.3); gilt ab dem nächsten
-    // Schritt, auch für schon gebaute Formen. Ohne Aufruf gilt world::standard_terrain_materials().
-    void set_terrain_materials(const world::TerrainMaterials& table);
+    // Schritt, auch für schon gebaute Formen. Ohne Aufruf gilt
+    // terrain::standard_terrain_materials().
+    void set_terrain_materials(const terrain::TerrainMaterials& table);
     // Wie PhysicsSettings::wait_for_terrain, z. B. für Bilder ohne Fenster.
     void set_wait_for_terrain(bool wait) noexcept;
     // Wie PhysicsSettings::wait_for_rebuilds.

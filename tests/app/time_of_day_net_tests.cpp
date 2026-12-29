@@ -16,13 +16,13 @@ import ngine.core;
 import ngine.math;
 import ngine.net;
 import ngine.reflect;
-import ngine.render;
+import ngine.scene;
 import ngine.replication;
 import ngine.world;
 import app.game_world;
 
 // Tageszeit im Netz (R6.4, NAT-03): Der Server zählt die Uhr im festen Schritt und repliziert sie
-// als globale Komponente; zwei Clients glätten sie mit render::TimeOfDayFollower zwischen den
+// als globale Komponente; zwei Clients glätten sie mit scene::TimeOfDayFollower zwischen den
 // Schnappschüssen. Alle drei zeigen dieselbe Zeit (bis auf die Verzögerung der Interpolation),
 // und die Uhr der Clients läuft ohne Sprünge.
 
@@ -34,7 +34,7 @@ namespace {
 constexpr f32 speed = 600.0f;
 
 f64 hours_of(world::World& world) {
-    const std::optional<render::SkySetup> sky = render::find_sky(world);
+    const std::optional<scene::SkySetup> sky = scene::find_sky(world);
     return sky ? sky->time.hours : -1.0;
 }
 
@@ -68,7 +68,7 @@ struct SkyClient {
     std::unique_ptr<replication::Schema> schema;
     std::unique_ptr<net::Transport> transport;
     std::unique_ptr<replication::Client> client;
-    render::TimeOfDayFollower follower;
+    scene::TimeOfDayFollower follower;
     std::vector<replication::Received> received;
     std::vector<f64> shown;
 };
@@ -78,7 +78,7 @@ struct SkyClient {
 TEST_CASE("Server and two clients share the time of day", "[app][net]") {
     app::GameWorld server{{.worker_count = 1}};
     world::World& world = server.world();
-    render::create_sky(world, render::TimeOfDay{.hours = 17.0, .speed = speed});
+    scene::create_sky(world, scene::TimeOfDay{.hours = 17.0, .speed = speed});
     replication::register_types(server.types());
     const replication::Schema schema{server.types()};
     auto created = net::Transport::create();
@@ -88,9 +88,9 @@ TEST_CASE("Server and two clients share the time of day", "[app][net]") {
     REQUIRE(bound);
     replication::Server replication{*transport, world, schema};
     const reflect::TypeRegistry& types = server.types();
-    const std::array<const reflect::TypeInfo*, 3> global{&types.get<render::TimeOfDay>(),
-                                                         &types.get<render::Atmosphere>(),
-                                                         &types.get<render::DirectionalLight>()};
+    const std::array<const reflect::TypeInfo*, 3> global{&types.get<scene::TimeOfDay>(),
+                                                         &types.get<scene::Atmosphere>(),
+                                                         &types.get<scene::DirectionalLight>()};
     replication.set_global(global);
 
     SkyClient a{*bound};
@@ -148,15 +148,15 @@ TEST_CASE("Server and two clients share the time of day", "[app][net]") {
     }
 
     // Die Sonne der Clients folgt ihrer eigenen, geglätteten Uhr.
-    const std::optional<render::SkySetup> sky = render::find_sky(a.game.world());
+    const std::optional<scene::SkySetup> sky = scene::find_sky(a.game.world());
     REQUIRE(sky);
-    const render::SkyLights lights = render::sky_lights(sky->time, sky->atmosphere);
+    const scene::SkyLights lights = scene::sky_lights(sky->time, sky->atmosphere);
     bool checked = false;
     a.game.world()
-        .each<const render::Celestial, const world::Transform, const render::DirectionalLight>(
-            [&](const render::Celestial& celestial, const world::Transform& transform,
-                const render::DirectionalLight& light) {
-                if (celestial.body != render::CelestialBody::Sun) {
+        .each<const scene::Celestial, const world::Transform, const scene::DirectionalLight>(
+            [&](const scene::Celestial& celestial, const world::Transform& transform,
+                const scene::DirectionalLight& light) {
+                if (celestial.body != scene::CelestialBody::Sun) {
                     return;
                 }
                 checked = true;

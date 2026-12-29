@@ -33,7 +33,7 @@ else()
 endif()
 
 # Zur Laufzeit wird hostfxr dynamisch geladen; zum Bauen braucht der C++-Teil kein .NET.
-target_link_libraries(ngine_script PUBLIC ngine::core ngine::reflect ngine::world ngine::input
+target_link_libraries(ngine_script PUBLIC ngine::core ngine::reflect ngine::world ngine::terrain ngine::input
     ngine::physics ngine::math ngine::audio ngine::animation
     PRIVATE ngine::scene ngine::profile ngine::serialize ngine::filesystem ngine::platform)
 ngine_set_compiler_options(ngine_script)

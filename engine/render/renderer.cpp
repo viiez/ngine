@@ -25,6 +25,7 @@ module ngine.render;
 
 import ngine.core;
 import ngine.math;
+import ngine.scene;
 import ngine.profile;
 import ngine.rhi;
 import ngine.asset;
@@ -169,9 +170,9 @@ u32 RendererCore::set_instance(const InstanceKey& key, GpuInstance data,
 
 void RendererCore::collect_meshes(world::World& world, math::DVec3 origin, math::DVec3 camera,
                                   usize slot) {
-    world.each<const world::WorldTransform, const MeshRenderer>(
+    world.each<const world::WorldTransform, const scene::MeshRenderer>(
         [&](world::Entity entity, const world::WorldTransform& transform,
-            const MeshRenderer& renderer) {
+            const scene::MeshRenderer& renderer) {
             const GpuMesh* found = mesh(renderer.mesh);
             if (found == nullptr) {
                 ++stats.waiting;

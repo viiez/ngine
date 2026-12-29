@@ -21,6 +21,7 @@ export module editor.rendering;
 import ngine.core;
 import ngine.editor_ui;
 import ngine.render;
+import ngine.scene;
 import ngine.rhi;
 import ngine.world;
 
@@ -154,7 +155,7 @@ private:
                          &min_cells, &max_cells);
         ui::end_disabled();
         ui::end_disabled();
-        const std::optional<render::SkySetup> sky = render::find_sky(world);
+        const std::optional<scene::SkySetup> sky = scene::find_sky(world);
         if (!sky) {
             ui::text_disabled(
                 "Scene without TimeOfDay and Atmosphere: sky as a color as before R6.4.");
@@ -201,7 +202,7 @@ private:
         ui::text_disabled(
             std::format("{} plants ({} with shadows), grass on {} chunks, {} blade slots",
                         stats.plants, stats.plant_shadows, stats.grass_chunks, stats.grass_blades));
-        const std::optional<render::Wind> wind = render::find_wind(world);
+        const std::optional<scene::Wind> wind = render::find_wind(world);
         ui::text_disabled(
             wind ? std::format("Wind {:.1f} m/s, gusts {:.0f} %", wind->speed, wind->gusts * 100.0f)
                  : std::string{"Scene without wind: plants stand still."});

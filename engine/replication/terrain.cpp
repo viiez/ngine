@@ -23,6 +23,7 @@ import ngine.math;
 import ngine.profile;
 import ngine.serialize;
 import ngine.world;
+import ngine.terrain;
 import :wire;
 
 namespace ngine::replication {
@@ -388,7 +389,7 @@ usize TerrainReceiver::apply(world::World& world, const std::function<u64(u64)>&
         }
         const u64 local = local_id(it->terrain);
         world::Entity entity = local != 0 && world.alive(local) ? world.entity(local) : world::Entity{};
-        if (!entity || world::terrain_deltas(entity) == nullptr) {
+        if (!entity || terrain::terrain_deltas(entity) == nullptr) {
             blocked.insert(it->terrain);
             ++it;
             continue;
@@ -407,7 +408,7 @@ usize TerrainReceiver::apply(world::World& world, const std::function<u64(u64)>&
                         map->emplace(coord, delta);
                     }
                 }
-                world::set_terrain_deltas(entity, std::move(map));
+                terrain::set_terrain_deltas(entity, std::move(map));
             }
             terrain.local = local;
         }
@@ -424,10 +425,10 @@ usize TerrainReceiver::apply(world::World& world, const std::function<u64(u64)>&
 void TerrainReceiver::predict(world::Entity terrain, u32 command, const voxel::Brush& brush) {
     const auto* replicated = terrain ? terrain.get<Replicated>() : nullptr;
     if (replicated == nullptr) {
-        (void)world::edit_terrain(terrain, brush);
+        (void)terrain::edit_terrain(terrain, brush);
         return;
     }
-    voxel::TerrainEdit edit = world::edit_terrain(terrain, brush);
+    voxel::TerrainEdit edit = terrain::edit_terrain(terrain, brush);
     Known& state = terrains_[replicated->server_id];
     state.local = terrain.id();
     predictions_.push_back({.terrain = replicated->server_id,
@@ -517,7 +518,7 @@ void TerrainReceiver::reconcile(u64 server, world::Entity entity,
         return;
     }
     // Alles Berührte auf den bestätigten Stand, dann die offenen Pinsel neu.
-    const std::shared_ptr<const voxel::DeltaMap> current = world::terrain_deltas(entity);
+    const std::shared_ptr<const voxel::DeltaMap> current = terrain::terrain_deltas(entity);
     std::vector<voxel::DeltaChange> changes;
     changes.reserve(touched.size());
     for (const voxel::ChunkCoord coord : touched) {
@@ -529,10 +530,10 @@ void TerrainReceiver::reconcile(u64 server, world::Entity entity,
         }
         changes.push_back({coord, std::move(before), confirmed(server, coord)});
     }
-    world::restore_terrain(entity, changes, true);
+    terrain::restore_terrain(entity, changes, true);
     for (Prediction& p : predictions_) {
         if (p.terrain == server) {
-            p.changes = world::edit_terrain(entity, p.brush).changes;
+            p.changes = terrain::edit_terrain(entity, p.brush).changes;
         }
     }
 }

@@ -9,7 +9,6 @@ target_sources(ngine_render
             pool.cppm
             profiler.cppm
             graph.cppm
-            components.cppm
             lights.cppm
             shadows.cppm
             debug_draw.cppm
@@ -49,7 +48,7 @@ target_sources(ngine_render
         passes.cpp
         terrain_pass.cpp
         textures.cpp
-        scene.cpp
+        camera.cpp
         settings.cpp
         post.cpp
         post_pass.cpp
@@ -73,7 +72,7 @@ target_sources(ngine_render
 # Laufzeit-Schicht: kennt die RHI (nie Vulkan), die Welt für Kamera und MeshRenderer und die
 # Ressourcen-Schicht für Modelle.
 target_link_libraries(ngine_render
-    PUBLIC ngine::core ngine::math ngine::rhi ngine::reflect ngine::world ngine::asset
+    PUBLIC ngine::core ngine::math ngine::rhi ngine::reflect ngine::world ngine::terrain ngine::scene ngine::asset
            ngine::meshlet ngine::animation
     PRIVATE ngine::profile ngine::shaders ngine::filesystem)
 ngine_set_compiler_options(ngine_render)

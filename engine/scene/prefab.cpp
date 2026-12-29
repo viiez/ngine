@@ -19,6 +19,7 @@ module ngine.scene;
 import ngine.core;
 import ngine.math;
 import ngine.reflect;
+import ngine.terrain;
 import ngine.serialize;
 import ngine.filesystem;
 
@@ -922,30 +923,6 @@ void unpack_instance(world::World& world, u64 root) {
     }
     world.remove(root, world.component<PrefabInstance>());
     world.remove(root, world.component<PrefabOverrides>());
-}
-
-void register_types(reflect::TypeRegistry& types) {
-    world::register_terrain_types(types);
-    if (types.find<PrefabInstance>() == nullptr) {
-        types.add<PrefabInstance>("PrefabInstance")
-            .transient()
-            .field("prefab", &PrefabInstance::prefab)
-            .hint(reflect::Hint::Asset)
-            .field("nested", &PrefabInstance::nested);
-    }
-    if (types.find<PrefabNode>() == nullptr) {
-        types.add<PrefabNode>("PrefabNode").transient().field("node", &PrefabNode::node);
-    }
-    if (types.find<PrefabOverrides>() == nullptr) {
-        types.add<PrefabOverrides>("PrefabOverrides")
-            .transient()
-            .field("json", &PrefabOverrides::json);
-    }
-    if (types.find<UnknownComponents>() == nullptr) {
-        types.add<UnknownComponents>("UnknownComponents")
-            .transient()
-            .field("json", &UnknownComponents::json);
-    }
 }
 
 } // namespace ngine::scene

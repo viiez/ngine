@@ -29,6 +29,6 @@ target_sources(ngine_physics
 # Jolt steckt nur in jolt.cppm und jolt_*.cpp (ADR 0045). Der Port in cmake/vcpkg-ports baut mit doppelter
 # Genauigkeit und ohne Befehlssatz-Schalter, die an Nutzer weitergingen.
 target_link_libraries(ngine_physics
-    PUBLIC ngine::core ngine::math ngine::reflect ngine::jobs ngine::world
+    PUBLIC ngine::core ngine::math ngine::reflect ngine::jobs ngine::world ngine::terrain
     PRIVATE ngine::profile Jolt::Jolt)
 ngine_set_compiler_options(ngine_physics)

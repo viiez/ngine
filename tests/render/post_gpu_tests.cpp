@@ -22,6 +22,7 @@ import ngine.rhi.vulkan;
 import ngine.asset;
 import ngine.world;
 import ngine.render;
+import ngine.scene;
 
 // Bildaufbau auf der GPU (R6.2) über lavapipe: Bewegungsvektoren bewegter Meshes und der Kamera
 // auf beiden Zeichenpfaden, TAA an Kanten, Bloom, automatische Belichtung und Farbkorrektur.
@@ -46,8 +47,7 @@ bool gpu_required() {
 
 reflect::TypeRegistry make_types() {
     reflect::TypeRegistry types;
-    world::register_types(types);
-    render::register_types(types);
+    scene::register_types(types);
     return types;
 }
 
@@ -109,10 +109,10 @@ public:
     }
 
     // Kamera bei z = distance, blickt entlang -z auf den Ursprung.
-    world::Entity add_camera(f64 distance, std::optional<render::PostProcess> post) {
+    world::Entity add_camera(f64 distance, std::optional<scene::PostProcess> post) {
         world::Entity camera = world.create("Camera");
         camera.set(world::Transform{.position = {0.0, 0.0, distance}})
-            .set(render::Camera{.fov_y = math::radians(45.0f)});
+            .set(scene::Camera{.fov_y = math::radians(45.0f)});
         if (post) {
             camera.set(*post);
         }
@@ -124,7 +124,7 @@ public:
         world::Entity sun = world.create("Sun");
         sun.set(world::Transform{.rotation = math::look_rotation(
                                      math::normalize(math::Vec3{-0.3f, -0.4f, -1.0f}), {0, 1, 0})})
-            .set(render::DirectionalLight{.intensity = intensity, .cast_shadows = false});
+            .set(scene::DirectionalLight{.intensity = intensity, .cast_shadows = false});
         return sun;
     }
 
@@ -187,7 +187,7 @@ TEST_CASE("Motion vectors follow moving meshes and the camera", "[render][gpu]")
     const asset::AssetRef box =
         scene->add_mesh(asset::make_box({0.6f, 0.6f, 0.6f}), {.roughness = 0.8f}, "test.crate");
     world::Entity entity = scene->world.create("Crate");
-    entity.set(world::Transform{}).set(render::MeshRenderer{.mesh = box});
+    entity.set(world::Transform{}).set(scene::MeshRenderer{.mesh = box});
     world::Entity camera = scene->add_camera(4.0, std::nullopt);
     scene->add_sun(3.0f);
     // TAA bleibt an: Ihr Versatz unter einem Pixel darf nicht in die Bewegung eingehen.
@@ -243,7 +243,7 @@ TEST_CASE("TAA smooths a diagonal edge without flicker", "[render][gpu]") {
         {.base_color = {0.0f, 0.0f, 0.0f, 1.0f}, .emissive = {0.8f, 0.8f, 0.8f}}, "test.slab");
     scene->world.create("Slab")
         .set(world::Transform{.rotation = math::angle_axis(math::radians(30.0f), {0, 0, 1})})
-        .set(render::MeshRenderer{.mesh = box});
+        .set(scene::MeshRenderer{.mesh = box});
     scene->add_camera(4.0, std::nullopt);
 
     // Anteil der Pixel zwischen Himmel und Fläche: aliasierte Kanten haben kaum welche.
@@ -299,8 +299,8 @@ TEST_CASE("Bloom spreads light around an emissive sphere", "[render][gpu]") {
         {.base_color = {0.0f, 0.0f, 0.0f, 1.0f}, .emissive = {40.0f, 30.0f, 10.0f}}, "test.light");
     scene->world.create("Glowing ball")
         .set(world::Transform{})
-        .set(render::MeshRenderer{.mesh = sphere});
-    scene->add_camera(4.0, render::PostProcess{.auto_exposure = false, .bloom_intensity = 0.1f});
+        .set(scene::MeshRenderer{.mesh = sphere});
+    scene->add_camera(4.0, scene::PostProcess{.auto_exposure = false, .bloom_intensity = 0.1f});
 
     r.bloom = false;
     const auto plain = scene->draw();
@@ -328,19 +328,19 @@ TEST_CASE("Auto exposure lights a pit but keeps the night dark", "[render][gpu]"
     r.lighting = {.sky_color = {0.01f, 0.01f, 0.01f}, .ground_color = {0.01f, 0.01f, 0.01f}};
     const asset::AssetRef wall =
         scene->add_mesh(asset::make_box({3.0f, 3.0f, 0.1f}), {.roughness = 1.0f}, "test.wall");
-    scene->world.create("Wall").set(world::Transform{}).set(render::MeshRenderer{.mesh = wall});
-    world::Entity camera = scene->add_camera(4.0, render::PostProcess{.auto_exposure = false});
+    scene->world.create("Wall").set(world::Transform{}).set(scene::MeshRenderer{.mesh = wall});
+    world::Entity camera = scene->add_camera(4.0, scene::PostProcess{.auto_exposure = false});
     world::Entity sun = scene->add_sun(0.05f);
 
     // Ohne automatische Belichtung bleibt die schwach beleuchtete Wand dunkel.
     const f32 fixed = brightness(scene->draw(), 32, 32, 3);
     // Mit ihr wird es heller, höchstens um +2 EV (Faktor 4 vor dem Tone Mapping).
-    camera.get_mut<render::PostProcess>()->auto_exposure = true;
+    camera.get_mut<scene::PostProcess>()->auto_exposure = true;
     const f32 adapted = brightness(scene->draw(), 32, 32, 3);
     INFO("Wall fixed " << fixed << ", adapted " << adapted);
     CHECK(adapted > fixed * 1.5f);
     // Mit einer Grenze von 0 EV (Nacht) bleibt sie so dunkel wie ohne.
-    camera.get_mut<render::PostProcess>()->exposure_max = 0.0f;
+    camera.get_mut<scene::PostProcess>()->exposure_max = 0.0f;
     // Große Schritte (höchstens 0,25 s je Frame zählen), damit sie sich schnell anpasst.
     r.frame_time = 0.25f;
     for (int frame = 0; frame < 20; ++frame) {
@@ -351,13 +351,13 @@ TEST_CASE("Auto exposure lights a pit but keeps the night dark", "[render][gpu]"
     CHECK(night <= fixed + 2.0f);
 
     // Helle Sonne: Die Belichtung sinkt, Schritt für Schritt (Zeitkonstante).
-    camera.get_mut<render::PostProcess>()->exposure_max = 2.0f;
+    camera.get_mut<scene::PostProcess>()->exposure_max = 2.0f;
     r.frame_time = 0.1f;
     for (int frame = 0; frame < 30; ++frame) {
         scene->draw();
     }
     const f32 dark_adapted = brightness(scene->draw(), 32, 32, 3);
-    sun.get_mut<render::DirectionalLight>()->intensity = 3.0f;
+    sun.get_mut<scene::DirectionalLight>()->intensity = 3.0f;
     const f32 dazzled = brightness(scene->draw(), 32, 32, 3);
     for (int frame = 0; frame < 40; ++frame) {
         scene->draw();
@@ -378,15 +378,15 @@ TEST_CASE("Color grading of the camera desaturates the image", "[render][gpu]") 
     r.temporal_aa = false;
     const asset::AssetRef sphere = scene->add_mesh(
         asset::make_sphere(1.0f, 32, 16), {.base_color = {0.8f, 0.1f, 0.1f, 1.0f}}, "test.ball");
-    scene->world.create("Ball").set(world::Transform{}).set(render::MeshRenderer{.mesh = sphere});
-    world::Entity camera = scene->add_camera(
-        4.0, render::PostProcess{.auto_exposure = false, .bloom_intensity = 0.0f});
+    scene->world.create("Ball").set(world::Transform{}).set(scene::MeshRenderer{.mesh = sphere});
+    world::Entity camera =
+        scene->add_camera(4.0, scene::PostProcess{.auto_exposure = false, .bloom_intensity = 0.0f});
     scene->add_sun(3.0f);
 
     const Rgb red = pixel(scene->draw(), 32, 32);
     INFO("Without grading " << red.r << ", " << red.g << ", " << red.b);
     CHECK(red.r > red.g + 60);
-    camera.get_mut<render::PostProcess>()->saturation = 0.0f;
+    camera.get_mut<scene::PostProcess>()->saturation = 0.0f;
     const Rgb gray = pixel(scene->draw(), 32, 32);
     INFO("Gray " << gray.r << ", " << gray.g << ", " << gray.b);
     CHECK(std::abs(gray.r - gray.g) <= 3);

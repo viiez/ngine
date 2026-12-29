@@ -11,6 +11,7 @@ import ngine.core;
 import ngine.input;
 import ngine.math;
 import ngine.world;
+import ngine.terrain;
 import app.bots;
 import app.game_server;
 import app.game_world;
@@ -21,12 +22,12 @@ using namespace ngine;
 // Server-Benchmark bauen darauf.
 TEST_CASE("Bots join a server over UDP, walk and receive the world", "[app][net]") {
     app::GameWorld game{{.worker_count = 1, .deterministic = true}};
-    game.world().create("Terrain").set(world::Terrain{.size_x = 4,
-                                                      .size_y = 2,
-                                                      .size_z = 4,
-                                                      .shape = world::TerrainShape::Flat,
-                                                      .seed = 3,
-                                                      .ground = 10.0f});
+    game.world().create("Terrain").set(terrain::Terrain{.size_x = 4,
+                                                        .size_y = 2,
+                                                        .size_z = 4,
+                                                        .shape = terrain::TerrainShape::Flat,
+                                                        .seed = 3,
+                                                        .ground = 10.0f});
     auto session = app::ServerSession::create(game, math::DVec3{0.0, 11.0, 0.0});
     REQUIRE(session);
     app::ServerSession& server = **session;
@@ -86,12 +87,12 @@ TEST_CASE("Bots join a server over UDP, walk and receive the world", "[app][net]
 // zuordnen lassen.
 TEST_CASE("The server takes commands with the actions it was given", "[app][net]") {
     app::GameWorld game{{.worker_count = 1, .deterministic = true}};
-    game.world().create("Terrain").set(world::Terrain{.size_x = 4,
-                                                      .size_y = 2,
-                                                      .size_z = 4,
-                                                      .shape = world::TerrainShape::Flat,
-                                                      .seed = 3,
-                                                      .ground = 10.0f});
+    game.world().create("Terrain").set(terrain::Terrain{.size_x = 4,
+                                                        .size_y = 2,
+                                                        .size_z = 4,
+                                                        .shape = terrain::TerrainShape::Flat,
+                                                        .seed = 3,
+                                                        .ground = 10.0f});
     input::ActionMap actions = input::ActionMap::standard();
     REQUIRE(actions.add(
         {.name = "use", .kind = input::ActionKind::Button, .bindings = {{.source = "Key.E"}}}));

@@ -17,8 +17,9 @@ import ngine.math;
 import ngine.rhi;
 import ngine.asset;
 import ngine.world;
+import ngine.terrain;
 import ngine.animation;
-import :components;
+import ngine.scene;
 import :debug_draw;
 import :geometry;
 import :graph;
@@ -132,9 +133,9 @@ struct CameraView {
     math::DVec3 position;
     // Spalten: rechts, oben, nach hinten (die Kamera blickt entlang -z).
     math::Mat3 rotation;
-    Camera camera;
+    scene::Camera camera;
     // Nachbearbeitung der Kamera (R6.2), wenn ihre Entity sie hat.
-    std::optional<PostProcess> post;
+    std::optional<scene::PostProcess> post;
 };
 
 // Erste aktive Kamera der Welt (in der Reihenfolge der Abfrage).
@@ -262,7 +263,7 @@ using ShaderSource = std::function<Result<std::vector<u32>>(
 class GpuModel;
 
 // Zeichnet die Welt (REND-07, REND-08, REND-09, REND-11, REND-15): von der ersten aktiven Kamera
-// aus alle MeshRenderer und Terrains (seit R3.1, world::TerrainState), vorwärts mit PBR in ein
+// aus alle MeshRenderer und Terrains (seit R3.1, terrain::TerrainState), vorwärts mit PBR in ein
 // HDR-Ziel, danach Tone Mapping in das Ziel.
 // Vorher zeichnen vier Pässe die Schattenkarten der Sonne. Undurchsichtige Materialien kommen vor
 // durchsichtigen; durchsichtige werden von hinten nach vorn sortiert und werfen keine Schatten.
@@ -356,7 +357,7 @@ public:
     bool fog_temporal = true;
     bool fog_local_lights = true;
     // Vegetation und Wind (R6.5, ADR 0060): Bäume und Büsche aus den Pflanzen der Terrains
-    // (world::TerrainData::plants) bis vegetation_distance Metern, die letzten 20 % ausgeblendet,
+    // (terrain::TerrainData::plants) bis vegetation_distance Metern, die letzten 20 % ausgeblendet,
     // mit Schatten bis vegetation_shadows, davon der Anteil vegetation_density; Gras im Shader bis
     // grass_distance mit dem Faktor grass_density auf die Dichte. Der Wind der Welt (Wind) biegt
     // beides; wind schaltet ihn ab (alles steht still).

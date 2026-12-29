@@ -8,6 +8,7 @@ import ngine.core;
 import ngine.math;
 import ngine.reflect;
 import ngine.render;
+import ngine.scene;
 import ngine.world;
 
 // CPU-Seite des Renderers (R6.1, R6.3). Objekte, Meshlets und Lichter je Zelle sortiert die GPU aus
@@ -59,8 +60,7 @@ TEST_CASE("Instance table", "[render]") {
 
 TEST_CASE("Lights", "[render]") {
     reflect::TypeRegistry types;
-    world::register_types(types);
-    render::register_types(types);
+    scene::register_types(types);
     world::World world{types};
     // So viele Lichter, wie der Renderer höchstens nimmt (das Ziel von R7 sind 1.024), in einem
     // Raster um die Kamera.
@@ -71,7 +71,7 @@ TEST_CASE("Lights", "[render]") {
             world.create()
                 .set(world::Transform{.position = {static_cast<f64>(x) * 4.0 - 32.0, 2.0,
                                                    static_cast<f64>(z) * 4.0 - 32.0}})
-                .set(render::PointLight{.range = 6.0f, .cast_shadows = true, .flicker = 0.2f});
+                .set(scene::PointLight{.range = 6.0f, .cast_shadows = true, .flicker = 0.2f});
         }
     }
     world::update_transforms(world);

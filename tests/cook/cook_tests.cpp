@@ -22,6 +22,7 @@ import ngine.math;
 import ngine.asset;
 import ngine.cook;
 import ngine.world;
+import ngine.terrain;
 
 using namespace ngine;
 using Catch::Matchers::WithinAbs;
@@ -383,11 +384,11 @@ TEST_CASE("Cooking everything includes the textures of terrain material tables",
     auto database = asset::AssetDatabase::open(dir.path());
     REQUIRE(database);
     const asset::AssetId png = database->find_path("crate.png")->id;
-    world::TerrainMaterials table = world::standard_terrain_materials();
+    terrain::TerrainMaterials table = terrain::standard_terrain_materials();
     table.materials[1].albedo = png;
     table.materials[2].albedo = png;
     table.materials[2].normal = png;
-    REQUIRE(world::save_terrain_materials_file(table, dir.file("default.terrain-materials")));
+    REQUIRE(terrain::save_terrain_materials_file(table, dir.file("default.terrain-materials")));
     REQUIRE(database->refresh());
     const asset::AssetCache cache{asset::default_cache_dir(database->root())};
     const cook::CookSettings settings{.textures = {.uastc_level = 0}};

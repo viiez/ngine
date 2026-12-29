@@ -8,7 +8,9 @@ import ngine.math;
 import ngine.asset;
 import ngine.reflect;
 import ngine.render;
+import ngine.scene;
 import ngine.world;
+import ngine.terrain;
 
 // Wind und Formen der Pflanzen im Renderer ohne GPU (R6.5, NAT-01, NAT-02, ADR 0060): dieselben
 // Rechnungen wie wind.slang.
@@ -45,7 +47,7 @@ TEST_CASE("Gusts are smooth noise between 0 and 1 that repeats every few cells",
 }
 
 TEST_CASE("Wind bends plants downwind within the bound and the gusts travel with it", "[render]") {
-    const render::Wind wind{
+    const scene::Wind wind{
         .direction = {1.0f, 0.0f, 0.0f}, .speed = 8.0f, .gusts = 0.5f, .gust_size = 20.0f};
     const math::Vec3 velocity = render::wind_velocity(wind);
     CHECK(velocity.x == 8.0f);
@@ -112,7 +114,7 @@ TEST_CASE("Wind bends plants downwind within the bound and the gusts travel with
 
 TEST_CASE("Wind far from the origin bends like near it", "[render]") {
     // Das Feld wiederholt sich nach wind_cells Böen; 10 000 km sind ein Vielfaches davon (--far).
-    const render::Wind wind{};
+    const scene::Wind wind{};
     const render::WindFrame near = render::wind_frame(wind, {12.0, 0.0, -30.0}, 40.0, 39.9);
     const render::WindFrame far =
         render::wind_frame(wind, {1.0e7 + 12.0, 0.0, -1.0e7 - 30.0}, 40.0, 39.9);
@@ -126,7 +128,7 @@ TEST_CASE("Wind far from the origin bends like near it", "[render]") {
 }
 
 TEST_CASE("Built-in plant shapes have their height and a trunk for trees", "[render]") {
-    for (const world::VegetationKind& kind : world::standard_vegetation().kinds) {
+    for (const terrain::VegetationKind& kind : terrain::standard_vegetation().kinds) {
         const render::PlantModel model = render::build_plant_model(kind);
         CHECK(model.height == kind.height);
         CHECK_FALSE(model.crown.indices.empty());
@@ -147,7 +149,7 @@ TEST_CASE("Built-in plant shapes have their height and a trunk for trees", "[ren
         CHECK(top >= kind.height * 0.85f);
         // Der Stamm reicht etwas in den Boden, der Busch sitzt darauf.
         CHECK(bottom <= 0.05f);
-        if (kind.shape == world::PlantShape::Bush) {
+        if (kind.shape == terrain::PlantShape::Bush) {
             CHECK(model.trunk.indices.empty());
         } else {
             CHECK_FALSE(model.trunk.indices.empty());
@@ -169,8 +171,8 @@ TEST_CASE("Built-in plant shapes have their height and a trunk for trees", "[ren
         CHECK(outward == total);
     }
     // Kleine Pflanzen enden früher.
-    const world::VegetationKind& bush = world::standard_vegetation().kinds[0];
-    const world::VegetationKind& tree = world::standard_vegetation().kinds[1];
+    const terrain::VegetationKind& bush = terrain::standard_vegetation().kinds[0];
+    const terrain::VegetationKind& tree = terrain::standard_vegetation().kinds[1];
     CHECK(render::plant_distance(bush, 250.0f) < 250.0f);
     CHECK(render::plant_distance(tree, 250.0f) == 250.0f);
 }
@@ -201,9 +203,8 @@ TEST_CASE("Quality levels scale vegetation and the wind is a replicated componen
     CHECK(ultra.vegetation_shadows > high.vegetation_shadows);
 
     reflect::TypeRegistry types;
-    world::register_types(types);
-    render::register_types(types);
-    const reflect::TypeInfo* info = types.find<render::Wind>();
+    scene::register_types(types);
+    const reflect::TypeInfo* info = types.find<scene::Wind>();
     REQUIRE(info != nullptr);
     CHECK(info->replicated);
     CHECK(info->name == "Wind");

@@ -18,6 +18,7 @@ module ngine.render;
 
 import ngine.core;
 import ngine.math;
+import ngine.scene;
 import ngine.profile;
 import ngine.rhi;
 import ngine.asset;
@@ -63,11 +64,11 @@ void RendererCore::create_effect_textures() {
     if (lens_dirt_texture == rhi::invalid_index) {
         lens_dirt_texture = builtin_texture(materials, make_lens_dirt(), false, false, "Lens Dirt");
     }
-    for (u32 i = 1; i < light_cookie_count; ++i) {
+    for (u32 i = 1; i < scene::light_cookie_count; ++i) {
         if (cookie_textures[i] == rhi::invalid_index) {
             cookie_textures[i] =
-                builtin_texture(materials, make_light_cookie(static_cast<LightCookie>(i)), false,
-                                true, "Light Mask");
+                builtin_texture(materials, make_light_cookie(static_cast<scene::LightCookie>(i)),
+                                false, true, "Light Mask");
         }
     }
 }
@@ -80,8 +81,8 @@ u32 RendererCore::collect_decals(world::World& world, math::DVec3 origin,
         f32 distance = 0.0f;
     };
     std::vector<Found> found;
-    world.each<const world::WorldTransform, const Decal>(
-        [&](const world::WorldTransform& transform, const Decal& decal) {
+    world.each<const world::WorldTransform, const scene::Decal>(
+        [&](const world::WorldTransform& transform, const scene::Decal& decal) {
             if (!decal.active || !(decal.opacity > 0.0f)) {
                 return;
             }
@@ -158,9 +159,9 @@ u32 RendererCore::resolve_light_masks(LightList& list) {
         u32 cookie = no_light_mask;
         if (request.cookie_texture.valid()) {
             cookie = resolve(color_textures, request.cookie_texture.asset);
-        } else if (request.cookie != LightCookie::None) {
+        } else if (request.cookie != scene::LightCookie::None) {
             const auto index = static_cast<u32>(request.cookie);
-            if (index < light_cookie_count) {
+            if (index < scene::light_cookie_count) {
                 if (cookie_textures[index] == rhi::invalid_index) {
                     create_effect_textures();
                 }
@@ -185,7 +186,7 @@ TextureHandle RendererCore::add_camera_passes(RenderGraph& graph, const FrameInf
     if (!post.settings || (!post.depth_of_field && !post.motion_blur)) {
         return color;
     }
-    const PostProcess& camera_post = *post.settings;
+    const scene::PostProcess& camera_post = *post.settings;
     const rhi::Extent2D extent = frame.output_extent;
     const rhi::Extent2D input = frame.extent;
     const detail::CameraPush base{

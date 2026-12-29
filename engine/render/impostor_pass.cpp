@@ -26,6 +26,7 @@ import ngine.asset;
 import ngine.jobs;
 import ngine.voxel;
 import ngine.world;
+import ngine.terrain;
 import :renderer_detail;
 
 namespace ngine::render {
@@ -117,7 +118,7 @@ void RendererCore::update_impostors(bool wanted, f32 impostor_end, f32 distance)
     for (detail::PlantSet& set : plant_sets) {
         for (usize k = 0; k < set.kinds.size() && k < set.table.kinds.size(); ++k) {
             detail::PlantKindGpu& kind = set.kinds[k];
-            const world::VegetationKind& desc = set.table.kinds[k];
+            const terrain::VegetationKind& desc = set.table.kinds[k];
             if (!kind.impostor_albedo && !kind.impostor_bake && !kind.impostor_failed &&
                 desc.model == 0 && wanted && impostor_end < plant_distance(desc, distance)) {
                 // Erst backen, wenn die Art ab impostor_end als Impostor erscheinen soll (nicht
@@ -140,7 +141,8 @@ void RendererCore::update_impostors(bool wanted, f32 impostor_end, f32 distance)
     }
 }
 
-void RendererCore::finish_impostor(detail::PlantKindGpu& kind, const world::VegetationKind& desc) {
+void RendererCore::finish_impostor(detail::PlantKindGpu& kind,
+                                   const terrain::VegetationKind& desc) {
     detail::ImpostorBake& bake = *kind.impostor_bake;
     if (!bake.baked.load(std::memory_order_acquire)) {
         return;
@@ -219,7 +221,7 @@ void RendererCore::collect_impostor_chunk(u64 block, u64 version, const detail::
     chunk.last_used = frame_number;
     if (!chunk.plants || chunk.version != version) {
         std::vector<detail::GpuImpostorPlant> plants;
-        const world::VegetationTable& table = set.table;
+        const terrain::VegetationTable& table = set.table;
         for (const voxel::Plant& plant : drawn.gpu->plants) {
             if (plant.kind >= table.kinds.size() || plant.kind >= set.kinds.size() ||
                 plant.rank >= density || !set.kinds[plant.kind].impostor_albedo ||

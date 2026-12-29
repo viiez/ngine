@@ -24,7 +24,7 @@ import ngine.asset;
 import ngine.filesystem;
 import ngine.jobs;
 import ngine.profile;
-import ngine.world;
+import ngine.terrain;
 
 namespace ngine::cook {
 
@@ -198,12 +198,12 @@ std::vector<CookItem> items_of(const asset::AssetDatabase& database) {
         if (info.type != asset::AssetType::TerrainMaterials) {
             continue;
         }
-        auto table = world::load_terrain_materials_file(info.file);
+        auto table = terrain::load_terrain_materials_file(info.file);
         if (!table) {
             log::warn("Cooking: {}: {}", info.path, table.error());
             continue;
         }
-        for (const world::TerrainMaterial& material : table->materials) {
+        for (const terrain::TerrainMaterial& material : table->materials) {
             add_texture(material.albedo, true);
             add_texture(material.normal, false);
         }

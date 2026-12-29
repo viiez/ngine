@@ -28,9 +28,11 @@ import ngine.jobs;
 import ngine.math;
 import ngine.reflect;
 import ngine.render;
+import ngine.scene;
 import ngine.rhi;
 import ngine.shader_compiler;
 import ngine.world;
+import ngine.terrain;
 
 namespace editor {
 
@@ -77,7 +79,7 @@ export edit::EntitySnapshot model_snapshot(edit::SceneDocument& document,
                                        .scale = source.scale});
         if (source.mesh && *source.mesh < layout.meshes.size()) {
             add_component(types, node,
-                          render::MeshRenderer{.mesh = {.asset = model_id, .index = *source.mesh}});
+                          scene::MeshRenderer{.mesh = {.asset = model_id, .index = *source.mesh}});
         }
         for (const u32 child : source.children) {
             add(child, id);
@@ -95,7 +97,7 @@ export edit::EntitySnapshot model_snapshot(edit::SceneDocument& document,
 export constexpr math::DVec3 new_terrain_position{0.0, -20.0, -130.0};
 
 // Fügt eine Entity mit einem Voxel-Terrain aus Standardwerten ein (ein Undo-Schritt) und wählt
-// sie aus. Chunks und Netze entstehen beim nächsten world::update_terrains().
+// sie aus. Chunks und Netze entstehen beim nächsten terrain::update_terrains().
 export void insert_terrain(edit::SceneDocument& document, edit::Selection& selection,
                            math::DVec3 position = new_terrain_position) {
     if (document.read_only()) {
@@ -108,7 +110,7 @@ export void insert_terrain(edit::SceneDocument& document, edit::Selection& selec
     add_component(types, node, world::Name{"Terrain"});
     add_component(types, node, world::Transform{.position = position});
     // Endlos um die Kamera (R3.3); Änderungen als Deltas neben der Szene (R3.4).
-    add_component(types, node, world::Terrain{.streaming = true});
+    add_component(types, node, terrain::Terrain{.streaming = true});
     const edit::EntityId id = node.id;
     if (auto result =
             document.execute(edit::insert_entities(std::move(snapshot), "Insert terrain"));

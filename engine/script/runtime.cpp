@@ -29,6 +29,7 @@ import ngine.core;
 import ngine.profile;
 import ngine.reflect;
 import ngine.world;
+import ngine.terrain;
 import ngine.audio;
 import ngine.animation;
 import :game_api;
@@ -585,7 +586,7 @@ void ScriptRuntime::bind_physics(const physics::PhysicsWorld* physics, events::E
 }
 
 void ScriptRuntime::bind_audio(audio::AudioSystem* audio, audio::AudioEngine* engine,
-                               const world::TerrainMaterials* materials) {
+                               const terrain::TerrainMaterials* materials) {
     bind_script_audio(audio, engine, materials);
 }
 

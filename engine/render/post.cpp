@@ -10,6 +10,7 @@ module ngine.render;
 
 import ngine.core;
 import ngine.math;
+import ngine.scene;
 import ngine.rhi;
 
 namespace ngine::render {
@@ -93,13 +94,13 @@ f32 exposure_from_ev(f32 ev) {
     return std::exp2(ev);
 }
 
-bool grading_is_identity(const PostProcess& post) {
+bool grading_is_identity(const scene::PostProcess& post) {
     return post.contrast == 1.0f && post.saturation == 1.0f && post.temperature == 0.0f &&
            post.tint == 0.0f && post.color_filter.x == 1.0f && post.color_filter.y == 1.0f &&
            post.color_filter.z == 1.0f;
 }
 
-math::Vec3 grade_color(math::Vec3 color, const PostProcess& post) {
+math::Vec3 grade_color(math::Vec3 color, const scene::PostProcess& post) {
     // Weißabgleich als einfacher Faktor je Kanal: wärmer heißt mehr Rot, weniger Blau; Tönung
     // zwischen Grün und Magenta.
     const math::Vec3 balance{1.0f + 0.2f * post.temperature + 0.1f * post.tint,
@@ -157,7 +158,7 @@ u16 to_half(f32 value) {
     return static_cast<u16>(sign | half);
 }
 
-std::vector<u16> make_lut(const PostProcess& post) {
+std::vector<u16> make_lut(const scene::PostProcess& post) {
     std::vector<u16> pixels(usize{lut_size} * lut_size * lut_size * 4);
     const f32 step = 1.0f / static_cast<f32>(lut_size - 1);
     for (u32 b = 0; b < lut_size; ++b) {

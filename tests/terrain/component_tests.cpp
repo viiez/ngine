@@ -9,6 +9,7 @@ import ngine.math;
 import ngine.reflect;
 import ngine.voxel;
 import ngine.world;
+import ngine.terrain;
 import ngine.scene;
 
 // Terrain als Komponente der Welt (R3.1): Zustand, Erzeugen, Meshing, Szenen. Seit R3.2 aus dem
@@ -26,26 +27,26 @@ reflect::TypeRegistry make_types() {
 
 } // namespace
 
-TEST_CASE("update_terrains creates chunks and meshes them in jobs", "[world]") {
+TEST_CASE("update_terrains creates chunks and meshes them in jobs", "[terrain]") {
     const auto types = make_types();
     world::World world{types};
     jobs::JobSystem jobs{{.worker_count = 2}};
     world::Entity terrain = world.create("Terrain");
-    terrain.set(world::Terrain{.size_x = 2,
-                               .size_y = 2,
-                               .size_z = 3,
-                               .shape = world::TerrainShape::Hills,
-                               .ground = 10.0f});
+    terrain.set(terrain::Terrain{.size_x = 2,
+                                 .size_y = 2,
+                                 .size_z = 3,
+                                 .shape = terrain::TerrainShape::Hills,
+                                 .ground = 10.0f});
     // Terrain bringt Transform mit, Transform die Weltlage.
     CHECK(terrain.has<world::Transform>());
     CHECK(terrain.has<world::WorldTransform>());
 
-    const usize meshed = world::update_terrains(world, jobs);
+    const usize meshed = terrain::update_terrains(world, jobs);
     CHECK(meshed > 0);
-    const auto* state = terrain.get<world::TerrainState>();
+    const auto* state = terrain.get<terrain::TerrainState>();
     REQUIRE(state != nullptr);
     REQUIRE(state->data != nullptr);
-    const world::TerrainData& data = *state->data;
+    const terrain::TerrainData& data = *state->data;
     CHECK(data.chunks.size() == 12);
     CHECK(data.stats.chunks == 12);
     CHECK(data.stats.meshes > 0);
@@ -59,7 +60,7 @@ TEST_CASE("update_terrains creates chunks and meshes them in jobs", "[world]") {
     CHECK(data.chunks.sample(0, 60, 0).density < 0);
 
     // Nichts geändert: nichts zu tun.
-    CHECK(world::update_terrains(world, jobs) == 0);
+    CHECK(terrain::update_terrains(world, jobs) == 0);
 
     // Ein Pinsel über die Grenze von vier Chunks meshed nur die betroffenen neu.
     const u64 id = data.id;
@@ -76,16 +77,19 @@ TEST_CASE("update_terrains creates chunks and meshes them in jobs", "[world]") {
         return sum;
     };
     const u64 before = versions();
-    const usize remeshed = world::update_terrains(world, jobs);
+    const usize remeshed = terrain::update_terrains(world, jobs);
     CHECK(remeshed >= 4);
     CHECK(remeshed < 12);
     CHECK(versions() > before);
-    CHECK(terrain.get<world::TerrainState>()->data->id == id);
+    CHECK(terrain.get<terrain::TerrainState>()->data->id == id);
 
     // Eine geänderte Beschreibung erzeugt alles neu.
-    terrain.set(world::Terrain{
-        .size_x = 1, .size_y = 1, .size_z = 1, .shape = world::TerrainShape::Flat, .ground = 4.0f});
-    CHECK(world::update_terrains(world, jobs) > 0);
+    terrain.set(terrain::Terrain{.size_x = 1,
+                                 .size_y = 1,
+                                 .size_z = 1,
+                                 .shape = terrain::TerrainShape::Flat,
+                                 .ground = 4.0f});
+    CHECK(terrain::update_terrains(world, jobs) > 0);
     CHECK(data.chunks.size() == 1);
     CHECK(data.chunks.sample(5, 7, 5).density > 0);
     CHECK(data.chunks.sample(5, 9, 5).density < 0);
@@ -94,7 +98,7 @@ TEST_CASE("update_terrains creates chunks and meshes them in jobs", "[world]") {
     }
 }
 
-TEST_CASE("Scenes store the terrain description but not its chunks", "[world]") {
+TEST_CASE("Scenes store the terrain description but not its chunks", "[terrain]") {
     const auto types = make_types();
     std::string text;
     {
@@ -102,8 +106,9 @@ TEST_CASE("Scenes store the terrain description but not its chunks", "[world]") 
         jobs::JobSystem jobs{{.worker_count = 0}};
         world.create("Terrain")
             .set(world::Transform{.position = {1.0, 2.0, 3.0}})
-            .set(world::Terrain{.size_x = 3, .shape = world::TerrainShape::Flat, .height = 2.5f});
-        world::update_terrains(world, jobs);
+            .set(terrain::Terrain{
+                .size_x = 3, .shape = terrain::TerrainShape::Flat, .height = 2.5f});
+        terrain::update_terrains(world, jobs);
         text = scene::save_scene(world);
     }
     CHECK(text.find("\"Terrain\"") != std::string::npos);
@@ -113,68 +118,68 @@ TEST_CASE("Scenes store the terrain description but not its chunks", "[world]") 
     world::World loaded{types};
     REQUIRE(scene::load_scene(loaded, text));
     usize count = 0;
-    loaded.each<const world::Terrain>([&](world::Entity entity, const world::Terrain& terrain) {
+    loaded.each<const terrain::Terrain>([&](world::Entity entity, const terrain::Terrain& terrain) {
         ++count;
         CHECK(terrain.size_x == 3);
-        CHECK(terrain.shape == world::TerrainShape::Flat);
+        CHECK(terrain.shape == terrain::TerrainShape::Flat);
         CHECK(terrain.height == 2.5f);
-        CHECK_FALSE(entity.has<world::TerrainState>());
+        CHECK_FALSE(entity.has<terrain::TerrainState>());
     });
     CHECK(count == 1);
     CHECK(scene::save_scene(loaded) == text);
 }
 
-TEST_CASE("Procedural terrains come from the generator with their seed", "[world]") {
+TEST_CASE("Procedural terrains come from the generator with their seed", "[terrain]") {
     const auto types = make_types();
     world::World world{types};
     jobs::JobSystem jobs{{.worker_count = 2}};
-    const world::Terrain description{.size_x = 2, .size_y = 2, .size_z = 2, .seed = 99};
-    CHECK(description.shape == world::TerrainShape::Procedural);
+    const terrain::Terrain description{.size_x = 2, .size_y = 2, .size_z = 2, .seed = 99};
+    CHECK(description.shape == terrain::TerrainShape::Procedural);
     world::Entity terrain = world.create("Terrain").set(description);
-    world::update_terrains(world, jobs);
-    const world::TerrainData& data = *terrain.get<world::TerrainState>()->data;
+    terrain::update_terrains(world, jobs);
+    const terrain::TerrainData& data = *terrain.get<terrain::TerrainState>()->data;
     CHECK(data.stats.generate_ms > 0.0);
     CHECK(data.stats.generate_chunk_ms > 0.0);
 
     // Dieselben Chunks wie direkt aus dem Generator.
     voxel::ChunkStore direct;
-    world::generate_terrain(description, direct, jobs);
+    terrain::generate_terrain(description, direct, jobs);
     CHECK(voxel::checksum(direct) == voxel::checksum(data.chunks));
-    const voxel::GeneratorDesc desc = world::generator_desc(description);
+    const voxel::GeneratorDesc desc = terrain::generator_desc(description);
     CHECK(desc.seed == 99);
     CHECK(desc.caves > 0.0f);
 
     // Anderer Startwert, andere Welt.
-    world::Terrain other = description;
+    terrain::Terrain other = description;
     other.seed = 100;
     voxel::ChunkStore different;
-    world::generate_terrain(other, different, jobs);
+    terrain::generate_terrain(other, different, jobs);
     CHECK(voxel::checksum(different) != voxel::checksum(data.chunks));
 
     // Flach und Hügel schalten Felsen, Überhänge und Höhlen ab.
-    other.shape = world::TerrainShape::Hills;
-    CHECK(world::generator_desc(other).caves == 0.0f);
-    CHECK(world::generator_desc(other).mountains == 0.0f);
-    CHECK(world::generator_desc(other).hills == other.height);
-    other.shape = world::TerrainShape::Flat;
-    CHECK(world::generator_desc(other).hills == 0.0f);
+    other.shape = terrain::TerrainShape::Hills;
+    CHECK(terrain::generator_desc(other).caves == 0.0f);
+    CHECK(terrain::generator_desc(other).mountains == 0.0f);
+    CHECK(terrain::generator_desc(other).hills == other.height);
+    other.shape = terrain::TerrainShape::Flat;
+    CHECK(terrain::generator_desc(other).hills == 0.0f);
 }
 
-TEST_CASE("Endless terrains stream around observers in levels", "[world]") {
+TEST_CASE("Endless terrains stream around observers in levels", "[terrain]") {
     const auto types = make_types();
     world::World world{types};
     jobs::JobSystem jobs{{.worker_count = 2}};
     // Seit R3.3: endlos um die Beobachter, hier mit kurzer Sicht für einen schnellen Test.
-    world::Entity terrain = world.create("Terrain").set(world::Terrain{
+    world::Entity terrain = world.create("Terrain").set(terrain::Terrain{
         .size_y = 4, .seed = 21, .streaming = true, .view_distance = 150.0f, .detail = 1.0f});
     world::Entity eye = world.create("Camera")
                             .set(world::Transform{.position = {0.0, 30.0, 0.0}})
-                            .set(world::TerrainObserver{});
+                            .set(terrain::TerrainObserver{});
     CHECK(eye.has<world::WorldTransform>());
     static_cast<void>(world::update_transforms(world));
-    CHECK(world::update_terrains(world, jobs, {.wait = true}) > 0);
+    CHECK(terrain::update_terrains(world, jobs, {.wait = true}) > 0);
 
-    const world::TerrainData& data = *terrain.get<world::TerrainState>()->data;
+    const terrain::TerrainData& data = *terrain.get<terrain::TerrainState>()->data;
     REQUIRE(data.streamer);
     CHECK(data.stats.streaming);
     CHECK(data.stats.stream.leaves == data.streamer->layout().size());
@@ -200,49 +205,49 @@ TEST_CASE("Endless terrains stream around observers in levels", "[world]") {
     // Terrain (in Voxeln) folgen der Lage der Entity.
     eye.set(world::Transform{.position = {100.0, 30.0, 0.0}});
     static_cast<void>(world::update_transforms(world));
-    CHECK(world::update_terrains(world, jobs, {.wait = true}) > 0);
+    CHECK(terrain::update_terrains(world, jobs, {.wait = true}) > 0);
     CHECK(level_at(200, 60, 0) == 0);
     CHECK(level_at(0, 60, 0) > 0);
 
     // Ein Beobachter ohne Entity (Kamera des Editors); der inaktive zählt nicht mehr.
-    eye.set(world::TerrainObserver{.active = false});
+    eye.set(terrain::TerrainObserver{.active = false});
     const math::DVec3 editor{-100.0, 30.0, 50.0};
-    world::update_terrains(world, jobs, {.observers = std::span{&editor, 1}, .wait = true});
+    terrain::update_terrains(world, jobs, {.observers = std::span{&editor, 1}, .wait = true});
     CHECK(level_at(-200, 60, 100) == 0);
     CHECK(level_at(200, 60, 0) != 0);
 }
 
-TEST_CASE("Endless terrains without observers load around their position", "[world]") {
+TEST_CASE("Endless terrains without observers load around their position", "[terrain]") {
     const auto types = make_types();
     world::World world{types};
     jobs::JobSystem jobs{{.worker_count = 1}};
     world::Entity terrain = world.create("Terrain")
                                 .set(world::Transform{.position = {1.0e6, 0.0, -2.0e6}})
-                                .set(world::Terrain{.streaming = true, .view_distance = 200.0f});
+                                .set(terrain::Terrain{.streaming = true, .view_distance = 200.0f});
     static_cast<void>(world::update_transforms(world));
-    world::update_terrains(world, jobs, {.wait = true});
-    const world::TerrainData& data = *terrain.get<world::TerrainState>()->data;
+    terrain::update_terrains(world, jobs, {.wait = true});
+    const terrain::TerrainData& data = *terrain.get<terrain::TerrainState>()->data;
     REQUIRE(data.streamer);
     CHECK(data.streamer->layout().leaf_of(0, 40, 0)->level == 0);
     CHECK_FALSE(data.meshes.empty());
 
     // Zurück zu fester Größe: Streamer weg, Chunks wie bisher.
-    world::Terrain fixed = *terrain.get<world::Terrain>();
+    terrain::Terrain fixed = *terrain.get<terrain::Terrain>();
     fixed.streaming = false;
     fixed.size_x = 2;
     fixed.size_z = 2;
     terrain.set(fixed);
-    world::update_terrains(world, jobs);
+    terrain::update_terrains(world, jobs);
     CHECK_FALSE(data.streamer);
     CHECK(data.chunks.size() == 2u * 2u * 4u);
 }
 
-TEST_CASE("Scenes store terrain observers and streaming settings", "[world]") {
+TEST_CASE("Scenes store terrain observers and streaming settings", "[terrain]") {
     const auto types = make_types();
     world::World world{types};
     world.create("Terrain").set(
-        world::Terrain{.streaming = true, .view_distance = 1500.0f, .detail = 2.5f});
-    world.create("Camera").set(world::TerrainObserver{});
+        terrain::Terrain{.streaming = true, .view_distance = 1500.0f, .detail = 2.5f});
+    world.create("Camera").set(terrain::TerrainObserver{});
     const std::string text = scene::save_scene(world);
     CHECK(text.find("\"streaming\": true") != std::string::npos);
     CHECK(text.find("TerrainObserver") != std::string::npos);
@@ -251,24 +256,25 @@ TEST_CASE("Scenes store terrain observers and streaming settings", "[world]") {
     CHECK(scene::save_scene(loaded) == text);
 }
 
-TEST_CASE("Terrain material table round-trips and matches the asset file", "[world]") {
-    const world::TerrainMaterials standard = world::standard_terrain_materials();
+TEST_CASE("Terrain material table round-trips and matches the asset file", "[terrain]") {
+    const terrain::TerrainMaterials standard = terrain::standard_terrain_materials();
     REQUIRE(standard.materials.size() == 5);
     CHECK(standard.materials[voxel::grass].name == "Grass");
     CHECK(standard.materials[voxel::rock].name == "Rock");
 
-    const auto parsed = world::parse_terrain_materials(world::write_terrain_materials(standard));
+    const auto parsed =
+        terrain::parse_terrain_materials(terrain::write_terrain_materials(standard));
     REQUIRE(parsed.has_value());
     CHECK(*parsed == standard);
 
     // Die Datei im Asset-Ordner passt bis auf das Aussehen aus Texturen zur eingebauten Tabelle.
-    const auto file = world::load_terrain_materials_file(NGINE_ASSET_SOURCE_DIR
-                                                         "/terrain/default.terrain-materials");
+    const auto file = terrain::load_terrain_materials_file(NGINE_ASSET_SOURCE_DIR
+                                                           "/terrain/default.terrain-materials");
     REQUIRE(file.has_value());
     REQUIRE(file->materials.size() == standard.materials.size());
     for (usize i = 0; i < standard.materials.size(); ++i) {
-        const world::TerrainMaterial& a = file->materials[i];
-        const world::TerrainMaterial& b = standard.materials[i];
+        const terrain::TerrainMaterial& a = file->materials[i];
+        const terrain::TerrainMaterial& b = standard.materials[i];
         CHECK(a.name == b.name);
         CHECK(a.roughness == b.roughness);
         CHECK(a.scale == b.scale);
@@ -281,14 +287,14 @@ TEST_CASE("Terrain material table round-trips and matches the asset file", "[wor
     }
 
     // Version 1 mit dem Namen der Schritte liest sich weiter.
-    const auto v1 = world::parse_terrain_materials(
+    const auto v1 = terrain::parse_terrain_materials(
         R"({"format": "ngine.terrain-materials", "version": 1,
             "materials": [{"name": "Air"}, {"name": "Grass", "footsteps": "grass"}]})");
     REQUIRE(v1.has_value());
     CHECK(v1->materials[1].name == "Grass");
     CHECK(v1->materials[1].footstep_sounds == 0);
 
-    CHECK_FALSE(world::parse_terrain_materials("{}").has_value());
+    CHECK_FALSE(terrain::parse_terrain_materials("{}").has_value());
     CHECK_FALSE(
-        world::parse_terrain_materials(R"({"format": "ngine.terrain-materials"})").has_value());
+        terrain::parse_terrain_materials(R"({"format": "ngine.terrain-materials"})").has_value());
 }

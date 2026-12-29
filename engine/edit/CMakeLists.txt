@@ -25,6 +25,6 @@ target_sources(ngine_edit
 
 # Editor-Logik ohne UI, Fenster und GPU (R2.2, Gizmos und Spielen seit R2.3); der Editor und die Tests bauen darauf auf.
 target_link_libraries(ngine_edit
-    PUBLIC ngine::core ngine::math ngine::reflect ngine::world ngine::scene
+    PUBLIC ngine::core ngine::math ngine::reflect ngine::world ngine::terrain ngine::scene
     PRIVATE ngine::serialize)
 ngine_set_compiler_options(ngine_edit)

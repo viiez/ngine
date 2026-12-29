@@ -17,6 +17,7 @@ import ngine.rhi.vulkan;
 import ngine.asset;
 import ngine.world;
 import ngine.render;
+import ngine.scene;
 
 // Himmel, Tag-Nacht und Nebel (R6.4) über lavapipe: Der Himmel ist mittags blau und nachts dunkel
 // mit Sternen, Nebel verschluckt Fernes und macht den Kegel einer Taschenlampe sichtbar, ein
@@ -31,8 +32,7 @@ namespace {
 
 reflect::TypeRegistry make_types() {
     reflect::TypeRegistry types;
-    world::register_types(types);
-    render::register_types(types);
+    scene::register_types(types);
     return types;
 }
 
@@ -104,7 +104,7 @@ struct SkyScene {
     }
 
     std::vector<u8> render(world::World& world) {
-        render::apply_time_of_day(world);
+        scene::apply_time_of_day(world);
         world::update_transforms(world);
         render::TexturePool pool{*device};
         render::RenderGraph graph;
@@ -170,7 +170,7 @@ world::Entity camera_at(world::World& world, DVec3 eye, Vec3 forward) {
     return world.create("Camera")
         .set(world::Transform{.position = eye,
                               .rotation = math::look_rotation(forward, {0.0f, 1.0f, 0.0f})})
-        .set(render::Camera{.fov_y = math::radians(60.0f)});
+        .set(scene::Camera{.fov_y = math::radians(60.0f)});
 }
 
 } // namespace
@@ -184,7 +184,7 @@ TEST_CASE("Sky is blue by day and dark at night", "[render][gpu][sky]") {
     const auto types = make_types();
     world::World world{types};
     // Ohne Nebel: nur Luft. Blick nach Norden, leicht nach oben (die Sonne steht im Süden).
-    render::create_sky(world, render::TimeOfDay{.hours = 12.0}, render::Atmosphere{.fog = false});
+    scene::create_sky(world, scene::TimeOfDay{.hours = 12.0}, scene::Atmosphere{.fog = false});
     camera_at(world, {0.0, 2.0, 0.0}, math::normalize(Vec3{0.0f, 0.3f, -1.0f}));
 
     const auto day = scene->render(world);
@@ -201,9 +201,9 @@ TEST_CASE("Sky is blue by day and dark at night", "[render][gpu][sky]") {
     CHECK_FALSE(scene->renderer->stats().sky_tables);
 
     // Abends ist der Himmel am Horizont im Westen rötlicher als mittags.
-    REQUIRE(render::set_time_of_day(world, 20.6));
-    world.each<world::Transform, const render::Camera>(
-        [](world::Transform& transform, const render::Camera&) {
+    REQUIRE(scene::set_time_of_day(world, 20.6));
+    world.each<world::Transform, const scene::Camera>(
+        [](world::Transform& transform, const scene::Camera&) {
             transform.rotation =
                 math::look_rotation(math::normalize(Vec3{-1.0f, 0.05f, 0.0f}), {0, 1, 0});
         });
@@ -214,7 +214,7 @@ TEST_CASE("Sky is blue by day and dark at night", "[render][gpu][sky]") {
 
     // Nachts bleibt alles dunkel (Mond, Sterne, Mindestlicht), aber Sterne stehen am Himmel,
     // auch wenn der Mond scheint.
-    REQUIRE(render::set_time_of_day(world, 0.5));
+    REQUIRE(scene::set_time_of_day(world, 0.5));
     const auto night = scene->render(world);
     const Rgb dark = average(night, 0, 0, SkyScene::size, SkyScene::size);
     const u32 stars = count_points(night);
@@ -244,14 +244,14 @@ TEST_CASE("Fog swallows distant ground and shows a flashlight cone", "[render][g
     const DVec3 origin{2.0e6, 0.0, -3.0e6};
     world.create("Ground")
         .set(world::Transform{.position = origin + DVec3{0.0, -0.1, 0.0}})
-        .set(render::MeshRenderer{.mesh = ground});
+        .set(scene::MeshRenderer{.mesh = ground});
     // Dichter Nebel bis 10 m über dem Boden, ohne Schwaden.
-    world::Entity sky = render::create_sky(world, render::TimeOfDay{.hours = 12.0},
-                                           render::Atmosphere{.fog_density = 0.03f,
-                                                              .fog_height = 10.0f,
-                                                              .morning_fog = 0.0f,
-                                                              .fog_noise = 0.0f,
-                                                              .fog_distance = 150.0f});
+    world::Entity sky = scene::create_sky(world, scene::TimeOfDay{.hours = 12.0},
+                                          scene::Atmosphere{.fog_density = 0.03f,
+                                                            .fog_height = 10.0f,
+                                                            .morning_fog = 0.0f,
+                                                            .fog_noise = 0.0f,
+                                                            .fog_distance = 150.0f});
     // Blick flach über den Boden: unten nah, zur Mitte hin fern.
     camera_at(world, origin + DVec3{0.0, 2.0, 0.0}, math::normalize(Vec3{0.0f, -0.12f, -1.0f}));
 
@@ -271,20 +271,20 @@ TEST_CASE("Fog swallows distant ground and shows a flashlight cone", "[render][g
     CHECK(far_fog.g - far_fog.r < far_clear.g - far_clear.r);
 
     // Nachts mit Taschenlampe: Ohne Boden im Bild leuchtet der Kegel nur im Nebel.
-    world.each<world::Transform, const render::Camera>(
-        [&](world::Transform& transform, const render::Camera&) {
+    world.each<world::Transform, const scene::Camera>(
+        [&](world::Transform& transform, const scene::Camera&) {
             transform.rotation = math::look_rotation({0.0f, 0.0f, -1.0f}, {0, 1, 0});
             transform.position = origin + DVec3{0.0, 3.0, 0.0};
         });
-    REQUIRE(render::set_time_of_day(world, 0.5));
+    REQUIRE(scene::set_time_of_day(world, 0.5));
     world.create("Flashlight")
         .set(world::Transform{
             .position = origin + DVec3{0.0, 3.0, 0.0},
             .rotation = math::look_rotation(math::normalize(Vec3{0.0f, 0.15f, -1.0f}), {0, 1, 0})})
-        .set(render::SpotLight{
+        .set(scene::SpotLight{
             .intensity = 200.0f, .range = 40.0f, .inner_angle = 0.15f, .outer_angle = 0.25f});
     // Boden weit unter den Blick legen: Nur Luft im Bild.
-    render::Atmosphere atmosphere = *sky.get<render::Atmosphere>();
+    scene::Atmosphere atmosphere = *sky.get<scene::Atmosphere>();
     atmosphere.fog_height = 20.0f;
     sky.set(atmosphere);
     const auto cone = scene->render(world);
@@ -310,12 +310,12 @@ TEST_CASE("Fog history drops the light of a moved flashlight at once", "[render]
     const auto types = make_types();
     world::World world{types};
     // Nachts in dichtem Nebel ohne Schwaden, kein Boden im Bild.
-    render::create_sky(world, render::TimeOfDay{.hours = 0.5},
-                       render::Atmosphere{.fog_density = 0.03f,
-                                          .fog_height = 20.0f,
-                                          .morning_fog = 0.0f,
-                                          .fog_noise = 0.0f,
-                                          .fog_distance = 150.0f});
+    scene::create_sky(world, scene::TimeOfDay{.hours = 0.5},
+                      scene::Atmosphere{.fog_density = 0.03f,
+                                        .fog_height = 20.0f,
+                                        .morning_fog = 0.0f,
+                                        .fog_noise = 0.0f,
+                                        .fog_distance = 150.0f});
     camera_at(world, {0.0, 3.0, 0.0}, {0.0f, 0.0f, -1.0f});
     const auto aim = [](f32 x) {
         return math::look_rotation(math::normalize(Vec3{x, 0.1f, -1.0f}), {0.0f, 1.0f, 0.0f});
@@ -323,7 +323,7 @@ TEST_CASE("Fog history drops the light of a moved flashlight at once", "[render]
     world::Entity flashlight =
         world.create("Flashlight")
             .set(world::Transform{.position = {0.0, 3.0, 0.0}, .rotation = aim(-0.3f)})
-            .set(render::SpotLight{
+            .set(scene::SpotLight{
                 .intensity = 200.0f, .range = 40.0f, .inner_angle = 0.15f, .outer_angle = 0.25f});
 
     // Einige Bilder lang nach links leuchten, damit der Verlauf den Kegel kennt.
@@ -361,7 +361,7 @@ TEST_CASE("Fog runs with a coarser grid on low quality and keeps its history",
     }
     const auto types = make_types();
     world::World world{types};
-    render::create_sky(world, render::TimeOfDay{.hours = 6.5});
+    scene::create_sky(world, scene::TimeOfDay{.hours = 6.5});
     camera_at(world, {0.0, 2.0, 0.0}, {0.0f, 0.0f, -1.0f});
 
     scene->renderer->apply_settings(render::quality_settings(render::Quality::Low));
@@ -369,8 +369,8 @@ TEST_CASE("Fog runs with a coarser grid on low quality and keeps its history",
     // Mit Verlauf über mehrere Bilder (die Kamera bewegt sich etwas).
     scene->renderer->fog_temporal = true;
     for (u32 frame = 0; frame < 3; ++frame) {
-        world.each<world::Transform, const render::Camera>(
-            [&](world::Transform& transform, const render::Camera&) {
+        world.each<world::Transform, const scene::Camera>(
+            [&](world::Transform& transform, const scene::Camera&) {
                 transform.position.x += 0.3;
             });
         (void)scene->render(world);

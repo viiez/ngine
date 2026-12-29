@@ -33,7 +33,9 @@ stehen. Der Prototyp wird ein eigenes C++-Programm auf den Modulen der Engine (B
 
 - Die Namen in Szenen, Prefabs und Skripten bleiben, denn sie kommen aus der Reflection, nicht aus dem
   Namensraum. In C++ ändern sich Importe und Namensräume an vielen Stellen; deshalb läuft der Umzug allein.
-- Eine Änderung an den Szenen baut noch rund 81 statt 249 Übersetzungseinheiten (aus den Importen gerechnet).
+- Eine Änderung an der Schnittstelle der Szenen baut noch 172 statt 249 Übersetzungseinheiten (gemessen mit U3,
+  Ziel Q13). Gerechnet waren 81; das galt, bis die Komponenten des Aussehens dazukamen, denn seitdem importiert auch
+  der Renderer `ngine.scene`. Eine Änderung an den Rümpfen baut eine einzige.
 - Ein Server lässt sich ohne `ngine.render` und damit ohne Vulkan binden.
 - Drei Module mehr mit Seite, Tests und CMake-Ziel. Vor dem Teilen müssen vier Kopplungen in `world` weg
   (S1).

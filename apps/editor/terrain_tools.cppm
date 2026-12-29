@@ -19,6 +19,7 @@ import ngine.edit;
 import ngine.editor_ui;
 import ngine.math;
 import ngine.world;
+import ngine.terrain;
 
 namespace editor {
 
@@ -60,13 +61,13 @@ public:
     bool active = false;
     // Materialtabelle des Terrains (R4.3); Auftragen und Bemalen bieten alle Materialien außer
     // Luft an. Muss gesetzt sein, solange gezeichnet wird.
-    const world::TerrainMaterials* materials = nullptr;
+    const terrain::TerrainMaterials* materials = nullptr;
 
     // Ausgewähltes Terrain, sonst 0.
     [[nodiscard]] static edit::EntityId selected_terrain(edit::SceneDocument& document,
                                                          const edit::Selection& selection) {
         const u64 entity = document.entity_of(selection.current());
-        return entity != 0 && document.world().entity(entity).has<world::Terrain>()
+        return entity != 0 && document.world().entity(entity).has<terrain::Terrain>()
                    ? selection.current()
                    : 0;
     }
@@ -172,7 +173,7 @@ public:
                                        static_cast<f32>(ray.direction.y),
                                        static_cast<f32>(ray.direction.z)};
             const world::Entity entity = document.world().entity(document.entity_of(terrain));
-            hit_ = world::raycast_terrain(entity, ray.origin, direction, max_reach);
+            hit_ = terrain::raycast_terrain(entity, ray.origin, direction, max_reach);
         }
         const bool starts = hovered && ui::is_mouse_clicked(ui::MouseButton::Left);
         if (hit_ && down && (starts || tool.stroking())) {

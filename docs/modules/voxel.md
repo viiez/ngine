@@ -3,7 +3,7 @@
 **Aufgabe:** Glattes Voxel-Terrain ohne GPU und ohne Welt ([ADR 0005](../adr/0005-smooth-voxel-terrain.md)):
 Dichtefeld in Chunks, Netze mit Surface Nets ([ADR 0021](../adr/0021-surface-nets-8bit-density.md)),
 prozeduraler Generator, LOD-Baum mit Streaming, Pinsel, Deltas mit Regionen-Dateien und die
-Verteilung der Vegetation. Der Server hält und bearbeitet Terrain damit; `ngine.world` macht daraus
+Verteilung der Vegetation. Der Server hält und bearbeitet Terrain damit; `ngine.terrain` macht daraus
 eine Komponente, `ngine.render` zeichnet sie.
 
 **Schnittstelle**
@@ -46,12 +46,12 @@ Frame Risse zeigt.
 `ngine.voxel` hält das Terrain als Dichtefeld und erzeugt daraus Netze
 ([ADR 0005](../adr/0005-smooth-voxel-terrain.md), [ADR 0021](../adr/0021-surface-nets-8bit-density.md),
 [ADR 0038](../adr/0038-terrain-chunks-shared-geometry.md)). Es kennt weder GPU noch Welt, damit der
-Server Terrain halten und bearbeiten kann. `ngine.world` macht daraus eine Komponente,
+Server Terrain halten und bearbeiten kann. `ngine.terrain` macht daraus eine Komponente,
 `ngine.render` zeichnet sie.
 
 ```mermaid
 flowchart LR
-    terrain["world::Terrain<br/>Beschreibung (Szene)"] --> update["update_terrains()"]
+    terrain["terrain::Terrain<br/>Beschreibung (Szene)"] --> update["update_terrains()"]
     gen["Generator<br/>Rauschen und Regeln, Startwert"] -->|"generate_chunks()<br/>Jobs"| store
     update --> gen
     store["ChunkStore<br/>Chunks mit 32³ Samples"]

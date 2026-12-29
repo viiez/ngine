@@ -2,15 +2,17 @@ module;
 
 #include <numbers>
 
-export module ngine.render:components;
+// Komponenten, die beschreiben, was eine Szene zeigt: Kamera, Netze, Lichter, Partikel, Decals,
+// Wind (die Uhr und die Luft stehen in :sky). Der Renderer liest sie; Server und Skripte brauchen
+// sie auch ohne ihn.
+export module ngine.scene:components;
 
 import ngine.core;
 import ngine.math;
 import ngine.reflect;
-import ngine.rhi;
 import ngine.asset;
 
-export namespace ngine::render {
+export namespace ngine::scene {
 
 // Kamera als Komponente (REND-08). Lage und Blickrichtung kommen aus WorldTransform: Die Kamera
 // blickt entlang ihrer lokalen -z-Achse, +y ist oben. Gezeichnet wird von der ersten aktiven
@@ -218,8 +220,24 @@ struct Decal {
     f32 rotation = 0.0f;
 };
 
-// Registriert Camera, PostProcess, MeshRenderer, die Lichter und (R6.8) ParticleEmitter und Decal
-// sowie die Typen des Terrains und der Welt.
+// Wind der Welt (NAT-02). Eine globale Komponente wie TimeOfDay, repliziert und in der Szene
+// gespeichert: Alle Rechner sehen dieselben Böen, weil das Feld nur aus Ort und Zeit der Welt
+// folgt. Pflanzen biegen sich danach, und der Nebel zieht mit ihm (statt Atmosphere::fog_wind).
+struct Wind {
+    // Richtung, in die der Wind weht (x, z; y zählt nicht).
+    math::Vec3 direction{2.0f, 0.0f, 1.0f};
+    // Mittlere Geschwindigkeit in m/s (mit der Richtung wie Atmosphere::fog_wind vor R6.5).
+    f32 speed = 2.236f;
+    // Anteil der Böen 0 bis 1: Die Stärke schwankt zwischen (1 − gusts) und (1 + gusts) mal speed.
+    f32 gusts = 0.6f;
+    // Größe der Böen in Metern; sie ziehen mit dem Wind. Das Feld wiederholt sich nach wind_cells
+    // Böen (200 m), das teilt runde Entfernungen wie die 9 984 km von --far.
+    f32 gust_size = 25.0f;
+};
+
+// Registriert alle Typen, die eine Szene enthalten kann: die Komponenten aus :components und :sky,
+// Prefabs (PrefabInstance, PrefabNode, PrefabOverrides, UnknownComponents) und die Typen des
+// Terrains und der Welt. Wer Szenen oder Prefabs lädt, speichert oder anlegt, ruft sie vorher auf.
 void register_types(reflect::TypeRegistry& types);
 
-} // namespace ngine::render
+} // namespace ngine::scene

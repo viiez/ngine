@@ -26,7 +26,7 @@ import ngine.core;
 import ngine.audio;
 import ngine.input;
 import ngine.net;
-import ngine.render;
+import ngine.scene;
 import ngine.replication;
 import ngine.script;
 import ngine.world;
@@ -150,7 +150,7 @@ public:
     // Nach Mirror::interpolate(): Ereignisse und Klänge, deren Tick die gezeichnete Zeit erreicht
     // hat; zu späte sofort. Ein Ereignis für eine Entity, die der Spiegel (noch) nicht kennt,
     // wartet bis zu event_patience Ticks auf sie.
-    // Seit R6.4 glättet es auch die Tageszeit des Servers (render::TimeOfDayFollower).
+    // Seit R6.4 glättet es auch die Tageszeit des Servers (scene::TimeOfDayFollower).
     void deliver() {
         const f64 now = client_.mirror().render_tick();
         time_of_day_.follow(*world_, client_.mirror().last_tick(), now, replication::snapshot_rate);
@@ -317,7 +317,7 @@ private:
     std::vector<replication::OwnerState> owner_states_;
     world::World* world_;
     replication::TerrainReceiver terrain_;
-    render::TimeOfDayFollower time_of_day_;
+    scene::TimeOfDayFollower time_of_day_;
     bool apply_terrain_ = true;
     usize terrain_bytes_ = 0;
     u32 terrain_errors_ = 0;

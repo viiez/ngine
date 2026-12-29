@@ -1,32 +1,35 @@
-module;
-
-#include <optional>
-
-// Komponenten des Renderers in der Reflection und die Kamera der Welt.
-module ngine.render;
+// Typen der Szenen in der Reflection. Ihre Reihenfolge ist die der Komponenten in der Szenendatei.
+module ngine.scene;
 
 import ngine.core;
-import ngine.math;
-import ngine.reflect;
-import ngine.world;
 import ngine.asset;
+import ngine.reflect;
+import ngine.terrain;
 
-namespace ngine::render {
-
-namespace {
-
-// Drehung aus dem linearen Teil einer Lage, ohne Skalierung (Spalten normiert, rechtwinklig).
-math::Mat3 orthonormal(const math::Mat3& linear) {
-    const math::Vec3 z = math::normalize(linear[2]);
-    const math::Vec3 x = math::normalize(math::cross(linear[1], z));
-    const math::Vec3 y = math::cross(z, x);
-    return math::Mat3::from_columns(x, y, z);
-}
-
-} // namespace
+namespace ngine::scene {
 
 void register_types(reflect::TypeRegistry& types) {
-    world::register_terrain_types(types);
+    terrain::register_types(types);
+    if (types.find<PrefabInstance>() == nullptr) {
+        types.add<PrefabInstance>("PrefabInstance")
+            .transient()
+            .field("prefab", &PrefabInstance::prefab)
+            .hint(reflect::Hint::Asset)
+            .field("nested", &PrefabInstance::nested);
+    }
+    if (types.find<PrefabNode>() == nullptr) {
+        types.add<PrefabNode>("PrefabNode").transient().field("node", &PrefabNode::node);
+    }
+    if (types.find<PrefabOverrides>() == nullptr) {
+        types.add<PrefabOverrides>("PrefabOverrides")
+            .transient()
+            .field("json", &PrefabOverrides::json);
+    }
+    if (types.find<UnknownComponents>() == nullptr) {
+        types.add<UnknownComponents>("UnknownComponents")
+            .transient()
+            .field("json", &UnknownComponents::json);
+    }
     if (types.find<Camera>() == nullptr) {
         // Bereiche und Hinweise für den Inspector (R2.2); Winkel speichern Bogenmaß.
         types.add<Camera>("Camera")
@@ -343,28 +346,4 @@ void register_types(reflect::TypeRegistry& types) {
     }
 }
 
-std::optional<CameraView> find_camera(world::World& world) {
-    std::optional<CameraView> found;
-    world.each<const world::WorldTransform, const Camera>(
-        [&](world::Entity entity, const world::WorldTransform& transform, const Camera& camera) {
-            if (found || !camera.active) {
-                return;
-            }
-            found = CameraView{.position = transform.position(),
-                               .rotation = orthonormal(transform.value.linear),
-                               .camera = camera};
-            if (const PostProcess* post = entity.get<PostProcess>()) {
-                found->post = *post;
-            }
-        });
-    return found;
-}
-
-math::Mat4 view_projection(const CameraView& view, f32 aspect) {
-    // Kamerarelativ: Die Blickmatrix ist nur die umgekehrte Drehung (ADR 0012).
-    const math::Mat4 rotation = math::to_mat4(math::transpose(view.rotation));
-    return math::perspective_reverse_z(view.camera.fov_y, aspect, view.camera.near_plane) *
-           rotation;
-}
-
-} // namespace ngine::render
+} // namespace ngine::scene

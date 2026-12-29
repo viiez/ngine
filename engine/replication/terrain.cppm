@@ -28,6 +28,7 @@ export module ngine.replication:terrain;
 import ngine.core;
 import ngine.math;
 import ngine.world;
+import ngine.terrain;
 import :snapshot;
 
 export namespace ngine::replication {

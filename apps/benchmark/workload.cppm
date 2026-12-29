@@ -20,8 +20,10 @@ import ngine.core;
 import ngine.math;
 import ngine.physics;
 import ngine.render;
+import ngine.scene;
 import ngine.voxel;
 import ngine.world;
+import ngine.terrain;
 import app.physics;
 import benchmark.path;
 import benchmark.scene;
@@ -124,7 +126,7 @@ public:
             return world.create()
                 .set(world::Transform{.position = foot + DVec3{0.0, 0.3, 0.0},
                                       .scale = {scale, scale, scale}})
-                .set(render::MeshRenderer{.mesh = app::playground_ref(mesh)});
+                .set(scene::MeshRenderer{.mesh = app::playground_ref(mesh)});
         });
     }
     [[nodiscard]] f64 reached(const render::RenderStats& stats) const override {
@@ -151,9 +153,9 @@ public:
             const f32 mix = variation(index);
             return world.create()
                 .set(world::Transform{.position = foot + DVec3{0.0, 1.5, 0.0}})
-                .set(render::PointLight{.color = {1.0f, 0.4f + 0.6f * mix, 1.0f - 0.8f * mix},
-                                        .intensity = 6.0f,
-                                        .range = range_});
+                .set(scene::PointLight{.color = {1.0f, 0.4f + 0.6f * mix, 1.0f - 0.8f * mix},
+                                       .intensity = 6.0f,
+                                       .range = range_});
         });
     }
     [[nodiscard]] f64 reached(const render::RenderStats& stats) const override {
@@ -179,7 +181,7 @@ public:
             .world()
             .create()
             .set(world::Transform{.position = center})
-            .set(world::TerrainObserver{});
+            .set(terrain::TerrainObserver{});
     }
 
     void begin_run(f64 load) override {
@@ -234,7 +236,7 @@ public:
             const f32 phase = variation(index);
             world::Entity figure = world.create();
             figure.set(world::Transform{.position = foot})
-                .set(render::MeshRenderer{.mesh = {.asset = model_, .index = 0}})
+                .set(scene::MeshRenderer{.mesh = {.asset = model_, .index = 0}})
                 .set(animation::Animator{.graph = graph_, .speed = 0.8f + 0.4f * phase});
             animation_.set_float(figure.id(), "Speed", 7.0f * phase);
             animation_.set_bool(figure.id(), "OnGround", true);
@@ -261,15 +263,15 @@ private:
 };
 
 // Dichte der Bäume und Büsche; Gras bleibt. Jede Art wächst in einem Raster mit höchstens einer
-// Pflanze je Zelle, world::Vegetation::density hört deshalb rund beim Doppelten auf zu wirken.
+// Pflanze je Zelle, terrain::Vegetation::density hört deshalb rund beim Doppelten auf zu wirken.
 // Hier wird das Raster enger: Die Zahl der Pflanzen steigt mit dem Faktor.
 class Plants final : public Workload {
 public:
     explicit Plants(SceneWorld& scene) : scene_{&scene} {}
 
     void begin_run(f64 load) override {
-        world::VegetationTable table = world::standard_vegetation();
-        for (world::VegetationKind& kind : table.kinds) {
+        terrain::VegetationTable table = terrain::standard_vegetation();
+        for (terrain::VegetationKind& kind : table.kinds) {
             if (load > 0.0) {
                 kind.spacing /= static_cast<f32>(std::sqrt(load));
             } else {
@@ -292,8 +294,8 @@ public:
     explicit View(world::Entity terrain) : terrain_{terrain} {}
 
     void begin_run(f64 load) override {
-        terrain_.get_mut<world::Terrain>()->view_distance = static_cast<f32>(load);
-        terrain_.modified<world::Terrain>();
+        terrain_.get_mut<terrain::Terrain>()->view_distance = static_cast<f32>(load);
+        terrain_.modified<terrain::Terrain>();
     }
     [[nodiscard]] f64 reached(const render::RenderStats& stats) const override {
         return stats.terrain_chunks;
@@ -309,14 +311,14 @@ private:
 class Digging final : public Workload {
 public:
     Digging(SceneWorld& scene, DVec3 center)
-        : scene_{&scene}, center_{center}, untouched_{world::terrain_deltas(scene.terrain())} {}
+        : scene_{&scene}, center_{center}, untouched_{terrain::terrain_deltas(scene.terrain())} {}
 
     void begin_run(f64 load) override {
         per_second_ = load;
         elapsed_ = 0.0;
         // Nach dem Aufwärmen und nach jedem Lauf wieder die Welt der Szene.
         if (edits_ > 0) {
-            world::set_terrain_deltas(scene_->terrain(), untouched_);
+            terrain::set_terrain_deltas(scene_->terrain(), untouched_);
             edits_ = 0;
         }
     }
@@ -414,7 +416,7 @@ make_workload(SceneWorld& scene, const StressDesc& desc, const CameraPath& path,
         return std::make_unique<Figures>(grid(), model->id, graph->id);
     }
     case StressKind::Plants:
-        if (!terrain || !terrain.has<world::Vegetation>()) {
+        if (!terrain || !terrain.has<terrain::Vegetation>()) {
             return std::unexpected("The stress test needs a terrain with vegetation");
         }
         return std::make_unique<Plants>(scene);

@@ -8,6 +8,7 @@ import ngine.core;
 import ngine.reflect;
 import ngine.filesystem;
 import ngine.world;
+import ngine.terrain;
 import ngine.scene;
 
 using namespace ngine;
@@ -217,7 +218,7 @@ TEST_CASE("Registering scene types brings everything below, also twice", "[scene
     reflect::TypeRegistry types;
     scene::register_types(types);
     CHECK(types.find<world::Transform>() != nullptr);
-    CHECK(types.find<world::Terrain>() != nullptr);
+    CHECK(types.find<terrain::Terrain>() != nullptr);
     CHECK(types.find<scene::PrefabInstance>() != nullptr);
     const usize count = types.types().size();
     scene::register_types(types);

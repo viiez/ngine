@@ -160,11 +160,6 @@ usize update_instances(world::World& world, u64 prefab_id, const Prefab& before,
 // (PrefabInstance, PrefabNode) verschwindet. Verschachtelte Instanzen bleiben eigene Instanzen.
 void unpack_instance(world::World& world, u64 root);
 
-// Registriert, was Szenen und Prefabs brauchen: PrefabInstance, PrefabNode, PrefabOverrides,
-// UnknownComponents und die Typen des Terrains und der Welt. Wer Szenen oder Prefabs lädt,
-// speichert oder anlegt, ruft sie vorher auf.
-void register_types(reflect::TypeRegistry& types);
-
 } // namespace ngine::scene
 
 namespace ngine::scene {

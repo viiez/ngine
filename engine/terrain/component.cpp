@@ -18,7 +18,7 @@ module;
 #include <utility>
 #include <vector>
 
-module ngine.world;
+module ngine.terrain;
 
 import ngine.core;
 import ngine.filesystem;
@@ -28,7 +28,7 @@ import ngine.profile;
 import ngine.reflect;
 import ngine.voxel;
 
-namespace ngine::world {
+namespace ngine::terrain {
 
 namespace {
 
@@ -93,7 +93,7 @@ voxel::ChunkCoord terrain_first_chunk(const Terrain& terrain) noexcept {
 
 void generate_terrain(const Terrain& terrain, voxel::ChunkStore& chunks, jobs::JobSystem& jobs,
                       const voxel::DeltaMap* deltas) {
-    NGINE_PROFILE_ZONE("world::generate_terrain");
+    NGINE_PROFILE_ZONE("terrain::generate_terrain");
     const Terrain t = clamped(terrain);
     const voxel::ChunkCoord first = terrain_first_chunk(t);
     chunks.clear();
@@ -255,23 +255,23 @@ void update_plants(TerrainData& data, const Terrain& terrain, const Vegetation* 
 
 } // namespace
 
-usize update_terrains(World& world, jobs::JobSystem& jobs, const TerrainUpdate& update) {
-    NGINE_PROFILE_SYSTEM("world::update_terrains");
+usize update_terrains(world::World& world, jobs::JobSystem& jobs, const TerrainUpdate& update) {
+    NGINE_PROFILE_SYSTEM("terrain::update_terrains");
     // Neue Terrains bekommen ihren Zustand; das ist eine Strukturänderung, also nach der Abfrage.
-    std::vector<Entity> missing;
-    world.each<const Terrain>([&](Entity entity, const Terrain&) {
+    std::vector<world::Entity> missing;
+    world.each<const Terrain>([&](world::Entity entity, const Terrain&) {
         if (!entity.has<TerrainState>()) {
             missing.push_back(entity);
         }
     });
-    for (Entity entity : missing) {
+    for (world::Entity entity : missing) {
         entity.set(TerrainState{});
     }
 
     // Beobachter in Weltkoordinaten (R3.3).
     std::vector<math::DVec3> observers{update.observers.begin(), update.observers.end()};
-    world.each<const TerrainObserver, const WorldTransform>(
-        [&](const TerrainObserver& observer, const WorldTransform& transform) {
+    world.each<const TerrainObserver, const world::WorldTransform>(
+        [&](const TerrainObserver& observer, const world::WorldTransform& transform) {
             if (observer.active) {
                 observers.push_back(transform.position());
             }
@@ -280,7 +280,7 @@ usize update_terrains(World& world, jobs::JobSystem& jobs, const TerrainUpdate& 
     const VegetationTable& vegetation =
         update.vegetation != nullptr ? *update.vegetation : standard_vegetation();
     usize meshed = 0;
-    world.each<const Terrain, TerrainState>([&](Entity entity, const Terrain& terrain,
+    world.each<const Terrain, TerrainState>([&](world::Entity entity, const Terrain& terrain,
                                                 TerrainState& state) {
         if (!state.data) {
             state.data = std::make_shared<TerrainData>();
@@ -317,8 +317,8 @@ usize update_terrains(World& world, jobs::JobSystem& jobs, const TerrainUpdate& 
         if (data.streamer) {
             // Beobachter relativ zum Ursprung des Terrains in Voxeln; ohne Beobachter die Mitte
             // der Oberfläche über der Position des Terrains.
-            const math::DVec3 base = entity.has<WorldTransform>()
-                                         ? entity.get<WorldTransform>()->position()
+            const math::DVec3 base = entity.has<world::WorldTransform>()
+                                         ? entity.get<world::WorldTransform>()->position()
                                          : math::DVec3{};
             std::vector<math::DVec3> local;
             local.reserve(std::max<usize>(observers.size(), 1));
@@ -364,7 +364,7 @@ usize update_terrains(World& world, jobs::JobSystem& jobs, const TerrainUpdate& 
 
 namespace {
 
-TerrainData* terrain_data(Entity terrain) {
+TerrainData* terrain_data(world::Entity terrain) {
     if (!terrain || !terrain.alive()) {
         return nullptr;
     }
@@ -372,9 +372,9 @@ TerrainData* terrain_data(Entity terrain) {
     return state != nullptr ? state->data.get() : nullptr;
 }
 
-math::DVec3 terrain_base(Entity terrain) {
-    return terrain.has<WorldTransform>() ? terrain.get<WorldTransform>()->position()
-                                         : math::DVec3{};
+math::DVec3 terrain_base(world::Entity terrain) {
+    return terrain.has<world::WorldTransform>() ? terrain.get<world::WorldTransform>()->position()
+                                                : math::DVec3{};
 }
 
 math::Vec3 to_vec3(math::DVec3 v) {
@@ -388,16 +388,16 @@ void count_deltas(TerrainData& data) {
 
 } // namespace
 
-math::DVec3 terrain_voxels(Entity terrain, math::DVec3 world_position) {
+math::DVec3 terrain_voxels(world::Entity terrain, math::DVec3 world_position) {
     return (world_position - terrain_base(terrain)) * (1.0 / voxel::voxel_size);
 }
 
-math::DVec3 terrain_world(Entity terrain, math::DVec3 voxels) {
+math::DVec3 terrain_world(world::Entity terrain, math::DVec3 voxels) {
     return terrain_base(terrain) + voxels * voxel::voxel_size;
 }
 
-std::optional<math::DVec3> raycast_terrain(Entity terrain, math::DVec3 origin, math::Vec3 direction,
-                                           f64 max_distance) {
+std::optional<math::DVec3> raycast_terrain(world::Entity terrain, math::DVec3 origin,
+                                           math::Vec3 direction, f64 max_distance) {
     const TerrainData* data = terrain_data(terrain);
     if (data == nullptr) {
         return std::nullopt;
@@ -415,8 +415,8 @@ std::optional<math::DVec3> raycast_terrain(Entity terrain, math::DVec3 origin, m
     return terrain_world(terrain, math::DVec3{hit->position.x, hit->position.y, hit->position.z});
 }
 
-voxel::TerrainEdit edit_terrain(Entity terrain, const voxel::Brush& brush) {
-    NGINE_PROFILE_ZONE("world::edit_terrain");
+voxel::TerrainEdit edit_terrain(world::Entity terrain, const voxel::Brush& brush) {
+    NGINE_PROFILE_ZONE("terrain::edit_terrain");
     TerrainData* data = terrain_data(terrain);
     if (data == nullptr || !data->generated) {
         return {};
@@ -430,7 +430,8 @@ voxel::TerrainEdit edit_terrain(Entity terrain, const voxel::Brush& brush) {
     return edit;
 }
 
-void restore_terrain(Entity terrain, std::span<const voxel::DeltaChange> changes, bool after) {
+void restore_terrain(world::Entity terrain, std::span<const voxel::DeltaChange> changes,
+                     bool after) {
     TerrainData* data = terrain_data(terrain);
     if (data == nullptr) {
         return;
@@ -442,12 +443,12 @@ void restore_terrain(Entity terrain, std::span<const voxel::DeltaChange> changes
     count_deltas(*data);
 }
 
-std::shared_ptr<const voxel::DeltaMap> terrain_deltas(Entity terrain) {
+std::shared_ptr<const voxel::DeltaMap> terrain_deltas(world::Entity terrain) {
     const TerrainData* data = terrain_data(terrain);
     return data != nullptr ? data->deltas.snapshot() : nullptr;
 }
 
-void set_terrain_deltas(Entity terrain, std::shared_ptr<const voxel::DeltaMap> deltas) {
+void set_terrain_deltas(world::Entity terrain, std::shared_ptr<const voxel::DeltaMap> deltas) {
     if (!terrain || !terrain.alive()) {
         return;
     }
@@ -476,7 +477,7 @@ struct TerrainEntry {
     const TerrainData* data = nullptr;
 };
 
-std::vector<TerrainEntry> list_terrains(const World& world) {
+std::vector<TerrainEntry> list_terrains(const world::World& world) {
     const reflect::TypeInfo* terrain_type = world.types().find<Terrain>();
     const reflect::TypeInfo* state_type = world.types().find<TerrainState>();
     std::vector<TerrainEntry> result;
@@ -493,11 +494,12 @@ std::vector<TerrainEntry> list_terrains(const World& world) {
             }
         };
         world.for_each_component(
-            entity, ComponentVisitor{.context = &visit,
-                                     .visit = [](void* context, const reflect::TypeInfo& type,
-                                                 ComponentId /*component*/, const void* data) {
-                                         (*static_cast<decltype(visit)*>(context))(type, data);
-                                     }});
+            entity, world::ComponentVisitor{
+                        .context = &visit,
+                        .visit = [](void* context, const reflect::TypeInfo& type,
+                                    world::ComponentId /*component*/, const void* data) {
+                            (*static_cast<decltype(visit)*>(context))(type, data);
+                        }});
         if (entry.terrain != nullptr) {
             result.push_back(entry);
         }
@@ -539,7 +541,7 @@ Result<void> set_region_aside(const std::string& path) {
 
 } // namespace
 
-usize assign_terrain_folders(World& world, std::string_view scene_path) {
+usize assign_terrain_folders(world::World& world, std::string_view scene_path) {
     std::unordered_set<std::string> used;
     std::vector<u64> missing;
     for (const TerrainEntry& entry : list_terrains(world)) {
@@ -558,7 +560,7 @@ usize assign_terrain_folders(World& world, std::string_view scene_path) {
             ++suffix;
         } while (used.contains(name));
         used.insert(name);
-        Entity entity = world.entity(id);
+        world::Entity entity = world.entity(id);
         entity.get_mut<Terrain>()->deltas = name;
         entity.modified<Terrain>();
         // Die Beschreibung ändert sich nur im Namen des Ordners; das Terrain bleibt, wie es ist.
@@ -569,8 +571,8 @@ usize assign_terrain_folders(World& world, std::string_view scene_path) {
     return missing.size();
 }
 
-Result<void> save_terrain_deltas(const World& world, std::string_view scene_path) {
-    NGINE_PROFILE_ZONE("world::save_terrain_deltas");
+Result<void> save_terrain_deltas(const world::World& world, std::string_view scene_path) {
+    NGINE_PROFILE_ZONE("terrain::save_terrain_deltas");
     for (const TerrainEntry& entry : list_terrains(world)) {
         const usize count = entry.data != nullptr ? entry.data->deltas.size() : 0;
         if (entry.terrain->deltas.empty()) {
@@ -632,8 +634,8 @@ Result<void> save_terrain_deltas(const World& world, std::string_view scene_path
     return {};
 }
 
-Result<usize> load_terrain_deltas(World& world, std::string_view scene_path) {
-    NGINE_PROFILE_ZONE("world::load_terrain_deltas");
+Result<usize> load_terrain_deltas(world::World& world, std::string_view scene_path) {
+    NGINE_PROFILE_ZONE("terrain::load_terrain_deltas");
     usize total = 0;
     for (const TerrainEntry& entry : list_terrains(world)) {
         if (entry.data != nullptr || entry.terrain->deltas.empty()) {
@@ -669,9 +671,9 @@ Result<usize> load_terrain_deltas(World& world, std::string_view scene_path) {
     return total;
 }
 
-void register_terrain_types(reflect::TypeRegistry& types) {
-    register_types(types);
-    register_terrain_material_types(types);
+void register_types(reflect::TypeRegistry& types) {
+    world::register_types(types);
+    register_material_types(types);
     if (types.find<TerrainShape>() == nullptr) {
         types.add<TerrainShape>("TerrainShape")
             .value("Flat", TerrainShape::Flat)
@@ -682,7 +684,7 @@ void register_terrain_types(reflect::TypeRegistry& types) {
         types
             .add<Terrain>("Terrain")
             // Terrain liegt an der Position der Entity (R3.1).
-            .require<Transform>()
+            .require<world::Transform>()
             .replicated()
             .field("size_x", &Terrain::size_x)
             .range(1.0, max_size, 1.0)
@@ -717,7 +719,7 @@ void register_terrain_types(reflect::TypeRegistry& types) {
         types
             .add<TerrainObserver>("TerrainObserver")
             // Beobachter zählen mit ihrer Weltlage (R3.3).
-            .require<Transform>()
+            .require<world::Transform>()
             .field("active", &TerrainObserver::active);
     }
     if (types.find<TerrainState>() == nullptr) {
@@ -727,4 +729,4 @@ void register_terrain_types(reflect::TypeRegistry& types) {
     register_vegetation_types(types);
 }
 
-} // namespace ngine::world
+} // namespace ngine::terrain

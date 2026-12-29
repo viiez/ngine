@@ -16,7 +16,7 @@ import :chunk;
 
 export namespace ngine::voxel {
 
-// Regeln einer Pflanzenart für die Verteilung (Ausschnitt aus world::VegetationKind). Längen in
+// Regeln einer Pflanzenart für die Verteilung (Ausschnitt aus terrain::VegetationKind). Längen in
 // Voxeln der Stufe 0.
 struct PlantRule {
     // Kandidaten liegen in einem Raster dieser Weite, je Zelle einer an zufälliger Stelle.

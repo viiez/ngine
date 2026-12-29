@@ -11,15 +11,17 @@
 
 import ngine.core;
 import ngine.math;
+import ngine.render;
 import ngine.reflect;
 import ngine.world;
-import ngine.render;
+import ngine.scene;
 
 // Lichter im Dunkeln (R6.3): Zellen des Sichtstumpfs, Auswahl und Matrizen der Schatten im Atlas,
 // Flackern. Alles ohne GPU; die Bilder prüft lighting_tests.cpp über lavapipe.
 
 using namespace ngine;
 using namespace ngine::render;
+using namespace ngine::scene;
 using Catch::Approx;
 using math::DVec3;
 using math::Vec3;
@@ -428,8 +430,7 @@ TEST_CASE("Flicker stays bounded and is the same for the same lamp", "[render][l
 
 TEST_CASE("Collected lights flicker and ask for shadows", "[render][lights]") {
     reflect::TypeRegistry types;
-    world::register_types(types);
-    render::register_types(types);
+    scene::register_types(types);
     world::World world{types};
     const DVec3 origin{5.0e5, 0.0, 0.0};
     const DVec3 lamp_at = origin + DVec3{0.0, 3.0, -4.0};

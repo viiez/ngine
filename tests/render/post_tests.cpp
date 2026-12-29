@@ -12,16 +12,17 @@
 
 import ngine.core;
 import ngine.math;
+import ngine.render;
 import ngine.reflect;
 import ngine.world;
 import ngine.scene;
-import ngine.render;
 
 // Bildaufbau ohne GPU (R6.2): Jitter der TAA, Belichtung, halbe Genauigkeit, Farbkorrektur und
 // ihre Tabelle, die Komponente PostProcess und die Qualitätsstufen.
 
 using namespace ngine;
 using namespace ngine::render;
+using namespace ngine::scene;
 using Catch::Approx;
 
 namespace {
@@ -181,7 +182,6 @@ TEST_CASE("Color grading desaturates, warms and adds contrast", "[render][post]"
 TEST_CASE("PostProcess is saved with the camera", "[render][post]") {
     reflect::TypeRegistry types;
     scene::register_types(types);
-    render::register_types(types);
     CHECK_FALSE(types.get<PostProcess>().transient);
 
     world::World world{types};

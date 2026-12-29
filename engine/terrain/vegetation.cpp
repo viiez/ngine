@@ -10,7 +10,7 @@ module;
 #include <utility>
 #include <vector>
 
-module ngine.world;
+module ngine.terrain;
 
 import ngine.core;
 import ngine.filesystem;
@@ -19,7 +19,7 @@ import ngine.reflect;
 import ngine.serialize;
 import ngine.voxel;
 
-namespace ngine::world {
+namespace ngine::terrain {
 
 namespace {
 
@@ -278,4 +278,4 @@ Result<void> save_vegetation_file(const VegetationTable& table, std::string_view
     return filesystem::write_text(path, write_vegetation(table));
 }
 
-} // namespace ngine::world
+} // namespace ngine::terrain

@@ -22,12 +22,12 @@ import ngine.jobs;
 import ngine.math;
 import ngine.reflect;
 import ngine.world;
+import ngine.terrain;
 import ngine.scene;
 import ngine.physics;
 import ngine.audio;
 import ngine.animation;
 import ngine.platform;
-import ngine.render;
 import ngine.script;
 
 // Diese Tests brauchen das .NET-SDK beim Bauen und .NET 10 zur Laufzeit. Fehlt beides, werden
@@ -203,7 +203,7 @@ enum class BindingMode : u8 { Off, On };
 void register_engine_types(reflect::TypeRegistry& types) {
     scene::register_types(types);
     physics::register_types(types);
-    render::register_types(types);
+    scene::register_types(types);
     audio::register_types(types);
     animation::register_types(types);
 }
@@ -528,7 +528,7 @@ TEST_CASE("Scripts play sounds and change bus volumes", "[script]") {
     asset::ResourceManager resources;
     static_cast<void>(resources.add(4242, test_sound()));
     audio::AudioSystem system{engine, resources};
-    world::TerrainMaterials materials = world::standard_terrain_materials();
+    terrain::TerrainMaterials materials = terrain::standard_terrain_materials();
     materials.materials[1].footstep_sounds = 777;
     // Ohne Audio tut nichts etwas, und es gibt keine Schritte.
     REQUIRE(rt.invoke("Tests.Scripts.GameTests.CheckAudio"));
@@ -902,7 +902,7 @@ TEST_CASE("Game scripts steer the player and switch the lantern", "[script]") {
     static_cast<void>(resources.add(4242, test_sound()));
     static_cast<void>(resources.add(4343, test_sound()));
     audio::AudioSystem sounds{engine, resources};
-    world::TerrainMaterials materials = world::standard_terrain_materials();
+    terrain::TerrainMaterials materials = terrain::standard_terrain_materials();
     materials.materials[1].footstep_sounds = 4242;
     system->bind_audio(&sounds, &engine, &materials);
     system->start(true);
@@ -928,7 +928,7 @@ TEST_CASE("Game scripts steer the player and switch the lantern", "[script]") {
     (void)w.ensure(lantern.id(), w.component(*types.find("Lantern")));
     world::Entity light = w.create("Light");
     light.set(world::Transform{.position = {0.0, 3.0, 0.0}})
-        .set(render::PointLight{.intensity = 6.0f});
+        .set(scene::PointLight{.intensity = 6.0f});
     w.set_parent(light.id(), lantern.id());
     world::Entity player = w.create("Player");
     player.set(world::Transform{.position = {1.0, 0.0, 0.0}})
@@ -940,7 +940,7 @@ TEST_CASE("Game scripts steer the player and switch the lantern", "[script]") {
     (void)w.ensure(player.id(), w.component(*types.find("FlashlightSwitch")));
     world::Entity flashlight = w.create("Flashlight");
     flashlight.set(world::Transform{.position = {0.3, 1.35, -0.4}})
-        .set(render::SpotLight{.active = false, .cast_shadows = true, .shadow_priority = true});
+        .set(scene::SpotLight{.active = false, .cast_shadows = true, .shadow_priority = true});
     w.set_parent(flashlight.id(), player.id());
     const reflect::TypeInfo* steps = types.find("Footsteps");
     REQUIRE(steps != nullptr);
@@ -958,29 +958,29 @@ TEST_CASE("Game scripts steer the player and switch the lantern", "[script]") {
     frame();
     // Die Laterne flackert seit R6.3 im Renderer (TD-67): Das Skript setzt nur Flicker und Active,
     // die Helligkeit bleibt.
-    const auto* point = light.get<render::PointLight>();
+    const auto* point = light.get<scene::PointLight>();
     CHECK(point->active);
     CHECK(point->intensity == 6.0f);
     CHECK(point->flicker == Catch::Approx(0.15f));
     frame();
-    CHECK(light.get<render::PointLight>()->intensity == 6.0f);
+    CHECK(light.get<scene::PointLight>()->intensity == 6.0f);
 
     // F schaltet die Laterne in Reichweite aus.
     frame({platform::event::KeyPressed{platform::Key::F}});
-    CHECK_FALSE(light.get<render::PointLight>()->active);
+    CHECK_FALSE(light.get<scene::PointLight>()->active);
     frame({platform::event::KeyReleased{platform::Key::F}});
     CHECK(capture()->contains("Lantern: off"));
 
     // T schaltet die Taschenlampe an und wieder aus.
-    CHECK_FALSE(flashlight.get<render::SpotLight>()->active);
+    CHECK_FALSE(flashlight.get<scene::SpotLight>()->active);
     frame({platform::event::KeyPressed{platform::Key::T}});
-    CHECK(flashlight.get<render::SpotLight>()->active);
+    CHECK(flashlight.get<scene::SpotLight>()->active);
     frame({platform::event::KeyReleased{platform::Key::T}});
-    CHECK(flashlight.get<render::SpotLight>()->active);
+    CHECK(flashlight.get<scene::SpotLight>()->active);
     CHECK(capture()->contains("Player: flashlight on"));
     frame({platform::event::KeyPressed{platform::Key::T}});
     frame({platform::event::KeyReleased{platform::Key::T}});
-    CHECK_FALSE(flashlight.get<render::SpotLight>()->active);
+    CHECK_FALSE(flashlight.get<scene::SpotLight>()->active);
 
     // W vorwärts, die Maus dreht um 100 Pixel nach rechts, Leertaste springt.
     frame({platform::event::KeyPressed{platform::Key::W},
@@ -1010,15 +1010,15 @@ TEST_CASE("Game scripts steer the player and switch the lantern", "[script]") {
     // Ohne das Skript bleibt das Licht, wie es war.
     w.remove(lantern.id(), w.component(*types.find("Lantern")));
     frame();
-    CHECK(light.get<render::PointLight>()->intensity == 6.0f);
-    CHECK_FALSE(light.get<render::PointLight>()->active);
+    CHECK(light.get<scene::PointLight>()->intensity == 6.0f);
+    CHECK_FALSE(light.get<scene::PointLight>()->active);
 
     // Gefahr (R6.8): Die Figur steht in der Zone, das Bild der Kamera wird unscharf, körnig und
     // dunkel am Rand; ohne die Zone kommt das alte PostProcess zurück.
     world::Entity camera = w.create("Camera");
     camera.set(world::Transform{.position = {0.0, 2.0, 5.0}})
-        .set(render::Camera{})
-        .set(render::PostProcess{.vignette = 0.2f});
+        .set(scene::Camera{})
+        .set(scene::PostProcess{.vignette = 0.2f});
     world::Entity danger = w.create("Danger");
     danger.set(world::Transform{.position = {1.0, 0.0, 0.5}});
     const reflect::TypeInfo* zone = types.find("Danger");
@@ -1027,7 +1027,7 @@ TEST_CASE("Game scripts steer the player and switch the lantern", "[script]") {
     for (int i = 0; i < 20; ++i) {
         frame();
     }
-    const auto* post = camera.get<render::PostProcess>();
+    const auto* post = camera.get<scene::PostProcess>();
     CHECK(post->dof_blur > 0.01f);
     CHECK(post->film_grain > 0.5f);
     CHECK(post->vignette > 0.6f);
@@ -1035,7 +1035,7 @@ TEST_CASE("Game scripts steer the player and switch the lantern", "[script]") {
     CHECK(post->focus_distance == Catch::Approx(1.5f));
     w.remove(danger.id(), w.component(*zone));
     frame();
-    post = camera.get<render::PostProcess>();
+    post = camera.get<scene::PostProcess>();
     CHECK(post->dof_blur == 0.0f);
     CHECK(post->film_grain == 0.0f);
     CHECK(post->vignette == 0.2f);

@@ -11,10 +11,11 @@
 
 import ngine.core;
 import ngine.math;
+import ngine.render;
 import ngine.asset;
 import ngine.reflect;
 import ngine.world;
-import ngine.render;
+import ngine.scene;
 
 // Feuer, Spuren und Kamera (R6.8, REND-21 bis REND-24, ADR 0063) ohne GPU: Budget und Zeitplan der
 // Partikel, Decals als Boxen, Lichtmasken und Lichtprofile (IES), Unschärfe der Tiefenschärfe,
@@ -22,6 +23,7 @@ import ngine.render;
 
 using namespace ngine;
 using namespace ngine::render;
+using namespace ngine::scene;
 using Catch::Approx;
 using math::DVec3;
 using math::Vec3;
@@ -426,8 +428,7 @@ TEST_CASE("Lens flare ghosts mirror bright spots through the center", "[render][
 
 TEST_CASE("Effect components are reflected and replicated", "[render][effects]") {
     reflect::TypeRegistry types;
-    world::register_types(types);
-    render::register_types(types);
+    scene::register_types(types);
     const reflect::TypeInfo* emitter = types.find("ParticleEmitter");
     const reflect::TypeInfo* decal = types.find("Decal");
     REQUIRE(emitter != nullptr);
@@ -450,8 +451,7 @@ TEST_CASE("Effect components are reflected and replicated", "[render][effects]")
 
 TEST_CASE("Spot cookies and emitter lights reach the light list", "[render][effects]") {
     reflect::TypeRegistry types;
-    world::register_types(types);
-    render::register_types(types);
+    scene::register_types(types);
     world::World world{types};
     world.create("Lamp")
         .set(world::Transform{.position = {0.0, 3.0, 0.0}})

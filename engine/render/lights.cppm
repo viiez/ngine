@@ -13,7 +13,7 @@ import ngine.core;
 import ngine.math;
 import ngine.world;
 import ngine.asset;
-import :components;
+import ngine.scene;
 
 export namespace ngine::render {
 
@@ -53,7 +53,7 @@ inline constexpr u32 no_light_mask = ~u32{0};
 struct LightMaskRequest {
     // Index in LightList::lights.
     u32 light = 0;
-    LightCookie cookie = LightCookie::None;
+    scene::LightCookie cookie = scene::LightCookie::None;
     asset::AssetRef cookie_texture;
     asset::AssetRef ies;
 };

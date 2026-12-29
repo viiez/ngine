@@ -14,13 +14,13 @@ module;
 //
 // Jedes Material steht über die Reflection in der Datei (wie die Aktionen der Eingabe, R4.1); die
 // Liste liest und schreibt dieser Teil selbst, weil die Reflection keine Listen kennt.
-export module ngine.world:terrain_materials;
+export module ngine.terrain:materials;
 
 import ngine.core;
 import ngine.math;
 import ngine.reflect;
 
-export namespace ngine::world {
+export namespace ngine::terrain {
 
 inline constexpr std::string_view terrain_materials_format = "ngine.terrain-materials";
 inline constexpr i64 terrain_materials_version = 2;
@@ -72,7 +72,7 @@ inline constexpr usize max_terrain_materials = 256;
 [[nodiscard]] Result<void> save_terrain_materials_file(const TerrainMaterials& table,
                                                        std::string_view path);
 
-// Registriert TerrainMaterial (aus register_terrain_types()).
-void register_terrain_material_types(reflect::TypeRegistry& types);
+// Registriert TerrainMaterial (aus register_types()).
+void register_material_types(reflect::TypeRegistry& types);
 
-} // namespace ngine::world
+} // namespace ngine::terrain

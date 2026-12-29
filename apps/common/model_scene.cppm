@@ -83,9 +83,11 @@ import ngine.physics;
 import ngine.profile;
 import ngine.reflect;
 import ngine.render;
+import ngine.scene;
 import ngine.rhi;
 import ngine.script;
 import ngine.world;
+import ngine.terrain;
 import app.prefabs;
 import app.physics;
 import app.player;
@@ -327,7 +329,7 @@ public:
             simulate(dt);
         } else {
             // Im Editor läuft keine Uhr; Sonne und Mond folgen aber der Uhrzeit im Inspector.
-            render::apply_time_of_day(world_);
+            scene::apply_time_of_day(world_);
         }
         if (fly) {
             view_position_ = free_camera_.position;
@@ -417,7 +419,7 @@ public:
             const u64 id =
                 world_.create(std::format("Mannequin {}", i + 1))
                     .set(world::Transform{.position = position})
-                    .set(render::MeshRenderer{.mesh = {.asset = model->id, .index = 0}})
+                    .set(scene::MeshRenderer{.mesh = {.asset = model->id, .index = 0}})
                     .set(animation::Animator{.graph = graph->id, .speed = 0.8f + 0.4f * phase})
                     .id();
             animation_.set_float(id, "Speed", 7.0f * phase);
@@ -430,14 +432,14 @@ public:
     // Atmosphere): Sonnen höchstens 0,02 hell, Himmel und Boden fast schwarz. Mit Himmel stellt
     // die Sandbox stattdessen die Uhr (R6.4), hier passiert dann nichts.
     void apply_night() {
-        if (render::find_sky(world_)) {
+        if (scene::find_sky(world_)) {
             return;
         }
-        world_.each<render::DirectionalLight>(
-            [](world::Entity entity, render::DirectionalLight& sun) {
+        world_.each<scene::DirectionalLight>(
+            [](world::Entity entity, scene::DirectionalLight& sun) {
                 if (sun.intensity > 0.02f) {
                     sun.intensity = 0.02f;
-                    entity.modified<render::DirectionalLight>();
+                    entity.modified<scene::DirectionalLight>();
                 }
             });
         renderer_->lighting.sky_color = {0.004f, 0.005f, 0.008f};
@@ -446,10 +448,10 @@ public:
 
     // Schaltet die Taschenlampen aller Figuren (R6.3), z. B. für Bilder (--flashlight).
     void switch_flashlights(bool on) {
-        world_.each<const app::Flashlight, render::SpotLight>(
-            [on](world::Entity entity, const app::Flashlight&, render::SpotLight& light) {
+        world_.each<const app::Flashlight, scene::SpotLight>(
+            [on](world::Entity entity, const app::Flashlight&, scene::SpotLight& light) {
                 light.active = on;
-                entity.modified<render::SpotLight>();
+                entity.modified<scene::SpotLight>();
             });
     }
 
@@ -461,8 +463,8 @@ public:
             base = player.get<world::Transform>()->position;
         }
         u32 existing = 0;
-        world_.each<const render::PointLight>([&](const render::PointLight&) { ++existing; });
-        world_.each<const render::SpotLight>([&](const render::SpotLight&) { ++existing; });
+        world_.each<const scene::PointLight>([&](const scene::PointLight&) { ++existing; });
+        world_.each<const scene::SpotLight>([&](const scene::SpotLight&) { ++existing; });
         const u32 room = render::max_lights > existing ? render::max_lights - existing : 0u;
         const u32 placed = std::min(count, room);
         app::add_light_field(world_, base, placed);
@@ -493,10 +495,10 @@ public:
     // Wartet, bis die Terrains um die Kamera geladen und gemesht sind (Bilder ohne Fenster).
     void wait_for_terrain() {
         (void)world::update_transforms(world_);
-        (void)world::update_terrains(world_, jobs_,
-                                     {.observers = std::span{&view_position_, 1},
-                                      .wait = true,
-                                      .vegetation = &game_.vegetation().table()});
+        (void)terrain::update_terrains(world_, jobs_,
+                                       {.observers = std::span{&view_position_, 1},
+                                        .wait = true,
+                                        .vegetation = &game_.vegetation().table()});
     }
 
     // Rechnet ein Bild der Spielschleife (R4.1): feste Schritte zu 1/60 s, in denen die Lichter
@@ -588,9 +590,9 @@ public:
         }
         // Terrains der Szene (R3.1): Chunks erzeugen, geänderte im Job-System neu meshen. Endlose
         // Terrains (R3.3) laden sich auch um die Kamera des Editors bzw. der Sandbox nach.
-        (void)world::update_terrains(world_, jobs_,
-                                     {.observers = std::span{&view_position_, 1},
-                                      .vegetation = &game_.vegetation().table()});
+        (void)terrain::update_terrains(world_, jobs_,
+                                       {.observers = std::span{&view_position_, 1},
+                                        .vegetation = &game_.vegetation().table()});
         (void)world::update_transforms(world_);
         if (debug_draw_) {
             draw_scene_debug(world_, *renderer_, origin_);
@@ -622,7 +624,7 @@ public:
         LoadReport report;
         while (true) {
             std::vector<asset::AssetId> ids;
-            world_.each<const render::MeshRenderer>([&](const render::MeshRenderer& component) {
+            world_.each<const scene::MeshRenderer>([&](const scene::MeshRenderer& component) {
                 for (const asset::AssetRef& ref : {component.mesh, component.material}) {
                     if (ref.valid() && std::ranges::find(ids, ref.asset) == ids.end()) {
                         ids.push_back(ref.asset);
@@ -782,7 +784,7 @@ private:
         player_enabled_ = mode_ == SceneMode::Game;
         if (mode_ == SceneMode::Game) {
             camera_ = world_.create("Camera");
-            camera_.set(world::Transform{}).set(render::Camera{}).set(render::PostProcess{});
+            camera_.set(world::Transform{}).set(scene::Camera{}).set(scene::PostProcess{});
         }
     }
 
@@ -838,7 +840,7 @@ private:
         }
         world_.create("Ground")
             .set(world::Transform{.position = origin_ + DVec3{0.0, height - 0.1, 0.0}})
-            .set(render::MeshRenderer{.mesh = {.asset = model_ground_id, .index = 0}});
+            .set(scene::MeshRenderer{.mesh = {.asset = model_ground_id, .index = 0}});
         return {};
     }
 
@@ -917,22 +919,22 @@ private:
             }
         }
         renderer_->shadows.distance = std::max(radius * 8.0f, 20.0f);
-        const f32 fov = render::Camera{}.fov_y;
+        const f32 fov = scene::Camera{}.fov_y;
         const f32 distance = radius / std::tan(fov * 0.5f);
         free_camera_.position = origin_ + math::to_f64(center + Vec3{0.0f, 0.0f, distance});
         free_camera_.speed = std::max(radius, 0.5f);
         camera_settings_.near_plane = std::max(radius * 0.01f, 0.01f);
         if (mode_ == SceneMode::Game) {
-            camera_.get_mut<render::Camera>()->near_plane = camera_settings_.near_plane;
+            camera_.get_mut<scene::Camera>()->near_plane = camera_settings_.near_plane;
         }
         update(0.0f, {});
     }
 
     // Nachbearbeitung der Kamera des Editors (R6.2): die der ersten Kamera der Szene, sonst die
     // Vorgaben, damit Bloom und Belichtung auch im Editor zu sehen sind.
-    render::PostProcess edit_post_process() {
+    scene::PostProcess edit_post_process() {
         const std::optional<render::CameraView> scene_camera = render::find_camera(world_);
-        return scene_camera && scene_camera->post ? *scene_camera->post : render::PostProcess{};
+        return scene_camera && scene_camera->post ? *scene_camera->post : scene::PostProcess{};
     }
 
     std::unique_ptr<render::Renderer> renderer_;
@@ -953,7 +955,7 @@ private:
     const asset::AssetDatabase* database_ = nullptr;
     TerrainMaterialLibrary& terrain_materials_;
     world::Entity camera_;
-    render::Camera camera_settings_;
+    scene::Camera camera_settings_;
     // Freie Kamera (Flugmodus, Editor, ohne Spielfigur).
     FreeCamera free_camera_;
     bool debug_draw_ = false;

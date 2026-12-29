@@ -10,6 +10,7 @@ import ngine.math;
 import ngine.asset;
 import ngine.jobs;
 import ngine.world;
+import ngine.terrain;
 import ngine.render;
 
 // Impostors (R6.7, REND-20, ADR 0062) ohne GPU: oktaedrische Ansichten der oberen Halbkugel und
@@ -162,7 +163,7 @@ TEST_CASE("Impostor atlas shows the shape from every view", "[render]") {
 }
 
 TEST_CASE("Impostors of the built-in plants are filled", "[render]") {
-    for (const world::VegetationKind& kind : world::standard_vegetation().kinds) {
+    for (const terrain::VegetationKind& kind : terrain::standard_vegetation().kinds) {
         const PlantModel model = build_plant_model(kind);
         const std::array<ImpostorPart, 2> parts{{{.vertices = model.trunk.vertices,
                                                   .indices = model.trunk.indices,
@@ -194,7 +195,7 @@ TEST_CASE("Impostors of the built-in plants are filled", "[render]") {
 TEST_CASE("Impostor views baked in parallel jobs match the whole atlas", "[render][jobs]") {
     // Der Renderer backt die Ansichten in einzelnen Jobs (R6.7): Jede schreibt nur ihre Kachel,
     // samt Rand. In beliebiger Reihenfolge und gleichzeitig entsteht derselbe Atlas wie am Stück.
-    const PlantModel model = build_plant_model(world::standard_vegetation().kinds[1]);
+    const PlantModel model = build_plant_model(terrain::standard_vegetation().kinds[1]);
     const std::array<ImpostorPart, 2> parts{{{.vertices = model.trunk.vertices,
                                               .indices = model.trunk.indices,
                                               .color = {0.3f, 0.2f, 0.1f}},

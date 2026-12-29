@@ -13,6 +13,7 @@ module ngine.edit;
 import ngine.core;
 import ngine.math;
 import ngine.world;
+import ngine.terrain;
 
 namespace ngine::edit {
 
@@ -31,12 +32,12 @@ public:
         if (entity == 0) {
             return std::unexpected(std::string{"The terrain no longer exists"});
         }
-        world::restore_terrain(document.world().entity(entity), edit_.changes, true);
+        terrain::restore_terrain(document.world().entity(entity), edit_.changes, true);
         return {};
     }
     void revert(SceneDocument& document) override {
         if (const u64 entity = document.entity_of(terrain_); entity != 0) {
-            world::restore_terrain(document.world().entity(entity), edit_.changes, false);
+            terrain::restore_terrain(document.world().entity(entity), edit_.changes, false);
         }
     }
     [[nodiscard]] bool merge(const Command& next) override {
@@ -83,7 +84,7 @@ std::unique_ptr<Command> terrain_edit(EntityId terrain, voxel::TerrainEdit edit,
 }
 
 voxel::Brush TerrainBrushTool::brush(world::Entity terrain, math::DVec3 hit, f32 dt) const {
-    const math::DVec3 center = world::terrain_voxels(terrain, hit);
+    const math::DVec3 center = terrain::terrain_voxels(terrain, hit);
     voxel::Brush brush{.mode = settings.mode,
                        .center = {static_cast<f32>(center.x), static_cast<f32>(center.y),
                                   static_cast<f32>(center.z)},
@@ -106,7 +107,7 @@ Result<bool> TerrainBrushTool::stroke(SceneDocument& document, EntityId terrain,
         return std::unexpected(std::string{"Nothing can be changed while playing"});
     }
     const u64 entity = document.entity_of(terrain);
-    if (entity == 0 || !document.world().entity(entity).has<world::Terrain>()) {
+    if (entity == 0 || !document.world().entity(entity).has<terrain::Terrain>()) {
         return std::unexpected(std::string{"No terrain selected"});
     }
     const world::Entity target = document.world().entity(entity);
@@ -114,11 +115,11 @@ Result<bool> TerrainBrushTool::stroke(SceneDocument& document, EntityId terrain,
     if (!continues) {
         // Neuer Strich: eigener Schritt im Verlauf, Ebene auf der Höhe des ersten Treffers.
         document.history().seal();
-        plane_y_ = world::terrain_voxels(target, hit).y;
+        plane_y_ = terrain::terrain_voxels(target, hit).y;
         terrain_ = terrain;
         stroking_ = true;
     }
-    voxel::TerrainEdit edit = world::edit_terrain(target, brush(target, hit, dt));
+    voxel::TerrainEdit edit = terrain::edit_terrain(target, brush(target, hit, dt));
     if (edit.empty()) {
         return false;
     }

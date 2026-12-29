@@ -6,14 +6,15 @@ module;
 
 // Pflanzenarten der Terrains für Sandbox, Editor und Server (R6.5, ADR 0060):
 // terrain/default.vegetation aus dem Asset-Ordner, im laufenden Betrieb neu geladen, wenn sich die
-// Datei ändert. Ohne Datei gilt die eingebaute Tabelle (world::standard_vegetation()). Welt,
-// Renderer und Physik sehen dieselbe Tabelle (world::TerrainData::plant_source).
+// Datei ändert. Ohne Datei gilt die eingebaute Tabelle (terrain::standard_vegetation()). Welt,
+// Renderer und Physik sehen dieselbe Tabelle (terrain::TerrainData::plant_source).
 export module app.vegetation;
 
 import ngine.core;
 import ngine.asset;
 import ngine.filesystem;
 import ngine.world;
+import ngine.terrain;
 
 namespace app {
 
@@ -36,7 +37,7 @@ public:
         table_ = load();
     }
 
-    [[nodiscard]] const world::VegetationTable& table() const noexcept {
+    [[nodiscard]] const terrain::VegetationTable& table() const noexcept {
         return table_;
     }
     // Datei der Tabelle, leer ohne Asset-Ordner.
@@ -57,7 +58,7 @@ public:
         if (!changed) {
             return false;
         }
-        auto table = world::load_vegetation_file(path_);
+        auto table = terrain::load_vegetation_file(path_);
         if (!table) {
             log::warn("Vegetation: {}", table.error());
             return false;
@@ -71,26 +72,26 @@ public:
     }
 
     // Übernimmt eine Tabelle sofort (Editor), ohne sie zu speichern.
-    void set(world::VegetationTable table) {
+    void set(terrain::VegetationTable table) {
         table_ = std::move(table);
     }
 
 private:
-    [[nodiscard]] world::VegetationTable load() const {
+    [[nodiscard]] terrain::VegetationTable load() const {
         if (!path_.empty()) {
-            auto table = world::load_vegetation_file(path_);
+            auto table = terrain::load_vegetation_file(path_);
             if (table) {
                 log::info("Vegetation from {} ({} kinds)", path_, table->kinds.size());
                 return *std::move(table);
             }
             log::warn("Vegetation: {}; using the built-in table", table.error());
         }
-        return world::standard_vegetation();
+        return terrain::standard_vegetation();
     }
 
     std::string path_;
     std::optional<filesystem::FileWatcher> watcher_;
-    world::VegetationTable table_;
+    terrain::VegetationTable table_;
 };
 
 } // namespace app

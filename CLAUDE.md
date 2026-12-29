@@ -38,7 +38,7 @@ Tests in `tests/<name>/` (Catch2) und Seite `docs/modules/<name>.md`.
 - **Plattform und RHI:** `platform`, `input`, `filesystem`, `rhi` (Backend `rhi_vulkan`), `shaders`,
   `shader_compiler`
 - **Daten:** `asset`, `meshlet`, `voxel`
-- **Welt:** `world`, `scene` (`terrain` löst sich noch aus `world` heraus, ADR 0064)
+- **Welt:** `world`, `terrain`, `scene`
 - **Laufzeit:** `render`, `physics`, `audio`, `animation`, `net`, `replication`
 - **Spielrahmen:** `script` (`game` kommt aus `apps/common`, ADR 0064)
 - **Werkzeuge:** `edit`, `editor_ui`, `cook`
@@ -85,7 +85,7 @@ ctest --preset linux-clang-debug --parallel 4
   Presets `linux-clang-benchmark` und `windows-msvc-benchmark` oder Artefakt der CI. Einzelheiten in
   [apps.md](docs/modules/apps.md#benchmark-r72).
 - ThreadSanitizer: Preset `linux-clang-tsan`, Tests
-  `[jobs],[memory],[profile],[world],[scene],[voxel],[physics],[audio],[animation],[game]`.
+  `[jobs],[memory],[profile],[world],[terrain],[scene],[voxel],[physics],[audio],[animation],[game]`.
 - AddressSanitizer und UBSan: Preset `linux-clang-asan` (Tests ohne GPU), auf demselben Build
   Fuzzing (`tools/fuzz/run.sh`) und clang-tidy (`tools/analysis/clang_tidy.sh`; ein Fund in
   einer geänderten Zeile bricht den PR, Fehlalarm mit `NOLINTNEXTLINE(prüfung)` und Grund);

@@ -9,6 +9,7 @@ import ngine.core;
 import ngine.memory;
 import ngine.reflect;
 import ngine.world;
+import ngine.terrain;
 import ngine.scene;
 
 using namespace ngine;
@@ -339,7 +340,7 @@ TEST_CASE("Components bring the components they require", "[world]") {
 TEST_CASE("A world works without the types of terrain and scenes", "[world]") {
     reflect::TypeRegistry types;
     world::register_types(types);
-    CHECK(types.find<world::Terrain>() == nullptr);
+    CHECK(types.find<terrain::Terrain>() == nullptr);
     CHECK(types.find<scene::PrefabInstance>() == nullptr);
     world::World world{types};
     world::Entity entity = world.create("Alone");

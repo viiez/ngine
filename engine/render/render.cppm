@@ -3,7 +3,6 @@
 //   :pool        transiente Texturen, über Frames hinweg wiederverwendet
 //   :profiler    GPU-Zonen in Tracy über Zeitstempel
 //   :graph       Render-Graph: Passes, Ressourcen, Barrieren
-//   :components  Camera, MeshRenderer und Lichter für die Welt
 //   :lights      Lichter der Welt als Liste für die GPU
 //   :shadows     Kaskaden der Schatten: Aufteilung, Einpassen, Einrasten
 //   :debug_draw  Linien, Boxen und Kugeln zur Fehlersuche
@@ -20,10 +19,8 @@
 //   :clusters    Froxel-Gitter der Lichter: Schichten, Zellen, Prüfung von Licht und Zelle (R6.3)
 //   :local_shadows Schatten der Spot- und Punktlichter im Atlas: Auswahl, Kacheln, Matrizen;
 //                Flackern der Lichter (R6.3)
-//   :sky         Tageszeit, Atmosphäre und Nebel als Komponenten; Stand von Sonne und Mond, Licht
-//                durch die Luft, Dichte des Nebels, sphärische Harmonische (R6.4)
-//   :vegetation  Wind als Komponente und seine Rechnungen, eingebaute Formen der Pflanzen, Plätze
-//                der Halme (R6.5)
+//   :sky         Dichte und Gitter des Nebels, sphärische Harmonische (R6.4)
+//   :vegetation  Rechnungen des Winds, eingebaute Formen der Pflanzen, Plätze der Halme (R6.5)
 //   :raytracing  BLAS je Geometrie mit Budget, Einträge der TLAS je Instanz, Gitter der Probes für
 //                indirektes Licht (R6.6)
 //   :impostors   Ansichten ferner Pflanzen in einer Atlas-Textur, gebacken auf der CPU (R6.7)
@@ -39,7 +36,6 @@ export module ngine.render;
 export import :pool;
 export import :profiler;
 export import :graph;
-export import :components;
 export import :lights;
 export import :shadows;
 export import :debug_draw;

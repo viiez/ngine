@@ -14,7 +14,9 @@ import ngine.rhi;
 import ngine.rhi.vulkan;
 import ngine.voxel;
 import ngine.world;
+import ngine.terrain;
 import ngine.render;
+import ngine.scene;
 
 // Gemeinsame Geometriepuffer (TD-23) und Terrain im Renderer (R3.1).
 
@@ -100,29 +102,28 @@ TEST_CASE("Renderer draws terrain chunks from shared geometry buffers", "[render
     r.shadows.resolution = 256;
 
     reflect::TypeRegistry types;
-    world::register_types(types);
-    render::register_types(types);
+    scene::register_types(types);
     world::World world{types};
     jobs::JobSystem jobs{{.worker_count = 2}};
     world::Entity terrain = world.create("Terrain");
-    terrain.set(world::Terrain{.size_x = 2,
-                               .size_y = 1,
-                               .size_z = 2,
-                               .shape = world::TerrainShape::Hills,
-                               .ground = 8.0f});
+    terrain.set(terrain::Terrain{.size_x = 2,
+                                 .size_y = 1,
+                                 .size_z = 2,
+                                 .shape = terrain::TerrainShape::Hills,
+                                 .ground = 8.0f});
     world.create("Camera")
         .set(world::Transform{.position = {0.0, 30.0, 30.0},
                               .rotation = math::look_rotation(
                                   math::normalize(math::Vec3{0.0f, -1.0f, -1.0f}), {0, 1, 0})})
-        .set(render::Camera{});
+        .set(scene::Camera{});
     world.create("Sun")
         .set(world::Transform{.rotation = math::look_rotation(
                                   math::normalize(math::Vec3{0.3f, -1.0f, -0.2f}), {0, 1, 0})})
-        .set(render::DirectionalLight{});
+        .set(scene::DirectionalLight{});
 
     render::TexturePool pool{*device};
     const auto frame = [&] {
-        world::update_terrains(world, jobs);
+        terrain::update_terrains(world, jobs);
         world::update_transforms(world);
         render::RenderGraph graph;
         const auto output = graph.import_texture("Target", **target, rhi::ResourceState::Undefined,
@@ -132,7 +133,7 @@ TEST_CASE("Renderer draws terrain chunks from shared geometry buffers", "[render
         pool.end_frame();
     };
     frame();
-    const world::TerrainData& data = *terrain.get<world::TerrainState>()->data;
+    const terrain::TerrainData& data = *terrain.get<terrain::TerrainState>()->data;
     REQUIRE(data.meshes.size() > 0);
     CHECK(r.stats().terrain_chunks == data.meshes.size());
     CHECK(r.stats().terrain_uploads == data.meshes.size());
@@ -149,7 +150,7 @@ TEST_CASE("Renderer draws terrain chunks from shared geometry buffers", "[render
 
     // Eine Änderung lädt nur die betroffenen Netze neu hoch.
     static_cast<void>(voxel::apply(
-        terrain.get_mut<world::TerrainState>()->data->chunks,
+        terrain.get_mut<terrain::TerrainState>()->data->chunks,
         {.mode = voxel::BrushMode::Remove, .center = {0.0f, 20.0f, 0.0f}, .radius = 5.0f}));
     frame();
     CHECK(r.stats().terrain_uploads > 0);

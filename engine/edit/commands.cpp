@@ -17,6 +17,7 @@ import ngine.math;
 import ngine.reflect;
 import ngine.serialize;
 import ngine.world;
+import ngine.terrain;
 
 namespace ngine::edit {
 
@@ -473,7 +474,7 @@ void append_subtree(SceneDocument& document, u64 entity, EntityId parent,
                                                      type, component, data);
                                              },
                                      });
-    node.terrain_deltas = world::terrain_deltas(world.entity(entity));
+    node.terrain_deltas = terrain::terrain_deltas(world.entity(entity));
     const EntityId id = node.id;
     snapshot.nodes.push_back(std::move(node));
     for (const u64 child : world.children(entity)) {
@@ -575,7 +576,7 @@ Result<void> restore(SceneDocument& document, const EntitySnapshot& snapshot) {
             world.modified(entity.id(), id);
         }
         if (node.terrain_deltas) {
-            world::set_terrain_deltas(entity, node.terrain_deltas);
+            terrain::set_terrain_deltas(entity, node.terrain_deltas);
         }
     }
     return {};

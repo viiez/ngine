@@ -34,9 +34,9 @@ import ngine.math;
 import ngine.physics;
 import ngine.profile;
 import ngine.reflect;
-import ngine.render;
 import ngine.script;
 import ngine.world;
+import ngine.terrain;
 import ngine.scene;
 import app.prefabs;
 import app.physics;
@@ -103,7 +103,6 @@ export void register_types(reflect::TypeRegistry& types) {
 export reflect::TypeRegistry make_game_types() {
     reflect::TypeRegistry types;
     scene::register_types(types);
-    render::register_types(types);
     physics::register_types(types);
     register_types(types);
     register_player_types(types);
@@ -130,7 +129,7 @@ export void add_playground_hum(world::World& world, const PlaygroundLayout& layo
                       .bob_speed = 0.7f};
     world.create("Buzzer")
         .set(world::Transform{.position = orbit_position(orbit), .scale = {0.3f, 0.3f, 0.3f}})
-        .set(render::MeshRenderer{.mesh = playground_ref(playground_ball)})
+        .set(scene::MeshRenderer{.mesh = playground_ref(playground_ball)})
         .set(orbit)
         .set(audio::AudioSource{.sound = hum->id,
                                 .volume = 0.5f,
@@ -235,14 +234,14 @@ public:
         // Tageszeit (R6.4, NAT-03): Die Uhr zählt im festen Schritt, damit Server und Spiel ohne
         // Netz gleich weit kommen. Clients zählen nicht selbst; sie bekommen die Uhr vom Server
         // (set_clock(false), app::TimeOfDayFollower).
-        simulation_.add<render::TimeOfDay>("Time of day",
-                                           [this](render::TimeOfDay& time) {
-                                               if (clock_) {
-                                                   render::advance_time_of_day(time,
-                                                                               world_.time().delta);
-                                               }
-                                           },
-                                           {.phase = world::Phase::Fixed});
+        simulation_.add<scene::TimeOfDay>("Time of day",
+                                          [this](scene::TimeOfDay& time) {
+                                              if (clock_) {
+                                                  scene::advance_time_of_day(time,
+                                                                             world_.time().delta);
+                                              }
+                                          },
+                                          {.phase = world::Phase::Fixed});
         // Skripte (R4.4): FixedUpdate vor der Physik, Update nach den Systemen eines Bildes.
         // Kontakte und Auslöser erreichen sie über events_.
         simulation_.add_fixed_stage([this] {
@@ -261,7 +260,7 @@ public:
             // Staubwolken vom Graben (R6.8) anlegen und alte entfernen.
             dust_.update(world_, world_.time().delta);
             // Sonne und Mond folgen der Uhr (R6.4), auf jedem Rechner; vor dem Rechnen der Lagen.
-            render::apply_time_of_day(world_);
+            scene::apply_time_of_day(world_);
         });
         physics_.set_events(&events_);
         physics::add_to(simulation_, physics_);
@@ -482,7 +481,7 @@ public:
             scripts_->update();
         }
         (void)world::update_transforms(world_);
-        (void)world::update_terrains(
+        (void)terrain::update_terrains(
             world_, *jobs_,
             {.wait = deterministic_, .wait_for_edits = false, .vegetation = &vegetation_.table()});
         const u32 steps = simulation_.advance(dt);
