@@ -25,6 +25,7 @@ import ngine.world;
 import app.game_server;
 import app.game_world;
 import app.net_client;
+import app.playground;
 
 namespace app {
 
@@ -63,7 +64,8 @@ public:
     // damit nicht alle Bots zugleich springen. actions: dieselben Aktionen wie auf dem Server.
     Bot(script::ScriptRuntime* runtime, const asset::AssetDatabase* database, u64 offset,
         input::ActionMap actions = input::ActionMap::standard())
-        : types_{make_game_types()}, scripts_{make_client_scripts(runtime, types_, database)},
+        : types_{make_game_types(sandbox_content())},
+          scripts_{make_client_scripts(runtime, types_, database)},
           world_{(replication::register_types(types_), std::make_unique<world::World>(types_))},
           schema_{std::make_unique<replication::Schema>(types_)}, actions_{std::move(actions)},
           track_frame_{offset % track_length} {}

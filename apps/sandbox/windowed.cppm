@@ -34,6 +34,7 @@ import app.model_scene;
 import app.paths;
 import app.input_bindings;
 import app.player;
+import app.playground;
 import app.prediction;
 import ngine.input;
 import ngine.asset;
@@ -249,11 +250,12 @@ export int run_windowed(const Options& options) {
             schema = std::make_unique<ngine::replication::Schema>(scene->game().types());
             if (options.host) {
                 auto hosted = app::ListenServer::create(
-                    {.database = sandbox_assets.database(),
+                    {.content = app::sandbox_content(),
+                     .database = sandbox_assets.database(),
                      .cache = sandbox_assets.cache(),
                      .jobs = &scene->game().jobs(),
                      .runtime = script_runtime.get(),
-                     .load = {},
+                     .load = [](app::GameWorld& game) { return app::load_playground(game).spawn; },
                      .port = options.port.value_or(app::default_game_port),
                      .actions = actions.map()});
                 if (!hosted) {

@@ -169,6 +169,16 @@ export world::Entity find_player(world::World& world) {
     return best != 0 ? world.entity(best) : world::Entity{};
 }
 
+// Spielfigur ohne Körper: Kapsel mit CharacterController, PlayerInput und TerrainObserver.
+export world::Entity create_figure(world::World& world, DVec3 position, f32 yaw = 0.0f) {
+    return world.create("Player")
+        .set(world::Transform{.position = position})
+        .set(physics::CharacterController{})
+        .set(PlayerInput{.yaw = yaw})
+        .set(terrain::TerrainObserver{})
+        .set(world::Interpolated{});
+}
+
 [[nodiscard]] math::Quat yaw_rotation(f32 yaw) {
     return math::angle_axis(yaw, {0.0f, 1.0f, 0.0f});
 }

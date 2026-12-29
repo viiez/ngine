@@ -40,6 +40,7 @@ import app.bots;
 import app.game_server;
 import app.game_world;
 import app.player;
+import app.playground;
 import benchmark.path;
 import benchmark.record;
 import benchmark.report;
@@ -190,7 +191,10 @@ private:
     };
 
     ServerBench(const asset::AssetDatabase* database, const asset::AssetCache* cache)
-        : game_{{.database = database, .cache = cache, .deterministic = true}} {}
+        : game_{{.content = app::sandbox_content(),
+                 .database = database,
+                 .cache = cache,
+                 .deterministic = true}} {}
 
     [[nodiscard]] std::expected<Tick, std::string> tick() {
         for (usize i = 0; i < bots_.size(); ++i) {

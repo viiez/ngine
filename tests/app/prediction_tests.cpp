@@ -21,6 +21,7 @@ import ngine.replication;
 import ngine.world;
 import app.game_world;
 import app.player;
+import app.playground;
 import app.prediction;
 
 using namespace ngine;
@@ -44,7 +45,8 @@ void walk(world::Entity figure) {
 } // namespace
 
 TEST_CASE("Character state can be set back and stepped alone", "[app][physics]") {
-    app::GameWorld game{{.worker_count = 2, .deterministic = true}};
+    app::GameWorld game{
+        {.content = app::sandbox_content(), .worker_count = 2, .deterministic = true}};
     add_ground(game.world());
     world::Entity figure = game.spawn_figure({0.0, 0.0, 0.0}, "Runner");
     physics::PhysicsWorld& physics = game.physics();
@@ -83,7 +85,7 @@ TEST_CASE("Character state can be set back and stepped alone", "[app][physics]")
 }
 
 TEST_CASE("Remote physics moves only the predicted figure", "[app][physics]") {
-    app::GameWorld game{{.worker_count = 2}};
+    app::GameWorld game{{.content = app::sandbox_content(), .worker_count = 2}};
     game.physics().set_remote(true);
     add_ground(game.world());
     world::Entity own = game.spawn_figure({-2.0, 0.0, 0.0}, "Own");
@@ -117,7 +119,7 @@ TEST_CASE("Moving light proxies do not block the predicted figure", "[app][physi
     // die Figur auf; bewegt (ihr Transform kommt vom Server und ändert sich) läuft die Figur durch,
     // wenn die Wand leicht ist wie eine Kugel, und nicht, wenn sie schwer ist wie eine Kiste.
     const auto run = [](f32 mass, bool moving) {
-        app::GameWorld game{{.worker_count = 2}};
+        app::GameWorld game{{.content = app::sandbox_content(), .worker_count = 2}};
         game.physics().set_remote(true);
         add_ground(game.world());
         world::Entity own = game.spawn_figure({0.0, 0.0, 0.0}, "Own");
@@ -315,8 +317,9 @@ struct PredictedSession {
     }
 
     input::ActionMap map = input::ActionMap::standard();
-    app::GameWorld server{{.worker_count = 2, .deterministic = true}};
-    app::GameWorld client{{.worker_count = 2}};
+    app::GameWorld server{
+        {.content = app::sandbox_content(), .worker_count = 2, .deterministic = true}};
+    app::GameWorld client{{.content = app::sandbox_content(), .worker_count = 2}};
     world::Entity figure;
     input::ActionState server_actions{input::ActionMap::standard()};
     input::ActionState client_actions{input::ActionMap::standard()};

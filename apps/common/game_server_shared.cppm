@@ -18,8 +18,8 @@ module;
 #include <thread>
 #include <vector>
 
-// Was Server und Clients gleich brauchen (R5.5): Registry und Skripte eines Clients ohne
-// Spielwelt, Komponenten, die jeder Client sieht, und der Takt der Bilder ohne Fenster.
+// Was Server und Clients gleich brauchen (R5.5): Skripte eines Clients ohne Spielwelt, Komponenten,
+// die jeder Client sieht, und der Takt der Bilder ohne Fenster.
 export module app.game_server:shared;
 
 import ngine.core;
@@ -39,9 +39,7 @@ import ngine.replication;
 import ngine.script;
 import ngine.world;
 import ngine.terrain;
-import app.game_world;
 import app.net_client;
-import app.physics;
 import app.player;
 import app.prediction;
 
@@ -75,14 +73,6 @@ private:
     std::chrono::steady_clock::time_point next_ = std::chrono::steady_clock::now();
     u64 resets_ = 0;
 };
-
-// Registry, wie Clients sie brauchen: dieselben Typen wie die Spielwelt (gleiche Reihenfolge,
-// gleiches Schema) und Replicated.
-export reflect::TypeRegistry make_client_types() {
-    reflect::TypeRegistry types = make_game_types();
-    replication::register_types(types);
-    return types;
-}
 
 // Skripte für einen Client ohne Spielwelt (Bots, R5.5): Seine Registry braucht dieselben
 // Skript-Typen wie die des Servers, sonst passt das Schema nicht, sobald Skripte repliziert werden.

@@ -20,7 +20,9 @@ module;
 // `--headless --playground` und der dedizierte Server nutzen sie direkt. So rechnen alle dieselbe
 // Welt auf demselben Weg, und die Stufen des Netzwerks hängen sich an einer Stelle ein.
 //
-// Bis R4.6 bauten ModelScene und sandbox/playground.cppm das je für sich zusammen.
+// Bis R4.6 bauten ModelScene und sandbox/playground.cppm das je für sich zusammen. Seit R7.3 (E2)
+// kennt sie keinen Inhalt mehr: Was zu einem bestimmten Spiel gehört, kommt als GameContent herein,
+// für Sandbox, Editor und Benchmark aus app.playground.
 export module app.game_world;
 
 import ngine.core;
@@ -39,7 +41,7 @@ import ngine.world;
 import ngine.terrain;
 import ngine.scene;
 import app.prefabs;
-import app.physics;
+import app.model_shapes;
 import app.player;
 import app.dust;
 import app.terrain_materials;
@@ -51,115 +53,37 @@ using namespace ngine;
 using math::DVec3;
 using math::Vec3;
 
-// Kreisbahn um center mit Auf und Ab, z. B. für die Lichter der Standardszene. Das System
-// „Circular orbits“ zählt time weiter und setzt daraus Transform; time gehört zum Zustand, damit
-// Spielen im Editor und Stoppen ihn mit der Welt sichern und wiederherstellen.
-export struct Orbit {
-    // Mittelpunkt der Bahn auf der untersten Höhe.
-    DVec3 center{0.0, 0.0, 0.0};
-    f32 radius_x = 1.0f;
-    f32 radius_z = 1.0f;
-    // Hub des Auf und Ab in Metern.
-    f32 bob = 0.0f;
-    // Winkelgeschwindigkeit der Bahn und des Auf und Ab im Bogenmaß pro Sekunde.
-    f32 speed = 0.4f;
-    f32 bob_speed = 0.9f;
-    // Startwinkel.
-    f32 phase = 0.0f;
-    // Zeit auf der Bahn in Sekunden.
-    f32 time = 0.0f;
+export class GameWorld;
+
+// Was ein Spiel zur Spielwelt beiträgt; alles darf fehlen.
+export struct GameContent {
+    // Eigene Komponenten. Server und Clients brauchen dieselben, sonst passt das Schema der
+    // Replikation nicht.
+    std::function<void(reflect::TypeRegistry&)> register_types;
+    // Einmal, sobald die Spielwelt steht: eigene Systeme und erzeugte Modelle.
+    std::function<void(GameWorld&)> setup;
+    // Neue Spielfigur mit den Füßen an einer Stelle, auf dem Server für jeden weiteren Spieler.
+    // Ohne Angabe create_figure().
+    std::function<world::Entity(GameWorld&, DVec3)> spawn_figure;
+    // Nur auf dem Server, je Befehl eines Spielers und vor dem festen Schritt: Aktionen, die das
+    // Spiel selbst auswertet. Blick und Aktionen der Figur stehen dann schon.
+    std::function<void(GameWorld&, world::Entity, const input::ActionState&)> on_command;
 };
 
-// Ort auf der Bahn zur Zeit orbit.time.
-export DVec3 orbit_position(const Orbit& orbit) {
-    const f32 angle = orbit.phase + orbit.time * orbit.speed;
-    const f32 height =
-        orbit.bob * (0.5f + 0.5f * std::sin(orbit.time * orbit.bob_speed + orbit.phase * 2.0f));
-    return orbit.center + DVec3{std::cos(angle) * static_cast<f64>(orbit.radius_x), height,
-                                std::sin(angle) * static_cast<f64>(orbit.radius_z)};
-}
-
-// Registriert die Komponenten der Anwendungen (Orbit) in der Reflection.
-export void register_types(reflect::TypeRegistry& types) {
-    if (types.find<Orbit>() == nullptr) {
-        types.add<Orbit>("Orbit")
-            .field("center", &Orbit::center)
-            .field("radius_x", &Orbit::radius_x)
-            .range(0.0, 100.0)
-            .field("radius_z", &Orbit::radius_z)
-            .range(0.0, 100.0)
-            .field("bob", &Orbit::bob)
-            .range(0.0, 100.0)
-            .field("speed", &Orbit::speed)
-            .field("bob_speed", &Orbit::bob_speed)
-            .field("phase", &Orbit::phase)
-            .hint(reflect::Hint::Angle)
-            .field("time", &Orbit::time);
-    }
-}
-
-// Alle Typen, die Szenen der Anwendungen enthalten können, in der Reihenfolge, in der Sandbox,
-// Editor und Server sie anmelden (Skripte kommen danach).
-export reflect::TypeRegistry make_game_types() {
+// Alle Typen, die Szenen eines Spiels enthalten können (Skripte kommen danach). Server und Clients
+// melden sie in derselben Reihenfolge an; die Reihenfolge bestimmt auch, wie Szenen gespeichert
+// werden.
+export reflect::TypeRegistry make_game_types(const GameContent& content) {
     reflect::TypeRegistry types;
     scene::register_types(types);
     physics::register_types(types);
-    register_types(types);
+    if (content.register_types) {
+        content.register_types(types);
+    }
     register_player_types(types);
     audio::register_types(types);
     animation::register_types(types);
     return types;
-}
-
-// Summen, das um die Ebene des Spielplatzes kreist (R4.5): zeigt Doppler und Panning. Gut 12 m/s
-// auf der Bahn verschieben die Tonhöhe um etwa einen halben Halbton. Ohne Datenbank oder Klang
-// entsteht nichts.
-export void add_playground_hum(world::World& world, const PlaygroundLayout& layout,
-                               const asset::AssetDatabase* database) {
-    const asset::AssetInfo* hum =
-        database != nullptr ? database->find_path("sounds/world/hum.wav") : nullptr;
-    if (hum == nullptr) {
-        return;
-    }
-    const Orbit orbit{.center = layout.platform + DVec3{0.0, 2.5, 0.0},
-                      .radius_x = 9.0f,
-                      .radius_z = 9.0f,
-                      .bob = 1.0f,
-                      .speed = 1.4f,
-                      .bob_speed = 0.7f};
-    world.create("Buzzer")
-        .set(world::Transform{.position = orbit_position(orbit), .scale = {0.3f, 0.3f, 0.3f}})
-        .set(scene::MeshRenderer{.mesh = playground_ref(playground_ball)})
-        .set(orbit)
-        .set(audio::AudioSource{.sound = hum->id,
-                                .volume = 0.5f,
-                                .loop = true,
-                                .min_distance = 2.0f,
-                                .max_distance = 35.0f});
-}
-
-// Verschiebt alles in der Welt um offset: die Lagen ohne Vorfahren mit Transform und die
-// Mittelpunkte ihrer Kreisbahnen. Lichtungen der Vegetation liegen relativ zum Terrain und gehen
-// mit.
-void move_everything(world::World& world, DVec3 offset) {
-    const world::ComponentId transform = world.component<world::Transform>();
-    const auto moves_alone = [&](world::Entity entity) {
-        u64 ancestor = world.parent(entity.id());
-        while (ancestor != 0 && !world.has(ancestor, transform)) {
-            ancestor = world.parent(ancestor);
-        }
-        return ancestor == 0;
-    };
-    world.each<world::Transform>([&](world::Entity entity, world::Transform& value) {
-        if (moves_alone(entity)) {
-            value.position = value.position + offset;
-        }
-    });
-    world.each<Orbit>([&](world::Entity entity, Orbit& orbit) {
-        if (moves_alone(entity)) {
-            orbit.center = orbit.center + offset;
-        }
-    });
 }
 
 // Wie die Welt ihre Skripte bekommt (R4.4).
@@ -178,6 +102,8 @@ export struct ScriptOptions {
 };
 
 export struct GameWorldDesc {
+    // Was das Spiel beiträgt.
+    GameContent content;
     // Asset-Ordner; darf fehlen und muss sonst die Welt überleben.
     const asset::AssetDatabase* database = nullptr;
     // Cache gekochter Modelle (Formen der Physik, Rigs); darf fehlen und muss sonst die Welt
@@ -195,18 +121,10 @@ export struct GameWorldDesc {
     bool deterministic = false;
 };
 
-// Wo der Spielplatz steht, nachdem load_playground() ihn angelegt hat.
-export struct PlaygroundInfo {
-    // Fußpunkt der Figur aus der Szene (oder aus Code).
-    DVec3 spawn{0.0, 0.0, 0.0};
-    // Aus scenes/playground.json statt aus Code.
-    bool from_scene = false;
-};
-
-export class GameWorld {
+class GameWorld {
 public:
     explicit GameWorld(GameWorldDesc desc = {})
-        : types_{make_game_types()}, world_{types_},
+        : content_{std::move(desc.content)}, types_{make_game_types(content_)}, world_{types_},
           own_jobs_{desc.jobs == nullptr ? std::make_unique<jobs::JobSystem>(jobs::JobSystemDesc{
                                                .worker_count = desc.worker_count})
                                          : nullptr},
@@ -222,14 +140,6 @@ public:
         physics_.set_terrain_materials(terrain_materials_.table());
         physics_.set_wait_for_terrain(deterministic_);
         physics_.set_wait_for_rebuilds(false);
-        // Feste Simulation mit Interpolation: Kreisbahnen laufen bei jeder Bildrate gleich schnell
-        // und ruckeln trotzdem nicht (R4.1).
-        simulation_.add<Orbit, world::Transform>("Circular orbits",
-                                                 [this](Orbit& orbit, world::Transform& transform) {
-                                                     orbit.time += world_.time().delta;
-                                                     transform.position = orbit_position(orbit);
-                                                 },
-                                                 {.phase = world::Phase::Fixed});
         physics_.set_shape_source(shapes_.source());
         // Tageszeit (R6.4, NAT-03): Die Uhr zählt im festen Schritt, damit Server und Spiel ohne
         // Netz gleich weit kommen. Clients zählen nicht selbst; sie bekommen die Uhr vom Server
@@ -276,8 +186,9 @@ public:
                 after_step_();
             }
         });
-        // Modell des Spielplatzes (Kisten, Kugeln, Figur) für die Formen der Physik.
-        shapes_.add(playground_id, playground_model());
+        if (content_.setup) {
+            content_.setup(*this);
+        }
     }
 
     ~GameWorld() {
@@ -400,60 +311,33 @@ public:
         after_step_ = std::move(after);
     }
 
-    // Neue Spielfigur aus prefabs/player.prefab (ohne Asset-Ordner aus Code) an position.
+    // Neue Spielfigur an position (GameContent::spawn_figure).
     world::Entity spawn_figure(DVec3 position, std::string_view name = {}) {
-        const asset::AssetId prefab = asset_id("prefabs/player.prefab");
-        world::Entity figure =
-            spawn_player(world_, position, prefab != 0 ? prefabs_.get(prefab) : nullptr, prefab);
+        world::Entity figure = content_.spawn_figure ? content_.spawn_figure(*this, position)
+                                                     : create_figure(world_, position);
         if (!name.empty()) {
             figure.set(world::Name{std::string{name}});
         }
         return figure;
     }
 
-    // Spielplatz (R4.2, R4.3) in einer noch leeren Welt: aus der Szene scenes/playground.json, wenn
-    // es sie im Asset-Ordner gibt, sonst aus Code (build_playground()) mit Figur, Laterne und
-    // Klängen. origin verschiebt alles, auch die Szene (R7.2; bis dahin entstand der Spielplatz
-    // fern vom Ursprung immer aus Code und war ein anderer). extra_bodies weitere Körper regnen für
-    // Messungen herab (--bodies).
-    PlaygroundInfo load_playground(DVec3 origin = {}, u32 extra_bodies = 0) {
-        PlaygroundInfo info{.spawn = origin};
-        const asset::AssetInfo* scene =
-            database_ != nullptr ? database_->find_path("scenes/playground.json") : nullptr;
-        bool loaded = false;
-        if (scene != nullptr) {
-            loaded = true;
-            if (auto result = scene::load_scene_file(world_, scene->file, prefabs_.lookup())) {
-                log::info("Playground from {} ({} entries)", scene->path, *result);
-                info.from_scene = true;
-                move_everything(world_, origin);
-            } else {
-                log::error("Playground: {}", result.error());
-            }
+    // Prefab aus dem Asset-Ordner (z. B. prefabs/lantern.prefab) an position; leer, wenn es das
+    // Prefab nicht gibt oder es sich nicht anlegen lässt.
+    world::Entity spawn_prefab(std::string_view path, DVec3 position) {
+        const asset::AssetId id = asset_id(path);
+        const scene::Prefab* prefab = id != 0 ? prefabs_.get(id) : nullptr;
+        if (prefab == nullptr) {
+            return {};
         }
-        if (!loaded) {
-            const PlaygroundLayout layout = build_playground(world_, origin, *jobs_);
-            (void)spawn_figure(layout.spawn);
-            const asset::AssetId lantern = asset_id("prefabs/lantern.prefab");
-            if (const scene::Prefab* prefab = lantern != 0 ? prefabs_.get(lantern) : nullptr) {
-                if (auto placed = scene::instantiate(world_, *prefab, lantern)) {
-                    world::Transform transform = *placed->get<world::Transform>();
-                    transform.position = layout.lantern;
-                    placed->set(transform);
-                }
-            }
-            add_playground_audio(world_, layout, database_);
-            add_playground_hum(world_, layout, database_);
-            info.spawn = layout.spawn;
+        auto placed = scene::instantiate(world_, *prefab, id);
+        if (!placed) {
+            log::warn("Prefab {}: {}", path, placed.error());
+            return {};
         }
-        (void)world::update_transforms(world_);
-        if (const world::Entity player = find_player(world_)) {
-            info.spawn = player.get<world::WorldTransform>()->position();
-        }
-        if (extra_bodies > 0) {
-            rain_bodies(world_, info.spawn + DVec3{0.0, 2.0, 14.0}, extra_bodies);
-        }
-        return info;
+        world::Transform transform = *placed->get<world::Transform>();
+        transform.position = position;
+        placed->set(transform);
+        return *placed;
     }
 
     // Szene aus einer Datei: path relativ zum Asset-Ordner (z. B. scenes/playground.json) oder als
@@ -502,6 +386,9 @@ public:
         return info != nullptr ? info->id : 0;
     }
 
+    [[nodiscard]] const GameContent& content() const noexcept {
+        return content_;
+    }
     [[nodiscard]] reflect::TypeRegistry& types() noexcept {
         return types_;
     }
@@ -579,6 +466,7 @@ private:
         }
     }
 
+    GameContent content_;
     reflect::TypeRegistry types_;
     world::World world_;
     std::unique_ptr<jobs::JobSystem> own_jobs_;

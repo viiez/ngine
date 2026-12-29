@@ -48,8 +48,8 @@ import app.bots;
 import app.game_world;
 import app.model_scene;
 import app.paths;
-import app.physics;
 import app.player;
+import app.playground;
 import app.scripting;
 
 namespace sandbox {
@@ -144,7 +144,10 @@ export int run_playground_headless(u64 frames, math::DVec3 origin, u32 extra_bod
     // Vor der Welt angelegt, damit sie nach deren Skripten endet.
     const std::unique_ptr<script::ScriptRuntime> runtime =
         use_scripts ? app::start_script_runtime() : nullptr;
-    app::GameWorld game{{.database = database, .cache = cache, .deterministic = true}};
+    app::GameWorld game{{.content = app::sandbox_content(),
+                         .database = database,
+                         .cache = cache,
+                         .deterministic = true}};
     world::World& world = game.world();
     physics::PhysicsWorld& physics = game.physics();
     world::Simulation& simulation = game.simulation();
@@ -158,7 +161,7 @@ export int run_playground_headless(u64 frames, math::DVec3 origin, u32 extra_bod
     if (runtime) {
         game.enable_scripts(*runtime, nullptr, {.watch = false, .wait = true});
     }
-    const app::PlaygroundInfo info = game.load_playground(origin, extra_bodies);
+    const app::PlaygroundInfo info = app::load_playground(game, origin, extra_bodies);
     world::Entity player = app::find_player(world);
     // Audio (R4.5) über das Null-Gerät: Radio, Wind, Summen und Schritte der Figur. Es liest die
     // Welt nur; mit --no-audio bleibt die Prüfsumme gleich.
@@ -335,18 +338,21 @@ LoadedPrefab load_prefab(const asset::AssetDatabase* database, std::string_view 
     return result;
 }
 
-void place_prefab(world::World& world, const LoadedPrefab& loaded, const math::DVec3& position) {
+// Legt loaded an position an; leer ohne Prefab oder wenn es sich nicht anlegen lässt.
+world::Entity place_prefab(world::World& world, const LoadedPrefab& loaded,
+                           const math::DVec3& position) {
     if (!loaded.prefab) {
-        return;
+        return {};
     }
     auto placed = scene::instantiate(world, *loaded.prefab, loaded.id);
     if (!placed) {
         log::warn("Prefab {}: {}", loaded.id, placed.error());
-        return;
+        return {};
     }
     world::Transform transform = *placed->get<world::Transform>();
     transform.position = position;
     placed->set(transform);
+    return *placed;
 }
 
 // Feuer, Spuren und Gefahr (R6.8): ein Lagerfeuer auf der Ebene zwischen Rampe und Stapel, zwei
@@ -355,9 +361,9 @@ void place_prefab(world::World& world, const LoadedPrefab& loaded, const math::D
 void add_fire_and_traces(world::World& world, const app::PlaygroundLayout& layout,
                          const LoadedPrefab& campfire, const LoadedPrefab& torch) {
     using math::DVec3;
-    place_prefab(world, campfire, layout.platform + DVec3{-2.0, 0.0, 2.0});
-    place_prefab(world, torch, layout.platform + DVec3{-5.5, 0.0, 4.4});
-    place_prefab(world, torch, layout.platform + DVec3{5.5, 0.0, 4.4});
+    (void)place_prefab(world, campfire, layout.platform + DVec3{-2.0, 0.0, 2.0});
+    (void)place_prefab(world, torch, layout.platform + DVec3{-5.5, 0.0, 4.4});
+    (void)place_prefab(world, torch, layout.platform + DVec3{5.5, 0.0, 4.4});
 
     const auto yaw = [](f32 angle) { return math::angle_axis(angle, {0.0f, 1.0f, 0.0f}); };
     // Kind der Kiste: Fällt der Stapel, geht das Blut mit. Die Box liegt um 90° gekippt an der
@@ -432,13 +438,7 @@ void add_fire_and_traces(world::World& world, const app::PlaygroundLayout& layou
 } // namespace
 
 export int save_playground(const std::string& path, const asset::AssetDatabase* database) {
-    reflect::TypeRegistry types;
-    scene::register_types(types);
-    physics::register_types(types);
-    app::register_types(types);
-    app::register_player_types(types);
-    audio::register_types(types);
-    animation::register_types(types);
+    reflect::TypeRegistry types = app::make_game_types(app::sandbox_content());
     // Wie die Skripte in der App nach den Typen der Engine.
     types.add<WalkFields>("Stroll")
         .field("Radius", &WalkFields::radius)
@@ -458,96 +458,49 @@ export int save_playground(const std::string& path, const asset::AssetDatabase* 
     jobs::JobSystem jobs;
     const app::PlaygroundLayout layout = app::build_playground(world, {0.0, 0.0, 0.0}, jobs);
     app::add_playground_audio(world, layout, database);
-    app::add_playground_hum(world, layout, database);
-    const asset::AssetInfo* info =
-        database != nullptr ? database->find_path("prefabs/player.prefab") : nullptr;
-    std::optional<scene::Prefab> prefab;
-    if (info != nullptr) {
-        if (auto loaded = scene::load_prefab_file(info->file)) {
-            prefab = *std::move(loaded);
-        } else {
-            log::warn("Player character: {}", loaded.error());
-        }
+    const LoadedPrefab player = load_prefab(database, "prefabs/player.prefab");
+    if (!place_prefab(world, player, layout.spawn)) {
+        (void)app::add_player(world, layout.spawn);
     }
-    const u64 prefab_id = info != nullptr ? info->id : 0;
-    (void)app::spawn_player(world, layout.spawn, prefab ? &*prefab : nullptr, prefab_id);
     // Laterne neben dem Start (R4.4), schaltbar mit light (Lantern.cs).
-    const asset::AssetInfo* lantern_info =
-        database != nullptr ? database->find_path("prefabs/lantern.prefab") : nullptr;
-    std::optional<scene::Prefab> lantern;
-    if (lantern_info != nullptr) {
-        if (auto loaded = scene::load_prefab_file(lantern_info->file)) {
-            lantern = *std::move(loaded);
-            if (auto placed = scene::instantiate(world, *lantern, lantern_info->id)) {
-                world::Transform transform = *placed->get<world::Transform>();
-                transform.position = layout.lantern;
-                placed->set(transform);
-            } else {
-                log::warn("Lantern: {}", placed.error());
-            }
-        } else {
-            log::warn("Lantern: {}", loaded.error());
-        }
-    }
+    const LoadedPrefab lantern = load_prefab(database, "prefabs/lantern.prefab");
+    (void)place_prefab(world, lantern, layout.lantern);
     // Drei Figuren auf der Ebene (R4.6, prefabs/walker.prefab mit Stroll.cs): eine
     // geht, eine rennt im Kreis, eine steht. Position ist der Startpunkt auf dem Kreis.
-    const asset::AssetInfo* walker_info =
-        database != nullptr ? database->find_path("prefabs/walker.prefab") : nullptr;
-    std::optional<scene::Prefab> walker;
-    if (walker_info != nullptr) {
-        if (auto loaded = scene::load_prefab_file(walker_info->file)) {
-            walker = *std::move(loaded);
-            struct Walk {
-                math::DVec3 start;
-                f32 speed;
-                f32 radius;
-            };
-            const Walk walks[] = {{{7.8, 0.0, 2.3}, 1.6f, 1.8f},
-                                  {{2.7, 0.0, 2.3}, 5.5f, 2.2f},
-                                  {{-6.0, 0.0, 1.5}, 0.0f, 0.0f}};
-            for (const Walk& walk : walks) {
-                auto placed = scene::instantiate(world, *walker, walker_info->id);
-                if (!placed) {
-                    log::warn("Walkers: {}", placed.error());
-                    break;
-                }
-                world::Transform transform = *placed->get<world::Transform>();
-                transform.position = layout.platform + walk.start;
-                placed->set(transform);
-                auto* fields = placed->get_mut<WalkFields>();
-                if (fields != nullptr) {
-                    fields->speed = walk.speed;
-                    fields->radius = walk.radius;
-                    placed->modified<WalkFields>();
-                }
-            }
-        } else {
-            log::warn("Walkers: {}", loaded.error());
+    const LoadedPrefab walker = load_prefab(database, "prefabs/walker.prefab");
+    struct Walk {
+        math::DVec3 start;
+        f32 speed;
+        f32 radius;
+    };
+    const Walk walks[] = {{{7.8, 0.0, 2.3}, 1.6f, 1.8f},
+                          {{2.7, 0.0, 2.3}, 5.5f, 2.2f},
+                          {{-6.0, 0.0, 1.5}, 0.0f, 0.0f}};
+    for (const Walk& walk : walks) {
+        world::Entity placed = place_prefab(world, walker, layout.platform + walk.start);
+        if (auto* fields = placed ? placed.get_mut<WalkFields>() : nullptr) {
+            fields->speed = walk.speed;
+            fields->radius = walk.radius;
+            placed.modified<WalkFields>();
         }
     }
     const LoadedPrefab campfire = load_prefab(database, "prefabs/campfire.prefab");
     const LoadedPrefab torch = load_prefab(database, "prefabs/torch.prefab");
     add_fire_and_traces(world, layout, campfire, torch);
     const scene::PrefabLookup lookup = [&](u64 id) -> const scene::Prefab* {
-        if (prefab && id == prefab_id) {
-            return &*prefab;
-        }
-        for (const LoadedPrefab* loaded : {&campfire, &torch}) {
+        for (const LoadedPrefab* loaded : {&player, &lantern, &walker, &campfire, &torch}) {
             if (loaded->prefab && id == loaded->id) {
                 return &*loaded->prefab;
             }
         }
-        if (walker && walker_info != nullptr && id == walker_info->id) {
-            return &*walker;
-        }
-        return lantern && lantern_info != nullptr && id == lantern_info->id ? &*lantern : nullptr;
+        return nullptr;
     };
     if (auto saved = scene::save_scene_file(world, path, lookup); !saved) {
         log::error("Playground: {}", saved.error());
         return 1;
     }
     log::info("Playground saved: {} (character {})", path,
-              prefab ? "from the prefab" : "from code");
+              player.prefab ? "from the prefab" : "from code");
     return 0;
 }
 

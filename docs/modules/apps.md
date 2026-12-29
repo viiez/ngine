@@ -5,7 +5,7 @@ Spielwelt zusammen; Engine-Logik, die mehr als eine Anwendung braucht, liegt heu
 
 | Ordner | Ziel | Inhalt |
 | --- | --- | --- |
-| `apps/common` | `ngine_app_common`, Module `app.*` | Spielwelt ohne GPU (`app.game_world`), Standardszene mit Renderer, Audio und Kamera (`app.model_scene`), Server mit Spielwelt (`app.game_server` mit `:listen`, `:players`, `:session`, `:shared`), Client (`app.net_client`), Bots als simulierte Spieler (`app.bots`), Vorhersage (`app.prediction`), Spielfigur (`app.player`), Physik-Szene, Prefabs, Materialtabelle des Terrains, Pflanzenarten, Eingabebelegung, Kommandozeile, Pfade |
+| `apps/common` | `ngine_app_common`, Module `app.*` | Spielwelt ohne GPU (`app.game_world`), Standardszene mit Renderer, Audio und Kamera (`app.model_scene`), Server mit Spielwelt (`app.game_server` mit `:listen`, `:players`, `:session`, `:shared`), Client (`app.net_client`), Bots als simulierte Spieler (`app.bots`), Vorhersage (`app.prediction`), Spielfigur (`app.player`), Inhalt der Sandbox (`app.playground`), Formen für die Physik (`app.model_shapes`), Prefabs, Materialtabelle des Terrains, Pflanzenarten, Eingabebelegung, Kommandozeile, Pfade |
 | `apps/sandbox` | `ngine_sandbox`, Module `sandbox.*` | Testanwendung jeder Iteration: Fenster oder `--headless`, Spielplatz (`--playground`), Server und Client (`--server`, `--client`, `--host`), Demos (`--scene-demo`, `--script-demo`, `--jobs-demo`, `--net-demo`), Bild als Datei (`--image`), Stufen (`--quality`, `--baseline`, viele `--no-…`) |
 | `apps/editor` | `ngine_editor`, Module `editor.*` | Editor mit Panels (Szene, Inspektor, Assets, Terrain, Rendering, Audio, Animation, Skripte), Play-in-Editor (`--play`, `--host-play`) |
 | `apps/cook` | `ngine_cook_tool` (Programm `ngine_cook`) | Kommandozeile zum Kochen der Assets ([ADR 0036](../adr/0036-cooked-assets-ktx2-cache.md)) |
@@ -26,6 +26,10 @@ verbindet sich der Host über eine Verbindung im Speicher wie jeder andere Clien
 - `app.game_world` rechnet ohne Fenster und GPU; der dedizierte Server, `--headless --playground`,
   Sandbox und Editor nutzen sie, damit alle dieselbe Welt auf demselben Weg rechnen. Änderungen an
   der Simulation gehören dorthin, nicht in `ModelScene`.
+- Spielwelt, Server und Client kennen keinen Inhalt. Eigene Komponenten und Systeme, die Spielfigur und eigene
+  Aktionen auf dem Server (Werfen) kommen als `app::GameContent` herein: für Sandbox, Editor und Benchmark aus
+  `sandbox_content()`. Server und Clients brauchen denselben Inhalt, sonst passt das Schema nicht. Ohne eigene
+  Figur bekommen Spieler eine Kapsel ohne Körper (`create_figure()`).
 - Server und Clients brauchen dieselben Aktionen in derselben Reihenfolge, die Tasten dürfen abweichen.
   Der Server bekommt sie bei `ServerSession::create()` aus der Belegung des Projekts
   (`InputBindings::load()`); Befehle mit anderen Aktionen lehnt er ab und meldet das einmal je Client.
@@ -68,7 +72,7 @@ verbindet sich der Host über eine Verbindung im Speicher wie jeder andere Clien
   später.
 - Die Sandbox bindet `editor_ui`, obwohl sie kein Editor ist (Auffälligkeit 5 der Landkarte).
 
-**Tests:** `tests/app/` (22 Testfälle: Spielwelt, Vorhersage, Terrain und Tageszeit übers Netz,
+**Tests:** `tests/app/` (27 Testfälle: Spielwelt, Vorhersage, Terrain und Tageszeit übers Netz,
 Listen-Server, Bots, Kommandozeile), `tests/benchmark/` (50 Testfälle, `[benchmark]`: Regeln, Kennzahlen
 und Punktzahl gegen Hand-Werte, Bericht hin und zurück über JSON, Vergleich ohne und mit bekannter
 Änderung, Kameraflug, Szenen, Stresstests, Server und Vorgaben samt den mitgelieferten, Ablauf,
@@ -89,7 +93,7 @@ sequenceDiagram
     participant S as GameServer
     participant G as GameWorld
     C->>S: connect
-    S->>G: Figur der Szene oder spawn_figure() aus dem Prefab
+    S->>G: Figur der Szene oder spawn_figure() des Spiels
     S->>G: bind_player(Figur, Aktionen des Clients)
     S->>C: Welcome, dann Possess (zuverlässig): Kennung der Figur
     loop jedes Bild des Clients
@@ -109,9 +113,9 @@ sequenceDiagram
   deren Skript läuft (`Host.Current` in C#), `Input` liest die für sie gebundenen Aktionen
   (`ScriptSystem::bind_input()`), sonst die allgemeinen. Figuren ohne Skript steuert
   `GameWorld::steer_players()` in C++.
-- **Figuren:** Der erste Client bekommt die Figur der Szene, weitere eine neue aus
-  `prefabs/player.prefab` auf einem Kreis um den Startpunkt; geht ein Client, verschwindet
-  seine neue Figur, die der Szene bleibt stehen.
+- **Figuren:** Der erste Client bekommt die Figur der Szene, weitere eine neue auf einem Kreis um den
+  Startpunkt (`GameContent::spawn_figure`, in der Sandbox aus `prefabs/player.prefab`); geht ein Client,
+  verschwindet seine neue Figur, die der Szene bleibt stehen.
 - Der Server meldet alle 300 Schritte Spieler, Entities, Körper und Rechenzeit pro Schritt und am
   Ende die Prüfsumme der Lagen.
 
@@ -147,8 +151,8 @@ flowchart LR
 - **`app::ServerSession`:** Transport, `replication::Server` und `app::GameServer`; `frame()`
   verarbeitet Nachrichten und Befehle, rechnet einen festen Schritt und schickt mit 30 Hz
   Schnappschüsse. Dedizierter Server, Listen-Server und Tests nutzen sie.
-- **`app::ListenServer`:** eigene `GameWorld` (aus `load`, z. B. Spielplatz, Szene oder Sicherung
-  des Editors), Session und `transport()` für `NetClient::connect_local()`; `advance(dt)` rechnet
+- **`app::ListenServer`:** eigene `GameWorld` (gefüllt von `load`, z. B. mit Spielplatz, Szene oder
+  Sicherung des Editors), Session und `transport()` für `NetClient::connect_local()`; `advance(dt)` rechnet
   pro Bild des Hosts bis zu vier Server-Bilder.
 - **Skript-Domänen:** `ScriptRuntime::create_domain(role)` und `select_domain()`; jedes
   `ScriptSystem` wählt vor jedem Aufruf in .NET seine Domäne. Rollen: `Local` alle Klassen,
@@ -321,4 +325,4 @@ flowchart LR
 Aus der früheren Tabelle der Verzeichnisse in der Architektur:
 
 - `apps/sandbox/`: Testanwendung, an der jede Iteration sichtbar wird; seit R6.1 Schalter in `sandbox.options` (über `app::CommandLine`), Modus mit Fenster in `sandbox.windowed`, `main.cpp` wählt nur den Modus.
-- `apps/common/`: Gemeinsamer Code von Sandbox und Editor: Zusammenbau der Simulation ohne GPU (`app.game_world`, R5.1, auch für `--headless` und Server), Standardszene mit Renderer, Audio und Kamera darüber (`app.model_scene`, seit R6.1 mit den Partitionen `:camera` für `FreeCamera` und `:content` für den Zusammenbau der Standardszene), Physik und Spielplatz (`app.physics`), Spielfigur mit Steuerung, Kamera und Graben (`app.player`, R4.3; seit R6.3 mit der Komponente `Flashlight` und `aim_flashlights()`), Vorhersage der eigenen Figur als Client (`app.prediction`, R5.3), Server als Baustein (`app.game_server`: `GameServer`, `ServerSession`, `ListenServer`, R5.5; seit R6.1 je Klasse eine Partition `:players`, `:session`, `:listen` und `:shared` für Typen und Skripte der Clients), Lesen der Kommandozeile (`app.command_line`, R6.1) und Client mit Spiegel, Terrain, Ereignissen und Client-Skripten (`app.net_client`, R5.5), Materialtabelle des Terrains mit Hot Reload (`app.terrain_materials`, R4.3), Tabelle der Pflanzen mit Hot Reload (`app.vegetation`, R6.5), Staubwolken beim Graben (`app.dust`, R6.8), Start der Laufzeit für Skripte (`app.scripting`, R4.4), Prefabs, Eingabe.
+- `apps/common/`: Gemeinsamer Code von Sandbox und Editor: Zusammenbau der Simulation ohne GPU (`app.game_world`, R5.1, auch für `--headless` und Server), Standardszene mit Renderer, Audio und Kamera darüber (`app.model_scene`, seit R6.1 mit den Partitionen `:camera` für `FreeCamera` und `:content` für den Zusammenbau der Standardszene), Spielplatz und übriger Inhalt der Sandbox (`app.playground`; bis R7.3 mit Formen und Debug-Linien der Physik in `app.physics`, heute `app.model_shapes` und `app.collider_debug`), Spielfigur mit Steuerung, Kamera und Graben (`app.player`, R4.3; seit R6.3 mit der Komponente `Flashlight` und `aim_flashlights()`), Vorhersage der eigenen Figur als Client (`app.prediction`, R5.3), Server als Baustein (`app.game_server`: `GameServer`, `ServerSession`, `ListenServer`, R5.5; seit R6.1 je Klasse eine Partition `:players`, `:session`, `:listen` und `:shared` für Typen und Skripte der Clients), Lesen der Kommandozeile (`app.command_line`, R6.1) und Client mit Spiegel, Terrain, Ereignissen und Client-Skripten (`app.net_client`, R5.5), Materialtabelle des Terrains mit Hot Reload (`app.terrain_materials`, R4.3), Tabelle der Pflanzen mit Hot Reload (`app.vegetation`, R6.5), Staubwolken beim Graben (`app.dust`, R6.8), Start der Laufzeit für Skripte (`app.scripting`, R4.4), Prefabs, Eingabe.

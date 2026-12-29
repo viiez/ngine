@@ -23,7 +23,7 @@ import ngine.world;
 import ngine.terrain;
 import ngine.scene;
 import app.prefabs;
-import app.game_world;
+import app.playground;
 
 namespace app {
 

@@ -12,14 +12,17 @@
 
 import ngine.core;
 import ngine.audio;
+import ngine.input;
 import ngine.jobs;
 import ngine.math;
 import ngine.net;
+import ngine.platform;
 import ngine.replication;
 import ngine.world;
 import ngine.terrain;
 import app.game_server;
 import app.game_world;
+import app.playground;
 import app.net_client;
 
 // Listen-Server (R5.5, NET-03): Server und Host-Client im selben Prozess über eine Verbindung im
@@ -56,7 +59,8 @@ std::expected<math::DVec3, std::string> small_world(app::GameWorld& game) {
 }
 
 struct Player {
-    explicit Player(jobs::JobSystem* jobs) : game{{.worker_count = 1, .jobs = jobs}} {
+    explicit Player(jobs::JobSystem* jobs)
+        : game{{.content = app::sandbox_content(), .worker_count = 1, .jobs = jobs}} {
         game.physics().set_remote(true);
         replication::register_types(game.types());
         schema = std::make_unique<replication::Schema>(game.types());
@@ -75,7 +79,8 @@ struct Player {
 };
 
 void serve_two_players() {
-    auto created = app::ListenServer::create({.load = small_world, .port = u16{0}});
+    auto created = app::ListenServer::create(
+        {.content = app::sandbox_content(), .load = small_world, .port = u16{0}});
     REQUIRE(created);
     app::ListenServer& host = **created;
     REQUIRE(host.session().port().has_value());
@@ -161,4 +166,51 @@ TEST_CASE("Listen server serves an in-memory host and a UDP client", "[app][net]
 TEST_CASE("Listen server events arrive despite lag and loss", "[app][net]") {
     const SimulatedNetwork network{{.lag_ms = 40, .loss_percent = 5.0f}};
     serve_two_players();
+}
+
+TEST_CASE("Server hands the commands of players to the game content", "[app][net]") {
+    // Werfen und andere eigene Aktionen wertet das Spiel aus, nicht der Server (R7.3, E2).
+    app::GameContent content = app::sandbox_content();
+    u32 throws = 0;
+    u64 thrower = 0;
+    content.on_command = [&](app::GameWorld&, world::Entity figure,
+                             const input::ActionState& actions) {
+        if (actions.pressed("throw")) {
+            ++throws;
+            thrower = figure.id();
+        }
+    };
+    auto created = app::ListenServer::create({.content = content, .load = small_world});
+    REQUIRE(created);
+    app::ListenServer& host = **created;
+    Player player{nullptr};
+    auto connected =
+        app::NetClient::connect_local(player.game.world(), *player.schema, host.transport());
+    REQUIRE(connected);
+    player.net = std::move(*connected);
+    for (int i = 0; i < 600 && !player.net->ready(); ++i) {
+        CHECK(host.advance(1.0 / 60.0) == 1);
+        player.frame();
+    }
+    REQUIRE(player.net->ready());
+
+    // Drei Befehle, nur im mittleren wird geworfen.
+    input::ActionState actions{input::ActionMap::standard()};
+    for (int command = 0; command < 3; ++command) {
+        actions.begin_frame();
+        if (command == 1) {
+            actions.handle(platform::event::MouseButtonPressed{
+                .button = platform::MouseButton::Left, .x = 0.0f, .y = 0.0f});
+        }
+        actions.end_frame(1.0f / 60.0f);
+        player.net->send_command(actions);
+        player.frame();
+        CHECK(host.advance(1.0 / 60.0) == 1);
+    }
+    for (int i = 0; i < 60; ++i) {
+        CHECK(host.advance(1.0 / 60.0) == 1);
+        player.frame();
+    }
+    CHECK(throws == 1);
+    CHECK(thrower == player.net->figure_on_server());
 }

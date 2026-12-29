@@ -40,7 +40,6 @@ import ngine.script;
 import ngine.world;
 import app.game_world;
 import app.net_client;
-import app.physics;
 import app.player;
 import app.prediction;
 import :session;
@@ -51,6 +50,8 @@ using namespace ngine;
 
 // Wie ein Listen-Server seine Welt bekommt.
 export struct ListenServerDesc {
+    // Was das Spiel beiträgt, dasselbe wie in der Welt der Clients.
+    GameContent content;
     const asset::AssetDatabase* database = nullptr;
     const asset::AssetCache* cache = nullptr;
     // Worker der Client-Welt, die die Server-Welt mitbenutzt (ein Job-System für beide); muss den
@@ -58,7 +59,7 @@ export struct ListenServerDesc {
     jobs::JobSystem* jobs = nullptr;
     // .NET für die Skripte der Server-Welt; ohne keine Skripte.
     script::ScriptRuntime* runtime = nullptr;
-    // Lädt die Welt und liefert den Startpunkt neuer Figuren. Ohne Angabe der Spielplatz.
+    // Lädt die Welt und liefert den Startpunkt neuer Figuren. Ohne Angabe bleibt sie leer.
     std::function<std::expected<math::DVec3, std::string>(GameWorld&)> load;
     // UDP-Port für weitere Clients; ohne Angabe nur Verbindungen im Speicher.
     std::optional<u16> port;
@@ -88,8 +89,6 @@ public:
                 return std::unexpected(loaded.error());
             }
             spawn = *loaded;
-        } else {
-            spawn = game.load_playground().spawn;
         }
         auto session = ServerSession::create(game, spawn, std::move(desc.actions));
         if (!session) {
@@ -147,7 +146,8 @@ public:
 
 private:
     explicit ListenServer(const ListenServerDesc& desc)
-        : game_{std::make_unique<GameWorld>(GameWorldDesc{.database = desc.database,
+        : game_{std::make_unique<GameWorld>(GameWorldDesc{.content = desc.content,
+                                                          .database = desc.database,
                                                           .cache = desc.cache,
                                                           .jobs = desc.jobs,
                                                           .deterministic = true})} {}
