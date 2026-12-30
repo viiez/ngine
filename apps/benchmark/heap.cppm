@@ -2,14 +2,15 @@ module;
 
 #include <cstdint>
 
-extern "C" std::uint64_t ngine_thread_allocations() noexcept;
-extern "C" std::uint64_t ngine_process_allocations() noexcept;
-
 // Anforderungen auf dem Heap seit dem Start (R7.4), gezählt in heap_counter.cpp.
 export module benchmark.heap;
 
 import ngine.core;
 import ngine.memory;
+
+// Deklarationen mit extern "C" gehören zum globalen Modul, auch hier.
+extern "C" std::uint64_t ngine_thread_allocations() noexcept;
+extern "C" std::uint64_t ngine_process_allocations() noexcept;
 
 namespace benchmark {
 
