@@ -26,6 +26,8 @@ Sample-Koordinaten `i64`, Lage in Metern als `DVec3`.
 
 **Threading:** `ChunkStore` und `Streamer` gehören einem Thread. Jobs erzeugen und meshen in
 eigene Chunks bzw. mit eigenem `Mesher`; der Generator braucht als reine Funktion keine Sperre.
+Die Jobs des Streamers laufen im Hintergrund ([ADR 0066](../adr/0066-background-jobs.md)), mit
+`wait` als Arbeit am Bild; das Meshing reiht sich nach rund 2 ms neu ein.
 Der Streamer tauscht Chunks und Netze erst, wenn alle Netze einer Auswahl fertig sind, damit kein
 Frame Risse zeigt.
 

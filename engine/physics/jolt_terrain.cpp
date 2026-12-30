@@ -155,7 +155,7 @@ PhysicsWorld::Impl::needed_chunks(const terrain::TerrainData& data, math::DVec3 
 void PhysicsWorld::Impl::start_build(TerrainChunk& chunk, voxel::ChunkCoord coord,
                                      const terrain::ChunkMesh& mesh,
                                      const terrain::ChunkPlants* plants,
-                                     const terrain::VegetationTable* table) {
+                                     const terrain::VegetationTable* table, bool awaited) {
     auto build = std::make_shared<TerrainBuild>();
     build->version = mesh.version;
     // Stämme der Bäume (R6.5): Kapseln aus derselben Verteilung wie im Renderer, relativ zur Ecke
@@ -229,7 +229,11 @@ void PhysicsWorld::Impl::start_build(TerrainChunk& chunk, voxel::ChunkCoord coor
                         .count();
         build->done.store(true, std::memory_order_release);
     };
-    jobs->run(std::move(work), &terrain_jobs);
+    if (awaited) {
+        jobs->run(std::move(work), &terrain_jobs);
+    } else {
+        jobs->run_background(std::move(work), &terrain_jobs);
+    }
 }
 
 // Setzt eine fertige Form ein; liefert, ob sich die Kollision geändert hat.
@@ -370,7 +374,9 @@ void PhysicsWorld::Impl::sync_terrains() {
             const bool building = chunk.build && chunk.build->version == mesh.version &&
                                   chunk.build->plants == plants_version;
             if (!current && !building) {
-                start_build(chunk, coord, mesh, plants, table);
+                const bool awaited = settings.wait_for_terrain &&
+                                     (settings.wait_for_rebuilds || chunk.body.IsInvalid());
+                start_build(chunk, coord, mesh, plants, table, awaited);
             }
             if (chunk.version != mesh.version && chunk.body.IsInvalid()) {
                 missing = true;

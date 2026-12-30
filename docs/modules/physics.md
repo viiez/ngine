@@ -21,7 +21,8 @@ und Beobachter; ein Körper ohne Form unter sich bleibt eingefroren.
 **Abhängigkeiten:** `math`, `reflect`, `jobs`, `world`. Jolt nur im Adapter.
 
 **Threading:** Läuft im Hauptthread nach den Systemen der festen Phase; Jolt verteilt seine Arbeit
-selbst auf das Job-System. Ereignisse kommen nach dem Schritt im Hauptthread über den `EventBus`.
+selbst auf das Job-System. Formen des Terrains entstehen im Hintergrund, mit
+`wait_for_terrain` als Arbeit am Bild. Ereignisse kommen nach dem Schritt im Hauptthread über den `EventBus`.
 
 **Fallstricke**
 
