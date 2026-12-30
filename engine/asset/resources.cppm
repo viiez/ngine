@@ -125,6 +125,8 @@ struct ResourceStats {
     usize pending = 0;
 };
 
+// Gehört dem Hauptthread; der Debug-Build prüft es. Nur read() läuft in Jobs, und
+// Handle::get() darf dort lesen, solange update() nicht läuft.
 class ResourceManager {
 public:
     // database liefert die Pfade zu Kennungen (nullptr: nur erzeugte Ressourcen). Mit jobs liest

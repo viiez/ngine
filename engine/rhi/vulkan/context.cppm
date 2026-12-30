@@ -247,6 +247,7 @@ private:
 
 // Was Ressourcen vom Gerät brauchen. Lebt so lange wie das Device.
 struct DeviceContext {
+    ThreadOwner owner;
     VkPhysicalDevice physical_device = VK_NULL_HANDLE;
     VkDevice device = VK_NULL_HANDLE;
     VmaAllocator allocator = nullptr;
@@ -286,6 +287,7 @@ struct DeviceContext {
     // extra_submissions verzögert weiter (z. B. für die Präsentation, die die Timeline nicht
     // abdeckt).
     void retire(std::function<void()> destroy, u64 extra_submissions = 0) {
+        owner.check("rhi::Device");
         deletion.push(next_submission() + extra_submissions, transfer_next, std::move(destroy));
     }
 

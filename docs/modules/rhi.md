@@ -24,7 +24,8 @@ zusammen.
 
 **Abhängigkeiten:** `core`. Vulkan über volk und VMA nur im Backend.
 
-**Threading:** Ein `Device` darf nur von einem Thread zugleich benutzt werden. Ressourcen dürfen
+**Threading:** Ein `Device` gehört dem Thread, der es angelegt hat, auch das Zerstören seiner
+Ressourcen; der Debug-Build prüft das (`ThreadOwner`, TD-118). Ressourcen dürfen
 jederzeit zerstört werden, auch während ein Frame im Flug sie nutzt; das Backend gibt sie erst frei,
 wenn die GPU fertig ist.
 
