@@ -133,8 +133,8 @@ struct ActionValue {
 // Danach liefern value(), down(), pressed() und released() den Stand des Bildes. Für die feste
 // Simulation gibt es fixed(): Dort bleiben Flanken stehen, bis ein fester Schritt sie gesehen hat
 // (end_fixed_step()). Ein kurzer Tastendruck geht so bei niedriger Bildrate nicht verloren und
-// zählt bei hoher nicht doppelt. Läuft ohne Fenster: Tests und der Server füttern Ereignisse
-// direkt.
+// zählt bei hoher nicht doppelt. Läuft ohne Fenster: Tests geben Ereignisse direkt hinein, der
+// Server die Werte der Clients (apply()).
 class ActionState {
 public:
     ActionState() = default;

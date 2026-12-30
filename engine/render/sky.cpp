@@ -3,7 +3,6 @@ module;
 #include <algorithm>
 #include <array>
 #include <cmath>
-#include <numbers>
 #include <string_view>
 
 // Himmel und Nebel ohne GPU (R6.4): Dichte des Nebels, sein Gitter, sphärische Harmonische.
@@ -17,14 +16,9 @@ namespace ngine::render {
 
 namespace {
 
+using math::pi;
+using math::smoothstep;
 using math::Vec3;
-
-constexpr f32 pi = std::numbers::pi_v<f32>;
-
-f32 smoothstep(f32 edge0, f32 edge1, f32 x) noexcept {
-    const f32 t = std::clamp((x - edge0) / (edge1 - edge0), 0.0f, 1.0f);
-    return t * t * (3.0f - 2.0f * t);
-}
 
 } // namespace
 

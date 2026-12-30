@@ -384,6 +384,7 @@ void apply_time_options(ngine::world::World& world, const Options& options) {
 Options parse_options(std::span<char*> args) {
     Options o;
     app::CommandLine cli;
+    cli.log_level();
     // Modi.
     cli.flag("--headless", o.headless);
     cli.flag("--jobs-demo", o.jobs_demo);

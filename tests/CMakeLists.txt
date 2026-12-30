@@ -3,6 +3,7 @@ find_package(Catch2 3 REQUIRED)
 find_package(glm CONFIG REQUIRED)
 
 add_executable(ngine_tests
+    core/hash_tests.cpp
     core/log_tests.cpp
     core/events_tests.cpp
     core/thread_rules_tests.cpp

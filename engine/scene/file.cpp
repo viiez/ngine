@@ -306,18 +306,11 @@ constexpr u32 binary_magic = 0x4353474Eu; // „NGSC“
 
 // Prüfsumme über den Aufbau eines Typs (Namen und Arten der Felder, rekursiv): Eine Binärszene
 // passt nur zu einem Build mit demselben Aufbau.
-u64 layout_hash(const reflect::TypeInfo& type, u64 hash = 14695981039346656037ull) {
-    const auto mix = [&](std::string_view text) {
-        for (const char c : text) {
-            hash = (hash ^ static_cast<u8>(c)) * 1099511628211ull;
-        }
-        hash = (hash ^ 0xFFu) * 1099511628211ull;
-    };
-    mix(type.name);
-    hash = (hash ^ static_cast<u64>(type.kind)) * 1099511628211ull;
-    hash = (hash ^ type.size) * 1099511628211ull;
+Fnv1a layout_hash(const reflect::TypeInfo& type, Fnv1a hash = Fnv1a{}) {
+    // 0xFF kommt in UTF-8 nicht vor und trennt die Namen.
+    hash.add(type.name).step(0xFFu).step(static_cast<u64>(type.kind)).step(type.size);
     for (const reflect::Field& field : type.fields) {
-        mix(field.name);
+        hash.add(field.name).step(0xFFu);
         hash = layout_hash(*field.type, hash);
     }
     return hash;
@@ -457,7 +450,7 @@ std::vector<std::byte> save_scene_binary(const world::World& world, const Prefab
     writer.write(static_cast<u32>(types.size()));
     for (const reflect::TypeInfo* type : types) {
         writer.write_string(type->name);
-        writer.write(layout_hash(*type));
+        writer.write(layout_hash(*type).value());
     }
     writer.write(static_cast<u32>(entries.size()));
     for (usize i = 0; i < entries.size(); ++i) {
@@ -513,7 +506,7 @@ Result<usize> load_scene_binary(world::World& world, std::span<const std::byte> 
             log::warn("Binary scene: component '{}' is unknown and is skipped", name);
             continue;
         }
-        if (layout_hash(*type) != hash) {
+        if (layout_hash(*type).value() != hash) {
             return std::unexpected(std::format("Binary scene does not match this build (layout of "
                                                "'{}' changed); save it again from the JSON scene",
                                                name));

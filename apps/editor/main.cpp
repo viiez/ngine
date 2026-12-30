@@ -58,7 +58,6 @@
 //   --no-audio      ohne Audio-Gerät (Null-Gerät), z. B. für automatische Tests
 
 #include <algorithm>
-#include <charconv>
 #include <chrono>
 #include <cstddef>
 #include <expected>
@@ -88,6 +87,7 @@ import ngine.world;
 import ngine.terrain;
 import ngine.scene;
 import ngine.editor_ui;
+import app.command_line;
 import app.model_scene;
 import app.input_bindings;
 import app.paths;
@@ -142,51 +142,30 @@ struct Options {
 
 Options parse_options(std::span<char*> args) {
     Options options;
-    for (std::size_t i = 1; i < args.size(); ++i) {
-        const std::string_view arg{args[i]};
-        if (arg == "--scene" && i + 1 < args.size()) {
-            options.scene_path = std::string{args[++i]};
-        } else if (arg == "--save" && i + 1 < args.size()) {
-            options.save_path = std::string{args[++i]};
-        } else if (arg == "--no-audio") {
-            options.audio = false;
-        } else if (arg == "--model" && i + 1 < args.size()) {
-            options.model_path = std::string{args[++i]};
-        } else if (arg == "--assets" && i + 1 < args.size()) {
-            options.assets_path = std::string{args[++i]};
-        } else if (arg == "--shaders" && i + 1 < args.size()) {
-            options.shaders_path = std::string{args[++i]};
-        } else if (arg == "--terrain") {
-            options.terrain = true;
-        } else if (arg == "--insert" && i + 1 < args.size()) {
-            options.insert_path = std::string{args[++i]};
-        } else if ((arg == "--frames" || arg == "--play" || arg == "--host-play") &&
-                   i + 1 < args.size()) {
-            const std::string_view value{args[++i]};
-            u64 frames = 0;
-            if (std::from_chars(value.data(), value.data() + value.size(), frames).ec ==
-                std::errc{}) {
-                (arg == "--frames" ? options.frames : options.play_frames) = frames;
-                options.host_play = options.host_play || arg == "--host-play";
-            }
-        } else if (arg == "--port" && i + 1 < args.size()) {
-            const std::string_view value{args[++i]};
-            u16 port = 0;
-            if (std::from_chars(value.data(), value.data() + value.size(), port).ec ==
-                std::errc{}) {
-                options.port = port;
-            }
-        } else if (arg == "--no-vsync") {
-            options.vsync = false;
-        } else if (arg == "--baseline") {
-            options.baseline = true;
-        } else if (arg == "--no-ini") {
-            options.ini = false;
-        } else if (arg == "--no-cache") {
-            options.cache = false;
-        } else {
-            log::warn("Unknown option: {}", arg);
-        }
+    app::CommandLine cli;
+    cli.log_level();
+    cli.value("--scene", options.scene_path);
+    cli.value("--save", options.save_path);
+    cli.value("--model", options.model_path);
+    cli.value("--assets", options.assets_path);
+    cli.value("--shaders", options.shaders_path);
+    cli.value("--insert", options.insert_path);
+    cli.flag("--terrain", options.terrain);
+    cli.value("--frames", options.frames);
+    cli.value("--play", options.play_frames);
+    cli.values("--host-play", 1, [&](std::span<const std::string_view> values) {
+        options.play_frames = app::parse_number<u64>(values[0]);
+        options.host_play = options.play_frames.has_value();
+        return options.host_play;
+    });
+    cli.value("--port", options.port);
+    cli.flag("--no-audio", options.audio, false);
+    cli.flag("--no-vsync", options.vsync, false);
+    cli.flag("--baseline", options.baseline);
+    cli.flag("--no-ini", options.ini, false);
+    cli.flag("--no-cache", options.cache, false);
+    for (const std::string& problem : cli.parse(args)) {
+        log::warn("{}", problem);
     }
     return options;
 }

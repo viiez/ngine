@@ -18,6 +18,10 @@ zur Hardware unter Linux aus `/proc/cpuinfo`, `/proc/meminfo`, `/etc/os-release`
 Registry, `GetLogicalProcessorInformationEx()`, `IsProcessorFeaturePresent()` und
 `GlobalMemoryStatusEx()` und `GetProcessMemoryInfo()` aus `psapi` (`system_windows.cpp`).
 
+**Threading:** Ein `Window` und seine Ereignisse gehören dem Hauptthread; SDL verlangt es so. `run_process()`,
+`system_info()` und `process_memory()` haben keinen gemeinsamen Zustand und dürfen aus jedem Thread gerufen werden;
+`run_process()` blockiert ihn.
+
 **Fallstricke**
 
 - Plattformcode gehört nur hierher und in andere Adapter; kein `#ifdef _WIN32` außerhalb.

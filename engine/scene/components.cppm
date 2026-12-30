@@ -1,7 +1,5 @@
 module;
 
-#include <numbers>
-
 // Komponenten, die beschreiben, was eine Szene zeigt: Kamera, Netze, Lichter, Partikel, Decals,
 // Wind (die Uhr und die Luft stehen in :sky). Der Renderer liest sie; Server und Skripte brauchen
 // sie auch ohne ihn.
@@ -19,7 +17,7 @@ export namespace ngine::scene {
 // Kamera aus, mit umgekehrter Tiefe und unendlich fernem Horizont.
 struct Camera {
     // Senkrechter Öffnungswinkel im Bogenmaß.
-    f32 fov_y = 60.0f * std::numbers::pi_v<f32> / 180.0f;
+    f32 fov_y = math::radians(60.0f);
     // Nahe Ebene in Metern; eine ferne gibt es nicht.
     f32 near_plane = 0.05f;
     // Faktor auf das HDR-Bild vor dem Tone Mapping.
@@ -129,7 +127,7 @@ struct SpotLight {
     f32 intensity = 10.0f;
     f32 range = 10.0f;
     f32 inner_angle = 0.0f;
-    f32 outer_angle = std::numbers::pi_v<f32> / 4.0f;
+    f32 outer_angle = math::pi / 4.0f;
     bool active = true;
     // Wie bei PointLight (R6.3): Schatten in einer Kachel des Atlas, Vorrang, Flackern.
     bool cast_shadows = false;

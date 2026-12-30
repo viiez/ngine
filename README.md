@@ -88,7 +88,8 @@ Shader unter `engine/shaders/`, Texturen und Modelle lädt der Editor ohne Neust
 `--assets <pfad>` und `--shaders <pfad>` (Asset-Ordner und Shader-Quellen, sonst vom
 Arbeitsverzeichnis aufwärts gesucht), `--insert <pfad>` (Modell aus dem Asset-Ordner einfügen),
 `--frames <n>`, `--play <n>` (gleich spielen und nach n Frames stoppen), `--no-vsync`,
-`--baseline`, `--no-ini` (Lage der Fenster weder laden noch speichern). Log und Lage der Fenster
+`--baseline`, `--no-ini` (Lage der Fenster weder laden noch speichern). Sandbox, Editor und Benchmark
+schreiben mit `--log-level debug` auch die Meldungen für die Fehlersuche ins Log. Log und Lage der Fenster
 liegen im Benutzerordner unter `NGine/editor.log` und `NGine/editor.ini`.
 
 ## Dokumentation

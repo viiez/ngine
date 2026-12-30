@@ -447,7 +447,7 @@ detail::RayFrame RendererCore::prepare_rays(const Renderer& renderer, bool activ
     };
     // Danach folgen die Decals und Effekte (R6.8), die renderer.cpp schreibt.
     static_assert(sizeof(RayTail) == offsetof(GpuFrame, decals) - offsetof(GpuFrame, tlas));
-    constexpr f32 degrees = 3.14159265358979f / 180.0f;
+    constexpr f32 degrees = math::radians(1.0f);
     const f32 reach = result.distance;
     RayTail tail{
         .tlas = result.active ? tlas->device_address() : 0,

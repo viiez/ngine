@@ -13,60 +13,32 @@ import ngine.world;
 
 namespace ngine::replication {
 
-namespace {
-
-class Fnv {
-public:
-    void add(std::string_view text) noexcept {
-        for (const char c : text) {
-            add_byte(static_cast<u8>(c));
-        }
-        // Trenner, damit "ab"+"c" und "a"+"bc" verschieden sind.
-        add_byte(0);
-    }
-    void add(u64 value) noexcept {
-        for (u32 i = 0; i < 8; ++i) {
-            add_byte(static_cast<u8>(value >> (i * 8)));
-        }
-    }
-    [[nodiscard]] u64 value() const noexcept {
-        return hash_;
-    }
-
-private:
-    void add_byte(u8 byte) noexcept {
-        hash_ ^= byte;
-        hash_ *= 1099511628211ull;
-    }
-    u64 hash_ = 14695981039346656037ull;
-};
-
-} // namespace
-
 Schema::Schema(const reflect::TypeRegistry& types) {
     const reflect::TypeInfo* transform = types.find<world::Transform>();
-    Fnv hash;
+    Fnv1a hash;
     hash.add(u64{protocol_version});
+    // Null als Trenner, damit "ab"+"c" und "a"+"bc" verschieden sind.
+    const auto add_name = [&hash](std::string_view name) { hash.add(name).step(0); };
     for (const reflect::TypeInfo* type : types.types()) {
         if (!type->replicated || type->retired || type->kind != reflect::Kind::Struct) {
             continue;
         }
         verify(components_.size() < 0xFFFF, "At most 65535 replicated components");
         SchemaComponent component{.type = type, .codec = Codec::Fields, .fields = {}, .parts = 0};
-        hash.add(type->name);
+        add_name(type->name);
         if (type == transform) {
             component.codec = Codec::Transform;
             component.parts = 3;
             transform_ = static_cast<u16>(components_.size());
-            hash.add("codec:transform");
+            add_name("codec:transform");
         } else {
             for (const reflect::Field& field : type->fields) {
                 if (field.local) {
                     continue;
                 }
                 component.fields.push_back(&field);
-                hash.add(field.name);
-                hash.add(field.type->name);
+                add_name(field.name);
+                add_name(field.type->name);
             }
             component.parts = static_cast<u32>(component.fields.size());
         }

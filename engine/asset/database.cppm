@@ -37,15 +37,7 @@ struct AssetRef {
 // Standardszene): FNV-1a-Hash von „generated:<name>“. Gleicher Name, gleiche Kennung über
 // Programmstarts hinweg, deshalb lassen sich Szenen damit speichern.
 [[nodiscard]] constexpr AssetId generated_id(std::string_view name) noexcept {
-    u64 hash = 14695981039346656037ull;
-    for (const char c : std::string_view{"generated:"}) {
-        hash ^= static_cast<u8>(c);
-        hash *= 1099511628211ull;
-    }
-    for (const char c : name) {
-        hash ^= static_cast<u8>(c);
-        hash *= 1099511628211ull;
-    }
+    const u64 hash = Fnv1a{}.add("generated:").add(name).value();
     return hash == 0 ? 1 : hash;
 }
 
