@@ -27,8 +27,8 @@ wenn Hintergrundarbeit eine eigene Schlange hat (Befunde L5, L6 in
   Beliebigen Hintergrund mitzunehmen, hätte im Nachbau 135 statt 2 ms gekostet, weil 200 fremde Jobs davor lagen.
 - **Wartet jemand außerhalb des Hintergrunds auf Hintergrundjobs, ruht die Obergrenze** (Laden beim Start, Beenden,
   Tests). Dann gibt es kein Bild, für das ein Worker frei bleiben müsste.
-- **Wer im selben Bild wartet, startet die Arbeit als Arbeit am Bild.** Das betrifft Server und Host, die auf Terrain
-  und Kollision warten.
+- **Wer im selben Bild wartet, startet die Arbeit als Arbeit am Bild.** Das betrifft etwa den
+  dedizierten Server, der auf Terrain und Kollision wartet.
 - **Danach nutzen Sandbox und Editor alle Kerne,** wie Server und Benchmark.
 
 ## Konsequenzen
