@@ -218,6 +218,7 @@ void World::check_structural_change() const {
     verify(
         !running_systems_,
         "Change through the world while systems are running: systems only change their components");
+    owner_.check("World");
 }
 
 Entity World::create() {
@@ -232,10 +233,12 @@ Entity World::create(std::string_view name) {
 }
 
 usize World::entity_count() const {
+    check_access();
     return static_cast<usize>(ecs_count_id(impl_->world, impl_->tag));
 }
 
 u64 World::entity_from_index(u32 index) const {
+    check_access();
     if (index == 0) {
         return 0;
     }
@@ -248,6 +251,7 @@ u64 World::entity_from_index(u32 index) const {
 }
 
 std::vector<u64> World::entity_ids() const {
+    check_access();
     std::vector<u64> ids;
     ecs_iter_t it = ecs_each_id(impl_->world, impl_->tag);
     while (ecs_each_next(&it)) {
@@ -262,7 +266,10 @@ ComponentId World::component_by_key(reflect::TypeKey key) {
         return it->second;
     }
     const ComponentId id = component(types_->get_key(key));
-    impl_->by_key.emplace(key, id);
+    // Während der Systeme rufen mehrere Threads hier an; dann nur lesen.
+    if (!running_systems_) {
+        impl_->by_key.emplace(key, id);
+    }
     return id;
 }
 
@@ -314,6 +321,7 @@ const reflect::TypeInfo* World::component_type(ComponentId component) const noex
 }
 
 bool World::alive(u64 entity) const noexcept {
+    check_access();
     return entity != 0 && ecs_is_alive(impl_->world, entity);
 }
 
@@ -332,21 +340,25 @@ void* World::ensure(u64 entity, ComponentId component) {
 }
 
 void World::modified(u64 entity, ComponentId component) {
+    check_access();
     check_structural_change();
     ecs_modified_id(impl_->world, entity, component);
 }
 
 const void* World::get(u64 entity, ComponentId component) const {
+    check_access();
     verify(alive(entity), "Component on an entity that is not alive");
     return ecs_get_id(impl_->world, entity, component);
 }
 
 void* World::get_mut(u64 entity, ComponentId component) {
+    check_access();
     verify(alive(entity), "Component on an entity that is not alive");
     return ecs_get_mut_id(impl_->world, entity, component);
 }
 
 bool World::has(u64 entity, ComponentId component) const {
+    check_access();
     verify(alive(entity), "Component on an entity that is not alive");
     return ecs_has_id(impl_->world, entity, component);
 }
@@ -391,11 +403,13 @@ void World::set_parent(u64 child, u64 parent) {
 }
 
 u64 World::parent(u64 entity) const {
+    check_access();
     verify(alive(entity), "parent() on an entity that is not alive");
     return ecs_get_target(impl_->world, entity, EcsChildOf, 0);
 }
 
 std::vector<u64> World::children(u64 entity) const {
+    check_access();
     verify(alive(entity), "children() on an entity that is not alive");
     std::vector<u64> ids;
     ecs_iter_t it = ecs_children(impl_->world, entity);
@@ -505,6 +519,7 @@ void World::for_each_parent_first(ComponentId own, ComponentId out, ComponentId 
 }
 
 void World::for_each_component(u64 entity, ComponentVisitor visitor) const {
+    check_access();
     verify(alive(entity), "for_each_component() on an entity that is not alive");
     const ecs_type_t* type = ecs_get_type(impl_->world, entity);
     if (type == nullptr) {
@@ -613,6 +628,7 @@ Chunk make_chunk(const ecs_iter_t& it, std::span<const Term> terms) {
 } // namespace
 
 void QueryBase::for_each_chunk(ChunkVisitor visitor) const {
+    world_->check_access();
     ecs_world_t* world = world_->impl_->world;
     const auto* query = static_cast<const ecs_query_t*>(query_);
     // Aufgeschobene Strukturänderungen: Was visitor anlegt oder entfernt, wirkt erst nach der
@@ -626,6 +642,7 @@ void QueryBase::for_each_chunk(ChunkVisitor visitor) const {
 }
 
 void QueryBase::collect(std::vector<Chunk>& out) const {
+    world_->check_access();
     ecs_iter_t it = ecs_query_iter(world_->impl_->world, static_cast<const ecs_query_t*>(query_));
     while (ecs_query_next(&it)) {
         if (it.count > 0) {
@@ -635,6 +652,7 @@ void QueryBase::collect(std::vector<Chunk>& out) const {
 }
 
 usize QueryBase::count() const {
+    world_->check_access();
     return static_cast<usize>(ecs_query_count(static_cast<const ecs_query_t*>(query_)).entities);
 }
 

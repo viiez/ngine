@@ -6,6 +6,7 @@ add_executable(ngine_tests
     core/cpu_check_tests.cpp
     core/log_tests.cpp
     core/events_tests.cpp
+    core/thread_rules_tests.cpp
     core/types_tests.cpp
     filesystem/filesystem_tests.cpp
     input/input_tests.cpp

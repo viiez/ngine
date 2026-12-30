@@ -24,6 +24,8 @@ nur in den Adaptern.
 **Threading:** Drei Threads. Der Hauptthread schickt Befehle; der Mixer läuft im Rückruf des Geräts
 und sperrt dort nie, fordert keinen Speicher an und liest nie von der Platte; der `Streamer` füllt
 die Ringe der Ströme. Zwischen ihnen liegen Warteschlangen ohne Sperren (ein Schreiber, ein Leser).
+`AudioEngine` gehört dem Thread, der sie angelegt hat; der Debug-Build prüft das (`ThreadOwner`,
+TD-118).
 
 **Fallstricke**
 

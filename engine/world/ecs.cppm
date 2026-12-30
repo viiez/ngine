@@ -268,7 +268,8 @@ public:
     // Meldet den Typ bei Bedarf als Komponente an, samt den Komponenten, die er braucht
     // (TypeInfo::required). Er muss aus types() stammen.
     [[nodiscard]] ComponentId component(const reflect::TypeInfo& type);
-    // Wie component<T>() für einen Schlüssel aus reflect::type_key<T>().
+    // Wie component<T>() für einen Schlüssel aus reflect::type_key<T>(). Auch aus parallelen
+    // Systemen erlaubt, wenn der Typ schon angemeldet ist.
     [[nodiscard]] ComponentId component_by_key(reflect::TypeKey key);
     // Typ einer angemeldeten Komponente, sonst nullptr.
     [[nodiscard]] const reflect::TypeInfo* component_type(ComponentId component) const noexcept;
@@ -337,12 +338,19 @@ private:
     friend class Schedule;
 
     void check_structural_change() const;
+    // Außerhalb der Systeme darf nur der Thread der Welt an ihre Daten.
+    void check_access() const {
+        if (!running_systems_) {
+            owner_.check("World");
+        }
+    }
 
     struct Impl;
     std::unique_ptr<Impl> impl_;
     const reflect::TypeRegistry* types_;
     Time time_;
     bool running_systems_ = false;
+    ThreadOwner owner_;
 };
 
 namespace detail {
