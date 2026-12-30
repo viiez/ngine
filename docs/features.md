@@ -26,14 +26,16 @@ eine Komponente.
 | CORE-02 | Logging | Stufen, austauschbare Sinks, Konsole | A1 | fertig |
 | CORE-03 | Versionsinfo | Engine-Name und Version aus CMake | A1 | fertig |
 | CORE-04 | Prüfungen | `ngine::verify()` bricht mit Meldung, Datei und Zeile ab | A2 | fertig |
-| CORE-05 | Job-System | Tasks mit Abhängigkeiten auf allen Kernen: Work-Stealing, `Counter`, `TaskGraph`, `parallel_for` ([ADR 0015](adr/0015-own-job-system.md)) | A3 | fertig |
-| CORE-06 | Speicher-Allokatoren | Frame-, Pool- und Linear-Allokatoren mit Budget-Tracking (`ngine.memory`, `std::pmr`) | A3 | fertig |
-| CORE-07 | Profiling | Tracy-Zonen für CPU (A3) und GPU (pro Pass des Render-Graphs über Zeitstempel, `render::GpuProfiler`, R1.3), Thread-Namen, Plots; seit R7.2 ohne Tracy CPU-Zeit je Abschnitt (jedes ECS-System, Physik, Terrain, Renderer) und Statistik der Bildzeiten | A3 / R1.3 / R7.2 | fertig |
+| CORE-05 | Job-System | Tasks mit Abhängigkeiten auf allen Kernen: Work-Stealing, `Counter`, `TaskGraph`, `parallel_for` ([ADR 0015](adr/0015-own-job-system.md)); seit R7.4 eigene Schlange für Hintergrundarbeit mit Obergrenze, `run_background()` ([ADR 0066](adr/0066-background-jobs.md)) | A3 / R7.4 | fertig |
+| CORE-06 | Speicher | Pool-Allokator für Jobs und Verbuchung je Kategorie (`ngine.memory`); Frame- und Linear-Allokator und Budgets sind seit R7.4 fort, weil sie niemand nutzte | A3 / R7.4 | fertig |
+| CORE-07 | Profiling | Tracy-Zonen für CPU (A3) und GPU (pro Pass des Render-Graphs über Zeitstempel, `render::GpuProfiler`, R1.3), Thread-Namen, Plots; seit R7.2 ohne Tracy CPU-Zeit je Abschnitt (jedes ECS-System, Physik, Terrain, Renderer) und Statistik der Bildzeiten, im Benchmark auch die Anforderungen auf dem Heap (R7.4) | A3 / R1.3 / R7.2 | fertig |
 | CORE-08 | Reflection | Typinformationen für Editor, Speichern, Netzwerk und C#: `ngine.reflect` mit Builder-API ([ADR 0018](adr/0018-own-reflection.md)); Enums, Arrays und Entity-Verweise folgen bei Bedarf | A4 | fertig |
 | CORE-09 | Serialisierung | JSON mit eigenem Parser und Binärformat, beides über Reflection ([ADR 0020](adr/0020-scene-format-json.md)) | A4 | fertig |
 | CORE-10 | Mathematik | Eigene Vektoren, Matrizen, Quaternionen und Projektionen in `ngine.math`, gegen GLM getestet; `Affine` mit 64-Bit-Verschiebung ([ADR 0025](adr/0025-own-math-mixed-precision.md)) | R1.1 | fertig |
 | CORE-11 | Ereignisse | Lose gekoppelte Nachrichten zwischen Systemen (`events::EventBus` in `ngine.core`, sofort oder gesammelt pro Frame) | R2.2 | fertig |
 | CORE-12 | Log-Datei | Sink, der in eine Datei schreibt (`log::FileSink`, der Editor schreibt in den Benutzerordner) | R2.1 | fertig |
+| CORE-13 | Prüfung der Threads | `ThreadOwner`: Welt, Ressourcen, Transport, Audio und GPU-Gerät melden im Debug-Build Zugriffe aus dem falschen Thread oder aus einem Job | R7.4 | fertig |
+| CORE-14 | Befehlssatz x86-64-v3 | Engine und Jolt bauen mit AVX2, FMA und BMI2; auf einer älteren CPU endet jedes Programm mit einer Meldung ([ADR 0067](adr/0067-x86-64-v3-baseline.md)) | R7.4 | fertig |
 
 ## Plattform
 

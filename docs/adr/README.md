@@ -75,3 +75,4 @@ betroffene Code einreichen.
 | [0064](0064-layers-and-module-cut.md) | Acht Schichten mit Core ganz unten und dem ECS unter der Laufzeit; `world` wird in ECS, `terrain` und `scene` geteilt, `ngine.game` als Rahmen für Spiele ohne Renderer; die CI prüft die Importe | angenommen |
 | [0065](0065-predicted-actions-in-cpp.md) | Was der Client vorhersagt (Bewegung, Graben), rechnet einmal C++ auf Server und Client; C# stellt es über replizierte Felder ein und reagiert auf Ereignisse (ergänzt 0053) | angenommen |
 | [0066](0066-background-jobs.md) | Hintergrundarbeit in eigener Schlange des Job-Systems (`run_background()`) mit Obergrenze, `wait()` hilft nur bei Arbeit am Bild (ergänzt 0015) | angenommen |
+| [0067](0067-x86-64-v3-baseline.md) | Engine und Jolt bauen mit x86-64-v3 (AVX2, FMA, BMI2); der Compiler fasst nie von selbst zu FMA zusammen, und jedes Programm prüft die CPU vor `main()` (ergänzt 0039 und 0045) | angenommen |

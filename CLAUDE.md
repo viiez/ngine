@@ -69,7 +69,10 @@ Voraussetzungen: CMake 3.28 oder neuer, Ninja, `VCPKG_ROOT` zeigt auf vcpkg (Ver
   für `clang-scan-deps`, `libstdc++-14-dev`), CMake 3.28. Clang 18 kann `std::expected` aus
   libstdc++ nicht übersetzen. Code darf nichts brauchen, was diese Baseline nicht kann. Die CI baut
   zusätzlich mit dem neuesten stabilen Clang (Release, mit Tests) als Frühwarnung.
-- Windows: MSVC (aktuelles Visual Studio) aus einer Developer-Konsole. GCC erst ab Version 14.
+- Windows: MSVC (Visual Studio 2022 oder neuer) aus einer Developer-Konsole. GCC geht nur mit angepasstem
+  Port von Jolt (ADR 0067).
+- Alles baut mit x86-64-v3 (AVX2). Ein neues Programm ruft in seinem CMakeLists.txt
+  `ngine_check_cpu_at_start()` auf, damit es auf einer alten CPU mit einer Meldung endet.
 
 ```sh
 cmake --preset linux-clang-debug        # bzw. windows-msvc-debug
@@ -121,6 +124,8 @@ ctest --preset linux-clang-debug --parallel 4
 - Fachsprache im Code ist Englisch: Bezeichner, Dateien, Ordner, Assets, Schalter und ihre Werte, Log
   und Fehlermeldungen, Testnamen, Oberfläche, CI. Deutsch sind `docs/`, Commits und PRs; Kommentare in
   einer der beiden Sprachen.
+- Arbeit, auf die kein Bild wartet, startet `run_background()` statt `run()` (ADR 0066), in Stücken von
+  wenigen Millisekunden. Objekte, die einem Thread gehören, prüfen das mit `ThreadOwner`.
 - Keine nackten `new`/`delete`; Besitz über `std::unique_ptr`/`std::shared_ptr` oder Handles.
 - Keine Warnungen (CI mit `NGINE_WARNINGS_AS_ERRORS=ON`). Formatierung mit `.clang-format`.
 - Testnamen (`TEST_CASE`) nur ASCII: ctest gibt sie unter Windows sonst falsch kodiert weiter.

@@ -276,7 +276,8 @@ Ergebnis.
    - **Bitgleichheit:** Generator und Vegetation bleiben bei `-ffp-contract=off`, die Prüfsummen
      wachen weiter. Jolt bekommt dieselben Schalter (TD-48).
    - **Eigene dünne SIMD-Schicht** in `ngine.math` (Typen für 4 und 8 Lanes über Intrinsics) statt
-     einer Bibliothek wie Highway, die vieles über Makros steuert.
+     einer Bibliothek wie Highway, die vieles über Makros steuert. Seit R7.4 (viiez, 30.12.2026) erst mit
+     dem ersten Code, der sie braucht, siehe [R7.4](R7.4-foundation.md#zur-abstimmung).
    - **Struct of Arrays in heißen Pfaden** (Transforms, Culling, Animation, Abgleich mit der Physik),
      geprüft je Modul vom Agenten für Low-Level-Leistung.
 6. **Umgang mit Befunden:** was sofort umgebaut wird, was als Schuld mit Frist kommt, was bis
