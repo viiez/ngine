@@ -172,6 +172,8 @@ void register_types(reflect::TypeRegistry& types) {
 
 std::vector<std::string> source_names() {
     std::vector<std::string> names;
+    names.reserve(key_names.size() + mouse_button_names.size() + mouse_axis_names.size() +
+                  pad_button_names.size() + pad_axis_names.size());
     for (const char* name : key_names) {
         names.push_back(std::format("Key.{}", name));
     }

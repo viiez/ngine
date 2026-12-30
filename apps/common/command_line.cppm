@@ -127,6 +127,17 @@ public:
         return parse(std::span<const std::string_view>{views});
     }
 
+    // --log-level trace|debug|info|warn|error|fatal|off: Vorgabe ist info.
+    void log_level() {
+        values("--log-level", 1, [](std::span<const std::string_view> values) {
+            const auto level = log::parse_level(values[0]);
+            if (level) {
+                log::set_level(*level);
+            }
+            return level.has_value();
+        });
+    }
+
 private:
     struct Option {
         std::string name;

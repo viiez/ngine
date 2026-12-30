@@ -29,7 +29,7 @@ END = "<!-- module-map:end -->"
 MODULES = {
     "core": ("Zahlentypen, Log, Prüfungen, Version, Ereignisse", "Core"),
     "math": ("Vektoren, Matrizen, Quaternionen, 64-Bit-Lagen", "Core"),
-    "memory": ("Allokatoren mit Budget (`std::pmr`)", "Core"),
+    "memory": ("Pool für Objekte, Verbuchung von Speicher je Kategorie", "Core"),
     "jobs": ("Job-System mit Work-Stealing, `TaskGraph`, `parallel_for`", "Core"),
     "profile": ("Profiling-Zonen und GPU-Zeitleisten (Tracy), CPU-Zeit je Abschnitt und Bildzeiten für den Benchmark", "Core"),
     "reflect": ("Typinformationen und Registry der Komponenten", "Core"),

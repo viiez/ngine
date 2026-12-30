@@ -96,6 +96,16 @@ ngine::log::Record record(ngine::log::Level level, std::string_view message) {
 
 } // namespace
 
+TEST_CASE("Level names read back", "[core][log]") {
+    using ngine::log::Level;
+    for (const Level level : {Level::Trace, Level::Debug, Level::Info, Level::Warn, Level::Error,
+                              Level::Fatal, Level::Off}) {
+        CHECK(ngine::log::parse_level(ngine::log::to_string(level)) == level);
+    }
+    CHECK_FALSE(ngine::log::parse_level("verbose").has_value());
+    CHECK_FALSE(ngine::log::parse_level("").has_value());
+}
+
 TEST_CASE("RingSink keeps the newest messages up to its capacity", "[core][log]") {
     ngine::log::RingSink ring{3};
     const auto start = ring.version();

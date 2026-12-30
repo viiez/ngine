@@ -1,7 +1,7 @@
 module;
 
 #include <optional>
-#include <string>
+#include <string_view>
 #include <utility>
 
 // Materialtabelle des Terrains für Sandbox und Editor (R4.3): terrain/default.terrain-materials
@@ -28,8 +28,8 @@ public:
         return table_;
     }
     // Datei der Tabelle, leer ohne Asset-Ordner.
-    [[nodiscard]] const std::string& path() const noexcept {
-        return path_;
+    [[nodiscard]] std::string_view path() const noexcept {
+        return file_ ? std::string_view{file_->path()} : std::string_view{};
     }
 
     // Lädt neu, wenn sich die Datei geändert hat; true, wenn die Tabelle jetzt anders ist. Eine
@@ -44,8 +44,7 @@ public:
 private:
     [[nodiscard]] terrain::TerrainMaterials load() const;
 
-    std::string path_;
-    std::optional<filesystem::FileWatcher> watcher_;
+    std::optional<filesystem::WatchedFile> file_;
     terrain::TerrainMaterials table_;
 };
 

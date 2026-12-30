@@ -8,4 +8,5 @@ export import :check;
 export import :result;
 export import :version;
 export import :events;
+export import :hash;
 export import :thread;

@@ -132,7 +132,7 @@ void print_usage() {
                "        [--realtime] [--headless] [--detail]\n"
                "        [--baseline] [--no-mesh-shaders] [--no-raytracing]\n"
                "        [--step <s>] [--view <m>] [--stages <n>] [--seconds <s>] [--settle <n>]\n"
-               "        [--validation]\n"
+               "        [--validation] [--log-level trace|debug|info|warn|error|fatal|off]\n"
                "        [rules] [--out <report.json>] [--markdown <report.md>]\n"
                "    or ngine_benchmark --list\n"
                "    or ngine_benchmark --compare <before.json> <after.json> [rules]\n"
@@ -719,6 +719,7 @@ int run_measure(const Options& options) {
 int run(std::span<char*> args) {
     Options options;
     app::CommandLine command_line;
+    command_line.log_level();
     command_line.values("--compare", 2, [&](std::span<const std::string_view> values) {
         options.compare.assign(values.begin(), values.end());
         return true;

@@ -15,8 +15,8 @@ auflisten, Benutzerordner und Ordner des Programms, dazu das Beobachten von Ordn
 - Pfade: `join()`, `normalize()`, `relative()` (mit `/`), `parent_path()`, `file_name()`,
   `extension()` (klein, mit Punkt).
 - Ordner: `executable_dir()` (TD-12), `user_data_dir()` mit Unterordner der Anwendung.
-- `:watcher`: `FileWatcher` mit `FileEvent`; fragt den Ordner in einem Intervall ab (Polling,
-  [ADR 0034](../adr/0034-hot-reload-polling-slang-runtime.md)).
+- `:watcher`: `FileWatcher` mit `FileEvent` für einen Ordner, `WatchedFile` für eine einzelne Datei;
+  beide fragen in einem Intervall ab (Polling, [ADR 0034](../adr/0034-hot-reload-polling-slang-runtime.md)).
 - `:platform` (intern): Benutzerordner, Pfad der Programmdatei und das Warten auf den Datenträger
   (`fsync()`, `FlushFileBuffers()`) je Betriebssystem.
 
@@ -40,7 +40,8 @@ Zustand. Ein `FileWatcher` gehört einem Thread.
   Fehler bekommen, solange ein anderer die Datei gerade ersetzt oder liest. Nach einem Absturz kann
   eine `.tmp` liegen bleiben.
 
-**Tests:** `tests/filesystem/` (19 Testfälle, `[filesystem]`), jeder in einem eigenen Ordner. Tests
+**Tests:** `tests/filesystem/` (19 Testfälle, `[filesystem]`), jeder in einem eigenen Ordner;
+der Test für `user_data_dir()` legt im Benutzerordner `NGineTests` an und entfernt ihn wieder. Tests
 mit fehlenden Rechten überspringen sich als root und unter Windows.
 
 ## Verlauf

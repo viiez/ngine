@@ -17,6 +17,7 @@ target_sources(ngine_core
             log.cppm
             console.cppm
             events.cppm
+            hash.cppm
             thread.cppm
             "${CMAKE_CURRENT_BINARY_DIR}/version.cppm"
     PRIVATE

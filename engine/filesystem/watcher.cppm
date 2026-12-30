@@ -60,4 +60,23 @@ private:
     std::map<std::string, Stamp> pending_;
 };
 
+// Beobachtet eine einzelne Datei, z. B. eine Tabelle, die zur Laufzeit neu geladen wird. Es gilt
+// alles, was für FileWatcher gilt; beobachtet wird der Ordner der Datei.
+class WatchedFile {
+public:
+    // Merkt sich den Stand; path muss nicht existieren.
+    explicit WatchedFile(std::string_view path, f64 interval_seconds = 0.25);
+
+    // Hat sich die Datei geändert (auch neu oder gelöscht)? Höchstens ein Durchlauf je Intervall.
+    [[nodiscard]] bool poll();
+
+    [[nodiscard]] const std::string& path() const noexcept {
+        return path_;
+    }
+
+private:
+    std::string path_;
+    FileWatcher watcher_;
+};
+
 } // namespace ngine::filesystem

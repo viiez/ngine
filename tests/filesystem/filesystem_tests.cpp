@@ -250,6 +250,33 @@ TEST_CASE("Executable directory exists", "[filesystem]") {
     CHECK(filesystem::is_directory(*dir));
 }
 
+TEST_CASE("WatchedFile reports only its own file", "[filesystem]") {
+    const TempDir dir;
+    REQUIRE(filesystem::write_text(dir.file("table.txt"), "1"));
+    REQUIRE(filesystem::write_text(dir.file("other.txt"), "1"));
+    filesystem::WatchedFile file{dir.file("table.txt"), 0.0};
+    CHECK(file.path() == filesystem::normalize(dir.file("table.txt")));
+    // Eine Änderung zählt erst, wenn sie einen Durchlauf lang gleich geblieben ist.
+    const auto changed = [&] {
+        const bool first = file.poll();
+        return file.poll() || first;
+    };
+    CHECK_FALSE(changed());
+
+    REQUIRE(filesystem::write_text(dir.file("other.txt"), "22"));
+    CHECK_FALSE(changed());
+    REQUIRE(filesystem::write_text(dir.file("table.txt"), "22"));
+    CHECK(changed());
+    CHECK_FALSE(changed());
+
+    // Fehlt sie am Anfang, meldet er sie, sobald es sie gibt.
+    filesystem::WatchedFile late{dir.file("late.txt"), 0.0};
+    CHECK_FALSE(late.poll());
+    REQUIRE(filesystem::write_text(dir.file("late.txt"), "1"));
+    CHECK_FALSE(late.poll());
+    CHECK(late.poll());
+}
+
 TEST_CASE("File watcher reports settled changes once", "[filesystem]") {
     using filesystem::FileChange;
     const TempDir dir;

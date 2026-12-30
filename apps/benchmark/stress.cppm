@@ -5,7 +5,6 @@ module;
 #include <cmath>
 #include <expected>
 #include <format>
-#include <numbers>
 #include <optional>
 #include <span>
 #include <string>
@@ -249,7 +248,7 @@ export [[nodiscard]] DVec3 dig_offset(u32 index, f64 radius, u32 cycle = 256) {
     const u32 place = index % cycle;
     const f64 distance =
         radius * std::sqrt((static_cast<f64>(place) + 0.5) / static_cast<f64>(cycle));
-    constexpr f64 golden_angle = std::numbers::pi * (3.0 - 2.2360679774997896964);
+    constexpr f64 golden_angle = math::pi_f64 * (3.0 - 2.2360679774997896964);
     const f64 angle = golden_angle * static_cast<f64>(place);
     return {distance * std::cos(angle), 0.0, distance * std::sin(angle)};
 }

@@ -9,7 +9,7 @@ Projektionen und Strahlen nach den Konventionen der Engine. Weltpositionen rechn
 
 | Partition | Inhalt |
 | --- | --- |
-| `:scalar` | `radians()`, `degrees()`, `clamp()`, `near()` |
+| `:scalar` | `radians()`, `degrees()`, `clamp()`, `smoothstep()`, `near()`, `pi` |
 | `:vector` | `TVec2`, `TVec3`, `TVec4` mit `Vec2` … `Vec4`, `IVec2`, `IVec3`, `DVec3`; `dot()`, `cross()`, `length()`, `normalize()`, `lerp()`, `min()`, `max()` |
 | `:matrix` | `TMat3`, `TMat4` mit `Mat3`, `Mat4`, `DMat3`; `transpose()`, `determinant()`, `inverse()`, `try_inverse()` |
 | `:quaternion` | `Quat` (x, y, z, w); `angle_axis()`, `slerp()`, `look_rotation()`, `from_euler()`, `to_euler()`, Umwandlung in Matrizen |
@@ -31,8 +31,8 @@ Matrizen spaltenweise im Speicher wie in Vulkan; Winkel im Bogenmaß, Tiefe im C
   wenn es keine Umkehrung gibt. Ein NaN in einem `Transform` landet sonst in der Szene.
 - `decompose()` legt eine Spiegelung immer in `scale.x`. Wer eine Drehung aus der Welt in die Achsen
   eines gespiegelten Elternteils übersetzt, muss den Drehsinn umkehren (`Gizmo::drag_to()`).
-- Alles rechnet skalar; der Compiler vektorisiert, wo er kann. Eine eigene SIMD-Schicht kommt
-  mit R7.4 (Entscheidung im Interview zu R7, Punkt 5).
+- Alles rechnet skalar; der Compiler vektorisiert, wo er kann. Eine eigene SIMD-Schicht kommt erst mit dem
+  ersten Code, der sie braucht (entschieden in [R7.4](../iterations/R7.4-foundation.md)).
 - `ngine.voxel` darf für bitgleiche Ergebnisse nur `f64` mit Grundrechenarten und `sqrt` nutzen
   ([ADR 0039](../adr/0039-deterministic-noise-rule-generator.md)); nicht jede Funktion hier erfüllt das.
 

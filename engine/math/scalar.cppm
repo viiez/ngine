@@ -23,6 +23,12 @@ template <typename T>
     return value < low ? low : (high < value ? high : value);
 }
 
+// Weicher Übergang von 0 bei edge0 nach 1 bei edge1, wie in Shadern. Mit edge0 > edge1 fällt er.
+[[nodiscard]] constexpr f32 smoothstep(f32 edge0, f32 edge1, f32 value) noexcept {
+    const f32 t = clamp((value - edge0) / (edge1 - edge0), 0.0f, 1.0f);
+    return t * t * (3.0f - 2.0f * t);
+}
+
 // Vergleich mit absoluter Toleranz (kleiner oder gleich), für Tests und Prüfungen.
 [[nodiscard]] inline bool near(f32 a, f32 b, f32 epsilon) noexcept {
     return std::abs(a - b) <= epsilon;

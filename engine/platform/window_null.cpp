@@ -31,9 +31,6 @@ std::vector<Event> Window::poll_events() {
 Extent Window::framebuffer_size() const {
     return {};
 }
-bool Window::minimized() const {
-    return false;
-}
 void Window::set_relative_mouse(bool /*enabled*/) {}
 void Window::set_cursor(Cursor /*cursor*/) {}
 void Window::set_text_input(bool /*enabled*/) {}
@@ -45,6 +42,7 @@ void Window::set_clipboard_text(const std::string& /*text*/) {}
 f32 Window::display_scale() const {
     return 1.0f;
 }
+// NOLINTNEXTLINE(performance-unnecessary-value-param): Signatur wie in window_sdl.cpp.
 void Window::set_redraw_callback(std::function<void(Extent framebuffer)> /*callback*/) {}
 std::vector<const char*> Window::vulkan_instance_extensions() const {
     return {};
