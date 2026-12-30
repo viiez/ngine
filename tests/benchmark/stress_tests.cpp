@@ -47,8 +47,8 @@ benchmark::Run run_of(f64 ms, f64 reached) {
     for (int i = 0; i < 10; ++i) {
         run.frame_ms.push_back(ms);
         run.main_thread_ms.push_back(ms / 2.0);
-        run.gpu.ms.insert(run.gpu.ms.end(), {1.0, ms - 2.0});
-        run.cpu.ms.push_back(0.25);
+        run.gpu.values.insert(run.gpu.values.end(), {1.0, ms - 2.0});
+        run.cpu.values.push_back(0.25);
     }
     run.gpu.names = {"Sky", "Forward"};
     run.cpu.names = {"Renderer"};

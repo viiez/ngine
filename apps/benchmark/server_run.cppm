@@ -39,6 +39,7 @@ import ngine.replication;
 import ngine.world;
 import app.bots;
 import app.playground;
+import benchmark.heap;
 import benchmark.path;
 import benchmark.record;
 import benchmark.report;
@@ -157,7 +158,8 @@ public:
             if (!ticked) {
                 return std::unexpected(ticked.error());
             }
-            recorder.add_frame(CameraPose{}, std::span{sections_}.first(ticked->sections));
+            recorder.add_frame(CameraPose{}, std::span{sections_}.first(ticked->sections),
+                               ticked->allocations);
             recorder.set_frame_time(i, ticked->ms);
             late += ticked->on_time ? 0u : 1u;
             // Der Transport mittelt über rund eine Sekunde.
@@ -196,6 +198,8 @@ private:
         // Zeiten je Abschnitt in sections_.
         u32 sections = 0;
         bool on_time = true;
+        // Anforderungen auf dem Heap, alle Threads.
+        u64 allocations = 0;
     };
 
     ServerBench(const asset::AssetDatabase* database, const asset::AssetCache* cache)
@@ -213,9 +217,11 @@ private:
         Tick tick;
         static_cast<void>(profile::take_section_times(sections_));
         profile::set_sections_enabled(true);
+        const u64 allocations = process_allocations();
         const auto start = Clock::now();
         session_->frame();
         tick.ms = ms_since(start);
+        tick.allocations = process_allocations() - allocations;
         profile::set_sections_enabled(false);
         tick.sections = profile::take_section_times(sections_);
         tick.on_time = clock_.wait();

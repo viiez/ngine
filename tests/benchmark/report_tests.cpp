@@ -64,7 +64,10 @@ benchmark::Report sample_report() {
     // Höhle: ein Lauf mit 50 Bildern pro Sekunde und Aufschlüsselung je Frame.
     benchmark::Run cave = constant_run(4, 20.0);
     cave.frame_ms[2] = 35.0;
-    cave.cpu = {.names = {"Physics", "Terrain"}, .ms = {1.0, 2.0, 1.0, 2.0, 9.0, 3.0, 1.0, 2.0}};
+    cave.cpu = {.names = {"Physics", "Terrain"},
+                .values = {1.0, 2.0, 1.0, 2.0, 9.0, 3.0, 1.0, 2.0}};
+    cave.allocations = {500.0, 520.0, 900.0, 500.0};
+    cave.section_allocations = {.names = {"Physics"}, .values = {10.0, 12.0, 300.0, 12.0}};
     report.scenes = {valley, {.scene = "cave", .runs = {cave}}};
     return report;
 }
@@ -131,6 +134,8 @@ TEST_CASE("Benchmark report round-trips through JSON", "[benchmark]") {
         CHECK(valley_run.terrain_wait_frames == 7);
         CHECK(valley_run.gpu_memory_bytes == u64{3} << 30);
         CHECK(valley_run.ram_bytes == u64{2} << 30);
+        CHECK(valley_run.allocations.empty());
+        CHECK(loaded->scenes[1].runs[0].allocations == report.scenes[1].runs[0].allocations);
         // Ohne Prüfsumme (Echtzeit) bleibt sie 0.
         CHECK(loaded->scenes[1].runs[0].camera_hash == 0);
         // Die Aufschlüsselung jedes Frames nur mit detail.
@@ -150,6 +155,7 @@ TEST_CASE("Benchmark report names the slowest frames with their breakdown", "[be
     CHECK(slowest.find("frame")->to_u64() == 2u);
     CHECK(slowest.find("ms")->to_f64() == 35.0);
     CHECK(slowest.find("cpu_ms")->find("Physics")->to_f64() == 9.0);
+    CHECK(run.find("section_allocations_median")->find("Physics")->to_f64() == 12.0);
     // Ohne detail fehlt die Aufschlüsselung aller Frames.
     CHECK(run.find("cpu") == nullptr);
 }

@@ -74,6 +74,7 @@ TEST_CASE("Run recorder keeps frame times and the camera checksum", "[benchmark]
     CHECK(run.frame_ms == std::vector<f64>{10.0, 11.0, 12.0, 13.0});
     CHECK(run.cpu.empty());
     CHECK(run.gpu.empty());
+    CHECK(run.allocations.empty());
     CHECK(run.terrain_wait_ms == 3.0);
     CHECK(run.terrain_wait_frames == 1);
     CHECK(run.gpu_memory_bytes == 100);
@@ -94,11 +95,11 @@ TEST_CASE("Run recorder breaks frames down by section and pass", "[benchmark]") 
     // Frame 0 kennt nur die Abschnitte bis first, spätere Frames auch second.
     std::vector<ngine::profile::SectionTime> times(first + 1u);
     times[first] = {.ns = 2'000'000, .calls = 1};
-    recorder.add_frame({}, times);
+    recorder.add_frame({}, times, 40);
     times.resize(second + 1u);
-    times[second] = {.ns = 1'000'000, .calls = 2};
-    recorder.add_frame({}, times);
-    recorder.add_frame({}, times);
+    times[second] = {.ns = 1'000'000, .calls = 2, .allocations = 30};
+    recorder.add_frame({}, times, 70);
+    recorder.add_frame({}, times, 70);
     // GPU-Zeiten kommen verspätet und nicht für jeden Frame; gleichnamige Pässe zählen zusammen.
     const std::array<benchmark::GpuPass, 3> frame0{
         {{"shadows", 1.0}, {"scene", 4.0}, {"shadows", 0.5}}};
@@ -119,6 +120,11 @@ TEST_CASE("Run recorder breaks frames down by section and pass", "[benchmark]") 
     CHECK(run.cpu.frame(0)[a] == Approx(2.0));
     CHECK(run.cpu.frame(0)[b] == 0.0);
     CHECK(run.cpu.frame(2)[b] == Approx(1.0));
+
+    // Anforderungen auf dem Heap: je Frame und nur die Abschnitte, die welche stellen.
+    CHECK(run.allocations == std::vector<f64>{40.0, 70.0, 70.0});
+    REQUIRE(run.section_allocations.names == std::vector<std::string>{"test.record.b"});
+    CHECK(run.section_allocations.values == std::vector<f64>{0.0, 30.0, 30.0});
 
     REQUIRE(run.gpu.names == std::vector<std::string>{"shadows", "scene", "post-processing"});
     CHECK(run.gpu.frame(0)[0] == Approx(1.5));
