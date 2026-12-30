@@ -27,9 +27,12 @@ struct FileEvent {
 // der Beobachter deshalb erst, wenn sie einen Durchlauf lang gleich geblieben ist; gelöschte
 // sofort. Dateien, die auf „.tmp“ oder „~“ enden, und versteckte Einträge (Punkt am Anfang)
 // zählen nicht.
+//
+// Lässt sich der Ordner oder ein Unterordner nicht lesen, gelten seine Dateien als unverändert.
 class FileWatcher {
 public:
-    // root muss nicht existieren; dann meldet der Beobachter nichts, bis es ihn gibt.
+    // root muss nicht existieren; dann meldet der Beobachter nichts, bis es ihn gibt. Auch wenn der
+    // Ordner später verschwindet, meldet er seine Dateien nicht als gelöscht.
     explicit FileWatcher(std::string_view root, f64 interval_seconds = 0.25);
 
     // Ein Durchlauf, wenn seit dem letzten mindestens das Intervall vergangen ist.

@@ -5,6 +5,7 @@
 #include <optional>
 #include <random>
 #include <string>
+#include <system_error>
 
 import ngine.core;
 import ngine.filesystem;
@@ -334,4 +335,32 @@ TEST_CASE("Saving a scene writes region files and opening restores the changes",
     }
     std::error_code ignored;
     std::filesystem::remove_all(std::filesystem::path{path}.parent_path(), ignored);
+}
+
+TEST_CASE("Saving fails when the old region files cannot be listed", "[edit][terrain]") {
+    namespace fs = std::filesystem;
+    const fs::path root =
+        fs::temp_directory_path() / ("ngine_regions_" + std::to_string(std::random_device{}()));
+    const std::string path = filesystem::normalize((root / "world.json").string());
+    REQUIRE(filesystem::create_directories(root.string()));
+
+    Fixture f;
+    f.add_terrain();
+    static_cast<void>(terrain::edit_terrain(
+        f.terrain(), {.mode = voxel::BrushMode::Add, .center = {0.0f, 40.0f, 0.0f}}));
+    REQUIRE(f.document.save(path));
+    const fs::path folder = root / f.terrain().get<terrain::Terrain>()->deltas;
+
+    // Schreiben geht, Auflisten nicht: Alte Regionen blieben unbemerkt liegen.
+    fs::permissions(folder, fs::perms::owner_write | fs::perms::owner_exec);
+    std::error_code ec;
+    const bool listable = fs::directory_iterator{folder, ec} != fs::directory_iterator{} || !ec;
+    terrain::set_terrain_deltas(f.terrain(), nullptr);
+    const auto saved = f.document.save(path);
+    fs::permissions(folder, fs::perms::owner_all);
+    fs::remove_all(root, ec);
+    if (listable) {
+        SKIP("This user may read every folder (root) or the system ignores the permission");
+    }
+    CHECK_FALSE(saved);
 }

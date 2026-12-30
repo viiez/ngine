@@ -159,6 +159,36 @@ TEST_CASE("Asset database creates stable ids in meta files", "[asset]") {
     CHECK(removed->removed == 1);
 }
 
+TEST_CASE("Asset database keeps an id whose meta file cannot be read", "[asset]") {
+    const TempDir dir;
+    REQUIRE(filesystem::write_text(dir.file("crate.gltf"), "{}"));
+    auto database = asset::AssetDatabase::open(dir.path());
+    REQUIRE(database);
+    const auto id = database->find_path("crate.gltf")->id;
+
+    // Ein Ordner an der Stelle der Datei lässt sich auf jedem System nicht lesen, auch als root.
+    const std::string meta = dir.file("crate.gltf.meta");
+    REQUIRE(filesystem::rename(meta, dir.file("backup")));
+    REQUIRE(filesystem::create_directories(meta));
+    const auto changes = database->refresh();
+    REQUIRE(changes);
+    CHECK(changes->created_meta == 0);
+    CHECK(changes->added == 0);
+    CHECK(changes->removed == 0);
+    REQUIRE(database->find_path("crate.gltf") != nullptr);
+    CHECK(database->find_path("crate.gltf")->id == id);
+
+    // Ohne bekannte Kennung fehlt das Asset, bis die Datei wieder lesbar ist.
+    auto reopened = asset::AssetDatabase::open(dir.path());
+    REQUIRE(reopened);
+    CHECK(reopened->find_path("crate.gltf") == nullptr);
+    REQUIRE(filesystem::remove(meta));
+    REQUIRE(filesystem::rename(dir.file("backup"), meta));
+    REQUIRE(reopened->refresh());
+    REQUIRE(reopened->find_path("crate.gltf") != nullptr);
+    CHECK(reopened->find_path("crate.gltf")->id == id);
+}
+
 TEST_CASE("Resources load once, report errors and unload when unused", "[asset]") {
     const TempDir dir;
     REQUIRE(filesystem::write_text(dir.file("a.slang"), "hello"));
