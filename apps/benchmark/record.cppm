@@ -60,18 +60,23 @@ public:
     RunRecorder(usize expected_frames, bool detail) : detail_{detail} {
         frame_ms_.reserve(expected_frames);
         main_thread_ms_.reserve(expected_frames);
+        allocations_.reserve(expected_frames);
         if (detail_) {
             cpu_rows_.reserve(expected_frames + 1);
             cpu_ms_.reserve(expected_frames * 32);
+            section_allocations_.reserve(expected_frames * 32);
             gpu_rows_.reserve(expected_frames);
             gpu_cells_.reserve(expected_frames * 32);
         }
     }
 
     // Ein Frame: Pose und die CPU-Zeiten aller Abschnitte (Index = SectionId, wie
-    // profile::take_section_times() sie liefert). Seine Bildzeit folgt mit set_frame_time().
-    void add_frame(const CameraPose& pose, std::span<const profile::SectionTime> sections) {
+    // profile::take_section_times() sie liefert), dazu die Anforderungen auf dem Heap in diesem
+    // Frame über alle Threads. Seine Bildzeit folgt mit set_frame_time().
+    void add_frame(const CameraPose& pose, std::span<const profile::SectionTime> sections,
+                   u64 allocations = 0) {
         frame_ms_.push_back(0.0);
+        allocations_.push_back(static_cast<f64>(allocations));
         camera_hash_ = hash_pose(camera_hash_, pose);
         if (!detail_) {
             return;
@@ -79,6 +84,7 @@ public:
         cpu_rows_.push_back(static_cast<u32>(cpu_ms_.size()));
         for (const profile::SectionTime& section : sections) {
             cpu_ms_.push_back(static_cast<f64>(section.ns) * 1e-6);
+            section_allocations_.push_back(static_cast<f64>(section.allocations));
         }
     }
 
@@ -141,6 +147,10 @@ public:
         Run run;
         run.frame_ms = frame_ms_;
         run.main_thread_ms = main_thread_ms_;
+        // Ohne Zähler (Tests) stehen überall Nullen.
+        if (std::ranges::any_of(allocations_, [](f64 count) { return count > 0.0; })) {
+            run.allocations = allocations_;
+        }
         run.reached = reached_;
         run.terrain_lag_m = terrain_lag_m_;
         run.camera_hash = camera_hash_;
@@ -149,7 +159,8 @@ public:
         run.gpu_memory_bytes = gpu_memory_bytes_;
         run.ram_bytes = ram_bytes_;
         if (detail_) {
-            run.cpu = cpu_breakdown();
+            run.cpu = cpu_breakdown(cpu_ms_);
+            run.section_allocations = cpu_breakdown(section_allocations_);
             run.gpu = gpu_breakdown();
         }
         return run;
@@ -184,11 +195,12 @@ private:
         return column;
     }
 
-    [[nodiscard]] Breakdown cpu_breakdown() const {
+    // Aufschlüsselung nach Abschnitten; values steht wie cpu_ms_.
+    [[nodiscard]] Breakdown cpu_breakdown(const std::vector<f64>& values) const {
         const usize frames = frame_ms_.size();
         // Breite der Zeile eines Frames; spätere Frames kennen mehr Abschnitte.
         const auto width = [&](usize frame) {
-            const usize end = frame + 1 < frames ? cpu_rows_[frame + 1] : cpu_ms_.size();
+            const usize end = frame + 1 < frames ? cpu_rows_[frame + 1] : values.size();
             return end - cpu_rows_[frame];
         };
         usize sections = 0;
@@ -198,7 +210,7 @@ private:
         std::vector<f64> totals(sections, 0.0);
         for (usize frame = 0; frame < frames; ++frame) {
             for (usize i = 0; i < width(frame); ++i) {
-                totals[i] += cpu_ms_[cpu_rows_[frame] + i];
+                totals[i] += values[cpu_rows_[frame] + i];
             }
         }
         std::vector<usize> kept;
@@ -213,11 +225,11 @@ private:
         if (kept.empty()) {
             return {};
         }
-        breakdown.ms.assign(frames * kept.size(), 0.0);
+        breakdown.values.assign(frames * kept.size(), 0.0);
         for (usize frame = 0; frame < frames; ++frame) {
             for (usize k = 0; k < kept.size(); ++k) {
                 if (kept[k] < width(frame)) {
-                    breakdown.ms[frame * kept.size() + k] = cpu_ms_[cpu_rows_[frame] + kept[k]];
+                    breakdown.values[frame * kept.size() + k] = values[cpu_rows_[frame] + kept[k]];
                 }
             }
         }
@@ -228,16 +240,16 @@ private:
         if (gpu_names_.empty()) {
             return {};
         }
-        Breakdown breakdown{.names = gpu_names_, .ms = {}};
+        Breakdown breakdown{.names = gpu_names_, .values = {}};
         const usize columns = gpu_names_.size();
-        breakdown.ms.assign(frame_ms_.size() * columns, 0.0);
+        breakdown.values.assign(frame_ms_.size() * columns, 0.0);
         for (const GpuRow& row : gpu_rows_) {
             if (row.frame >= frame_ms_.size()) {
                 continue;
             }
             for (u32 i = 0; i < row.count; ++i) {
                 const GpuCell& cell = gpu_cells_[row.begin + i];
-                breakdown.ms[row.frame * columns + cell.column] += cell.ms;
+                breakdown.values[row.frame * columns + cell.column] += cell.ms;
             }
         }
         return breakdown;
@@ -253,9 +265,11 @@ private:
     u32 terrain_wait_frames_ = 0;
     u64 gpu_memory_bytes_ = 0;
     u64 ram_bytes_ = 0;
-    // CPU: Zeilen verschieden breit, Anfang jeder Zeile in cpu_ms_.
+    std::vector<f64> allocations_;
+    // CPU: Zeilen verschieden breit, Anfang jeder Zeile in cpu_ms_ und section_allocations_.
     std::vector<u32> cpu_rows_;
     std::vector<f64> cpu_ms_;
+    std::vector<f64> section_allocations_;
     // GPU: Spalten nach Namen, Zellen je Frame.
     std::vector<std::string> gpu_names_;
     std::vector<u32> last_columns_;

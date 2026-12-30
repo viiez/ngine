@@ -105,17 +105,17 @@ export struct Hardware {
     GpuInfo gpu;
 };
 
-// Zeit je Name (Abschnitt der CPU oder Pass der GPU) für jeden Frame eines Laufs, in ms. Zeilen
-// sind Frames: ms[frame * names.size() + spalte].
+// Ein Wert je Name (Abschnitt der CPU oder Pass der GPU) für jeden Frame eines Laufs: Zeiten in ms
+// oder Anforderungen auf dem Heap. Zeilen sind Frames: values[frame * names.size() + spalte].
 export struct Breakdown {
     std::vector<std::string> names;
-    std::vector<f64> ms;
+    std::vector<f64> values;
 
     [[nodiscard]] bool empty() const noexcept {
-        return names.empty() || ms.empty();
+        return names.empty() || values.empty();
     }
     [[nodiscard]] std::span<const f64> frame(usize index) const noexcept {
-        return std::span{ms}.subspan(index * names.size(), names.size());
+        return std::span{values}.subspan(index * names.size(), names.size());
     }
 };
 
@@ -144,6 +144,10 @@ export struct Run {
     // Leer, wenn nicht gemessen; sonst ein Eintrag je Frame wie frame_ms.
     Breakdown cpu;
     Breakdown gpu;
+    // Anforderungen auf dem Heap (operator new und flecs) je Frame über alle Threads, dazu je
+    // Abschnitt (ohne flecs). Leer, wenn nicht gezählt.
+    std::vector<f64> allocations;
+    Breakdown section_allocations;
     // Prüfsumme der Kamera über alle Frames (hash_pose()): gleich, wenn zwei Läufe dieselben
     // Frames gezeichnet haben; 0, wenn nicht gemessen.
     u64 camera_hash = 0;
@@ -363,8 +367,8 @@ export inline constexpr u32 slowest_frame_count = 10;
 // Median der Spalte column über alle Frames; 0 ohne Frames.
 export [[nodiscard]] f64 breakdown_median(const Breakdown& breakdown, usize column) {
     std::vector<f64> values;
-    for (usize i = column; i < breakdown.ms.size(); i += breakdown.names.size()) {
-        values.push_back(breakdown.ms[i]);
+    for (usize i = column; i < breakdown.values.size(); i += breakdown.names.size()) {
+        values.push_back(breakdown.values[i]);
     }
     return aggregate(values, Aggregate::Median, false);
 }
@@ -451,8 +455,15 @@ json::Value scene_json(const SceneResult& scene, const Rules& rules, bool detail
             if (detail) {
                 json::Value& part = run_value[key];
                 part["names"] = strings(breakdown->names);
-                part["ms"] = numbers(breakdown->ms);
+                part["ms"] = numbers(breakdown->values);
             }
+        }
+        if (!run.allocations.empty()) {
+            run_value["allocations"] = numbers(run.allocations);
+        }
+        if (!run.section_allocations.empty()) {
+            // Eine Zahl je Abschnitt genügt: Gefragt ist, was dauernd anfordert.
+            run_value["section_allocations_median"] = median_breakdown(run.section_allocations);
         }
         runs.push_back(std::move(run_value));
     }
@@ -584,7 +595,7 @@ std::expected<Breakdown, std::string> breakdown_of(const json::Value* value, usi
     if (ms->size() != frames * breakdown.names.size()) {
         return std::unexpected("Report: breakdown does not match the number of frames");
     }
-    breakdown.ms = *std::move(ms);
+    breakdown.values = *std::move(ms);
     return breakdown;
 }
 
@@ -608,6 +619,13 @@ std::expected<SceneResult, std::string> scene_from_json(const json::Value& scene
                 return std::unexpected(times.error());
             }
             run.main_thread_ms = *std::move(times);
+        }
+        if (const json::Value* counts = run_value.find("allocations")) {
+            auto allocations = numbers_of(counts, "allocations");
+            if (!allocations) {
+                return std::unexpected(allocations.error());
+            }
+            run.allocations = *std::move(allocations);
         }
         auto cpu = breakdown_of(run_value.find("cpu"), run.frame_ms.size());
         auto gpu = breakdown_of(run_value.find("gpu"), run.frame_ms.size());
@@ -802,6 +820,8 @@ export struct StageCost {
     f64 reached = 0.0;
     f64 terrain_lag_m = 0.0;
     u64 gpu_memory_bytes = 0;
+    // Median der Anforderungen auf dem Heap je Frame.
+    f64 allocations = 0.0;
     // Nur beim Server.
     NetLoad net;
 };
@@ -839,7 +859,8 @@ std::pair<std::string, f64> longest_frame_section(std::span<const Run> runs) {
     for (const Run& run : runs) {
         const auto frame = std::ranges::max_element(run.frame_ms);
         if (frame == run.frame_ms.end() || *frame <= longest ||
-            run.cpu.ms.size() != run.frame_ms.size() * run.cpu.names.size() || run.cpu.empty()) {
+            run.cpu.values.size() != run.frame_ms.size() * run.cpu.names.size() ||
+            run.cpu.empty()) {
             continue;
         }
         longest = *frame;
@@ -881,6 +902,8 @@ export [[nodiscard]] StageCost stage_cost(const StressStage& stage, const Rules&
     std::tie(cost.top_pass, cost.top_pass_ms) = top_column(runs, &Run::gpu, rules);
     std::tie(cost.top_section, cost.top_section_ms) = top_column(runs, &Run::cpu, rules);
     std::tie(cost.longest_section, cost.longest_section_ms) = longest_frame_section(runs);
+    cost.allocations = over_runs(
+        [](const Run& run) { return aggregate(run.allocations, Aggregate::Median, false); });
     cost.reached = over_runs([](const Run& run) { return run.reached; });
     cost.terrain_lag_m = over_runs([](const Run& run) { return run.terrain_lag_m; });
     for (const Run& run : runs) {
@@ -908,16 +931,16 @@ std::string scene_table(const StressDesc& desc, std::span<const f64> loads,
     std::string text = std::format(
         "| {} | {} | p50 (ms) | p99 (ms) | max (ms) | Main thread (ms) |{} GPU (ms) | most "
         "expensive "
-        "pass | most expensive section |{}{} VRAM (GiB) |\n"
-        "| ---: | ---: | ---: | ---: | ---: | ---: |{} ---: | --- | --- |{}{} ---: |\n",
+        "pass | most expensive section |{}{} Heap requests | VRAM (GiB) |\n"
+        "| ---: | ---: | ---: | ---: | ---: | ---: |{} ---: | --- | --- |{}{} ---: | ---: |\n",
         load_unit(desc.kind), reached_unit(desc.kind), clocked ? " Main thread p99 (ms) |" : "",
         clocked ? " in the longest frame |" : "", loads_terrain ? " terrain lag (m) |" : "",
         clocked ? " ---: |" : "", clocked ? " --- |" : "", loads_terrain ? " ---: |" : "");
     for (usize i = 0; i < costs.size(); ++i) {
         const StageCost& cost = costs[i];
         text += std::format(
-            "| {} | {:.0f} | {:.2f} | {:.2f} | {:.2f} | {:.2f} |{} {:.2f} | {} | {} |{}{} {:.2f} "
-            "|\n",
+            "| {} | {:.0f} | {:.2f} | {:.2f} | {:.2f} | {:.2f} |{} {:.2f} | {} | {} |{}{} {:.0f} | "
+            "{:.2f} |\n",
             load_text(loads[i]), cost.reached, cost.p50_ms, cost.p99_ms, cost.max_ms,
             cost.main_thread_ms,
             clocked ? std::format(" {:.2f} |", cost.main_thread_p99_ms) : std::string{},
@@ -926,7 +949,7 @@ std::string scene_table(const StressDesc& desc, std::span<const f64> loads,
             clocked ? " " + named_time(cost.longest_section, cost.longest_section_ms) + " |"
                     : std::string{},
             loads_terrain ? std::format(" {:.1f} |", cost.terrain_lag_m) : std::string{},
-            static_cast<f64>(cost.gpu_memory_bytes) / (1024.0 * 1024.0 * 1024.0));
+            cost.allocations, static_cast<f64>(cost.gpu_memory_bytes) / (1024.0 * 1024.0 * 1024.0));
     }
     return text;
 }
@@ -937,19 +960,20 @@ std::string server_table(const StressDesc& desc, std::span<const f64> loads,
     std::string text = std::format(
         "| {} | {} | p50 (ms) | p99 (ms) | max (ms) | most expensive section | in the longest tick "
         "| Entities | to the player (KiB/s) | at most (KiB/s) | from the player (KiB/s) | late "
-        "ticks |\n"
-        "| ---: | ---: | ---: | ---: | ---: | --- | --- | ---: | ---: | ---: | ---: | ---: |\n",
+        "ticks | Heap requests |\n"
+        "| ---: | ---: | ---: | ---: | ---: | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: "
+        "|\n",
         load_unit(desc.kind), reached_unit(desc.kind));
     for (usize i = 0; i < costs.size(); ++i) {
         const StageCost& cost = costs[i];
         text += std::format(
             "| {} | {:.0f} | {:.2f} | {:.2f} | {:.2f} | {} | {} | {:.0f} | {:.1f} | "
-            "{:.1f} | {:.1f} | {:.0f} % |\n",
+            "{:.1f} | {:.1f} | {:.0f} % | {:.0f} |\n",
             load_text(loads[i]), cost.reached, cost.p50_ms, cost.p99_ms, cost.max_ms,
             named_time(cost.top_section, cost.top_section_ms),
             named_time(cost.longest_section, cost.longest_section_ms), cost.net.entities,
             cost.net.to_player / 1024.0, cost.net.to_player_peak / 1024.0,
-            cost.net.from_player / 1024.0, cost.net.late * 100.0);
+            cost.net.from_player / 1024.0, cost.net.late * 100.0, cost.allocations);
     }
     return text;
 }
@@ -1053,11 +1077,11 @@ export [[nodiscard]] std::string to_markdown(const Report& report) {
     if (report.scenes.empty()) {
         return text;
     }
-    text += "| Scene | Frames | Load (ms) | Camera | VRAM (GiB) |";
+    text += "| Scene | Frames | Load (ms) | Camera | VRAM (GiB) | Heap requests |";
     for (const Metric metric : all_metrics) {
         text += std::format(" {} |", metric_name(metric));
     }
-    text += "\n| --- | ---: | ---: | --- | ---: |";
+    text += "\n| --- | ---: | ---: | --- | ---: | ---: |";
     for (usize i = 0; i < all_metrics.size(); ++i) {
         text += " ---: |";
     }
@@ -1069,8 +1093,14 @@ export [[nodiscard]] std::string to_markdown(const Report& report) {
             frames += run.frame_ms.size();
             gpu_memory = std::max(gpu_memory, run.gpu_memory_bytes);
         }
-        text += std::format("| {} | {} | {:.0f} | {} | {:.2f} |", scene.scene, frames,
-                            scene.load_ms, camera_check(scene), gib(gpu_memory));
+        std::vector<f64> allocations;
+        allocations.reserve(scene.runs.size());
+        for (const Run& run : scene.runs) {
+            allocations.push_back(aggregate(run.allocations, Aggregate::Median, false));
+        }
+        text += std::format("| {} | {} | {:.0f} | {} | {:.2f} | {:.0f} |", scene.scene, frames,
+                            scene.load_ms, camera_check(scene), gib(gpu_memory),
+                            aggregate(allocations, report.rules.aggregate, false));
         for (const Metric metric : all_metrics) {
             const MetricStats stats = scene_metric(scene, metric, report.rules);
             text += std::format(" {:.2f} ± {:.2f} |", stats.value, stats.spread);

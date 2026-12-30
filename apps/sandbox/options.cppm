@@ -69,7 +69,7 @@ module;
 //   --lens-flare <f> Linsenreflexe der Kameras mit Stärke f (0 bis 1, R6.8; nur mit Bloom)
 //   --baseline      optionale GPU-Stufen (Mesh Shader, Raytracing) abschalten, um die
 //                   Rückfallpfade auf starker Hardware zu prüfen
-//   --jobs-demo     Job-System und Speicher vorführen (ohne Fenster; mit --frames die Länge)
+//   --jobs-demo     Job-System vorführen (ohne Fenster; mit --frames die Länge)
 //   --scene-demo    ECS, Systeme und Szenen vorführen: bewegen, speichern, laden, vergleichen
 //   --scene <pfad>  Szenendatei für --scene-demo (sonst im Benutzerordner) bzw. für --server
 //                   (relativ zum Asset-Ordner, z. B. scenes/playground.json)

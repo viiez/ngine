@@ -15,7 +15,8 @@ den Benchmark (TOOL-09): CPU-Zeit je Abschnitt und die Statistik der Bildzeiten.
   danach alle in `overflow_section` „(others)“), Messung an und aus (`set_sections_enabled()`,
   Vorgabe aus), `SectionScope` misst bis zum Ende des Blocks. Die Zeiten summieren sich über alle
   Threads; `take_section_times()` liest Zeit und Aufrufe je Abschnitt und setzt sie zurück, einmal
-  je Frame. Gesetzt an jedem ECS-System (unter seinem Namen, in `Schedule`), an Physik
+  je Frame. Mit `set_allocation_counter()` (R7.4) kommen die Anforderungen auf dem Heap dazu, die der Thread im
+  Abschnitt stellt; zählen kann sie nur der Benchmark, weil er `operator new` ersetzt. Gesetzt an jedem ECS-System (unter seinem Namen, in `Schedule`), an Physik
   (`PhysicsWorld::step`, `sync`, `write_back`, `characters`, `sync_terrains`), Terrain
   (`world::update_terrains`), Renderer (`Renderer::add_passes`, `RenderGraph::execute`) und
   Replikation (`Server::send_snapshot`, `Mirror::apply`).
@@ -44,9 +45,9 @@ den Benchmark (TOOL-09): CPU-Zeit je Abschnitt und die Statistik der Bildzeiten.
   Abschnitten je Frame sind das 5 µs, bei 300 Bildern pro Sekunde 0,15 % der Bildzeit; Ziel ist
   unter 1 %.
 
-**Tests:** `tests/profile/` (11 Testfälle, `[profile]`): Aufrufe laufen mit und ohne Tracy;
+**Tests:** `tests/profile/` (12 Testfälle, `[profile]`): Aufrufe laufen mit und ohne Tracy;
 Statistik der Bildzeiten gegen Hand-Werte; Abschnitte zählen je Frame, über Threads und nur
-eingeschaltet, mit Überlauf in „(others)“. Seit R7.2 auch unter ThreadSanitizer.
+eingeschaltet, samt Anforderungen auf dem Heap und mit Überlauf in „(others)“. Seit R7.2 auch unter ThreadSanitizer.
 
 ## Verlauf
 
