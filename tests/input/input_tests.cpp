@@ -201,6 +201,69 @@ TEST_CASE("Losing focus releases all keys", "[input]") {
     CHECK(state.released("fast"));
 }
 
+TEST_CASE("Losing focus cancels a press of the same frame", "[input]") {
+    input::ActionState state{input::ActionMap::standard()};
+    frame(state, 0.016f, ev::KeyPressed{platform::Key::Space},
+          ev::MouseButtonPressed{.button = platform::MouseButton::Left}, ev::FocusChanged{false});
+    CHECK_FALSE(state.pressed("jump"));
+    CHECK_FALSE(state.fixed("jump").pressed);
+    CHECK_FALSE(state.pressed("throw"));
+}
+
+TEST_CASE("Release and press within one frame count as a new press", "[input]") {
+    input::ActionState state{input::ActionMap::standard()};
+    frame(state, 0.016f, ev::KeyPressed{platform::Key::Space});
+    state.end_fixed_step();
+    frame(state, 0.016f, ev::KeyReleased{platform::Key::Space},
+          ev::KeyPressed{platform::Key::Space});
+    CHECK(state.pressed("jump"));
+    CHECK(state.released("jump"));
+    CHECK(state.down("jump"));
+    CHECK(state.fixed("jump").pressed);
+    frame(state, 0.016f);
+    CHECK_FALSE(state.pressed("jump"));
+    CHECK(state.down("jump"));
+
+    // Auch wenn die Taste am Ende des Bildes wieder oben ist.
+    state.end_fixed_step();
+    frame(state, 0.016f, ev::KeyReleased{platform::Key::Space},
+          ev::KeyPressed{platform::Key::Space}, ev::KeyReleased{platform::Key::Space});
+    CHECK(state.pressed("jump"));
+    CHECK(state.released("jump"));
+    CHECK_FALSE(state.down("jump"));
+
+    // Hält eine zweite Quelle die Aktion, war sie nie losgelassen.
+    frame(state, 0.016f, ev::GamepadAdded{1, "Pad"},
+          ev::GamepadButtonPressed{1, platform::GamepadButton::South},
+          ev::KeyPressed{platform::Key::Space});
+    frame(state, 0.016f, ev::KeyReleased{platform::Key::Space},
+          ev::KeyPressed{platform::Key::Space});
+    CHECK(state.down("jump"));
+    CHECK_FALSE(state.pressed("jump"));
+    CHECK_FALSE(state.released("jump"));
+}
+
+TEST_CASE("New map does not press held actions again", "[input]") {
+    input::ActionState state{input::ActionMap::standard()};
+    frame(state, 0.016f, ev::KeyPressed{platform::Key::Space}, ev::KeyPressed{platform::Key::F});
+    state.end_fixed_step();
+    // Neu geladen: "light" steht an anderer Stelle, "jump" ist jetzt eine Achse.
+    auto map = input::ActionMap::parse(
+        R"({ "actions": [ { "name": "light", "kind": "Button",
+                            "bindings": [ { "source": "Key.F" } ] },
+                          { "name": "jump", "kind": "Axis",
+                            "bindings": [ { "source": "Key.J" } ] } ] })");
+    REQUIRE(map.has_value());
+    state.set_map(std::move(*map));
+    CHECK(state.down("light"));
+    CHECK(state.fixed("light").down);
+    CHECK_FALSE(state.down("jump"));
+    frame(state, 0.016f);
+    CHECK(state.down("light"));
+    CHECK_FALSE(state.pressed("light"));
+    CHECK_FALSE(state.fixed("light").pressed);
+}
+
 TEST_CASE("New map keeps held keys", "[input]") {
     input::ActionState state{input::ActionMap::standard()};
     frame(state, 0.016f, ev::KeyPressed{platform::Key::J});

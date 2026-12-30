@@ -140,7 +140,9 @@ public:
     ActionState() = default;
     explicit ActionState(ActionMap map);
 
-    // Neue Belegung, z. B. nach Änderung der Datei. Gehaltene Tasten bleiben gehalten.
+    // Neue Belegung, z. B. nach Änderung der Datei. Gehaltene Tasten bleiben gehalten, und
+    // gleichnamige Aktionen derselben Art behalten ihren Stand: Wer gerade springt, springt nicht
+    // noch einmal.
     void set_map(ActionMap map);
     [[nodiscard]] const ActionMap& map() const noexcept {
         return map_;
@@ -149,8 +151,8 @@ public:
     void begin_frame();
     void handle(const platform::Event& event);
     void end_frame(f32 dt);
-    // Vergisst gehaltene Tasten und Bewegungen, z. B. wenn das Fenster den Fokus verliert oder die
-    // UI die Eingabe übernimmt.
+    // Vergisst gehaltene Tasten, Bewegungen und Drücke dieses Bildes, z. B. wenn das Fenster den
+    // Fokus verliert oder die UI die Eingabe übernimmt.
     void release_all();
 
     // Stand im Bild. Unbekannte Namen liefern einen leeren Wert.
@@ -168,7 +170,8 @@ public:
     // Stand für die feste Simulation: Werte wie im Bild, Flanken gesammelt seit dem letzten
     // end_fixed_step(). down ist auch wahr, wenn eine Taste seitdem kurz gedrückt war.
     [[nodiscard]] const ActionValue& fixed(std::string_view action) const noexcept;
-    // Nach jedem festen Schritt (Simulation::set_after_fixed_step()).
+    // Nach jedem festen Schritt (Simulation::set_after_fixed_step()). Rechnet die Simulation gerade
+    // nicht (Pause), einmal pro Bild, sonst wartet ein Druck auf den ersten Schritt danach.
     void end_fixed_step();
     // Stand aller Aktionen für die feste Simulation, in der Reihenfolge der Belegung (R5.3: ein
     // Befehl pro festem Schritt).
@@ -199,28 +202,56 @@ private:
     static constexpr usize pad_button_count = static_cast<usize>(platform::GamepadButton::Count);
     static constexpr usize pad_axis_count = static_cast<usize>(platform::GamepadAxis::Count);
 
+    // Tasten eines Geräts und was mit ihnen in diesem Bild geschah.
+    template <usize Count>
+    struct Buttons {
+        std::bitset<Count> down;
+        std::bitset<Count> pressed;
+        // War gehalten und wurde in diesem Bild losgelassen bzw. danach erneut gedrückt.
+        std::bitset<Count> released;
+        std::bitset<Count> repressed;
+
+        void press(usize button) {
+            repressed.set(button, repressed.test(button) || released.test(button));
+            down.set(button);
+            pressed.set(button);
+        }
+        void release(usize button) {
+            released.set(button, released.test(button) || down.test(button));
+            down.reset(button);
+        }
+        void begin_frame() noexcept {
+            pressed.reset();
+            released.reset();
+            repressed.reset();
+        }
+    };
+
     struct Gamepad {
         u32 id = 0;
-        std::bitset<pad_button_count> buttons;
+        Buttons<pad_button_count> buttons;
         std::array<f32, pad_axis_count> axes{};
+    };
+
+    // Was eine Quelle vom Typ Taste in diesem Bild tat.
+    struct Press {
+        bool pressed = false;
+        bool repressed = false;
     };
 
     [[nodiscard]] f32 source_value(usize action, usize source) const noexcept;
     [[nodiscard]] f32 pad_axis_value(usize action, u8 axis) const noexcept;
-    [[nodiscard]] bool source_pressed(const ActionMap::Source& source) const noexcept;
+    [[nodiscard]] Press source_press(const ActionMap::Source& source) const noexcept;
     Gamepad* gamepad(u32 id) noexcept;
 
     ActionMap map_;
     std::vector<ActionValue> values_;
     std::vector<ActionValue> fixed_;
 
-    std::bitset<key_count> keys_;
-    std::bitset<key_count> keys_pressed_;
-    std::bitset<mouse_button_count> mouse_;
-    std::bitset<mouse_button_count> mouse_pressed_;
+    Buttons<key_count> keys_;
+    Buttons<mouse_button_count> mouse_;
     std::array<f32, mouse_axis_count> mouse_axes_{};
     std::vector<Gamepad> gamepads_;
-    std::bitset<pad_button_count> pad_pressed_;
 };
 
 } // namespace ngine::input

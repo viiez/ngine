@@ -360,9 +360,19 @@ ActionState::ActionState(ActionMap map) {
 }
 
 void ActionState::set_map(ActionMap map) {
+    const auto& actions = map.actions();
+    std::vector<ActionValue> values(actions.size());
+    std::vector<ActionValue> fixed(actions.size());
+    for (usize i = 0; i < actions.size(); ++i) {
+        const auto old = map_.find(actions[i].name);
+        if (old && map_.actions()[*old].kind == actions[i].kind) {
+            values[i] = values_[*old];
+            fixed[i] = fixed_[*old];
+        }
+    }
     map_ = std::move(map);
-    values_.assign(map_.actions().size(), ActionValue{});
-    fixed_.assign(map_.actions().size(), ActionValue{});
+    values_ = std::move(values);
+    fixed_ = std::move(fixed);
 }
 
 ActionState::Gamepad* ActionState::gamepad(u32 id) noexcept {
@@ -375,24 +385,24 @@ ActionState::Gamepad* ActionState::gamepad(u32 id) noexcept {
 }
 
 void ActionState::begin_frame() {
-    keys_pressed_.reset();
-    mouse_pressed_.reset();
-    pad_pressed_.reset();
+    keys_.begin_frame();
+    mouse_.begin_frame();
+    for (Gamepad& pad : gamepads_) {
+        pad.buttons.begin_frame();
+    }
     mouse_axes_.fill(0.0f);
 }
 
 void ActionState::handle(const platform::Event& event) {
     namespace ev = platform::event;
     if (const auto* key = std::get_if<ev::KeyPressed>(&event)) {
-        keys_.set(static_cast<usize>(key->key));
-        keys_pressed_.set(static_cast<usize>(key->key));
+        keys_.press(static_cast<usize>(key->key));
     } else if (const auto* released = std::get_if<ev::KeyReleased>(&event)) {
-        keys_.reset(static_cast<usize>(released->key));
+        keys_.release(static_cast<usize>(released->key));
     } else if (const auto* button = std::get_if<ev::MouseButtonPressed>(&event)) {
-        mouse_.set(static_cast<usize>(button->button));
-        mouse_pressed_.set(static_cast<usize>(button->button));
+        mouse_.press(static_cast<usize>(button->button));
     } else if (const auto* button_up = std::get_if<ev::MouseButtonReleased>(&event)) {
-        mouse_.reset(static_cast<usize>(button_up->button));
+        mouse_.release(static_cast<usize>(button_up->button));
     } else if (const auto* moved = std::get_if<ev::MouseMoved>(&event)) {
         mouse_axes_[0] += moved->dx;
         mouse_axes_[1] += moved->dy;
@@ -407,12 +417,11 @@ void ActionState::handle(const platform::Event& event) {
         std::erase_if(gamepads_, [&](const Gamepad& pad) { return pad.id == removed->gamepad; });
     } else if (const auto* pad_button = std::get_if<ev::GamepadButtonPressed>(&event)) {
         if (Gamepad* pad = gamepad(pad_button->gamepad)) {
-            pad->buttons.set(static_cast<usize>(pad_button->button));
-            pad_pressed_.set(static_cast<usize>(pad_button->button));
+            pad->buttons.press(static_cast<usize>(pad_button->button));
         }
     } else if (const auto* pad_up = std::get_if<ev::GamepadButtonReleased>(&event)) {
         if (Gamepad* pad = gamepad(pad_up->gamepad)) {
-            pad->buttons.reset(static_cast<usize>(pad_up->button));
+            pad->buttons.release(static_cast<usize>(pad_up->button));
         }
     } else if (const auto* axis = std::get_if<ev::GamepadAxisMoved>(&event)) {
         if (Gamepad* pad = gamepad(axis->gamepad)) {
@@ -426,11 +435,11 @@ void ActionState::handle(const platform::Event& event) {
 }
 
 void ActionState::release_all() {
-    keys_.reset();
-    mouse_.reset();
+    keys_ = {};
+    mouse_ = {};
     mouse_axes_.fill(0.0f);
     for (Gamepad& pad : gamepads_) {
-        pad.buttons.reset();
+        pad.buttons = {};
         pad.axes.fill(0.0f);
     }
 }
@@ -462,12 +471,12 @@ f32 ActionState::pad_axis_value(usize action, u8 axis) const noexcept {
 f32 ActionState::source_value(usize action, usize index) const noexcept {
     const Source& source = map_.sources(action)[index];
     switch (source.device) {
-    case Device::Key: return keys_.test(source.code) ? 1.0f : 0.0f;
-    case Device::MouseButton: return mouse_.test(source.code) ? 1.0f : 0.0f;
+    case Device::Key: return keys_.down.test(source.code) ? 1.0f : 0.0f;
+    case Device::MouseButton: return mouse_.down.test(source.code) ? 1.0f : 0.0f;
     case Device::MouseAxis: return mouse_axes_[source.code];
     case Device::GamepadButton:
         for (const Gamepad& pad : gamepads_) {
-            if (pad.buttons.test(source.code)) {
+            if (pad.buttons.down.test(source.code)) {
                 return 1.0f;
             }
         }
@@ -477,12 +486,24 @@ f32 ActionState::source_value(usize action, usize index) const noexcept {
     return 0.0f;
 }
 
-bool ActionState::source_pressed(const Source& source) const noexcept {
+ActionState::Press ActionState::source_press(const Source& source) const noexcept {
+    const auto press_of = [&](const auto& buttons) {
+        return Press{.pressed = buttons.pressed.test(source.code),
+                     .repressed = buttons.repressed.test(source.code)};
+    };
     switch (source.device) {
-    case Device::Key: return keys_pressed_.test(source.code);
-    case Device::MouseButton: return mouse_pressed_.test(source.code);
-    case Device::GamepadButton: return pad_pressed_.test(source.code);
-    default: return false;
+    case Device::Key: return press_of(keys_);
+    case Device::MouseButton: return press_of(mouse_);
+    case Device::GamepadButton: {
+        Press any;
+        for (const Gamepad& pad : gamepads_) {
+            const Press press = press_of(pad.buttons);
+            any.pressed = any.pressed || press.pressed;
+            any.repressed = any.repressed || press.repressed;
+        }
+        return any;
+    }
+    default: return {};
     }
 }
 
@@ -494,13 +515,19 @@ void ActionState::end_frame(f32 dt) {
         f32 x = 0.0f;
         f32 y = 0.0f;
         bool had_press = false;
+        // Eine Quelle ging hoch und wieder runter bzw. eine andere hielt die Aktion dabei fest.
+        bool repressed = false;
+        bool held_through = false;
         for (usize s = 0; s < sources.size(); ++s) {
             const Binding& binding = action.bindings[s];
             f32 value = source_value(i, s) * binding.scale;
             if (binding.per_second) {
                 value *= dt;
             }
-            had_press = had_press || source_pressed(sources[s]);
+            const Press press = source_press(sources[s]);
+            had_press = had_press || press.pressed;
+            repressed = repressed || press.repressed;
+            held_through = held_through || (value >= 0.5f && !press.pressed);
             if (action.kind == ActionKind::Button) {
                 x = std::max(x, value);
             } else if (action.kind == ActionKind::Axis2 && binding.component == Component::Y) {
@@ -526,10 +553,12 @@ void ActionState::end_frame(f32 dt) {
         value.y = y;
         value.down = down;
         if (action.kind == ActionKind::Button) {
-            // Ein kurzer Druck innerhalb eines Bildes zählt als gedrückt und losgelassen.
+            // Ein kurzer Druck innerhalb eines Bildes zählt als gedrückt und losgelassen, ebenso
+            // Loslassen und erneutes Drücken einer gehaltenen Taste.
             const bool tap = had_press && !down && !was_down;
-            value.pressed = !was_down && (down || had_press);
-            value.released = (was_down && !down) || tap;
+            const bool again = was_down && repressed && !held_through;
+            value.pressed = again || (!was_down && (down || had_press));
+            value.released = again || tap || (was_down && !down);
         } else {
             value.pressed = !was_down && down;
             value.released = was_down && !down;
