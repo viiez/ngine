@@ -5,16 +5,14 @@ module;
 #include <chrono>
 #include <cmath>
 #include <optional>
-#include <span>
 #include <vector>
 
-// Demo für Job-System und Speicher: Pro Frame wird ein Graph aus vielen kleinen Aufgaben
+// Demo für das Job-System: Pro Frame wird ein Graph aus vielen kleinen Aufgaben
 // ausgeführt, ähnlich dem späteren Voxel-Meshing. Erst mit einem, dann mit allen Kernen, damit
 // die Beschleunigung sichtbar wird. In Tracy erscheinen die Worker mit ihren Zonen.
 export module sandbox.jobs_demo;
 
 import ngine.core;
-import ngine.memory;
 import ngine.jobs;
 import ngine.profile;
 import sandbox.frame_stats;
@@ -29,11 +27,8 @@ constexpr u32 chunk_count = 64;
 constexpr u32 chunk_size = 32;
 constexpr usize samples_per_chunk = usize{chunk_size} * chunk_size * chunk_size;
 
-// Platz für die Dichtewerte aller Chunks eines Frames, plus etwas Reserve.
-constexpr usize frame_bytes = chunk_count * samples_per_chunk * sizeof(f32) + 64 * 1024;
-
 struct Chunk {
-    std::span<f32> density;
+    std::vector<f32> density = std::vector<f32>(samples_per_chunk);
     u32 surface_cells = 0;
 };
 
@@ -85,8 +80,6 @@ struct Result {
 
 Result run(std::optional<u32> workers, u64 frames) {
     jobs::JobSystem job_system{{.worker_count = workers}};
-    memory::FrameAllocator frame_memory{frame_bytes, 2, memory::Category::World};
-
     std::vector<Chunk> chunks(chunk_count);
     f32 time = 0.0f;
     u64 total_cells = 0;
@@ -109,15 +102,8 @@ Result run(std::optional<u32> workers, u64 frames) {
     const auto start = std::chrono::steady_clock::now();
     for (u64 frame = 0; frame < frames; ++frame) {
         NGINE_PROFILE_ZONE("Frame");
-        frame_memory.next_frame();
-        for (Chunk& chunk : chunks) {
-            auto* data = static_cast<f32*>(
-                frame_memory.allocate(samples_per_chunk * sizeof(f32), alignof(f32)));
-            chunk.density = {data, samples_per_chunk};
-        }
         graph.run_and_wait(job_system);
         time += 0.016f;
-        profile::plot("Frame memory (bytes)", static_cast<f64>(frame_memory.used()));
         report_memory();
         profile::frame_mark();
     }
@@ -149,8 +135,6 @@ export int run_jobs_demo(ngine::u64 frames) {
                    parallel.surface_cells);
         return 1;
     }
-    const auto stats = memory::stats(memory::Category::World);
-    log::info("Memory world: peak {} KiB", stats.peak / 1024);
     return 0;
 }
 

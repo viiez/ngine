@@ -10,6 +10,7 @@ import ngine.core;
 import ngine.profile;
 
 using ngine::u32;
+using ngine::u64;
 namespace profile = ngine::profile;
 
 namespace {
@@ -28,6 +29,15 @@ const profile::SectionId id_sum = profile::register_section("Test: sum");
 const profile::SectionId id_step = profile::register_section("Test: measured step");
 const profile::SectionId id_system = profile::register_section("Test: System");
 const profile::SectionId id_threads = profile::register_section("Test: Threads");
+const profile::SectionId id_allocations = profile::register_section("Test: allocations");
+
+// Zähler wie im Benchmark, nur von Hand gestellt.
+thread_local u64 counted = 0;
+
+void measured_allocations(u64 count) {
+    NGINE_PROFILE_SECTION("Test: allocations");
+    counted += count;
+}
 
 void measured_step() {
     NGINE_PROFILE_SECTION("Test: measured step");
@@ -94,6 +104,27 @@ TEST_CASE("Profiling sections add up across threads", "[profile]") {
     const auto times = take_all();
     CHECK(times[id_threads].ns == 4000);
     CHECK(times[id_threads].calls == 4000);
+}
+
+TEST_CASE("Profiling sections count the heap requests of their thread", "[profile]") {
+    static_cast<void>(take_all());
+    profile::set_sections_enabled(true);
+    // Ohne Zähler bleibt es bei der Zeit.
+    measured_allocations(5);
+    CHECK(profile::thread_allocations() == 0);
+    CHECK(take_all()[id_allocations].allocations == 0);
+
+    profile::set_allocation_counter([]() noexcept { return counted; });
+    measured_allocations(5);
+    // Außerhalb des Abschnitts zählt nichts dazu.
+    counted += 100;
+    std::thread{[] { measured_allocations(2); }}.join();
+    profile::set_allocation_counter(nullptr);
+    profile::set_sections_enabled(false);
+    const auto times = take_all();
+    CHECK(times[id_allocations].allocations == 7);
+    CHECK(times[id_allocations].calls == 2);
+    CHECK(take_all()[id_allocations].allocations == 0);
 }
 
 // Füllt die Plätze des ganzen Prozesses.

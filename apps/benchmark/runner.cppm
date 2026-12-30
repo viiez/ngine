@@ -43,6 +43,7 @@ import ngine.profile;
 import ngine.render;
 import ngine.rhi;
 import benchmark.display;
+import benchmark.heap;
 import benchmark.path;
 import benchmark.record;
 import benchmark.report;
@@ -325,6 +326,7 @@ run_subject(rhi::Device& device, Display* display, Subject& subject, const Subje
         recorders.emplace_back(expected_frames, detail);
     }
     profile::set_sections_enabled(detail);
+    u64 allocations = process_allocations();
     std::vector<profile::SectionTime> sections(profile::max_sections);
     GpuResults gpu_results{device.frames_in_flight(), recorders};
     f64 last_total_ms = 0.0;
@@ -387,6 +389,7 @@ run_subject(rhi::Device& device, Display* display, Subject& subject, const Subje
                            updated->excluded_ms + std::exchange(pause_ms, 0.0));
         render_frame(*frame, time, static_cast<f32>(last_total_ms / 1000.0));
         const u32 section_count = profile::take_section_times(sections);
+        const u64 allocations_before = std::exchange(allocations, process_allocations());
         const auto end = Clock::now();
         last_total_ms = ms_since(start, end);
         start = end;
@@ -395,7 +398,8 @@ run_subject(rhi::Device& device, Display* display, Subject& subject, const Subje
         }
         if (ticket.phase == Phase::Measure) {
             RunRecorder& recorder = recorders[ticket.run];
-            recorder.add_frame(updated->pose, std::span{sections}.first(section_count));
+            recorder.add_frame(updated->pose, std::span{sections}.first(section_count),
+                               allocations - allocations_before);
             recorder.add_wait(updated->excluded_ms);
             recorder.add_main_thread(last_total_ms - updated->excluded_ms - gpu_wait_ms);
             recorder.note_terrain_lag(updated->terrain_lag_m);

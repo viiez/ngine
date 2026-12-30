@@ -7,14 +7,10 @@ target_sources(ngine_memory
         FILES
             memory.cppm
             align.cppm
-            budget.cppm
-            linear.cppm
-            frame.cppm
+            usage.cppm
             pool.cppm
     PRIVATE
-        budget.cpp
-        linear.cpp
-        frame.cpp
+        usage.cpp
         pool.cpp)
 
 target_link_libraries(ngine_memory PUBLIC ngine::core)
