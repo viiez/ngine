@@ -230,7 +230,7 @@ template <Reflectable T>
 // Offset eines Feldes aus einem Zeiger auf ein Datenelement. offsetof() nimmt keine Zeiger auf
 // Elemente; deshalb wird ein Objekt erzeugt und die Adressen verglichen.
 template <typename T, typename M>
-[[nodiscard]] usize offset_of(M T::* member) {
+[[nodiscard]] usize offset_of(M T::*member) {
     const T object{};
     const auto* base = reinterpret_cast<const std::byte*>(std::addressof(object));
     const auto* field = reinterpret_cast<const std::byte*>(std::addressof(object.*member));
