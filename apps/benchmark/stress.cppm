@@ -60,6 +60,10 @@ export enum class StressKind : u8 {
     Flight,
     // Spieler auf einem Server ohne GPU (benchmark.server); nicht in einer Szene.
     Players,
+    // Spieler in einem Spiel, das der Rechner selbst hostet und zeichnet (benchmark.host_run);
+    // nicht
+    // in einer Szene.
+    Hosting,
 };
 
 export struct StressDesc {
@@ -103,6 +107,7 @@ constexpr std::array kinds{
     KindInfo{StressKind::Digging, "digging", "edits/s", "edits", false, true},
     KindInfo{StressKind::Flight, "flight", "m/s", "chunks in the image", false, true},
     KindInfo{StressKind::Players, "players", "players", "in motion", false, true},
+    KindInfo{StressKind::Hosting, "hosting", "players", "in the game", false, true},
 };
 
 const KindInfo& info_of(StressKind kind) {

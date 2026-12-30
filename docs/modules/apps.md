@@ -81,6 +81,7 @@ ngine_benchmark --headless --realtime --detail          # ohne Fenster, Echtzeit
 ngine_benchmark --stress all --warmup 120              # alle Stresstests, ohne Szenen
 ngine_benchmark --stress lights,bodies --scenes night # zwei Stresstests und eine Szene
 ngine_benchmark --server all                           # Server mit 16, 32 und 64 Bots, ohne GPU
+ngine_benchmark --host all --detail                    # Spielen als Host mit Skripten, Klang und Bots
 ngine_benchmark --compare vorher.json nachher.json      # Rückgabe 1, wenn schlechter
 ngine_bench --json bericht.json                         # alle Mikrobenchmarks
 ngine_bench "[voxel]" --benchmark-samples 20            # Auswahl und Proben wie bei Catch2
@@ -92,11 +93,15 @@ flowchart LR
     S[scenes/*.json] --> M
     T[stress/*.json] --> M
     N[server/*.json] --> M
-    M -->|je Szene oder Stresstest| R[run_scene]
+    G[host/*.json] --> M
+    M -->|je Szene oder Stresstest| E[run_scene: SceneSubject]
+    M -->|je Host| H[run_host: Listen-Server, Client, Skripte, Klang, Bots]
+    E --> R[run_subject]
+    H --> R
     M -->|je Server| X[run_server: ServerSession und Bots über UDP]
     X --> B
-    R --> W[SceneWorld: Welt, Terrain, Kamera, Renderer]
-    R -->|nur Stresstest| L[Workload: Last je Stufe]
+    E --> W[SceneWorld: Welt, Terrain, Kamera, Renderer]
+    E -->|nur Stresstest| L[Workload: Last je Stufe]
     R --> P[RunSchedule: Aufwärmen, Läufe]
     R --> C[RunRecorder: Bildzeit, Abschnitte, GPU-Passes, Speicher]
     C --> B[Report: JSON, Markdown, Punktzahl]
@@ -165,9 +170,18 @@ flowchart LR
   teuersten Abschnitt im Median und im längsten Tick, wie viele Figuren sich bewegt haben, und die
   Bandbreite je Spieler laut Transport (mit Köpfen und Verschlüsselung; Mittel und höchste Sekunde).
   Das Budget sind 16,67 ms im längsten Tick. Braucht weder GPU noch Fenster und läuft vor den Szenen.
-- **Grenzen des Server-Benchmarks:** ohne Skripte (das Paket soll ohne .NET laufen), die Bots graben
+- **Grenzen des Server-Benchmarks:** ohne Skripte (er soll überall gleich laufen, auch ohne .NET), die Bots graben
   und werfen nicht, und alle Spieler sind beieinander: Jeder bekommt jeden, das ist für die
   Replikation der teuerste Fall. Was verteilte Spieler an Terrain kosten, misst er nicht.
+- **Spielen als Host** (`assets/benchmark/host/`, Format wie beim Server mit der Last `hosting`): das
+  ganze Bild eines Spiels, wie es der Host sieht. Listen-Server und Client mit Vorhersage laufen in
+  einem Prozess, C#-Skripte in beiden Welten, Klang mischt das Null-Gerät im Takt der Uhr, gezeichnet
+  wird der Spielplatz. Die Last ist die Zahl der Spieler samt Host: Seine Figur läuft die feste Spur der
+  Bots, die übrigen sind Bots über UDP. Deren Zeit zählt nicht zum Bild (`outside_frame()`), und die Uhr
+  des Spiels steht so lange. Maßgeblich für Q5 ist das 99. Perzentil des Hauptthreads: Nur in
+  jedem zweiten bis fünften Bild ist ein fester Schritt fällig, der Median zeigt ihn nicht.
+- **Grenzen beim Host:** Niemand gräbt oder wirft. Ohne .NET-SDK misst er ohne Skripte und heißt im
+  Bericht `host-playground-without-scripts`, damit ein Vergleich beides nicht verwechselt.
 - **Mikrobenchmarks** (`ngine_bench`, `apps/benchmark/micro/`): einzelne Funktionen der CPU mit
   Catch2, Größen nach den Zielen von R7 (100 000 Entities und Instanzen, 64 Spieler; bei den Lichtern
   die 256, die der Renderer höchstens nimmt).
@@ -190,9 +204,9 @@ flowchart LR
   von Fehlern.
 - **Rückgabe:** 0 gut, 1 schlechter (nur `--compare`), 2 Fehler (auch Fehler der Validation mit
   `--validation`).
-- **Paket:** ein Ordner mit beiden Programmen, `assets/` samt gekochtem Cache, `README.txt` und
-  den Lizenzen der Fremdbibliotheken; unter Windows dazu die DLLs und die Laufzeit von MSVC. Er
-  braucht weder Entwicklungsumgebung noch .NET. Die CI legt ihn als Artefakt `ngine-benchmark-linux`
+- **Paket:** ein Ordner mit beiden Programmen, `assets/` samt gekochtem Cache, `dotnet/` für die Skripte,
+  `README.txt` und den Lizenzen der Fremdbibliotheken; unter Windows dazu die DLLs und die Laufzeit von
+  MSVC. Er braucht keine Entwicklungsumgebung; nur für die Skripte beim Host muss das .NET-SDK da sein. Die CI legt ihn als Artefakt `ngine-benchmark-linux`
   (ab Ubuntu 24.04) und `ngine-benchmark-windows` ab, gebaut mit eigenen Presets ohne Tracy. Selbst
   bauen (Windows entsprechend mit `windows-msvc-benchmark`):
 
@@ -204,7 +218,7 @@ flowchart LR
   ```
 
 - **Messung auf dem Referenz-PC:** `measure_reference.ps1` (`tools/benchmark/`, im Paket für Windows)
-  misst Server, Mikrobenchmarks, alle Vorgaben und Stresstests nacheinander, knapp zwei Stunden ohne
+  misst Server, Mikrobenchmarks, alle Vorgaben, Stresstests und das Spielen als Host nacheinander, knapp zwei Stunden ohne
   Eingaben (`-Only "03*,04*"` nur einzelne Schritte). Reihenfolge und Aufwärmen stehen fest, weil der Takt der Karte mit der Temperatur um 5 %
   fällt: zwei Minuten vorheizen, dann 20 s vor jeder Vorgabe. Es zeichnet Takt, Temperatur, Leistung
   und Speicher der Karte jede Sekunde auf (`gpu.csv`, nur mit `nvidia-smi`), macht nach einem Fehler mit

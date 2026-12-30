@@ -219,6 +219,7 @@ TEST_CASE("Benchmark tests that follow the clock are judged by their longest fra
     for (const f64 longest : {10.0, 30.0, 50.0}) {
         benchmark::Run run = run_of(5.0, 300.0);
         run.frame_ms.back() = longest;
+        run.main_thread_ms = {2.0, 2.0, 7.0};
         measured.runs.push_back(std::move(run));
     }
     const benchmark::StressDesc desc{
@@ -227,6 +228,8 @@ TEST_CASE("Benchmark tests that follow the clock are judged by their longest fra
         benchmark::split_stages(std::move(measured), "Flight", desc, 1), benchmark::Rules{});
     CHECK(text.find("40 ms in the longest frame is enough for about 75 m/s.") != std::string::npos);
     CHECK(text.find("terrain lag (m)") != std::string::npos);
+    // Median und 99. Perzentil des Hauptthreads (zwischen den Werten geradlinig).
+    CHECK(text.find(" 2.00 | 6.90 |") != std::string::npos);
     CHECK(text.find(" 1.5 |") != std::string::npos);
 }
 

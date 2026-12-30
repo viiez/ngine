@@ -224,9 +224,9 @@ export [[nodiscard]] std::expected<SceneDesc, std::string> parse_scene(const jso
         if (!parsed) {
             return std::unexpected("Scene: " + parsed.error());
         }
-        if (parsed->kind == StressKind::Players) {
-            return std::unexpected(
-                "Scene: players is measured by a server (benchmark/server), not by a scene");
+        if (parsed->kind == StressKind::Players || parsed->kind == StressKind::Hosting) {
+            return std::unexpected("Scene: players and hosting belong into benchmark/server and "
+                                   "benchmark/host, not into a scene");
         }
         scene.stress = *std::move(parsed);
     }

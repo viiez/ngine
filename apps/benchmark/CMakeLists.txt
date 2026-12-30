@@ -16,16 +16,21 @@ if(NOT MSVC)
     set_source_files_properties(path.cpp PROPERTIES COMPILE_OPTIONS -ffp-contract=off)
 endif()
 
-# Das Programm: Welt der Szene, Fenster und Läufe mit GPU, Server mit Bots ohne GPU.
+# Das Programm: Welt der Szene, Fenster und Läufe mit GPU, Server mit Bots ohne GPU, Spiel als Host.
 add_executable(ngine_benchmark main.cpp)
 target_sources(ngine_benchmark PRIVATE FILE_SET CXX_MODULES FILES
-    scene_world.cppm workload.cppm display.cppm runner.cppm server_run.cppm)
+    scene_world.cppm workload.cppm display.cppm runner.cppm server_run.cppm
+    host_run.cppm)
 target_link_libraries(ngine_benchmark PRIVATE
-    ngine_benchmark_core ngine::animation ngine::asset ngine::core ngine::editor_ui
-    ngine::filesystem ngine::jobs ngine::math ngine::net ngine::physics ngine::platform ngine::profile
-    ngine::reflect ngine::render ngine::replication ngine::rhi ngine::rhi_vulkan ngine::scene ngine::serialize
-    ngine::terrain ngine::voxel ngine::world ngine::game ngine_app_common)
+    ngine_benchmark_core ngine::animation ngine::asset ngine::audio ngine::core ngine::editor_ui
+    ngine::filesystem ngine::input ngine::jobs ngine::math ngine::net ngine::physics ngine::platform
+    ngine::profile ngine::reflect ngine::render ngine::replication ngine::rhi ngine::rhi_vulkan ngine::scene
+    ngine::script ngine::serialize ngine::terrain ngine::voxel ngine::world ngine::game ngine_app_common)
 ngine_set_compiler_options(ngine_benchmark)
+# Skripte des Hosts; ohne .NET misst er ohne sie.
+if(NGINE_WITH_DOTNET)
+    ngine_copy_dotnet_assemblies(ngine_benchmark DEPENDS ngine_script_managed)
+endif()
 # Commit für den Bericht, Stand beim Konfigurieren (in der CI immer frisch).
 find_package(Git QUIET)
 set(NGINE_BENCHMARK_COMMIT "unknown")
@@ -73,6 +78,9 @@ if(WIN32)
 else()
     # vcpkg linkt unter Linux statisch; der Rest gehört zum System (ab Ubuntu 24.04).
     install(TARGETS ngine_benchmark ngine_bench RUNTIME DESTINATION . ${package})
+endif()
+if(NGINE_WITH_DOTNET)
+    install(DIRECTORY "${NGINE_DOTNET_DIR}/" DESTINATION dotnet ${package})
 endif()
 install(FILES README.txt DESTINATION . ${package})
 install(DIRECTORY "${PROJECT_SOURCE_DIR}/assets" DESTINATION . ${package})

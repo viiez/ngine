@@ -3,19 +3,21 @@
 // Unigine: Szenen und Vorgaben sind Dateien unter assets/benchmark/, neue brauchen keinen neuen
 // Build. Einzelne Funktionen der CPU misst ngine_bench (micro/).
 //
-//   ngine_benchmark [Vorgabe] [Szenen] [Stresstests] [Server] [Regeln] [--realtime] [--headless]
-//                   [--detail] [--out <bericht.json>] [--markdown <bericht.md>]
+//   ngine_benchmark [Vorgabe] [Szenen] [Stresstests] [Server] [Host] [Regeln] [--realtime]
+//                   [--headless] [--detail] [--out <bericht.json>] [--markdown <bericht.md>]
 //   ngine_benchmark --list
 //   ngine_benchmark --compare <vorher.json> <nachher.json> [Regeln] [--out <datei.md>]
 //
 // Vorgabe: --preset <name> (Vorgabe „1080p High“), darüber frei --width, --height, --quality
 // (low, medium, high, ultra) und --scene-scale (0.25 bis 1, Anteil vor dem Hochskalieren).
-// Szenen: --scenes <a,b,…> (Namen der Dateien ohne .json), sonst alle; mit --stress oder --server
-// nur die, die --scenes nennt.
+// Szenen: --scenes <a,b,…> (Namen der Dateien ohne .json), sonst alle; mit --stress, --server oder
+// --host nur die, die --scenes nennt.
 // Stresstests: --stress <a,b,…> oder --stress all steigern je eine Last in Stufen
 // (benchmark.stress). Sie zählen nicht zur Punktzahl.
 // Server: --server <a,b,…> oder --server all misst Server mit Bots (benchmark.server_run), vor den
 // Szenen. Ohne Szenen und Stresstests braucht das weder GPU noch Fenster.
+// Host: --host <a,b,…> oder --host all misst das Spielen als Host mit Skripten, Klang und Bots als
+// Mitspielern (benchmark.host_run), nach Szenen und Stresstests.
 // Regeln: die Vorgaben (bzw. beim Vergleich die des Berichts <nachher.json>), darüber eine Datei
 // mit Regeln und darüber die Schalter:
 //   --rules <datei.json>       Regeln als JSON (Felder wie im Bericht unter „rules“)
@@ -31,8 +33,8 @@
 // Zum Prüfen, nicht zum Vergleichen (verändern, was gemessen wird; der Bericht nennt sie):
 //   --step <sekunden>   Schritt der festen Zeitbasis statt 1/60 s (größer: weniger Frames)
 //   --view <meter>      Sichtweite des Terrains in allen Szenen und Stresstests
-//   --stages <zahl>     nur die ersten Stufen jedes Stresstests und Servers
-//   --seconds <s>       höchstens so lange Läufe der Stresstests und Server
+//   --stages <zahl>     nur die ersten Stufen jedes Stresstests, Servers und Hosts
+//   --seconds <s>       höchstens so lange Läufe der Stresstests, Server und Hosts
 //   --settle <frames>   Frames zum Einschwingen vor jedem Lauf statt 30 (Server: 120)
 //   --validation        mit Validation Layers
 //
@@ -64,6 +66,7 @@ import app.command_line;
 import app.paths;
 import benchmark.compare;
 import benchmark.display;
+import benchmark.host_run;
 import benchmark.presets;
 import benchmark.report;
 import benchmark.rules;
@@ -93,6 +96,7 @@ struct Options {
     std::optional<std::string> scenes;
     std::optional<std::string> stress;
     std::optional<std::string> server;
+    std::optional<std::string> host;
     std::optional<std::string> markdown;
     bool realtime = false;
     bool headless = false;
@@ -122,6 +126,7 @@ void print_usage() {
     std::fputs("Usage: ngine_benchmark [--preset <name>] [--width <px>] [--height <px>]\n"
                "        [--quality low|medium|high|ultra] [--scene-scale <0.25..1>]\n"
                "        [--scenes <a,b,...>] [--stress all|<a,b,...>] [--server all|<a,b,...>]\n"
+               "        [--host all|<a,b,...>]\n"
                "        [--realtime] [--headless] [--detail]\n"
                "        [--baseline] [--no-mesh-shaders] [--no-raytracing]\n"
                "        [--step <s>] [--view <m>] [--stages <n>] [--seconds <s>] [--settle <n>]\n"
@@ -214,13 +219,15 @@ struct SceneFile {
     std::string path;
 };
 
-// Ordner assets/benchmark mit Vorgaben, Szenen, Stresstests und Servern, nach Namen sortiert.
+// Ordner assets/benchmark mit Vorgaben, Szenen, Stresstests, Servern und Hosts, nach Namen
+// sortiert.
 struct BenchmarkFiles {
     std::string assets;
     std::vector<benchmark::Preset> presets;
     std::vector<SceneFile> scenes;
     std::vector<SceneFile> stress;
     std::vector<SceneFile> servers;
+    std::vector<SceneFile> hosts;
 };
 
 std::optional<std::vector<SceneFile>> find_scenes(const std::string& folder) {
@@ -248,7 +255,8 @@ std::optional<BenchmarkFiles> find_files() {
         log::error("No asset folder with benchmark/presets.json found");
         return std::nullopt;
     }
-    BenchmarkFiles files{.assets = *root, .presets = {}, .scenes = {}, .stress = {}, .servers = {}};
+    BenchmarkFiles files{
+        .assets = *root, .presets = {}, .scenes = {}, .stress = {}, .servers = {}, .hosts = {}};
     const auto presets = read_json(*root + "/benchmark/presets.json");
     if (!presets) {
         return std::nullopt;
@@ -262,12 +270,14 @@ std::optional<BenchmarkFiles> find_files() {
     auto scenes = find_scenes(*root + "/benchmark/scenes");
     auto stress = find_scenes(*root + "/benchmark/stress");
     auto servers = find_scenes(*root + "/benchmark/server");
-    if (!scenes || !stress || !servers) {
+    auto hosts = find_scenes(*root + "/benchmark/host");
+    if (!scenes || !stress || !servers || !hosts) {
         return std::nullopt;
     }
     files.scenes = *std::move(scenes);
     files.stress = *std::move(stress);
     files.servers = *std::move(servers);
+    files.hosts = *std::move(hosts);
     return files;
 }
 
@@ -295,6 +305,10 @@ int run_list() {
     text += "Server:\n";
     for (const SceneFile& server : files->servers) {
         text += std::format("  {}\n", server.name);
+    }
+    text += "Host:\n";
+    for (const SceneFile& host : files->hosts) {
+        text += std::format("  {}\n", host.name);
     }
     std::fputs(text.c_str(), stdout);
     return 0;
@@ -349,13 +363,13 @@ std::optional<std::vector<SceneFile>> select_files(std::string_view names,
 }
 
 // Was mit der GPU gemessen wird: Szenen nach --scenes, danach Stresstests nach --stress; ohne
-// Auswahl (auch --server) alle Szenen.
+// Auswahl (auch --server und --host) alle Szenen.
 std::optional<std::vector<SceneFile>> select_scenes(const Options& options,
                                                     const BenchmarkFiles& files) {
     std::optional<std::vector<SceneFile>> scenes =
-        options.scenes                     ? select_files(*options.scenes, files.scenes)
-        : options.stress || options.server ? std::vector<SceneFile>{}
-                                           : files.scenes;
+        options.scenes ? select_files(*options.scenes, files.scenes)
+        : options.stress || options.server || options.host ? std::vector<SceneFile>{}
+                                                           : files.scenes;
     const auto stress = !options.stress           ? std::vector<SceneFile>{}
                         : options.stress == "all" ? files.stress
                                                   : select_files(*options.stress, files.stress);
@@ -394,12 +408,13 @@ std::optional<benchmark::SceneDesc> read_scene(const SceneFile& file, const Opti
     return *std::move(desc);
 }
 
-std::optional<benchmark::ServerDesc> read_server(const SceneFile& file, const Options& options) {
+std::optional<benchmark::ServerDesc> read_server(const SceneFile& file, benchmark::StressKind kind,
+                                                 const Options& options) {
     const auto value = read_json(file.path);
     if (!value) {
         return std::nullopt;
     }
-    auto desc = benchmark::parse_server(*value);
+    auto desc = benchmark::parse_server(*value, kind);
     if (!desc) {
         log::error("{}: {}", file.path, desc.error());
         return std::nullopt;
@@ -446,6 +461,8 @@ struct Plan {
     std::vector<benchmark::SceneDesc> scene_descs;
     std::vector<SceneFile> servers;
     std::vector<benchmark::ServerDesc> server_descs;
+    std::vector<SceneFile> hosts;
+    std::vector<benchmark::ServerDesc> host_descs;
 };
 
 std::optional<Plan> make_plan(const Options& options, const BenchmarkFiles& files) {
@@ -453,17 +470,22 @@ std::optional<Plan> make_plan(const Options& options, const BenchmarkFiles& file
     auto servers = !options.server           ? std::vector<SceneFile>{}
                    : options.server == "all" ? files.servers
                                              : select_files(*options.server, files.servers);
-    if (!scenes || !servers) {
+    auto hosts = !options.host           ? std::vector<SceneFile>{}
+                 : options.host == "all" ? files.hosts
+                                         : select_files(*options.host, files.hosts);
+    if (!scenes || !servers || !hosts) {
         return std::nullopt;
     }
-    if (scenes->empty() && servers->empty()) {
-        log::error("Nothing to measure: no scene, no stress test and no server selected");
+    if (scenes->empty() && servers->empty() && hosts->empty()) {
+        log::error("Nothing to measure: no scene, stress test, server or host selected");
         return std::nullopt;
     }
     Plan plan{.scenes = *std::move(scenes),
               .scene_descs = {},
               .servers = *std::move(servers),
-              .server_descs = {}};
+              .server_descs = {},
+              .hosts = *std::move(hosts),
+              .host_descs = {}};
     plan.scene_descs.reserve(plan.scenes.size());
     for (const SceneFile& scene : plan.scenes) {
         auto desc = read_scene(scene, options);
@@ -474,11 +496,19 @@ std::optional<Plan> make_plan(const Options& options, const BenchmarkFiles& file
     }
     plan.server_descs.reserve(plan.servers.size());
     for (const SceneFile& server : plan.servers) {
-        auto desc = read_server(server, options);
+        auto desc = read_server(server, benchmark::StressKind::Players, options);
         if (!desc) {
             return std::nullopt;
         }
         plan.server_descs.push_back(*std::move(desc));
+    }
+    plan.host_descs.reserve(plan.hosts.size());
+    for (const SceneFile& host : plan.hosts) {
+        auto desc = read_server(host, benchmark::StressKind::Hosting, options);
+        if (!desc) {
+            return std::nullopt;
+        }
+        plan.host_descs.push_back(*std::move(desc));
     }
     return plan;
 }
@@ -507,8 +537,8 @@ bool measure_servers(const Options& options, const Plan& plan, const asset::Asse
     return true;
 }
 
-// Misst die Szenen und Stresstests des Plans in den Bericht.
-bool measure_scenes(const Options& options, const Plan& plan, const benchmark::Preset& preset,
+// Misst mit GPU: die Szenen, Stresstests und Hosts des Plans in den Bericht.
+bool measure_images(const Options& options, const Plan& plan, const benchmark::Preset& preset,
                     render::Quality quality, const asset::AssetDatabase* database,
                     const asset::AssetCache* cache, benchmark::Report& report) {
     const auto started = Clock::now();
@@ -573,9 +603,9 @@ bool measure_scenes(const Options& options, const Plan& plan, const benchmark::P
     report.view_distance = options.view.value_or(0.0);
     report.hardware = hardware_of((*device)->capabilities());
     report.startup_ms += ms_since(started);
-    log::info("Benchmark: {} on {} ({}), {} scenes and stress tests, time base {}", report.preset,
-              report.hardware.gpu.name, report.hardware.gpu.driver, plan.scenes.size(),
-              report.time_base);
+    log::info("Benchmark: {} on {} ({}), {} scenes and stress tests, {} hosts, time base {}",
+              report.preset, report.hardware.gpu.name, report.hardware.gpu.driver,
+              plan.scenes.size(), plan.hosts.size(), report.time_base);
 
     bool ok = true;
     for (usize i = 0; i < plan.scenes.size(); ++i) {
@@ -596,6 +626,17 @@ bool measure_scenes(const Options& options, const Plan& plan, const benchmark::P
         } else {
             report.scenes.push_back(*std::move(result));
         }
+    }
+    for (usize i = 0; ok && i < plan.hosts.size(); ++i) {
+        const std::string name = "host-" + plan.hosts[i].name;
+        auto result =
+            benchmark::run_host(**device, display.get(), name, plan.host_descs[i], config);
+        if (!result) {
+            log::error("{}: {}", name, result.error());
+            ok = false;
+            break;
+        }
+        report.stress.push_back(*std::move(result));
     }
     report.assets_from_source =
         render::model_load_counts().source + render::texture_load_counts().source;
@@ -652,8 +693,8 @@ int run_measure(const Options& options) {
     report.startup_ms = ms_since(started);
     // Server zuerst: Dann laufen noch weder Fenster noch Treiber der GPU mit.
     bool ok = measure_servers(options, *plan, assets, &cooked, report);
-    if (!plan->scenes.empty()) {
-        ok = measure_scenes(options, *plan, *preset, *quality, assets, &cooked, report) && ok;
+    if (!plan->scenes.empty() || !plan->hosts.empty()) {
+        ok = measure_images(options, *plan, *preset, *quality, assets, &cooked, report) && ok;
     }
 
     const std::string text = benchmark::to_markdown(report);
@@ -688,6 +729,7 @@ int run(std::span<char*> args) {
     command_line.value("--scenes", options.scenes);
     command_line.value("--stress", options.stress);
     command_line.value("--server", options.server);
+    command_line.value("--host", options.host);
     command_line.value("--markdown", options.markdown);
     command_line.flag("--realtime", options.realtime);
     command_line.flag("--headless", options.headless);

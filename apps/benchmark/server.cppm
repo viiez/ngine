@@ -6,8 +6,9 @@ module;
 #include <string>
 #include <string_view>
 
-// Server-Benchmark als Daten (R7.2): welche Szene der Server ohne GPU lädt und mit wie vielen
-// simulierten Spielern er sie in Stufen rechnet. Eine Datei je Test unter assets/benchmark/server:
+// Messung mit Spielern als Daten (R7.2): welche Szene der Server lädt und mit wie vielen
+// simulierten Spielern er sie in Stufen rechnet. Eine Datei je Test unter assets/benchmark/server
+// (Server ohne GPU) oder assets/benchmark/host (Spielen als Host, "kind": "hosting"):
 //
 //   {
 //     "format": "ngine.benchmark-server",
@@ -20,7 +21,9 @@ module;
 //
 // "scene" steht relativ zum Asset-Ordner. "stress" hat dasselbe Format wie bei den Stresstests
 // (benchmark.stress), Bericht und Vergleich sind dieselben: Bildzeit ist hier die Dauer eines
-// Ticks, das Budget ein fester Schritt zu 1/60 s. Die Messung macht benchmark.server_run.
+// Ticks, das Budget ein fester Schritt zu 1/60 s. Die Messung macht benchmark.server_run. Beim Host
+// zählt er selbst als Spieler, und die Bildzeit ist die des gezeichneten Spiels
+// (benchmark.host_run).
 export module benchmark.server;
 
 import ngine.core;
@@ -37,14 +40,16 @@ export inline constexpr i64 server_file_version = 1;
 export struct ServerDesc {
     std::string title;
     std::string scene;
-    // kind ist Players, stages sind ganze Zahlen ab 1.
+    // stages sind ganze Zahlen ab 1.
     StressDesc stress;
 };
 
 // Höchstens so viele Spieler je Stufe: Alle Bots laufen im Prozess des Servers.
 export inline constexpr f64 max_players = 1024.0;
 
-export [[nodiscard]] std::expected<ServerDesc, std::string> parse_server(const json::Value& value) {
+// kind: Players für einen Server ohne GPU, Hosting für das Spielen als Host.
+export [[nodiscard]] std::expected<ServerDesc, std::string>
+parse_server(const json::Value& value, StressKind kind = StressKind::Players) {
     const json::Object* object = value.object();
     if (object == nullptr) {
         return std::unexpected("Server: expected a JSON object");
@@ -81,8 +86,8 @@ export [[nodiscard]] std::expected<ServerDesc, std::string> parse_server(const j
     if (desc.scene.empty() || !has_stress) {
         return std::unexpected("Server: scene and stress are missing");
     }
-    if (desc.stress.kind != StressKind::Players) {
-        return std::unexpected("Server: kind must be players");
+    if (desc.stress.kind != kind) {
+        return std::unexpected(std::format("Server: kind must be {}", to_string(kind)));
     }
     for (const f64 players : desc.stress.stages) {
         if (players < 1.0 || players > max_players ||

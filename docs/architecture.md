@@ -104,7 +104,7 @@ Höhle, Nacht, Tal.
 | Q2 | Benchmark, 1080p Ultra | 1 % Low mindestens 60 FPS | 45 / 46 / 52 FPS | R7.6 |
 | Q3 | Benchmark, 1440p High hochskaliert | Mittel unter 8 ms | 10,7 / 11,2 / 9,6 ms | R7.6 |
 | Q4 | Benchmark, Hauptthread | unter 4 ms, kein Bild über 33 ms | 1,1 ms; längstes Bild 21,7 ms | erreicht |
-| Q5 | Spielen als Host mit Skripten, Klang und Netz | Hauptthread unter 4 ms | nicht gemessen | Lauf nach dem Umzug |
+| Q5 | Spielen als Host mit Skripten, Klang und Netz | Hauptthread unter 4 ms | Lauf steht (`ngine_benchmark --host all`), auf dem Referenz-PC noch nicht gemessen | R7.9 |
 | Q6 | Je eine Last: 100 000 Objekte; 5 000 bewegte Körper; 500 Figuren; 60 Eingriffe ins Terrain je Sekunde; 1 024 Lichter | Bild unter 16,6 ms, Hauptthread unter 4 ms | 16,4 / 14,9; 14,9 / 14,9; 10,8 / 6,3; 11,2 / 5,6; bis 256 Lichter 7,4 / 0,7 ms | R7.5 bis R7.8 |
 | Q7 | 75 000 Bäume und Büsche im Bild | Bild unter 16,6 ms | 29,6 ms | R7.6 |
 | Q8 | 4 km Sichtweite | Bild unter 8 ms | 6,3 ms | erreicht |
@@ -112,7 +112,7 @@ Höhle, Nacht, Tal.
 | Q10 | Szene aus dem Cache laden | unter 3 s | 2,3 s | erreicht |
 | Q11 | Neues Spiel mit Fenster, Host und Client | Start und Ablauf unter 200 Zeilen, nichts aus der Sandbox | Rahmen in `ngine.game`, Inhalt kommt als `GameContent`; Zeilen noch nicht gezählt | Prototyp |
 | Q12 | Neue Eigenschaft der Bewegung, z. B. langsamer unter Last | Änderung nur in C#, höchstens eine Korrektur der Vorhersage je Änderung | Tempo so möglich, Graben nicht | R7.10 |
-| Q13 | Änderung an der Schnittstelle der Szenen | unter 200 Übersetzungseinheiten neu | 172 von 511 | erreicht |
+| Q13 | Änderung an der Schnittstelle der Szenen | unter 200 Übersetzungseinheiten neu | 191 von 531 | erreicht |
 | Q14 | Defekte Datei in einem Spielstand | Alles andere bleibt erhalten, auch nach dem Speichern | erfüllt für Terrain (Test zu F1); Spielstände gibt es noch nicht | erreicht, dann mit TD-121 |
 | Q15 | Beitritt an einer beliebig umgegrabenen Stelle | Spieler steht nach höchstens 10 s in der Welt | hängt nicht mehr (Test zu F2); rund 2 MB/s, gerechnet. Zeit nicht gemessen | R7.10 |
 

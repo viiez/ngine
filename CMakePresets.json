@@ -35,7 +35,6 @@
       "inherits": "linux-clang-release",
       "cacheVariables": {
         "NGINE_WITH_TRACY": "OFF",
-        "NGINE_WITH_DOTNET": "OFF",
         "NGINE_BUILD_TESTS": "OFF",
         "NGINE_BUILD_SANDBOX": "OFF",
         "NGINE_BUILD_EDITOR": "OFF"
@@ -106,7 +105,6 @@
       "inherits": "windows-msvc-release",
       "cacheVariables": {
         "NGINE_WITH_TRACY": "OFF",
-        "NGINE_WITH_DOTNET": "OFF",
         "NGINE_BUILD_TESTS": "OFF",
         "NGINE_BUILD_SANDBOX": "OFF",
         "NGINE_BUILD_EDITOR": "OFF"
