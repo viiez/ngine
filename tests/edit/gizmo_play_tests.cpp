@@ -264,6 +264,36 @@ TEST_CASE("Rotate gizmo turns around the ring axis and snaps to the angle step",
     CHECK(f.document.history().undo_label() == "Rotate");
 }
 
+TEST_CASE("Rotate gizmo turns the right way under a mirrored parent", "[edit][gizmo]") {
+    for (const Vec3 mirror : {Vec3{-1.0f, 1.0f, 1.0f}, Vec3{1.0f, -1.0f, 1.0f},
+                              Vec3{1.0f, 1.0f, -1.0f}, Vec3{-1.0f, -1.0f, -1.0f}}) {
+        Fixture f;
+        const edit::EntityId parent = f.add("Mirror");
+        const edit::EntityId id = f.add("Child", parent);
+        f.set_transform(parent, world::Transform{.rotation = math::angle_axis(
+                                                     0.5f, math::normalize(Vec3{1, 2, 3})),
+                                                 .scale = mirror});
+        f.set_transform(id, world::Transform{.rotation = math::angle_axis(0.4f, {1, 0, 0})});
+        const math::Affine before = world::world_affine(f.world, f.document.entity_of(id));
+
+        const edit::ViewCamera camera = front_camera();
+        edit::Gizmo gizmo;
+        gizmo.mode = edit::GizmoMode::Rotate;
+        gizmo.snap.enabled = true;
+        const auto frame = gizmo.frame(f.document, id, camera);
+        REQUIRE(frame.has_value());
+        const f64 r = frame->size;
+        const f64 a = math::radians(30.0f);
+        drag(gizmo, f, id, camera, pixel_of(camera, DVec3{r, 0.0, 0.0}),
+             pixel_of(camera, DVec3{r * std::cos(a), r * std::sin(a), 0.0}));
+
+        const math::Affine turn = math::Affine::from(
+            {}, math::angle_axis(math::radians(30.0f), {0, 0, 1}), Vec3{1, 1, 1});
+        const math::Affine after = world::world_affine(f.world, f.document.entity_of(id));
+        CHECK(math::near(after, turn * before, 1e-5f, 1e-9));
+    }
+}
+
 TEST_CASE("Scale gizmo scales one axis or all axes", "[edit][gizmo]") {
     Fixture f;
     const edit::EntityId id = f.add("Crate");
