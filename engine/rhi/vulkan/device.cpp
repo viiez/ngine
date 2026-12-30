@@ -54,49 +54,61 @@ public:
 
     [[nodiscard]] Result<std::unique_ptr<Texture>>
     create_texture(const TextureDesc& desc) override {
+        check_thread();
         return vulkan::create_texture(context_, desc);
     }
     [[nodiscard]] Result<std::unique_ptr<Shader>> create_shader(const ShaderDesc& desc) override {
+        check_thread();
         return vulkan::create_shader(context_.device, desc);
     }
     [[nodiscard]] Result<std::unique_ptr<Pipeline>>
     create_pipeline(const GraphicsPipelineDesc& desc) override {
+        check_thread();
         return vulkan::create_pipeline(context_, desc);
     }
     [[nodiscard]] Result<std::unique_ptr<Pipeline>>
     create_compute_pipeline(const ComputePipelineDesc& desc) override {
+        check_thread();
         return vulkan::create_compute_pipeline(context_, desc);
     }
     [[nodiscard]] Result<std::unique_ptr<Buffer>> create_buffer(const BufferDesc& desc) override {
+        check_thread();
         return vulkan::create_buffer(context_, desc);
     }
     [[nodiscard]] AccelerationSizes blas_sizes(std::span<const BlasTriangles> geometry,
                                                BuildPreference preference) override {
+        check_thread();
         return context_.ray_tracing ? vulkan::blas_sizes(context_.device, geometry, preference)
                                     : AccelerationSizes{};
     }
     [[nodiscard]] AccelerationSizes tlas_sizes(u32 max_instances) override {
+        check_thread();
         return context_.ray_tracing ? vulkan::tlas_sizes(context_.device, max_instances)
                                     : AccelerationSizes{};
     }
     [[nodiscard]] Result<std::unique_ptr<AccelerationStructure>>
     create_acceleration_structure(AccelerationType type, u64 size) override {
+        check_thread();
         return vulkan::create_acceleration_structure(context_, type, size);
     }
     [[nodiscard]] Result<std::unique_ptr<Sampler>>
     create_sampler(const SamplerDesc& desc) override {
+        check_thread();
         return vulkan::create_sampler(context_, desc);
     }
 
     void upload(Buffer& buffer, u64 offset, std::span<const std::byte> data) override {
+        check_thread();
         uploader_.upload(static_cast<const VulkanBuffer&>(buffer), offset, data);
     }
     void upload(Texture& texture, std::span<const std::byte> data) override {
+        check_thread();
         uploader_.upload(static_cast<const VulkanTexture&>(texture), data);
     }
 
     [[nodiscard]] UploadTicket upload_async(Buffer& buffer, u64 offset,
                                             std::span<const std::byte> data) override {
+        check_thread();
         const auto& target = static_cast<const VulkanBuffer&>(buffer);
         if (transfer_queue_ == VK_NULL_HANDLE) {
             uploader_.upload(target, offset, data);
@@ -107,6 +119,7 @@ public:
     }
     [[nodiscard]] UploadTicket upload_async(Texture& texture,
                                             std::span<const std::byte> data) override {
+        check_thread();
         const auto& target = static_cast<const VulkanTexture&>(texture);
         if (transfer_queue_ == VK_NULL_HANDLE) {
             uploader_.upload_levels(target, data);
@@ -116,10 +129,12 @@ public:
         return open_transfer_batch();
     }
     [[nodiscard]] bool upload_done(UploadTicket ticket) const override {
+        check_thread();
         return ticket.value <= transfer_seen_;
     }
 
     [[nodiscard]] Format swapchain_format() const override {
+        check_thread();
         return swapchain_ ? swapchain_->format() : Format::Unknown;
     }
     [[nodiscard]] u32 frames_in_flight() const override {
@@ -128,6 +143,7 @@ public:
     [[nodiscard]] std::optional<Frame> begin_frame() override;
     void end_frame() override;
     void resize(Extent2D extent) override {
+        check_thread();
         if (swapchain_) {
             swapchain_->resize(extent);
         }
@@ -137,6 +153,7 @@ public:
     [[nodiscard]] std::vector<u8> read_texture(Texture& texture, ResourceState state) override;
 
     void wait_idle() override {
+        check_thread();
         // Ein Fehler der GPU (VK_ERROR_DEVICE_LOST) soll hier auffallen, nicht erst bei der
         // nächsten Abgabe.
         check(vkDeviceWaitIdle(device_), "vkDeviceWaitIdle");
@@ -162,6 +179,10 @@ private:
         std::vector<u64> timestamps;
     };
 
+    // Ein Device gehört dem Thread, der es erzeugt (Debug-Build).
+    void check_thread() const {
+        context_.owner.check("rhi::Device");
+    }
     std::expected<void, std::string> create_allocator();
     void create_command_resources();
     VkCommandBuffer allocate_command_buffer(VkCommandPool pool);
@@ -330,6 +351,7 @@ std::expected<void, std::string> VulkanDevice::create_allocator() {
 }
 
 MemoryBudget VulkanDevice::memory_budget() const {
+    check_thread();
     std::array<VmaBudget, VK_MAX_MEMORY_HEAPS> budgets{};
     vmaGetHeapBudgets(allocator_, budgets.data());
     const VkPhysicalDeviceMemoryProperties* memory = nullptr;
@@ -487,6 +509,7 @@ u64 VulkanDevice::submit(VkCommandBuffer cmd, const VkSemaphoreSubmitInfo* wait,
 }
 
 VulkanDevice::~VulkanDevice() {
+    check_thread();
     if (device_ == VK_NULL_HANDLE) {
         return;
     }
@@ -518,6 +541,7 @@ VulkanDevice::~VulkanDevice() {
 }
 
 std::optional<Frame> VulkanDevice::begin_frame() {
+    check_thread();
     if (swapchain_ && swapchain_->needs_rebuild()) {
         if (auto result = swapchain_->rebuild(); !result) {
             log::error("{}", result.error());
@@ -582,6 +606,7 @@ std::optional<Frame> VulkanDevice::begin_frame() {
 }
 
 void VulkanDevice::end_frame() {
+    check_thread();
     FrameData& frame = frames_[frame_index_];
     frame.timestamp_count = frame_commands_.timestamp_count();
     frame_commands_.set_timestamps(VK_NULL_HANDLE, 0);
@@ -607,6 +632,7 @@ void VulkanDevice::end_frame() {
 }
 
 void VulkanDevice::execute(const std::function<void(CommandList&)>& record) {
+    check_thread();
     check(vkResetCommandBuffer(immediate_cmd_, 0), "vkResetCommandBuffer");
     const VkCommandBufferBeginInfo begin_info{
         .sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO,
@@ -635,6 +661,7 @@ void VulkanDevice::execute(const std::function<void(CommandList&)>& record) {
 }
 
 u64 VulkanDevice::gpu_timestamp() {
+    check_thread();
     if (timestamps_ == VK_NULL_HANDLE) {
         return 0;
     }
@@ -653,6 +680,7 @@ u64 VulkanDevice::gpu_timestamp() {
 }
 
 std::optional<CalibratedTimestamp> VulkanDevice::calibrated_timestamp() {
+    check_thread();
     const char* extension = physical_device_.calibrated_timestamps;
     if (extension == nullptr) {
         return std::nullopt;
@@ -690,6 +718,7 @@ std::optional<CalibratedTimestamp> VulkanDevice::calibrated_timestamp() {
 }
 
 std::vector<u8> VulkanDevice::read_texture(Texture& texture, ResourceState state) {
+    check_thread();
     const auto& source = static_cast<const VulkanTexture&>(texture);
     verify(!is_depth(source.format()), "Depth buffers cannot be read back");
     verify(has(source.usage(), TextureUsage::TransferSrc), "read_texture() needs TransferSrc");

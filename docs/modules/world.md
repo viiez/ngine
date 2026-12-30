@@ -29,7 +29,8 @@ Terrain steht in [`ngine.terrain`](terrain.md), Szenen und Prefabs in [`ngine.sc
 
 **Abhängigkeiten:** `math`, `reflect`, `jobs`; privat `memory`. Fünf Laufzeit-Systeme hängen an `world` (siehe [Landkarte](README.md#auffälligkeiten)).
 
-**Threading:** Eine Welt gehört einem Thread. Während der Systeme sind Änderungen über die Welt
+**Threading:** Eine Welt gehört dem Thread, der sie angelegt hat; Zugriffe aus einem anderen oder aus
+einem Job beenden den Debug-Build mit einer Meldung (`ThreadOwner`, TD-118). Während der Systeme sind Änderungen über die Welt
 verboten; Systeme ändern nur ihre Komponenten. Die Registry muss die Welt überleben und darf nach
 dem Start nicht wachsen.
 

@@ -63,6 +63,11 @@ struct ResourceManager::Impl {
     std::vector<Completion> completed;
     jobs::Counter counter;
     usize reloads = 0;
+    ThreadOwner owner;
+
+    void check_thread() const {
+        owner.check("ResourceManager");
+    }
 
     Slot* slot_of(const detail::ResourcePtr& entry) {
         const auto found = slots.find({entry->id, entry->type});
@@ -130,6 +135,7 @@ ResourceManager::~ResourceManager() {
 }
 
 void ResourceManager::set_database(const AssetDatabase* database) noexcept {
+    impl_->check_thread();
     impl_->database = database;
 }
 
@@ -138,10 +144,12 @@ jobs::JobSystem* ResourceManager::jobs() const noexcept {
 }
 
 void ResourceManager::set_loader(detail::TypeKey type, Loader loader) {
+    impl_->check_thread();
     impl_->loaders[type] = std::move(loader);
 }
 
 detail::ResourcePtr ResourceManager::load_entry(AssetId id, detail::TypeKey type) {
+    impl_->check_thread();
     if (id == 0) {
         return nullptr;
     }
@@ -158,12 +166,14 @@ detail::ResourcePtr ResourceManager::load_entry(AssetId id, detail::TypeKey type
 }
 
 detail::ResourcePtr ResourceManager::find_entry(AssetId id, detail::TypeKey type) const {
+    impl_->check_thread();
     const auto found = impl_->slots.find({id, type});
     return found != impl_->slots.end() ? found->second.entry : nullptr;
 }
 
 detail::ResourcePtr ResourceManager::add_entry(AssetId id, detail::TypeKey type,
                                                std::shared_ptr<void> value) {
+    impl_->check_thread();
     Slot& slot = impl_->slots[{id, type}];
     if (!slot.entry) {
         slot.entry = std::make_shared<detail::ResourceEntry>();
@@ -183,6 +193,7 @@ detail::ResourcePtr ResourceManager::add_entry(AssetId id, detail::TypeKey type,
 }
 
 void ResourceManager::remove(AssetId id) {
+    impl_->check_thread();
     for (auto& [key, slot] : impl_->slots) {
         if (key.first == id && slot.entry->generated) {
             slot.removed = true;
@@ -191,6 +202,7 @@ void ResourceManager::remove(AssetId id) {
 }
 
 void ResourceManager::reload(AssetId id) {
+    impl_->check_thread();
     for (auto& [key, slot] : impl_->slots) {
         if (key.first == id && !slot.entry->generated) {
             impl_->start(slot);
@@ -200,6 +212,7 @@ void ResourceManager::reload(AssetId id) {
 }
 
 usize ResourceManager::reload_files(std::span<const std::string> files) {
+    impl_->check_thread();
     const std::unordered_set<std::string> changed{files.begin(), files.end()};
     usize count = 0;
     for (auto& [key, slot] : impl_->slots) {
@@ -218,6 +231,7 @@ usize ResourceManager::reload_files(std::span<const std::string> files) {
 }
 
 void ResourceManager::update() {
+    impl_->check_thread();
     NGINE_PROFILE_ZONE("ResourceManager::update");
     std::vector<Completion> completed;
     {
@@ -291,6 +305,7 @@ void ResourceManager::update() {
 }
 
 void ResourceManager::wait() {
+    impl_->check_thread();
     if (impl_->jobs != nullptr) {
         impl_->jobs->wait(impl_->counter);
     }
@@ -298,6 +313,7 @@ void ResourceManager::wait() {
 }
 
 ResourceStats ResourceManager::stats() const {
+    impl_->check_thread();
     ResourceStats stats;
     for (const auto& [key, slot] : impl_->slots) {
         switch (slot.entry->state) {
