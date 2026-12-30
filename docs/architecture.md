@@ -105,7 +105,7 @@ Höhle, Nacht, Tal.
 | Q2 | Benchmark, 1080p Ultra | 1 % Low mindestens 60 FPS | 45 / 46 / 52 FPS | R7.6 |
 | Q3 | Benchmark, 1440p High hochskaliert | Mittel unter 8 ms | 10,7 / 11,2 / 9,6 ms | R7.6 |
 | Q4 | Benchmark, Hauptthread | unter 4 ms, kein Bild über 33 ms | 1,1 ms; längstes Bild 21,7 ms | erreicht |
-| Q5 | Spielen als Host mit Skripten, Klang und Netz | Hauptthread unter 4 ms | auf dem Referenz-PC noch nicht gemessen; [Notebook](iterations/R7.3-architecture-review.md#umzug): Median 2,9 bis 3,5 ms, 99 % unter 6,1 bis 8,1 ms | R7.9 |
+| Q5 | Spielen als Host mit Skripten, Klang und Netz | Hauptthread unter 4 ms | auf dem Referenz-PC noch nicht gemessen; [Notebook](iterations/R7.3-architecture-review.md#umzug): Median 2,9 bis 3,3 ms, 99 % unter 6,2 bis 8,0 ms | R7.9 |
 | Q6 | Je eine Last: 100 000 Objekte; 5 000 bewegte Körper; 500 Figuren; 60 Eingriffe ins Terrain je Sekunde; 1 024 Lichter | Bild unter 16,6 ms, Hauptthread unter 4 ms | 16,4 / 14,9; 14,9 / 14,9; 10,8 / 6,3; 11,2 / 5,6; bis 256 Lichter 7,4 / 0,7 ms | R7.5 bis R7.8 |
 | Q7 | 75 000 Bäume und Büsche im Bild | Bild unter 16,6 ms | 29,6 ms | R7.6 |
 | Q8 | 4 km Sichtweite | Bild unter 8 ms | 6,3 ms | erreicht |

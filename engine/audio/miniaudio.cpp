@@ -207,9 +207,11 @@ Result<SoundData> decode_sound(std::span<const std::byte> bytes) {
     SoundData data;
     data.channels = info.channels;
     data.sample_rate = info.sample_rate;
-    if (info.frames > 0) {
-        data.samples.reserve(static_cast<usize>(info.frames) * info.channels);
-    }
+    // Die Länge steht in der Datei und kann bei einer kaputten beliebig groß sein: höchstens so
+    // viel vorab, der Rest wächst beim Lesen. Lange Klänge kommen ohnehin als Stream.
+    constexpr u64 reserved_frames = u64{1} << 20;
+    data.samples.reserve(static_cast<usize>(std::min<u64>(info.frames, reserved_frames)) *
+                         info.channels);
     // Stückweise, weil nicht jedes Format seine Länge kennt.
     constexpr ma_uint64 chunk = 16384;
     usize filled = 0;
