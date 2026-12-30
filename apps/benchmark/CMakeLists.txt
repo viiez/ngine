@@ -24,7 +24,11 @@ target_link_libraries(ngine_benchmark PRIVATE
 ngine_set_compiler_options(ngine_benchmark)
 ngine_check_cpu_at_start(ngine_benchmark)
 # Sanitizer ersetzen operator new selbst, zwei Fassungen lassen sich nicht linken (heap_counter.cpp).
-target_compile_definitions(ngine_benchmark PRIVATE NGINE_COUNT_HEAP=$<IF:$<BOOL:${NGINE_SANITIZER}>,0,1>)
+if(NGINE_SANITIZER)
+    target_compile_definitions(ngine_benchmark PRIVATE NGINE_COUNT_HEAP=0)
+else()
+    target_compile_definitions(ngine_benchmark PRIVATE NGINE_COUNT_HEAP=1)
+endif()
 # Skripte des Hosts; ohne .NET misst er ohne sie.
 if(NGINE_WITH_DOTNET)
     ngine_copy_dotnet_assemblies(ngine_benchmark DEPENDS ngine_script_managed)
