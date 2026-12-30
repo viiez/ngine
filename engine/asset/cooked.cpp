@@ -687,7 +687,9 @@ Result<void> AssetCache::store_model(AssetId id, const CookedModel& model) const
         return std::unexpected(std::string{"no cache folder"});
     }
     // write_file() schreibt über eine temporäre Datei und legt Ordner an.
-    return filesystem::write_file(model_path(id), write_cooked_model(model, source_base()));
+    // Ohne Sync: Eine kaputte Datei gilt als veraltet und wird neu gekocht.
+    return filesystem::write_file(model_path(id), write_cooked_model(model, source_base()),
+                                  filesystem::Sync::No);
 }
 
 std::string AssetCache::texture_path(AssetId id, bool srgb) const {
@@ -728,7 +730,8 @@ Result<void> AssetCache::store_texture(AssetId id, bool srgb, const CookedImage&
     if (!enabled()) {
         return std::unexpected(std::string{"no cache folder"});
     }
-    return filesystem::write_file(texture_path(id, srgb), write_cooked_image(image, source_base()));
+    return filesystem::write_file(texture_path(id, srgb), write_cooked_image(image, source_base()),
+                                  filesystem::Sync::No);
 }
 
 std::string default_cache_dir(std::string_view asset_root) {

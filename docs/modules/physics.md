@@ -21,16 +21,19 @@ und Beobachter; ein Körper ohne Form unter sich bleibt eingefroren.
 **Abhängigkeiten:** `math`, `reflect`, `jobs`, `world`. Jolt nur im Adapter.
 
 **Threading:** Läuft im Hauptthread nach den Systemen der festen Phase; Jolt verteilt seine Arbeit
-selbst auf das Job-System. Ereignisse kommen nach dem Schritt im Hauptthread über den `EventBus`.
+selbst auf das Job-System. Formen des Terrains entstehen im Hintergrund, mit
+`wait_for_terrain` als Arbeit am Bild. Ereignisse kommen nach dem Schritt im Hauptthread über den `EventBus`.
 
 **Fallstricke**
 
 - Jolt rechnet nur mit SSE2 (TD-48); kommt mit der Entscheidung für x86-64-v3 in R7.4.
 - Keine Compounds, keine bewegten Eltern unbewegter Körper (TD-49); Kollision mit dem Terrain nur
   in Chunks der Stufe 0 im Radius (TD-50).
+- Hat ein Elternteil auf einer Achse die Skalierung 0, behalten Körper und Figuren darunter ihre
+  lokale Lage (einmal als Warnung im Log).
 - `cmake/tsan.supp` unterdrückt nur Zusicherungen in Jolts Debug-Build.
 
-**Tests:** `tests/physics/` (27 Testfälle, `[physics]`, auch unter ThreadSanitizer).
+**Tests:** `tests/physics/` (28 Testfälle, `[physics]`, auch unter ThreadSanitizer).
 
 ## Verlauf
 

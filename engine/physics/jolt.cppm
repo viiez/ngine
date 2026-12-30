@@ -783,6 +783,10 @@ struct PhysicsWorld::Impl {
     JPH::BodyInterface& body_interface() noexcept;
 
     void warn_once(u64 entity, std::string_view message);
+    // Lokale Lage einer Entity unter ihrem Elternteil. Nichts, wenn das Elternteil auf einer Achse
+    // die Skalierung 0 hat: Dann behält die Entity ihre lokale Lage.
+    [[nodiscard]] std::optional<math::Decomposed> local_pose(u64 entity, math::DVec3 position,
+                                                             math::Quat rotation);
 
     // Weltlage einer Entity (Position, Drehung, Skalierung).
     math::Decomposed world_pose(u64 entity, const world::Transform& transform, bool& has_parent);
@@ -854,8 +858,10 @@ struct PhysicsWorld::Impl {
 
     // Startet einen Job, der die Form aus dem Netz baut; seit R6.5 mit den Stämmen der Bäume aus
     // plants (nullptr: keine), Arten aus table.
+    // awaited: Dieser Schritt wartet auf die Form, also ist sie Arbeit am Bild.
     void start_build(TerrainChunk& chunk, voxel::ChunkCoord coord, const terrain::ChunkMesh& mesh,
-                     const terrain::ChunkPlants* plants, const terrain::VegetationTable* table);
+                     const terrain::ChunkPlants* plants, const terrain::VegetationTable* table,
+                     bool awaited);
 
     // Setzt eine fertige Form ein; liefert, ob sich die Kollision geändert hat.
     bool finish_build(u64 terrain_entity, const TerrainRecord& terrain, voxel::ChunkCoord coord,

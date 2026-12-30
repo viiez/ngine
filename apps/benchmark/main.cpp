@@ -771,6 +771,7 @@ int run(std::span<char*> args) {
 } // namespace
 
 int main(int argc, char** argv) {
+    log_unhandled_exceptions();
     profile::set_allocation_counter(&benchmark::thread_allocations);
     // Ausnahmen (z. B. kein Speicher) enden mit Meldung statt mit std::terminate.
     try {

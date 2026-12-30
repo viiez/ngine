@@ -467,18 +467,21 @@ asset::Image make_decal_atlas(u32 tile) {
     return image;
 }
 
-GpuDecal make_gpu_decal(const math::Affine& transform, const scene::Decal& decal,
-                        math::DVec3 origin) {
+std::optional<GpuDecal> make_gpu_decal(const math::Affine& transform, const scene::Decal& decal,
+                                       math::DVec3 origin) {
     const Vec3 size{std::max(std::abs(decal.size.x), 1e-3f),
                     std::max(std::abs(decal.size.y), 1e-3f),
                     std::max(std::abs(decal.size.z), 1e-3f)};
     const math::Mat3 box = math::Mat3::from_columns(
         transform.linear[0] * size.x, transform.linear[1] * size.y, transform.linear[2] * size.z);
-    const math::Mat3 inverse = math::inverse(box);
+    const std::optional<math::Mat3> inverse = math::try_inverse(box);
+    if (!inverse) {
+        return std::nullopt;
+    }
     const Vec3 center = math::to_f32(transform.translation - origin);
     GpuDecal gpu{};
     for (u32 row = 0; row < 3; ++row) {
-        const Vec3 r{inverse[0][row], inverse[1][row], inverse[2][row]};
+        const Vec3 r{(*inverse)[0][row], (*inverse)[1][row], (*inverse)[2][row]};
         gpu.rows[row] = math::extend(r, -math::dot(r, center));
     }
     gpu.axis = math::extend(math::normalize(box[1]), std::cos(decal.angle_fade));

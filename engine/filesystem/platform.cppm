@@ -16,4 +16,7 @@ std::expected<std::string, std::string> platform_user_data_dir();
 // Vollständiger Pfad der laufenden ausführbaren Datei (UTF-8).
 std::expected<std::string, std::string> platform_executable_path();
 
+// Wartet, bis eine geschriebene Datei bzw. die Einträge eines Ordners auf dem Datenträger sind.
+std::expected<void, std::string> platform_sync(const std::string& path, bool folder);
+
 } // namespace ngine::filesystem

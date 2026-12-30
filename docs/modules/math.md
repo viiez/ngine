@@ -11,10 +11,10 @@ Projektionen und Strahlen nach den Konventionen der Engine. Weltpositionen rechn
 | --- | --- |
 | `:scalar` | `radians()`, `degrees()`, `clamp()`, `near()` |
 | `:vector` | `TVec2`, `TVec3`, `TVec4` mit `Vec2` … `Vec4`, `IVec2`, `IVec3`, `DVec3`; `dot()`, `cross()`, `length()`, `normalize()`, `lerp()`, `min()`, `max()` |
-| `:matrix` | `TMat3`, `TMat4` mit `Mat3`, `Mat4`, `DMat3`; `transpose()`, `determinant()`, `inverse()` |
+| `:matrix` | `TMat3`, `TMat4` mit `Mat3`, `Mat4`, `DMat3`; `transpose()`, `determinant()`, `inverse()`, `try_inverse()` |
 | `:quaternion` | `Quat` (x, y, z, w); `angle_axis()`, `slerp()`, `look_rotation()`, `from_euler()`, `to_euler()`, Umwandlung in Matrizen |
 | `:transform` | `compose()`, `look_at()`, `perspective()`, `perspective_reverse_z()` (unendlicher Horizont), `orthographic()` |
-| `:affine` | `Affine`: Drehung, Skalierung und Scherung in 32 Bit, Verschiebung in 64 Bit; `decompose()` |
+| `:affine` | `Affine`: Drehung, Skalierung und Scherung in 32 Bit, Verschiebung in 64 Bit; `inverse()`, `try_inverse()`, `decompose()` |
 | `:ray` | `Ray` in 64 Bit, nächste Punkte zu Gerade und Strecke, Schnitt mit Ebene und Kugel |
 
 **Konventionen:** rechtshändig, y oben, die Kamera blickt entlang −z; Spaltenvektoren (`P * V * M`),
@@ -26,12 +26,17 @@ Matrizen spaltenweise im Speicher wie in Vulkan; Winkel im Bogenmaß, Tiefe im C
 
 **Fallstricke**
 
+- `inverse()` liefert bei einer Skalierung von 0 unendlich oder NaN. Wer die Matrix nicht selbst baut
+  (Lage eines Elternteils, Werte aus dem Inspector), nimmt `try_inverse()` und lässt die Lage stehen,
+  wenn es keine Umkehrung gibt. Ein NaN in einem `Transform` landet sonst in der Szene.
+- `decompose()` legt eine Spiegelung immer in `scale.x`. Wer eine Drehung aus der Welt in die Achsen
+  eines gespiegelten Elternteils übersetzt, muss den Drehsinn umkehren (`Gizmo::drag_to()`).
 - Alles rechnet skalar; der Compiler vektorisiert, wo er kann. Eine eigene SIMD-Schicht kommt
   mit R7.4 (Entscheidung im Interview zu R7, Punkt 5).
 - `ngine.voxel` darf für bitgleiche Ergebnisse nur `f64` mit Grundrechenarten und `sqrt` nutzen
   ([ADR 0039](../adr/0039-deterministic-noise-rule-generator.md)); nicht jede Funktion hier erfüllt das.
 
-**Tests:** `tests/math/` (15 Testfälle, `[math]`), dazu ein Abgleich mit GLM als Orakel
+**Tests:** `tests/math/` (19 Testfälle, `[math]`), dazu ein Abgleich mit GLM als Orakel
 (`math_oracle_tests.cpp`; GLM nur in den Tests).
 
 ## Verlauf

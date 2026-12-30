@@ -109,7 +109,7 @@ struct ResourceManager::Impl {
                                  .files = std::move(files)});
         };
         if (jobs != nullptr) {
-            jobs->run(std::move(job), &counter);
+            jobs->run_background(std::move(job), &counter);
         } else {
             job();
         }

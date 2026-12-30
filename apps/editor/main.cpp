@@ -319,8 +319,8 @@ int run(const Options& options, const std::shared_ptr<log::RingSink>& log_ring) 
         // .NET für die Skripte (R4.4); lebt länger als die Szene.
         const std::unique_ptr<script::ScriptRuntime> script_runtime = app::start_script_runtime();
         // Audio (R4.5), ebenso langlebiger als die Szene; klingt nur beim Spielen.
-        audio::AudioEngine audio_engine{{.mode = options.audio ? audio::DeviceMode::Automatic
-                                                               : audio::DeviceMode::Null}};
+        audio::AudioEngine audio_engine{
+            {.mode = options.audio ? audio::DeviceMode::Automatic : audio::DeviceMode::Null}};
         auto scene =
             app::ModelScene::create(**device, viewport_format, options.model_path, math::DVec3{},
                                     app::SceneMode::Editor, std::move(scene_assets));
@@ -642,11 +642,10 @@ int run(const Options& options, const std::shared_ptr<log::RingSink>& log_ring) 
                         ui::text(std::format("GPU: {:.2f} ms", gpu_profiler.total_ms()));
                         for (const render::PassGroup& group :
                              render::grouped_pass_times(gpu_profiler)) {
-                            ui::text(std::format("  {:<24} {:7.3f} ms{}", group.name,
-                                                 group.milliseconds,
-                                                 group.count > 1
-                                                     ? std::format(" ({}×)", group.count)
-                                                     : std::string{}));
+                            ui::text(
+                                std::format("  {:<24} {:7.3f} ms{}", group.name, group.milliseconds,
+                                            group.count > 1 ? std::format(" ({}×)", group.count)
+                                                            : std::string{}));
                         }
                     }
                     ui::separator();
@@ -723,6 +722,11 @@ int run(const Options& options, const std::shared_ptr<log::RingSink>& log_ring) 
 
             // Eingaben dieses Bildes gelten schon in den Schritten darunter, wie in der Sandbox.
             actions.end_frame(dt);
+            if (!document.playing() || (play.paused && !play.step_requested)) {
+                // Ohne feste Schritte gibt niemand die Flanken frei; ein Druck in der Pause würde
+                // sonst beim Weiterspielen nachgeholt.
+                actions.end_fixed_step();
+            }
             if (!play.hosting()) {
                 (*scene)->control(game::player_controls(actions));
             }
@@ -982,6 +986,7 @@ int run(const Options& options, const std::shared_ptr<log::RingSink>& log_ring) 
 } // namespace
 
 int main(int argc, char** argv) {
+    ngine::log_unhandled_exceptions();
     // Die Konsole des Editors sieht alles ab dem Start.
     const auto log_ring = std::make_shared<ngine::log::RingSink>(4000);
     ngine::log::add_sink(log_ring);

@@ -140,10 +140,11 @@ Result<DatabaseChanges> AssetDatabase::refresh() {
     if (!entries) {
         return std::unexpected(std::move(entries.error()));
     }
-    std::unordered_set<std::string> files;
+    std::unordered_set<std::string> names;
     for (const filesystem::FileEntry& entry : *entries) {
-        if (!entry.directory) {
-            files.insert(entry.path);
+        names.insert(entry.path);
+        if (entry.unreadable) {
+            log::warn("Asset folder {} cannot be read, its assets are missing", entry.path);
         }
     }
 
@@ -162,14 +163,24 @@ Result<DatabaseChanges> AssetDatabase::refresh() {
         const std::string file = root_ + "/" + entry.path;
         const std::string meta_file = file + std::string{meta_extension};
         AssetId id = 0;
-        if (files.contains(entry.path + std::string{meta_extension})) {
-            if (auto text = filesystem::read_text(meta_file)) {
-                if (auto parsed = parse_meta(*text)) {
-                    id = *parsed;
-                } else {
-                    log::warn("Asset {}: invalid .meta file ({}), gets a new ID", entry.path,
-                              parsed.error());
+        if (names.contains(entry.path + std::string{meta_extension})) {
+            if (auto text = filesystem::read_text(meta_file); !text) {
+                // Die Kennung steht in der Datei, nur kommt gerade keiner heran (Rechte, gesperrt).
+                // Eine neue würde sie überschreiben, und alle Verweise auf das Asset wären
+                // verloren.
+                const auto known = by_file_.find(file);
+                if (known == by_file_.end()) {
+                    log::error("Asset {}: {}; it is missing until the .meta file can be read",
+                               entry.path, text.error());
+                    continue;
                 }
+                id = assets_[known->second].id;
+                log::warn("Asset {}: {}; it keeps its ID {}", entry.path, text.error(), id);
+            } else if (auto parsed = parse_meta(*text)) {
+                id = *parsed;
+            } else {
+                log::warn("Asset {}: invalid .meta file ({}), gets a new ID", entry.path,
+                          parsed.error());
             }
         }
         if (id != 0 && taken.contains(id)) {

@@ -58,7 +58,9 @@ struct RayClosest {
 [[nodiscard]] inline RayClosest closest_to_segment(const Ray& ray, DVec3 a, DVec3 b) noexcept {
     const f64 extent = distance(a, b);
     const DVec3 direction = extent > 0.0 ? (b - a) / extent : DVec3{1.0, 0.0, 0.0};
-    f64 line_t = 0.0;
+    // Parallel: Jeder Punkt vor dem Strahl ist gleich weit weg; der auf Höhe des Ursprungs liegt
+    // sicher nicht dahinter.
+    f64 line_t = dot(ray.origin - a, direction);
     if (const auto closest = closest_to_line(ray, a, direction)) {
         line_t = closest->line_t;
     }

@@ -135,6 +135,13 @@ private:
     void collect();
     void prepare();
     void start_meshing(jobs::JobSystem& jobs, const ChunkStore& store);
+    void mesh_slice(jobs::JobSystem& jobs);
+    template <typename F>
+    void start(jobs::JobSystem& jobs, F&& function);
+    // Wartet der laufende Aufruf von update() auf seine Jobs?
+    [[nodiscard]] bool awaited() const noexcept {
+        return wait_ && (wait_refresh_ || !refresh_only_);
+    }
     [[nodiscard]] u32 job_limit(const jobs::JobSystem& jobs) const noexcept;
     StreamChanges commit(jobs::JobSystem& jobs, ChunkStore& store);
     std::vector<ChunkCoord> edit_targets(ChunkStore& store);
@@ -189,6 +196,9 @@ private:
     std::vector<ChunkCoord> edited_while_meshing_;
     f64 mesh_start_ms_ = 0.0;
     jobs::Counter counter_;
+    // Argumente des laufenden update().
+    bool wait_ = false;
+    bool wait_refresh_ = false;
     jobs::JobSystem* jobs_ = nullptr;
 
     std::vector<math::DVec3> selected_for_;

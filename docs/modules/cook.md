@@ -9,7 +9,12 @@ und Server lesen nur, was im Cache liegt.
 **Schnittstelle:** `generate_tangents()`, `build_meshlets()` (meshoptimizer,
 [ADR 0043](../adr/0043-gpu-driven-meshlets.md)), `encode_ktx2()` mit `TextureSettings`,
 `cook_model()` und `cook_image()` mit `CookSettings`, `model_cooker()` und `image_cooker()` für den
-Ressourcen-Manager, `cook_all()` mit `CookReport`.
+Ressourcen-Manager, `cook_all()` mit `CookReport`, `BackgroundCook` für den Editor.
+
+**Threading:** `BackgroundCook` startet je Modell einen Hintergrundjob, immer nur einen zugleich. Die
+Kodierung zu KTX2 hat eigene Threads neben dem Job-System (`TextureSettings::threads`): `cook_all()`
+nutzt alle Kerne, `BackgroundCook`, `image_cooker()` und `model_cooker()` höchstens die Hälfte, weil
+daneben Bilder entstehen.
 
 **Abhängigkeiten:** `asset`, `jobs`; privat `math`, `meshlet`, `filesystem`, `world` (Tabelle der
 Terrain-Materialien). KTX-Software in `ktx_encode.cpp`, MikkTSpace in `tangents_mikktspace.cpp`,
@@ -23,7 +28,7 @@ meshoptimizer in `meshlets_meshoptimizer.cpp`.
   Kochens speichert, bekommt höchstens eine Fassung, die der Cache als veraltet erkennt und neu kocht.
 - Klänge werden nicht gekocht (TD-56).
 
-**Tests:** `tests/cook/` (12 Testfälle, `[cook]`), mit Kopien der Beispiel-Assets in eigenen Ordnern.
+**Tests:** `tests/cook/` (13 Testfälle, `[cook]`), mit Kopien der Beispiel-Assets in eigenen Ordnern.
 
 ## Verlauf
 

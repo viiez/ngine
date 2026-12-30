@@ -202,7 +202,7 @@ TEST_CASE("Decal box maps points to its image", "[render][effects]") {
     const DVec3 origin{1000.0, 0.0, -500.0};
     const math::Affine at = math::Affine::from(origin + DVec3{3.0, 1.0, 0.0}, math::quat_identity(),
                                                {1.0f, 1.0f, 1.0f});
-    const GpuDecal gpu = make_gpu_decal(at, decal, origin);
+    const GpuDecal gpu = make_gpu_decal(at, decal, origin).value();
     // Mitte der Box, kamerarelativ.
     const auto center = decal_uv(gpu, {3.0f, 1.0f, 0.0f});
     REQUIRE(center);
@@ -229,19 +229,27 @@ TEST_CASE("Decal follows rotation and scale of its entity", "[render][effects]")
     // An einer Wand: +y der Box zeigt nach +z (um x gedreht), doppelt so groß.
     const math::Quat rotation = math::angle_axis(pi * 0.5f, {1.0f, 0.0f, 0.0f});
     const math::Affine at = math::Affine::from({0.0, 0.0, -2.0}, rotation, {2.0f, 2.0f, 2.0f});
-    const GpuDecal gpu = make_gpu_decal(at, decal, {});
+    const GpuDecal gpu = make_gpu_decal(at, decal, {}).value();
     CHECK(gpu.axis.z == Approx(1.0f).margin(1e-5));
     CHECK(decal_uv(gpu, {0.0f, 0.0f, -2.0f}).has_value());
     CHECK(decal_uv(gpu, {0.9f, 0.0f, -2.0f}).has_value());
     CHECK_FALSE(decal_uv(gpu, {1.1f, 0.0f, -2.0f}).has_value());
     // Gedrehtes Bild: 90 Grad tauschen die Achsen des Bilds.
     decal.rotation = pi * 0.5f;
-    const GpuDecal turned = make_gpu_decal(
-        math::Affine::from({}, math::quat_identity(), {1.0f, 1.0f, 1.0f}), decal, {});
+    const GpuDecal turned =
+        make_gpu_decal(math::Affine::from({}, math::quat_identity(), {1.0f, 1.0f, 1.0f}), decal, {})
+            .value();
     const auto uv = decal_uv(turned, {0.25f, 0.0f, 0.0f});
     REQUIRE(uv);
     CHECK(uv->x == Approx(0.5f).margin(1e-5));
     CHECK(uv->y == Approx(0.75f).margin(1e-5));
+}
+
+TEST_CASE("Decal with a scale of zero covers nothing", "[render][effects]") {
+    const Decal decal;
+    CHECK_FALSE(
+        make_gpu_decal(math::Affine::from({}, math::quat_identity(), {1.0f, 0.0f, 1.0f}), decal, {})
+            .has_value());
 }
 
 TEST_CASE("Decal atlas has an opaque middle per shape", "[render][effects]") {

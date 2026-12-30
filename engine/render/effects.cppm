@@ -115,9 +115,10 @@ struct GpuDecal {
 };
 static_assert(sizeof(GpuDecal) == 112);
 
-// Decal an der Lage transform (mit Skalierung) relativ zu origin (Kamera).
-[[nodiscard]] GpuDecal make_gpu_decal(const math::Affine& transform, const scene::Decal& decal,
-                                      math::DVec3 origin);
+// Decal an der Lage transform (mit Skalierung) relativ zu origin (Kamera). Nichts, wenn die Lage
+// auf einer Achse die Skalierung 0 hat.
+[[nodiscard]] std::optional<GpuDecal> make_gpu_decal(const math::Affine& transform,
+                                                     const scene::Decal& decal, math::DVec3 origin);
 
 // Koordinaten im Bild des Decals (0 bis 1, vor der Kachel im Atlas) für einen kamerarelativen
 // Punkt, wenn er in der Box liegt; wie apply_decal() in lighting.slang.

@@ -63,6 +63,16 @@ Streamer::~Streamer() {
     }
 }
 
+// Wartet update() auf den Job, ist er Arbeit am Bild; sonst läuft er im Hintergrund.
+template <typename F>
+void Streamer::start(jobs::JobSystem& jobs, F&& function) {
+    if (awaited()) {
+        jobs.run(std::forward<F>(function), &counter_);
+    } else {
+        jobs.run_background(std::forward<F>(function), &counter_);
+    }
+}
+
 u32 Streamer::job_limit(const jobs::JobSystem& jobs) const noexcept {
     return desc_.max_generating > 0 ? desc_.max_generating
                                     : std::max(1u, (jobs.worker_count() + 1) / 2);
@@ -93,12 +103,12 @@ StreamChanges Streamer::update(jobs::JobSystem& jobs, ChunkStore& store,
                                bool wait_refresh) {
     NGINE_PROFILE_ZONE("voxel::Streamer::update");
     jobs_ = &jobs;
+    wait_ = wait;
+    wait_refresh_ = wait_refresh;
     StreamChanges changes;
-    // Jeder Schritt wartet auf Jobs nur mit wait, bei einer reinen Erneuerung grober Blätter nur
-    // mit wait_refresh; sonst geht es im nächsten Aufruf weiter.
-    const auto blocking = [&] { return wait && (wait_refresh || !refresh_only_); };
+    // Jeder Schritt wartet auf Jobs nur, wenn awaited(); sonst geht es im nächsten Aufruf weiter.
     const auto jobs_done = [&] {
-        if (blocking()) {
+        if (awaited()) {
             jobs.wait(counter_);
         }
         return counter_.done();
@@ -122,7 +132,7 @@ StreamChanges Streamer::update(jobs::JobSystem& jobs, ChunkStore& store,
                 selected_for_.assign(observers.begin(), observers.end());
                 refresh_only_ = false;
                 phase_ = Phase::selecting;
-                jobs.run([this] { planned_ = select_lod(selected_for_, desc_.lod); }, &counter_);
+                start(jobs, [this] { planned_ = select_lod(selected_for_, desc_.lod); });
             }
         }
         if (phase_ == Phase::selecting) {
@@ -142,7 +152,7 @@ StreamChanges Streamer::update(jobs::JobSystem& jobs, ChunkStore& store,
         if (phase_ == Phase::generating) {
             collect();
             launch(jobs);
-            while (blocking() && !in_flight_.empty()) {
+            while (awaited() && !in_flight_.empty()) {
                 jobs.wait(counter_);
                 collect();
                 launch(jobs);
@@ -151,7 +161,7 @@ StreamChanges Streamer::update(jobs::JobSystem& jobs, ChunkStore& store,
                 break;
             }
             phase_ = Phase::preparing;
-            jobs.run([this] { prepare(); }, &counter_);
+            start(jobs, [this] { prepare(); });
         }
         if (phase_ == Phase::preparing) {
             if (!jobs_done()) {
@@ -235,17 +245,15 @@ void Streamer::launch(jobs::JobSystem& jobs) {
         }
         Pending* job = pending.get();
         const Generator* generator = &generator_;
-        jobs.run(
-            [generator, job] {
-                const auto start = std::chrono::steady_clock::now();
-                generator->fill(job->coord, job->chunk);
-                if (job->deltas) {
-                    apply_deltas(*job->deltas, job->coord, job->chunk);
-                }
-                job->ms = elapsed_ms(start);
-                job->done.store(true, std::memory_order_release);
-            },
-            &counter_);
+        start(jobs, [generator, job] {
+            const auto begin = std::chrono::steady_clock::now();
+            generator->fill(job->coord, job->chunk);
+            if (job->deltas) {
+                apply_deltas(*job->deltas, job->coord, job->chunk);
+            }
+            job->ms = elapsed_ms(begin);
+            job->done.store(true, std::memory_order_release);
+        });
         in_flight_.push_back(std::move(pending));
     }
 }
@@ -365,14 +373,12 @@ void Streamer::start_meshing(jobs::JobSystem& jobs, const ChunkStore& store) {
     constexpr usize mirror_per_job = 32;
     for (usize begin = 0; begin < to_mirror.size(); begin += mirror_per_job) {
         const usize end = std::min(to_mirror.size(), begin + mirror_per_job);
-        jobs.run(
-            [part = std::vector(to_mirror.begin() + static_cast<std::ptrdiff_t>(begin),
-                                to_mirror.begin() + static_cast<std::ptrdiff_t>(end))] {
-                for (const auto& [mirror, chunk] : part) {
-                    *mirror = *chunk;
-                }
-            },
-            &counter_);
+        start(jobs, [part = std::vector(to_mirror.begin() + static_cast<std::ptrdiff_t>(begin),
+                                        to_mirror.begin() + static_cast<std::ptrdiff_t>(end))] {
+            for (const auto& [mirror, chunk] : part) {
+                *mirror = *chunk;
+            }
+        });
     }
 
     meshes_.clear();
@@ -382,15 +388,25 @@ void Streamer::start_meshing(jobs::JobSystem& jobs, const ChunkStore& store) {
     next_mesh_.store(0, std::memory_order_relaxed);
     const usize count = std::min<usize>(job_limit(jobs), remesh_.size());
     for (usize j = 0; j < count; ++j) {
-        jobs.run(
-            [this] {
-                LodMesher mesher;
-                for (usize i = next_mesh_.fetch_add(1, std::memory_order_relaxed);
-                     i < remesh_.size(); i = next_mesh_.fetch_add(1, std::memory_order_relaxed)) {
-                    mesher.build(target_, source_, remesh_[i], meshes_[i]);
-                }
-            },
-            &counter_);
+        start(jobs, [this, &jobs] { mesh_slice(jobs); });
+    }
+}
+
+// Läuft in einem Job: nimmt Blätter, bis keine mehr da sind. Nach slice_ms reiht er sich hinten
+// neu ein, sonst belegte ein großer Wechsel die Plätze des Hintergrunds an einem Stück, und die
+// Kollision unter der Spielfigur käme erst danach.
+void Streamer::mesh_slice(jobs::JobSystem& jobs) {
+    constexpr f64 slice_ms = 2.0;
+    const auto begin = std::chrono::steady_clock::now();
+    LodMesher mesher;
+    for (usize i = next_mesh_.fetch_add(1, std::memory_order_relaxed); i < remesh_.size();
+         i = next_mesh_.fetch_add(1, std::memory_order_relaxed)) {
+        mesher.build(target_, source_, remesh_[i], meshes_[i]);
+        if (elapsed_ms(begin) >= slice_ms) {
+            // Zählt vor dem Ende dieses Jobs hoch; counter_ wird dazwischen nicht null.
+            jobs.run([this, &jobs] { mesh_slice(jobs); }, &counter_);
+            return;
+        }
     }
 }
 
