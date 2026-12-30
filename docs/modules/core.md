@@ -9,7 +9,7 @@ Versionsinfo und Ereignisse. Core hängt von keinem anderen Modul ab und ist die
 | --- | --- |
 | `:types` | `u8` … `u64`, `i8` … `i64`, `f32`, `f64`, `usize`, `isize` |
 | `:log` | `log::Level`, `Sink` mit `ConsoleSink`, `FileSink` (CORE-12) und `RingSink` (Konsole des Editors), `add_sink()`, `set_level()`, `log::info()` usw. mit `std::format` ([ADR 0010](../adr/0010-own-logger.md)) |
-| `:check` | `verify(bedingung, text)`: Fatal ins Log und Abbruch, auch im Release-Build |
+| `:check` | `verify(bedingung, text)`: Fatal ins Log und Abbruch, auch im Release-Build; `log_unhandled_exceptions()` für `main()`: Eine Ausnahme, die niemand fängt, steht im Log, bevor das Programm abbricht |
 | `:result` | `Result<T>`: Ergebnis oder lesbare Fehlermeldung (`std::expected<T, std::string>`), für alles, was zur Laufzeit scheitern darf |
 | `:version` | Name und Version der Engine aus CMake (`version.cppm.in`) |
 | `:events` | `events::EventBus` mit `subscribe<E>()`, `publish()` sofort oder `enqueue()` und `dispatch()` gesammelt; `Subscription` meldet beim Zerstören ab (CORE-11) |
@@ -22,17 +22,21 @@ Versionsinfo und Ereignisse. Core hängt von keinem anderen Modul ab und ist die
 - Log: Alle Funktionen dürfen aus jedem Thread gerufen werden. `write()` hält einen globalen Mutex,
   solange die Sinks schreiben; die Stufe prüft `enabled()` vorher ohne Sperre.
 - `RingSink` ist für sich threadsicher (Zustand hinter einem Pimpl mit Mutex).
-- Ein `EventBus` gehört einem Thread. `Subscription` darf den Bus überleben.
+- Ein `EventBus` gehört einem Thread. `Subscription` darf den Bus überleben. Ein Empfänger darf sich
+  abmelden, während er läuft; zerstört wird er erst nach dem Zustellen.
 
 **Fallstricke**
 
 - Ein Sink darf in `write()` nicht selbst loggen: Der Mutex ist nicht rekursiv.
+- `FileSink` übergibt jede Zeile sofort dem Betriebssystem, damit sie einen Absturz des Programms
+  übersteht. Schreibt schon eine andere Instanz in die Datei, schlägt `create()` fehl (Linux
+  `flock()`, Windows `_SH_DENYWR`).
 - Jede Meldung sperrt den globalen Mutex. In heißen Schleifen nicht loggen, auch nicht auf Stufe
   Debug, wenn sie eingeschaltet ist.
 - Schwere Header wie `<mutex>` gehören nicht in die Schnittstelle (MSVC bricht beim Import ab,
   R2.1); deshalb der Pimpl in `RingSink` und `EventBus`.
 
-**Tests:** `tests/core/` (14 Testfälle, `[core]`): Log mit Sinks und Datei, Ereignisse, Typen.
+**Tests:** `tests/core/` (19 Testfälle, `[core]`): Log mit Sinks und Datei, Ereignisse, Typen.
 
 ## Verlauf
 
