@@ -10,11 +10,6 @@ target_sources(ngine_benchmark_core
 target_link_libraries(ngine_benchmark_core PUBLIC
     ngine::core ngine::filesystem ngine::math ngine::platform ngine::profile ngine::serialize)
 ngine_set_compiler_options(ngine_benchmark_core)
-# Der Kameraflug rechnet wie der Generator ohne FMA (ADR 0039), damit die Prüfsumme der Kamera auf
-# jedem Rechner gleich ist; nur die Implementierung, aus demselben Grund wie in engine/voxel.
-if(NOT MSVC)
-    set_source_files_properties(path.cpp PROPERTIES COMPILE_OPTIONS -ffp-contract=off)
-endif()
 
 # Das Programm: Welt der Szene, Fenster und Läufe mit GPU, Server mit Bots ohne GPU, Spiel als Host.
 add_executable(ngine_benchmark main.cpp)
@@ -27,6 +22,7 @@ target_link_libraries(ngine_benchmark PRIVATE
     ngine::profile ngine::reflect ngine::render ngine::replication ngine::rhi ngine::rhi_vulkan ngine::scene
     ngine::script ngine::serialize ngine::terrain ngine::voxel ngine::world ngine::game ngine_app_common)
 ngine_set_compiler_options(ngine_benchmark)
+ngine_check_cpu_at_start(ngine_benchmark)
 # Skripte des Hosts; ohne .NET misst er ohne sie.
 if(NGINE_WITH_DOTNET)
     ngine_copy_dotnet_assemblies(ngine_benchmark DEPENDS ngine_script_managed)
@@ -54,6 +50,7 @@ target_link_libraries(ngine_bench PRIVATE
     ngine::reflect ngine::render ngine::replication ngine::scene ngine::serialize ngine::voxel ngine::world
     Catch2::Catch2)
 ngine_set_compiler_options(ngine_bench)
+ngine_check_cpu_at_start(ngine_bench)
 target_compile_definitions(ngine_bench PRIVATE NGINE_BENCHMARK_COMMIT="${NGINE_BENCHMARK_COMMIT}")
 
 # Paket (R7.2): beide Programme, Assets samt Cache (vorher ngine_cook ausführen), Lizenzen der

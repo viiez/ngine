@@ -1,6 +1,7 @@
 # 0039: Eigenes deterministisches Rauschen und ein Generator aus Regeln
 
-- **Status:** angenommen
+- **Status:** angenommen; `-ffp-contract=off` gilt seit R7.4 für die ganze Engine
+  ([ADR 0067](0067-x86-64-v3-baseline.md))
 - **Datum:** 2026-11-09
 
 ## Kontext

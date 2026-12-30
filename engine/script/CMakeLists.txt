@@ -47,6 +47,7 @@ if(NGINE_WITH_DOTNET)
         ngine::core ngine::filesystem ngine::reflect ngine::world ngine::scene ngine::physics
         ngine::audio ngine::animation ngine::script)
     ngine_set_compiler_options(ngine_bindgen)
+    ngine_check_cpu_at_start(ngine_bindgen)
 
     set(generated "${CMAKE_BINARY_DIR}/generated/csharp")
     add_custom_command(

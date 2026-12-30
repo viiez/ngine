@@ -12,6 +12,7 @@ else()
     target_compile_definitions(ngine_sandbox PRIVATE NGINE_WITH_WINDOW=0)
 endif()
 ngine_set_compiler_options(ngine_sandbox)
+ngine_check_cpu_at_start(ngine_sandbox)
 
 # Skripte für --script-demo (D2).
 if(NGINE_WITH_DOTNET)

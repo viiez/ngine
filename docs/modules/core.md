@@ -17,6 +17,10 @@ Versionsinfo und Ereignisse. Core hängt von keinem anderen Modul ab und ist die
 
 **Abhängigkeiten:** keine.
 
+**Daneben:** `engine/cpu_check` ist kein Teil des Moduls, sondern eine einzelne Objektdatei, die jedes Programm mit
+`ngine_check_cpu_at_start()` bindet. Sie beendet es vor allen Konstruktoren mit einer Meldung, wenn der CPU AVX2, FMA
+oder BMI2 fehlen ([ADR 0067](../adr/0067-x86-64-v3-baseline.md)). Neue Programme müssen die Funktion aufrufen.
+
 **Threading**
 
 - Log: Alle Funktionen dürfen aus jedem Thread gerufen werden. `write()` hält einen globalen Mutex,

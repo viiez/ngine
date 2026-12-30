@@ -1,6 +1,7 @@
 # 0045: Physik mit Jolt in doppelter Genauigkeit, die Welt als Quelle der Wahrheit
 
-- **Status:** angenommen
+- **Status:** angenommen; Befehlssatz und Compiler von Jolt seit R7.4 nach
+  [ADR 0067](0067-x86-64-v3-baseline.md)
 - **Datum:** 2026-11-14
 
 ## Kontext
