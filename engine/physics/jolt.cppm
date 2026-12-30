@@ -783,6 +783,10 @@ struct PhysicsWorld::Impl {
     JPH::BodyInterface& body_interface() noexcept;
 
     void warn_once(u64 entity, std::string_view message);
+    // Lokale Lage einer Entity unter ihrem Elternteil. Nichts, wenn das Elternteil auf einer Achse
+    // die Skalierung 0 hat: Dann behält die Entity ihre lokale Lage.
+    [[nodiscard]] std::optional<math::Decomposed> local_pose(u64 entity, math::DVec3 position,
+                                                             math::Quat rotation);
 
     // Weltlage einer Entity (Position, Drehung, Skalierung).
     math::Decomposed world_pose(u64 entity, const world::Transform& transform, bool& has_parent);

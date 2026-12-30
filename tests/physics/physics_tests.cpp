@@ -427,6 +427,35 @@ TEST_CASE("Dynamic child writes back its local transform", "[physics]") {
     CHECK_THAT(child.get<world::WorldTransform>()->position().x, WithinAbs(5.0, 1e-3));
 }
 
+TEST_CASE("Children of a parent with a scale of zero keep their local transform", "[physics]") {
+    const auto types = make_types();
+    world::World world{types};
+    world::Entity parent = world.create("Flat");
+    parent.set(world::Transform{.scale = {1.0f, 1.0f, 0.0f}});
+    world::Entity crate = world.create("Crate");
+    crate.set(world::Transform{.position = {0.0, 3.0, 0.0}})
+        .set(physics::RigidBody{})
+        .set(physics::Collider{.shape = physics::ShapeType::Box})
+        .set_parent(parent);
+    world::Entity figure = world.create("Figure");
+    figure.set(world::Transform{.position = {5.0, 3.0, 0.0}})
+        .set(physics::CharacterController{})
+        .set_parent(parent);
+    jobs::JobSystem jobs{{.worker_count = 1}};
+    world::Simulation simulation{world, jobs};
+    physics::PhysicsWorld physics{world, jobs};
+    physics::add_to(simulation, physics);
+    for (i32 i = 0; i < 10; ++i) {
+        simulation.advance(1.0 / 60.0);
+    }
+    CHECK(crate.get<world::Transform>()->position == math::DVec3{0.0, 3.0, 0.0});
+    CHECK(figure.get<world::Transform>()->position == math::DVec3{5.0, 3.0, 0.0});
+    const auto snapshot = physics.character_snapshot(figure.id());
+    REQUIRE(snapshot);
+    REQUIRE(physics.set_character(figure.id(), *snapshot));
+    CHECK(figure.get<world::Transform>()->position == math::DVec3{5.0, 3.0, 0.0});
+}
+
 TEST_CASE("Physics components round-trip through scenes", "[physics]") {
     const auto types = make_types();
     world::World world{types};
@@ -617,8 +646,8 @@ TEST_CASE("Without waiting for rebuilds the old terrain shape holds until the ne
     const world::Entity box = add_box(world, {2.0, 12.0, 2.0});
     jobs::JobSystem jobs{{.worker_count = 2}};
     world::Simulation simulation{world, jobs};
-    physics::PhysicsWorld physics{world, jobs,
-                                  {.wait_for_terrain = true, .wait_for_rebuilds = false}};
+    physics::PhysicsWorld physics{
+        world, jobs, {.wait_for_terrain = true, .wait_for_rebuilds = false}};
     physics::add_to(simulation, physics);
     // Beim Start wartet der Schritt weiter auf fehlende Formen: Die Kiste landet.
     for (i32 i = 0; i < 180; ++i) {

@@ -118,6 +118,16 @@ void PhysicsWorld::Impl::warn_once(u64 entity, std::string_view message) {
     }
 }
 
+std::optional<math::Decomposed> PhysicsWorld::Impl::local_pose(u64 entity, math::DVec3 position,
+                                                               math::Quat rotation) {
+    const auto to_parent = math::try_inverse(world::world_affine(*world, world->parent(entity)));
+    if (!to_parent) {
+        warn_once(entity, "parent with a scale of 0, the local transform stays as it is");
+        return std::nullopt;
+    }
+    return math::decompose(*to_parent * math::Affine::from(position, rotation, {1.0f, 1.0f, 1.0f}));
+}
+
 // Weltlage einer Entity (Position, Drehung, Skalierung).
 math::Decomposed PhysicsWorld::Impl::world_pose(u64 entity, const world::Transform& transform,
                                                 bool& has_parent) {
@@ -548,15 +558,10 @@ void PhysicsWorld::Impl::write_back() {
         if (!record.has_parent) {
             transform->position = from_jolt(position);
             transform->rotation = from_jolt(rotation);
-        } else {
-            // Lokale Lage aus der Weltlage und der des Elternteils.
-            const u64 parent = world->parent(entity);
-            const math::Affine global =
-                math::Affine::from(from_jolt(position), from_jolt(rotation), {1.0f, 1.0f, 1.0f});
-            const math::Decomposed local =
-                math::decompose(math::inverse(world::world_affine(*world, parent)) * global);
-            transform->position = local.translation;
-            transform->rotation = local.rotation;
+        } else if (const auto local =
+                       local_pose(entity, from_jolt(position), from_jolt(rotation))) {
+            transform->position = local->translation;
+            transform->rotation = local->rotation;
         }
         world->modified(entity, transform_id);
         record.transform = *transform;

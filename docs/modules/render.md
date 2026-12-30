@@ -45,7 +45,7 @@ Push-Constant-Structs, die die Passes in `*_pass.cpp` teilen.
 - Shader liegen in `ngine::shaders` (Slang), Push Constants höchstens 128 Bytes und gleich aufgebaut
   wie das Struct in `renderer_detail.cppm`.
 
-**Tests:** `tests/render/` (159 Testfälle, davon 50 mit `[gpu]`; ohne Vulkan-Treiber übersprungen, in
+**Tests:** `tests/render/` (160 Testfälle, davon 50 mit `[gpu]`; ohne Vulkan-Treiber übersprungen, in
 der CI über lavapipe).
 
 ## Im Detail

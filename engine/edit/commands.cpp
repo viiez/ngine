@@ -5,6 +5,7 @@ module;
 #include <expected>
 #include <format>
 #include <memory>
+#include <optional>
 #include <span>
 #include <string>
 #include <utility>
@@ -186,8 +187,13 @@ public:
             const math::Affine world_before = world::world_affine(world, entity);
             const math::Affine parent_world =
                 parent != 0 ? world::world_affine(world, parent) : math::Affine{};
-            const math::Decomposed local =
-                math::decompose(math::inverse(parent_world) * world_before);
+            const std::optional<math::Affine> to_parent = math::try_inverse(parent_world);
+            if (!to_parent) {
+                return std::unexpected(std::format(
+                    "Parent {} has a scale of 0, the entity cannot keep its place in the world",
+                    parent_));
+            }
+            const math::Decomposed local = math::decompose(*to_parent * world_before);
             world.set_parent(entity, parent);
             handle.set(world::Transform{
                 .position = local.translation, .rotation = local.rotation, .scale = local.scale});
