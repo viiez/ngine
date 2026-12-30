@@ -6,9 +6,9 @@ module;
 #include <array>
 #include <cerrno>
 #include <cstdlib>
-#include <cstring>
 #include <expected>
 #include <string>
+#include <system_error>
 
 module ngine.filesystem;
 
@@ -19,9 +19,12 @@ namespace ngine::filesystem {
 // Nach der XDG Base Directory Specification: $XDG_DATA_HOME, wenn es ein absoluter Pfad ist,
 // sonst ~/.local/share. Pfade unter Linux sind Bytes; wir nehmen sie als UTF-8.
 std::expected<std::string, std::string> platform_user_data_dir() {
+    // Niemand ändert die Umgebung, während das Programm läuft.
+    // NOLINTNEXTLINE(concurrency-mt-unsafe)
     if (const char* xdg = std::getenv("XDG_DATA_HOME"); xdg != nullptr && xdg[0] == '/') {
         return std::string{xdg};
     }
+    // NOLINTNEXTLINE(concurrency-mt-unsafe)
     if (const char* home = std::getenv("HOME"); home != nullptr && home[0] != '\0') {
         return std::string{home} + "/.local/share";
     }
@@ -34,7 +37,7 @@ std::expected<std::string, std::string> platform_executable_path() {
     const ssize_t length = readlink("/proc/self/exe", buffer.data(), buffer.size() - 1);
     if (length <= 0) {
         return std::unexpected(std::string{"Path of the application unknown: "} +
-                               std::strerror(errno));
+                               std::generic_category().message(errno));
     }
     return std::string{buffer.data(), static_cast<std::size_t>(length)};
 }
@@ -45,7 +48,7 @@ std::expected<void, std::string> platform_sync(const std::string& path, bool fol
     // NOLINTNEXTLINE(cppcoreguidelines-pro-type-vararg): open() gibt es nur so.
     const int file = open(path.c_str(), O_RDONLY | O_CLOEXEC | (folder ? O_DIRECTORY : 0));
     if (file < 0) {
-        return std::unexpected(std::string{std::strerror(errno)});
+        return std::unexpected(std::generic_category().message(errno));
     }
     int result = 0;
     do {
@@ -55,7 +58,7 @@ std::expected<void, std::string> platform_sync(const std::string& path, bool fol
     close(file);
     // EINVAL: Dieses Dateisystem kann es nicht (z. B. manche Netzlaufwerke); dann eben ohne.
     if (error != 0 && error != EINVAL) {
-        return std::unexpected(std::string{std::strerror(error)});
+        return std::unexpected(std::generic_category().message(error));
     }
     return {};
 }
