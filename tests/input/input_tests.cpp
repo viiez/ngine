@@ -1,11 +1,14 @@
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/matchers/catch_matchers_floating_point.hpp>
 
+#include <algorithm>
+#include <cmath>
 #include <string>
 #include <vector>
 
 import ngine.core;
 import ngine.input;
+import ngine.math;
 import ngine.platform;
 
 using namespace ngine;
@@ -97,9 +100,53 @@ TEST_CASE("Move combines WASD and stick with dead zone and limit", "[input]") {
     frame(state, 0.016f, ev::GamepadAdded{1, "Pad"},
           ev::GamepadAxisMoved{1, platform::GamepadAxis::LeftX, 0.1f},
           ev::GamepadAxisMoved{1, platform::GamepadAxis::LeftY, 0.6f});
-    // 0,1 liegt in der toten Zone (0,2), 0,6 wird auf (0,6 - 0,2) / 0,8 = 0,5 skaliert.
+    // Die tote Zone (0,2) gilt für den ganzen Stick: Er ist um l = 0,608 ausgelenkt, davon bleiben
+    // (l - 0,2) / 0,8 = 0,51 in unveränderter Richtung.
+    CHECK_THAT(state.value("move").x, WithinAbs(0.083902, 1e-5));
+    CHECK_THAT(state.value("move").y, WithinAbs(0.503408, 1e-5));
+}
+
+TEST_CASE("Sticks keep their direction and reach full speed in every direction", "[input]") {
+    input::ActionState state{input::ActionMap::standard()};
+    frame(state, 0.016f, ev::GamepadAdded{1, "Pad"});
+    for (i32 degrees = 0; degrees < 360; degrees += 5) {
+        const f32 angle = math::radians(static_cast<f32>(degrees));
+        for (const f32 deflection : {0.1f, 0.19f, 0.3f, 0.6f, 1.0f}) {
+            const f32 x = deflection * std::cos(angle);
+            const f32 y = deflection * std::sin(angle);
+            frame(state, 0.016f, ev::GamepadAxisMoved{1, platform::GamepadAxis::LeftX, x},
+                  ev::GamepadAxisMoved{1, platform::GamepadAxis::LeftY, y});
+            const input::ActionValue& move = state.value("move");
+            const f32 expected = std::max((deflection - 0.2f) / 0.8f, 0.0f);
+            CHECK_THAT(move.x, WithinAbs(expected * std::cos(angle), 1e-5));
+            CHECK_THAT(move.y, WithinAbs(expected * std::sin(angle), 1e-5));
+        }
+    }
+    // Zwei Gamepads: Es zählt der stärker ausgelenkte Stick ganz, nicht je Achse ein anderer.
+    frame(state, 0.016f, ev::GamepadAdded{2, "Pad"},
+          ev::GamepadAxisMoved{1, platform::GamepadAxis::LeftX, 0.6f},
+          ev::GamepadAxisMoved{1, platform::GamepadAxis::LeftY, 0.0f},
+          ev::GamepadAxisMoved{2, platform::GamepadAxis::LeftY, 1.0f});
     CHECK(state.value("move").x == 0.0f);
-    CHECK_THAT(state.value("move").y, WithinAbs(0.5, 1e-5));
+    CHECK(state.value("move").y == 1.0f);
+}
+
+TEST_CASE("Triggers and single stick axes have their own dead zone", "[input]") {
+    input::ActionMap map;
+    REQUIRE(map.add({.name = "steer",
+                     .kind = input::ActionKind::Axis,
+                     .bindings = {{.source = "Gamepad.LeftX"}}}));
+    REQUIRE(map.add({.name = "throttle",
+                     .kind = input::ActionKind::Axis2,
+                     .bindings = {{.source = "Gamepad.RightTrigger"}}}));
+    input::ActionState state{std::move(map)};
+    // Wer nur eine Achse nutzt, bekommt von der anderen nichts ab.
+    frame(state, 0.016f, ev::GamepadAdded{1, "Pad"},
+          ev::GamepadAxisMoved{1, platform::GamepadAxis::LeftX, 0.1f},
+          ev::GamepadAxisMoved{1, platform::GamepadAxis::LeftY, 1.0f},
+          ev::GamepadAxisMoved{1, platform::GamepadAxis::RightTrigger, 0.6f});
+    CHECK(state.value("steer").x == 0.0f);
+    CHECK_THAT(state.value("throttle").x, WithinAbs(0.5, 1e-5));
 }
 
 TEST_CASE("Look from mouse is per frame, from stick per second", "[input]") {
@@ -154,6 +201,69 @@ TEST_CASE("Losing focus releases all keys", "[input]") {
     CHECK(state.released("fast"));
 }
 
+TEST_CASE("Losing focus cancels a press of the same frame", "[input]") {
+    input::ActionState state{input::ActionMap::standard()};
+    frame(state, 0.016f, ev::KeyPressed{platform::Key::Space},
+          ev::MouseButtonPressed{.button = platform::MouseButton::Left}, ev::FocusChanged{false});
+    CHECK_FALSE(state.pressed("jump"));
+    CHECK_FALSE(state.fixed("jump").pressed);
+    CHECK_FALSE(state.pressed("throw"));
+}
+
+TEST_CASE("Release and press within one frame count as a new press", "[input]") {
+    input::ActionState state{input::ActionMap::standard()};
+    frame(state, 0.016f, ev::KeyPressed{platform::Key::Space});
+    state.end_fixed_step();
+    frame(state, 0.016f, ev::KeyReleased{platform::Key::Space},
+          ev::KeyPressed{platform::Key::Space});
+    CHECK(state.pressed("jump"));
+    CHECK(state.released("jump"));
+    CHECK(state.down("jump"));
+    CHECK(state.fixed("jump").pressed);
+    frame(state, 0.016f);
+    CHECK_FALSE(state.pressed("jump"));
+    CHECK(state.down("jump"));
+
+    // Auch wenn die Taste am Ende des Bildes wieder oben ist.
+    state.end_fixed_step();
+    frame(state, 0.016f, ev::KeyReleased{platform::Key::Space},
+          ev::KeyPressed{platform::Key::Space}, ev::KeyReleased{platform::Key::Space});
+    CHECK(state.pressed("jump"));
+    CHECK(state.released("jump"));
+    CHECK_FALSE(state.down("jump"));
+
+    // Hält eine zweite Quelle die Aktion, war sie nie losgelassen.
+    frame(state, 0.016f, ev::GamepadAdded{1, "Pad"},
+          ev::GamepadButtonPressed{1, platform::GamepadButton::South},
+          ev::KeyPressed{platform::Key::Space});
+    frame(state, 0.016f, ev::KeyReleased{platform::Key::Space},
+          ev::KeyPressed{platform::Key::Space});
+    CHECK(state.down("jump"));
+    CHECK_FALSE(state.pressed("jump"));
+    CHECK_FALSE(state.released("jump"));
+}
+
+TEST_CASE("New map does not press held actions again", "[input]") {
+    input::ActionState state{input::ActionMap::standard()};
+    frame(state, 0.016f, ev::KeyPressed{platform::Key::Space}, ev::KeyPressed{platform::Key::F});
+    state.end_fixed_step();
+    // Neu geladen: "light" steht an anderer Stelle, "jump" ist jetzt eine Achse.
+    auto map = input::ActionMap::parse(
+        R"({ "actions": [ { "name": "light", "kind": "Button",
+                            "bindings": [ { "source": "Key.F" } ] },
+                          { "name": "jump", "kind": "Axis",
+                            "bindings": [ { "source": "Key.J" } ] } ] })");
+    REQUIRE(map.has_value());
+    state.set_map(std::move(*map));
+    CHECK(state.down("light"));
+    CHECK(state.fixed("light").down);
+    CHECK_FALSE(state.down("jump"));
+    frame(state, 0.016f);
+    CHECK(state.down("light"));
+    CHECK_FALSE(state.pressed("light"));
+    CHECK_FALSE(state.fixed("light").pressed);
+}
+
 TEST_CASE("New map keeps held keys", "[input]") {
     input::ActionState state{input::ActionMap::standard()};
     frame(state, 0.016f, ev::KeyPressed{platform::Key::J});
@@ -192,4 +302,18 @@ TEST_CASE("Action values from outside replace devices and collect edges", "[inpu
     CHECK(server.down("move"));
     CHECK_FALSE(server.released("jump"));
     CHECK(server.values().size() == client.values().size());
+}
+
+TEST_CASE("Two keys with the same name are up when both are up", "[input]") {
+    // Linke und rechte Umschalttaste sind beide Key::Shift.
+    platform::HeldKeys held;
+    CHECK(held.press(platform::Key::Shift));
+    CHECK_FALSE(held.press(platform::Key::Shift));
+    CHECK(held.press(platform::Key::Ctrl));
+    CHECK_FALSE(held.release(platform::Key::Shift));
+    CHECK(held.release(platform::Key::Ctrl));
+    CHECK(held.release(platform::Key::Shift));
+    // Schon gehalten, als das Fenster entstand: Loslassen zählt trotzdem.
+    CHECK(held.release(platform::Key::Shift));
+    CHECK(held.press(platform::Key::Shift));
 }

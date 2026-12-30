@@ -722,6 +722,11 @@ int run(const Options& options, const std::shared_ptr<log::RingSink>& log_ring) 
 
             // Eingaben dieses Bildes gelten schon in den Schritten darunter, wie in der Sandbox.
             actions.end_frame(dt);
+            if (!document.playing() || (play.paused && !play.step_requested)) {
+                // Ohne feste Schritte gibt niemand die Flanken frei; ein Druck in der Pause würde
+                // sonst beim Weiterspielen nachgeholt.
+                actions.end_fixed_step();
+            }
             if (!play.hosting()) {
                 (*scene)->control(game::player_controls(actions));
             }
