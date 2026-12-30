@@ -80,6 +80,25 @@ include(NgineCompilerOptions)
 include(NgineShaders)
 include(NgineDotnet)
 
+# Die Prüfung der CPU läuft auf jedem x86-64-Rechner und kommt deshalb vor den Schaltern darunter.
+add_subdirectory(engine/cpu_check)
+
+# Befehlssatz aller eigenen Ziele: x86-64-v3 mit AVX2, FMA und BMI2 (ADR 0067). Hier und nicht je
+# Ziel, weil Moduldateien und ihre Nutzer gleich übersetzt sein müssen. Clang meldet Moduldateien mit
+# anderem -march nicht, mit anderem -mavx2 schon; deshalb steht es zusätzlich da.
+#
+# Clang und GCC ziehen a * b + c sonst zu FMA zusammen und ändern damit Ergebnisse, auch die der
+# bitgleichen Funktionen aus ADR 0039. Wer FMA will, schreibt es hin. MSVC zieht unter /fp:precise
+# ab Visual Studio 2022 nichts zusammen, ältere schon.
+if(MSVC)
+    if(MSVC_VERSION LESS 1930)
+        message(FATAL_ERROR "NGine needs Visual Studio 2022 or newer (found: MSVC ${MSVC_VERSION}).")
+    endif()
+    add_compile_options(/arch:AVX2)
+else()
+    add_compile_options(-march=x86-64-v3 -mavx2 -ffp-contract=off)
+endif()
+
 add_subdirectory(engine)
 
 # Immer dabei: gemeinsamer Code der Anwendungen (tests/app prüft die Spielwelt ohne GPU, auch unter

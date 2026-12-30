@@ -266,6 +266,10 @@ def generate():
     return "\n".join(out)
 
 
+# Ordner unter engine/, die kein Modul sind: Objektdatei ohne Schnittstelle (ADR 0067).
+NOT_MODULES = {"cpu_check"}
+
+
 def structure_errors():
     """Module unter engine/ ohne Eintrag in MODULES und Module ohne Seite unter docs/modules/."""
     errors = []
@@ -273,7 +277,8 @@ def structure_errors():
         os.path.basename(os.path.dirname(cm))
         for cm in glob.glob(os.path.join(ROOT, "engine", "*", "CMakeLists.txt"))
     )
-    errors += [f"engine/{n}/ is missing in MODULES in tools/module_map/generate.py" for n in found if n not in MODULES]
+    errors += [f"engine/{n}/ is missing in MODULES in tools/module_map/generate.py" for n in found
+               if n not in MODULES and n not in NOT_MODULES]
     pages = list(MODULES) + ["apps"]
     errors += [
         f"Page docs/modules/{p}.md is missing"

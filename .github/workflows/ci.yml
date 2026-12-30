@@ -567,6 +567,20 @@ jobs:
           "$exe" | tee "$RUNNER_TEMP/cook.log"
           grep -q " 0 cooked" "$RUNNER_TEMP/cook.log"
 
+      # Auf einer CPU ohne x86-64-v3 endet jedes Programm mit einer Meldung statt eines Absturzes
+      # (R7.4, ADR 0067). QEMU spielt einen Nehalem von 2008.
+      - name: Refuse to start on an old CPU
+        if: matrix.group == 'window'
+        shell: bash
+        run: |
+          sudo apt-get install -y -qq qemu-user
+          exe="build/$PRESET/apps/cook/ngine_cook"
+          status=0
+          qemu-x86_64 -cpu Nehalem "$exe" 2> "$RUNNER_TEMP/old-cpu.log" || status=$?
+          cat "$RUNNER_TEMP/old-cpu.log"
+          test "$status" -eq 1
+          grep -q "needs a CPU with AVX2" "$RUNNER_TEMP/old-cpu.log"
+
       # Unter Linux zeichnet die Sandbox 60 Frames in ein virtuelles Fenster (Xvfb) mit
       # lavapipe. Das prüft Fenster, Swapchain und Validation Layers ohne echte GPU.
       - name: Run sandbox with window (Linux, Xvfb)

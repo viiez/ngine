@@ -18,6 +18,8 @@ Voraussetzungen:
 - [vcpkg](https://github.com/microsoft/vcpkg), Umgebungsvariable `VCPKG_ROOT` gesetzt; vcpkg holt SDL3,
   volk, VMA, Slang, flecs, GameNetworkingSockets und Catch2 selbst
 - Linux: Clang 20 oder neuer · Windows: Visual Studio (MSVC), aktuelle Version
+- Eine CPU mit AVX2 (x86-64-v3): Intel ab Haswell (2013), AMD ab Zen (2017)
+  ([ADR 0067](docs/adr/0067-x86-64-v3-baseline.md))
 - Eine GPU mit Vulkan 1.3 (unter Linux Mesa 24 oder neuer; z. B. Intel ab UHD 620, AMD ab RX 400,
   NVIDIA ab GTX 900). Mesh Shader, Raytracing und Vulkan 1.4 nutzt die Engine, wenn die GPU sie kann
   ([ADR 0017](docs/adr/0017-platform-baseline-feature-tiers.md)). Für Debug-Builds die Vulkan

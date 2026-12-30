@@ -32,8 +32,8 @@ Frame Risse zeigt.
 **Fallstricke**
 
 - Generator, Rauschen und Vegetation sind bitgleich auf allen Plattformen: nur `f64` mit
-  Grundrechenarten und `sqrt`, keine anderen Funktionen aus `<cmath>`, keine FMA
-  (`-ffp-contract=off` für `noise.cpp`, `generator.cpp`, `vegetation.cpp`). Ändert sich ein
+  Grundrechenarten und `sqrt`, keine anderen Funktionen aus `<cmath>`, keine FMA (die ganze Engine
+  baut mit `-ffp-contract=off`, [ADR 0067](../adr/0067-x86-64-v3-baseline.md)). Ändert sich ein
   Ergebnis absichtlich, ändert sich die Prüfsumme in `tests/voxel/generator_tests.cpp` mit.
 - Wasser soll in den Daten eines Samples Platz finden; das legt R7.7 fest (Plan von R7).
 

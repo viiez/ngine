@@ -35,12 +35,3 @@ target_sources(ngine_voxel
 target_link_libraries(ngine_voxel PUBLIC ngine::core ngine::math ngine::meshlet ngine::jobs
     PRIVATE ngine::profile)
 ngine_set_compiler_options(ngine_voxel)
-# Der Generator muss auf allen Plattformen bitgleich rechnen (R3.2, ADR 0039): keine
-# zusammengezogenen Multiplikationen und Additionen (FMA). MSVC zieht unter seiner Vorgabe
-# /fp:precise nichts zusammen; Clang und GCC bekommen -ffp-contract=off. Die Option gilt nur für die
-# Implementierungen, nicht für das ganze Ziel: Mit anderen Optionen als ngine.math müsste CMake die
-# importierten Module für ngine_voxel ein zweites Mal übersetzen, und wer beide importiert, fände
-# zwei Fassungen von ngine.math.
-if(NOT MSVC)
-    set_source_files_properties(noise.cpp generator.cpp vegetation.cpp PROPERTIES COMPILE_OPTIONS -ffp-contract=off)
-endif()

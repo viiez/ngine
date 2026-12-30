@@ -4,6 +4,11 @@ module;
 // die alle anderen Header brauchen.
 #include <Jolt/Jolt.h>
 
+// Die Bibliothek ist mit AVX2 gebaut. Ohne wäre DVec3 hier anders aufgebaut als dort (ADR 0067).
+#if !defined(JPH_USE_AVX2) || !defined(JPH_USE_FMADD) || defined(JPH_USE_AVX512)
+#error "Jolt and the engine must use the same instruction set (x86-64-v3)"
+#endif
+
 #include <Jolt/Core/Factory.h>
 #include <Jolt/Core/FixedSizeFreeList.h>
 #include <Jolt/Core/IssueReporting.h>
