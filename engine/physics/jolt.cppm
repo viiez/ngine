@@ -854,8 +854,10 @@ struct PhysicsWorld::Impl {
 
     // Startet einen Job, der die Form aus dem Netz baut; seit R6.5 mit den Stämmen der Bäume aus
     // plants (nullptr: keine), Arten aus table.
+    // awaited: Dieser Schritt wartet auf die Form, also ist sie Arbeit am Bild.
     void start_build(TerrainChunk& chunk, voxel::ChunkCoord coord, const terrain::ChunkMesh& mesh,
-                     const terrain::ChunkPlants* plants, const terrain::VegetationTable* table);
+                     const terrain::ChunkPlants* plants, const terrain::VegetationTable* table,
+                     bool awaited);
 
     // Setzt eine fertige Form ein; liefert, ob sich die Kollision geändert hat.
     bool finish_build(u64 terrain_entity, const TerrainRecord& terrain, voxel::ChunkCoord coord,

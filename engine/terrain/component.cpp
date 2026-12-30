@@ -176,7 +176,7 @@ usize stream_terrain(TerrainData& data, jobs::JobSystem& jobs,
         entry.version = next_mesh_version.fetch_add(1, std::memory_order_relaxed);
     }
     if (!old.empty()) {
-        jobs.run([retired = std::move(old)] { static_cast<void>(retired); });
+        jobs.run_background([retired = std::move(old)] { static_cast<void>(retired); });
     }
     data.stats.mesh_ms = elapsed_ms(start);
     count_meshes(data);
