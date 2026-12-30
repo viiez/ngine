@@ -751,13 +751,9 @@ public:
 private:
     ModelScene(std::unique_ptr<render::Renderer> renderer, DVec3 origin, SceneMode mode,
                SceneAssets assets)
-        : renderer_{std::move(renderer)},
-          // Wenige Worker reichen für die Systeme der Szene und das Laden im Hintergrund; die
-          // Hauptarbeit macht die GPU.
-          game_{{.content = sandbox_content(),
-                 .database = assets.database,
-                 .cache = assets.loading.cache,
-                 .worker_count = 2}},
+        : renderer_{std::move(renderer)}, game_{{.content = sandbox_content(),
+                                                 .database = assets.database,
+                                                 .cache = assets.loading.cache}},
           world_{game_.world()}, jobs_{game_.jobs()}, resources_{game_.resources()},
           prefabs_{game_.prefabs()}, simulation_{game_.simulation()}, shapes_{game_.shapes()},
           physics_{game_.physics()}, animation_{game_.animation()}, origin_{origin}, mode_{mode},
