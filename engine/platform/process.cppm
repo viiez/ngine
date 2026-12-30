@@ -20,8 +20,10 @@ struct ProcessResult {
 };
 
 // Startet program mit den Argumenten, wartet auf das Ende und liefert Exit-Code und Ausgabe.
-// program ohne Pfad wird im PATH gesucht. Fehler nur, wenn sich das Programm nicht starten lässt;
-// ein Exit-Code ungleich 0 ist kein Fehler. Blockiert: für lange Läufe in einem eigenen Thread.
+// program ohne Pfad wird im PATH gesucht. Fehler nur, wenn sich das Programm nicht starten lässt
+// oder sein Exit-Code verloren geht; ein Exit-Code ungleich 0 ist kein Fehler. Prozesse, die das
+// Programm zurücklässt, zählen nicht: Ihre Ausgabe nach seinem Ende fehlt. Blockiert: für lange
+// Läufe in einem eigenen Thread.
 [[nodiscard]] std::expected<ProcessResult, std::string>
 run_process(std::string_view program, std::span<const std::string> arguments,
             std::string_view working_directory = {});

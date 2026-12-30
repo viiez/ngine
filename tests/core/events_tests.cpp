@@ -1,5 +1,6 @@
 #include <catch2/catch_test_macros.hpp>
 
+#include <memory>
 #include <optional>
 #include <string>
 #include <vector>
@@ -90,6 +91,40 @@ TEST_CASE("Handlers may unsubscribe and subscribe while events are delivered", "
     CHECK(late_calls == 0);
     bus.publish(Moved{});
     CHECK(late_calls == 1);
+}
+
+TEST_CASE("A handler stays alive while it runs, even if it unsubscribes itself", "[core][events]") {
+    events::EventBus bus;
+    events::Subscription self;
+    std::weak_ptr<i32> captured;
+    bool alive_after_reset = false;
+    {
+        auto owned = std::make_shared<i32>(7);
+        captured = owned;
+        self = bus.subscribe<Moved>([&, owned](const Moved&) {
+            self.reset();
+            alive_after_reset = !captured.expired();
+        });
+    }
+    bus.publish(Moved{});
+    CHECK(alive_after_reset);
+    CHECK(captured.expired());
+    CHECK(bus.subscribers<Moved>() == 0);
+}
+
+TEST_CASE("A handler may own the subscription of another one", "[core][events]") {
+    events::EventBus bus;
+    i32 calls = 0;
+    auto inner = std::make_shared<events::Subscription>(
+        bus.subscribe<Named>([&](const Named&) { ++calls; }));
+    events::Subscription outer =
+        bus.subscribe<Moved>([owned = std::move(inner)](const Moved&) { (void)owned; });
+    // Mit dem äußeren Empfänger verschwindet auch die Anmeldung des inneren.
+    outer.reset();
+    CHECK(bus.subscribers<Moved>() == 0);
+    CHECK(bus.subscribers<Named>() == 0);
+    bus.publish(Named{"n"});
+    CHECK(calls == 0);
 }
 
 TEST_CASE("Subscriptions may outlive their bus", "[core][events]") {
