@@ -380,8 +380,7 @@ Bei Problemen hilft die komplette Konsolenausgabe von Konfigurieren, Bauen oder 
    Die Demo rechnet zuerst nur auf dem Hauptthread; die Worker erscheinen erst in der zweiten Hälfte
    des Laufs. Zu sehen sind
    „Main thread“ und „Worker 1“ bis „Worker n“ mit den Zonen „Job“, „Generate density“ und
-   „Find surface“, die Frames und der Plot „Frame memory (bytes)“. Auch die Sandbox mit
-   Fenster setzt Frame-Marken.
+   „Find surface“ und die Frames. Auch die Sandbox mit Fenster setzt Frame-Marken.
 4. **Ohne Tracy bauen:** `-DNGINE_WITH_TRACY=OFF` beim Konfigurieren; danach läuft alles wie vorher.
 
 ## A4 testen: Welt, Szenen und Speicher in Tracy

@@ -18,10 +18,7 @@ namespace {
 struct alignas(64) Counters {
     std::atomic<usize> current{0};
     std::atomic<usize> peak{0};
-    std::atomic<usize> budget{0};
     std::atomic<u64> allocations{0};
-    // Verhindert, dass jede weitere Allokation über dem Budget erneut warnt.
-    std::atomic<bool> over_budget{false};
 };
 
 static_assert(alignof(Counters) == 64 && sizeof(Counters) == 64);
@@ -48,18 +45,11 @@ std::string_view to_string(Category category) noexcept {
     return "unknown";
 }
 
-void set_budget(Category category, usize bytes) noexcept {
-    Counters& c = counters_of(category);
-    c.budget.store(bytes, std::memory_order_relaxed);
-    c.over_budget.store(false, std::memory_order_relaxed);
-}
-
 Stats stats(Category category) noexcept {
     const Counters& c = counters_of(category);
     return Stats{
         .current = c.current.load(std::memory_order_relaxed),
         .peak = c.peak.load(std::memory_order_relaxed),
-        .budget = c.budget.load(std::memory_order_relaxed),
         .allocations = c.allocations.load(std::memory_order_relaxed),
     };
 }
@@ -73,22 +63,11 @@ void record_allocation(Category category, usize bytes) noexcept {
     while (current > peak &&
            !c.peak.compare_exchange_weak(peak, current, std::memory_order_relaxed)) {
     }
-
-    const usize budget = c.budget.load(std::memory_order_relaxed);
-    if (budget != 0 && current > budget &&
-        !c.over_budget.exchange(true, std::memory_order_relaxed)) {
-        log::warn("Memory budget {} exceeded: {} of {} bytes", to_string(category), current,
-                  budget);
-    }
 }
 
 void record_deallocation(Category category, usize bytes) noexcept {
     Counters& c = counters_of(category);
-    const usize current = c.current.fetch_sub(bytes, std::memory_order_relaxed) - bytes;
-    const usize budget = c.budget.load(std::memory_order_relaxed);
-    if (budget == 0 || current <= budget) {
-        c.over_budget.store(false, std::memory_order_relaxed);
-    }
+    c.current.fetch_sub(bytes, std::memory_order_relaxed);
 }
 
 } // namespace ngine::memory

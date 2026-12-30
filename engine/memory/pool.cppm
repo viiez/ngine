@@ -8,7 +8,7 @@ module;
 export module ngine.memory:pool;
 
 import ngine.core;
-import :budget;
+import :usage;
 
 export namespace ngine::memory {
 
