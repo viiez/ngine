@@ -164,13 +164,13 @@ CookSettings beside_frames(CookSettings settings) {
 } // namespace
 
 asset::ImageCooker image_cooker(CookSettings settings) {
-    return [settings = beside_frames(std::move(settings))](std::string_view source, bool srgb) {
+    return [settings = beside_frames(settings)](std::string_view source, bool srgb) {
         return cook_image(source, srgb, settings);
     };
 }
 
 asset::ModelCooker model_cooker(CookSettings settings) {
-    return [settings = beside_frames(std::move(settings))](std::string_view source) {
+    return [settings = beside_frames(settings)](std::string_view source) {
         return cook_model(source, settings);
     };
 }
@@ -326,7 +326,7 @@ BackgroundCook::BackgroundCook(jobs::JobSystem& jobs, const asset::AssetDatabase
     state.cache = &cache;
     state.force = force;
     state.start = std::chrono::steady_clock::now();
-    state.settings = beside_frames(std::move(settings));
+    state.settings = beside_frames(settings);
     jobs.run_background([shared = state_, &jobs] { cook_next(shared, jobs, 0); }, &state.counter);
 }
 
