@@ -1,12 +1,40 @@
 #include <catch2/catch_test_macros.hpp>
 
+#include <stdexcept>
 #include <string>
 #include <vector>
 
 import ngine.core;
+import ngine.filesystem;
 import ngine.platform;
 
 using namespace ngine;
+
+#ifndef _WIN32
+namespace {
+
+[[noreturn]] void fail() {
+    throw std::runtime_error{"nobody catches this"};
+}
+
+} // namespace
+
+// Läuft nur als eigener Prozess aus dem Test darunter.
+TEST_CASE("Child process that dies of an exception", "[.][platform-child]") {
+    log_unhandled_exceptions();
+    []() noexcept { fail(); }();
+}
+
+TEST_CASE("Unhandled exceptions end up in the log", "[platform]") {
+    const auto dir = filesystem::executable_dir();
+    REQUIRE(dir);
+    const std::vector<std::string> arguments{"[platform-child]"};
+    const auto died = platform::run_process(*dir + "/ngine_tests", arguments);
+    REQUIRE(died);
+    CHECK(died->exit_code != 0);
+    CHECK(died->output.find("Unhandled exception: nobody catches this") != std::string::npos);
+}
+#endif
 
 // CMake liegt auf jeder Plattform vor, auf der die Tests gebaut werden.
 TEST_CASE("Processes run without a shell and report output and exit code", "[platform]") {

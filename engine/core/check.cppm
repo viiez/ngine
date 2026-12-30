@@ -13,4 +13,8 @@ export namespace ngine {
 void verify(bool condition, std::string_view message,
             std::source_location location = std::source_location::current());
 
+// Schreibt ab jetzt jede Ausnahme, die niemand fängt (auch in noexcept-Funktionen und Threads), als
+// Fatal-Meldung ins Log, bevor das Programm abbricht. Für main() jeder Anwendung.
+void log_unhandled_exceptions() noexcept;
+
 } // namespace ngine

@@ -102,9 +102,15 @@ FileSink::~FileSink() {
 void FileSink::write(const Record& record) {
     std::string line = format_line(record);
     line += '\n';
-    std::fwrite(line.data(), 1, line.size(), file_);
-    if (record.level >= Level::Error) {
-        std::fflush(file_);
+    const bool written =
+        std::fwrite(line.data(), 1, line.size(), file_) == line.size() && std::fflush(file_) == 0;
+    if (!written && !failed_) {
+        // Nicht über das Log: Das ruft gerade diesen Sink auf.
+        failed_ = true;
+        std::fputs("Log file cannot be written, messages are missing in it\n", stderr);
+    }
+    if (!written) {
+        std::clearerr(file_);
     }
 }
 

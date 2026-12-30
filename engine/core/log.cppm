@@ -51,8 +51,9 @@ public:
 // Zeilenumbruch.
 [[nodiscard]] std::string format_line(const Record& record);
 
-// Schreibt alle Meldungen in eine Datei (CORE-12), UTF-8, eine Zeile pro Meldung. Ab Error wird
-// sofort auf die Platte geschrieben, damit die Meldung einen Absturz übersteht.
+// Schreibt alle Meldungen in eine Datei (CORE-12), UTF-8, eine Zeile pro Meldung. Jede Zeile geht
+// sofort an das Betriebssystem (rund eine Mikrosekunde): Gerade die letzten vor einem Absturz
+// zählen.
 class FileSink final : public Sink {
 public:
     // Legt die Datei neu an (ein vorhandener Inhalt geht verloren), fehlende Ordner auch. Der Pfad
@@ -63,10 +64,16 @@ public:
 
     void write(const Record& record) override;
     void flush() override;
+    // Ließ sich eine Zeile nicht schreiben (z. B. Datenträger voll)? Das meldet der Sink einmal auf
+    // stderr.
+    [[nodiscard]] bool failed() const noexcept {
+        return failed_;
+    }
 
 private:
     explicit FileSink(std::FILE* file) : file_{file} {}
     std::FILE* file_;
+    bool failed_ = false;
 };
 
 // Hält die letzten Meldungen im Speicher, z. B. für die Log-Konsole des Editors (EDIT-10). Darf
