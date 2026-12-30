@@ -31,6 +31,8 @@ struct SourceLocation {
 class Zone {
 public:
     explicit Zone(const SourceLocation& location) noexcept;
+    // Mit Tracy beendet er die Zone, ohne tut er nichts.
+    // NOLINTNEXTLINE(performance-trivially-destructible)
     ~Zone();
     Zone(const Zone&) = delete;
     Zone& operator=(const Zone&) = delete;
