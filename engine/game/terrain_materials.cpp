@@ -17,25 +17,16 @@ TerrainMaterialLibrary::TerrainMaterialLibrary(const asset::AssetDatabase* datab
     const asset::AssetInfo* info =
         database != nullptr ? database->find_path(terrain_materials_path) : nullptr;
     if (info != nullptr) {
-        path_ = filesystem::normalize(info->file);
-        watcher_.emplace(filesystem::parent_path(path_));
-        (void)watcher_->scan();
+        file_.emplace(info->file);
     }
     table_ = load();
 }
 
 bool TerrainMaterialLibrary::poll() {
-    if (!watcher_) {
+    if (!file_ || !file_->poll()) {
         return false;
     }
-    bool changed = false;
-    for (const filesystem::FileEvent& event : watcher_->poll()) {
-        changed = changed || filesystem::normalize(event.path) == path_;
-    }
-    if (!changed) {
-        return false;
-    }
-    auto table = terrain::load_terrain_materials_file(path_);
+    auto table = terrain::load_terrain_materials_file(file_->path());
     if (!table) {
         log::warn("Terrain materials: {}", table.error());
         return false;
@@ -49,10 +40,11 @@ bool TerrainMaterialLibrary::poll() {
 }
 
 terrain::TerrainMaterials TerrainMaterialLibrary::load() const {
-    if (!path_.empty()) {
-        auto table = terrain::load_terrain_materials_file(path_);
+    if (file_) {
+        auto table = terrain::load_terrain_materials_file(file_->path());
         if (table) {
-            log::info("Terrain materials from {} ({} materials)", path_, table->materials.size());
+            log::info("Terrain materials from {} ({} materials)", file_->path(),
+                      table->materials.size());
             return *std::move(table);
         }
         log::warn("Terrain materials: {}; using the built-in table", table.error());

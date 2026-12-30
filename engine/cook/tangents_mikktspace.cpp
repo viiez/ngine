@@ -86,11 +86,12 @@ struct Key {
 
 struct KeyHash {
     usize operator()(const Key& key) const noexcept {
-        u64 hash = 14695981039346656037ull ^ key.vertex;
+        Fnv1a hash;
+        hash.step(key.vertex);
         for (const u32 b : key.bits) {
-            hash = (hash ^ b) * 1099511628211ull;
+            hash.step(b);
         }
-        return static_cast<usize>(hash);
+        return static_cast<usize>(hash.value());
     }
 };
 

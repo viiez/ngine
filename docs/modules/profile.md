@@ -7,18 +7,19 @@ den Benchmark (TOOL-09): CPU-Zeit je Abschnitt und die Statistik der Bildzeiten.
 
 **Schnittstelle**
 
-- Makros in `<ngine/profile.hpp>`, der einzigen eigenen Header-Datei, weil Module keine Makros
-  exportieren: `NGINE_PROFILE_ZONE(name)`, `NGINE_PROFILE_ZONE_COLOR(name, farbe)`. Sie legen die
+- Makros in `<ngine/profile.hpp>`, einer der beiden eigenen Header-Dateien (die andere ist `vk.hpp` im
+  Vulkan-Backend), weil Module keine Makros exportieren: `NGINE_PROFILE_ZONE(name)`, `NGINE_PROFILE_ZONE_COLOR(name, farbe)`. Sie legen die
   statische `SourceLocation` an und erzeugen eine `Zone`. `NGINE_PROFILE_SECTION(name)` misst die
   CPU-Zeit eines Abschnitts, `NGINE_PROFILE_SYSTEM(name)` setzt Zone und Abschnitt zugleich.
 - `:sections` (R7.2): benannte Abschnitte (`register_section()`, höchstens `max_sections` = 256,
   danach alle in `overflow_section` „(others)“), Messung an und aus (`set_sections_enabled()`,
   Vorgabe aus), `SectionScope` misst bis zum Ende des Blocks. Die Zeiten summieren sich über alle
   Threads; `take_section_times()` liest Zeit und Aufrufe je Abschnitt und setzt sie zurück, einmal
-  je Frame. Mit `set_allocation_counter()` (R7.4) kommen die Anforderungen auf dem Heap dazu, die der Thread im
-  Abschnitt stellt; zählen kann sie nur der Benchmark, weil er `operator new` ersetzt. Gesetzt an jedem ECS-System (unter seinem Namen, in `Schedule`), an Physik
+  je Frame. Mit `set_allocation_counter()` (R7.4) kommen die Anforderungen auf dem Heap dazu, die der
+  Thread im Abschnitt stellt; zählen kann sie nur der Benchmark, weil er `operator new` ersetzt.
+  Gesetzt an jedem ECS-System (unter seinem Namen, in `Schedule`), an Physik
   (`PhysicsWorld::step`, `sync`, `write_back`, `characters`, `sync_terrains`), Terrain
-  (`world::update_terrains`), Renderer (`Renderer::add_passes`, `RenderGraph::execute`) und
+  (`terrain::update_terrains`), Renderer (`Renderer::add_passes`, `RenderGraph::execute`) und
   Replikation (`Server::send_snapshot`, `Mirror::apply`).
 - `:frames` (R7.2): `summarize_frame_times()` liefert `FrameTimeSummary` (Bilder pro Sekunde als
   Frames durch Zeit, 1 %- und 0,1 %-Low als Mittel der langsamsten Frames, Perzentile 50, 95, 99,

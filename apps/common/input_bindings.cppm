@@ -26,19 +26,17 @@ public:
             assets_root = find_upwards("assets");
         }
         if (assets_root) {
-            directory_ = filesystem::join(*assets_root, "input");
-            path_ = filesystem::normalize(filesystem::join(directory_, "default.input"));
-            watcher_.emplace(directory_);
-            (void)watcher_->scan();
+            file_.emplace(filesystem::join(*assets_root, "input/default.input"));
         }
     }
 
     // Die aktuelle Belegung: aus der Datei, sonst die eingebaute.
     [[nodiscard]] input::ActionMap load() const {
-        if (!path_.empty() && filesystem::exists(path_)) {
-            auto map = input::ActionMap::load_file(path_);
+        if (file_ && filesystem::exists(file_->path())) {
+            auto map = input::ActionMap::load_file(file_->path());
             if (map) {
-                log::info("Input: bindings from {} ({} actions)", path_, map->actions().size());
+                log::info("Input: bindings from {} ({} actions)", file_->path(),
+                          map->actions().size());
                 return *std::move(map);
             }
             log::warn("Input: {}; using the built-in bindings", map.error());
@@ -49,17 +47,10 @@ public:
     // Lädt die Belegung neu, wenn sich die Datei geändert hat. Eine fehlerhafte Datei lässt die
     // alte Belegung stehen.
     void poll(input::ActionState& state) {
-        if (!watcher_) {
+        if (!file_ || !file_->poll()) {
             return;
         }
-        bool changed = false;
-        for (const filesystem::FileEvent& event : watcher_->poll()) {
-            changed = changed || event.path == path_;
-        }
-        if (!changed) {
-            return;
-        }
-        auto map = input::ActionMap::load_file(path_);
+        auto map = input::ActionMap::load_file(file_->path());
         if (!map) {
             log::warn("Input: {}", map.error());
             return;
@@ -69,9 +60,7 @@ public:
     }
 
 private:
-    std::string directory_;
-    std::string path_;
-    std::optional<filesystem::FileWatcher> watcher_;
+    std::optional<filesystem::WatchedFile> file_;
 };
 
 } // namespace app

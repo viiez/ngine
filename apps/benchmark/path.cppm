@@ -81,19 +81,15 @@ export [[nodiscard]] f64 path_length(const CameraPath& path) {
 // Prüfsumme über Posen (FNV-1a über die Bits der Koordinaten): Zwei Läufe mit gleicher Summe haben
 // dieselben Frames gezeichnet.
 export [[nodiscard]] u64 hash_pose(u64 hash, const CameraPose& pose) noexcept {
-    constexpr u64 prime = 0x100000001b3ull;
+    Fnv1a sum{hash};
     for (const f64 value :
          {pose.eye.x, pose.eye.y, pose.eye.z, pose.target.x, pose.target.y, pose.target.z}) {
-        auto bits = std::bit_cast<u64>(value);
-        for (u32 byte = 0; byte < 8; ++byte) {
-            hash = (hash ^ (bits & 0xFFu)) * prime;
-            bits >>= 8;
-        }
+        sum.add(std::bit_cast<u64>(value));
     }
-    return hash;
+    return sum.value();
 }
 
 // Startwert von hash_pose().
-export inline constexpr u64 pose_hash_seed = 0xcbf29ce484222325ull;
+export inline constexpr u64 pose_hash_seed = Fnv1a{}.value();
 
 } // namespace benchmark

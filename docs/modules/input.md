@@ -10,7 +10,7 @@ Skripte fragen nur Aktionen ab, nie Tasten.
   oder `ActionMap::standard()`. `Action` mit `ActionKind` und mehreren `Binding`s (Quellen wie
   `Key.W`, `Mouse.Left`, `Mouse.X`, `Gamepad.LeftX`); `source_names()` listet alle gültigen Namen.
 - `ActionState`: Zustand aller Aktionen pro Bild mit `ActionValue` (Wert und Flanken). Läuft ohne
-  Fenster: Tests und der Server füttern Ereignisse direkt.
+  Fenster: Tests geben Ereignisse direkt hinein, der Server die Werte der Clients (`apply()`).
 - `register_types()` für die Reflection (die Datei wird über sie gelesen).
 
 **Abhängigkeiten:** `core`, `platform` (Ereignisse), `reflect`; privat `filesystem` und `serialize`.
@@ -29,7 +29,7 @@ Hauptthread, auf dem Server je Spieler eine).
 - Flanken für die feste Simulation warten auf `end_fixed_step()`. Wer die Simulation anhält, ruft es
   einmal pro Bild selbst, sonst wirkt ein Druck aus der Pause beim Weiterspielen.
 - Im Netz gehen die Aktionen nach ihrem Index an den Server: `ActionMap::hash()` muss auf beiden Seiten
-  gleich sein ([apps.md](apps.md)).
+  gleich sein ([replication.md](replication.md)).
 - Aktionen gehen über das Netz als Eingaben der Clients (`ngine.replication`), nicht als Tasten.
 
 **Tests:** `tests/input/` (15 Testfälle, `[input]`), auch mit der Belegung aus den Assets.

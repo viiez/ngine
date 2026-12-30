@@ -4,6 +4,7 @@ find_package(glm CONFIG REQUIRED)
 
 add_executable(ngine_tests
     core/cpu_check_tests.cpp
+    core/hash_tests.cpp
     core/log_tests.cpp
     core/events_tests.cpp
     core/thread_rules_tests.cpp

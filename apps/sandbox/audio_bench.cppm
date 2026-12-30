@@ -5,7 +5,6 @@ module;
 #include <cmath>
 #include <format>
 #include <memory>
-#include <numbers>
 #include <thread>
 #include <utility>
 #include <vector>
@@ -38,7 +37,7 @@ export audio::Sound generated_hum(u32 rate, f64 seconds = 2.0) {
     const auto frames = static_cast<u32>(static_cast<f64>(rate) * seconds);
     data->samples.resize(frames);
     for (u32 i = 0; i < frames; ++i) {
-        const f64 p = 2.0 * std::numbers::pi * 165.0 * static_cast<f64>(i) / static_cast<f64>(rate);
+        const f64 p = 2.0 * math::pi_f64 * 165.0 * static_cast<f64>(i) / static_cast<f64>(rate);
         data->samples[i] =
             static_cast<f32>(0.4 * std::sin(p) + 0.2 * std::sin(2.0 * p) + 0.1 * std::sin(3.0 * p));
     }

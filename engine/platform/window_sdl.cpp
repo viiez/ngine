@@ -332,10 +332,6 @@ Extent Window::framebuffer_size() const {
     return {static_cast<u32>(width), static_cast<u32>(height)};
 }
 
-bool Window::minimized() const {
-    return (SDL_GetWindowFlags(impl_->window) & SDL_WINDOW_MINIMIZED) != 0;
-}
-
 void Window::set_relative_mouse(bool enabled) {
     if (!SDL_SetWindowRelativeMouseMode(impl_->window, enabled)) {
         log::warn("Relative mouse mode not available: {}", SDL_GetError());

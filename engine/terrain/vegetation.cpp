@@ -80,7 +80,7 @@ VegetationTable make_standard() {
     return table;
 }
 
-constexpr f64 degrees_to_radians = 3.14159265358979323846 / 180.0;
+constexpr f64 degrees_to_radians = math::pi_f64 / 180.0;
 
 } // namespace
 
