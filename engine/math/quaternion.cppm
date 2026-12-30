@@ -115,11 +115,19 @@ struct Quat {
     return {(m[2].x + m[0].z) / s, (m[2].y + m[1].z) / s, 0.25f * s, (m[0].y - m[1].x) / s};
 }
 
-// Drehung, die -z auf forward und y möglichst auf up abbildet (Blickrichtung einer Kamera).
-// forward darf nicht parallel zu up sein.
+// Drehung, die -z auf forward und y möglichst auf up abbildet (Blickrichtung einer Kamera). Ist
+// forward parallel zu up, zeigt y zu der Achse, die am weitesten von forward weg liegt.
 [[nodiscard]] inline Quat look_rotation(Vec3 forward, Vec3 up) noexcept {
     const Vec3 back = -normalize(forward);
-    const Vec3 right = normalize(cross(up, back));
+    Vec3 right = cross(normalize(up), back);
+    if (length_squared(right) < 1e-10f) {
+        const Vec3 off{std::abs(back.x), std::abs(back.y), std::abs(back.z)};
+        const Vec3 other = off.z <= off.x && off.z <= off.y ? Vec3{0.0f, 0.0f, -1.0f}
+                           : off.x <= off.y                 ? Vec3{1.0f, 0.0f, 0.0f}
+                                                            : Vec3{0.0f, 1.0f, 0.0f};
+        right = cross(other, back);
+    }
+    right = normalize(right);
     const Vec3 true_up = cross(back, right);
     return to_quat(Mat3::from_columns(right, true_up, back));
 }

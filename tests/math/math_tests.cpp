@@ -97,6 +97,16 @@ TEST_CASE("look_rotation points minus z along the view direction", "[math]") {
     CHECK(near((q * Vec3{1, 0, 0}).y, 0.0f, 1e-5f));
 }
 
+TEST_CASE("look_rotation works along the up axis", "[math]") {
+    for (const Vec3 up : {Vec3{0, 1, 0}, Vec3{1, 0, 0}, normalize(Vec3{1, 2, 3})}) {
+        for (const f32 side : {-1.0f, 1.0f}) {
+            const Quat q = look_rotation(up * side, up);
+            CHECK(near(dot(q, q), 1.0f, 1e-5f));
+            CHECK(near(q * Vec3{0, 0, -1}, up * side, 1e-5f));
+        }
+    }
+}
+
 TEST_CASE("compose scales, then rotates, then translates", "[math]") {
     const Mat4 m =
         compose(Vec3{10, 0, 0}, angle_axis(radians(90.0f), Vec3{0, 0, 1}), Vec3{2, 2, 2});
@@ -240,6 +250,17 @@ TEST_CASE("Rays find closest points, planes and spheres", "[math]") {
     const RayClosest segment = closest_to_segment(ray, DVec3{2.0, 0.0, 0.0}, DVec3{3.0, 0.0, 0.0});
     CHECK(near(segment.line_t, 0.0, 1e-12));
     CHECK(near(segment.distance, 2.0, 1e-12));
+
+    // Parallel zum Strahl, der auf halber Strecke beginnt: Es zählt der Abstand der Geraden.
+    for (const f64 side : {-1.0, 1.0}) {
+        const RayClosest along = closest_to_segment(ray, DVec3{3.0, 0.0, 10.0 + 5.0 * side},
+                                                    DVec3{3.0, 0.0, 10.0 - 5.0 * side});
+        CHECK(near(along.distance, 3.0, 1e-12));
+    }
+    // Ganz hinter dem Strahl: das nähere Ende.
+    const RayClosest behind = closest_to_segment(ray, DVec3{0.0, 0.0, 14.0}, DVec3{0.0, 0.0, 12.0});
+    CHECK(near(behind.distance, 2.0, 1e-12));
+    CHECK(near(behind.line_t, 2.0, 1e-12));
 
     const auto plane = intersect_plane(ray, DVec3{0.0, 0.0, 2.0}, DVec3{0.0, 0.0, 1.0});
     REQUIRE(plane.has_value());
