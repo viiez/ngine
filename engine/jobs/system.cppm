@@ -26,7 +26,9 @@ struct alignas(64) Job {
     Counter* counter = nullptr;
     Job* next_free = nullptr;
     u32 owner = 0;
+    bool background = false;
 };
+static_assert(sizeof(Job) == 128);
 
 struct Slot;
 // Sperren, gemeinsame Warteschlange und Threads. Liegt in system.cpp, damit die Schnittstelle
@@ -56,22 +58,35 @@ private:
     friend class JobSystem;
     friend class TaskGraph;
     std::atomic<u32> value_{0};
+    // Zählt (auch) Hintergrundjobs: Dann muss wait() dort mithelfen.
+    std::atomic<bool> background_{false};
 };
 
 struct JobSystemDesc {
     // Anzahl der Worker-Threads. Ohne Angabe: ein Thread pro Kern, abzüglich des Threads, der
     // das JobSystem erzeugt (er arbeitet beim Warten mit). 0 heißt: alles läuft beim Warten.
     std::optional<u32> worker_count;
+    // So viele Worker rechnen höchstens gleichzeitig im Hintergrund. Ohne Angabe die Hälfte,
+    // aufgerundet: Bei mehr als einem Worker bleibt immer einer für das Bild.
+    std::optional<u32> background_limit;
 };
 
 // Verteilt Jobs auf Worker-Threads mit Work-Stealing.
+//
+// Es gibt zwei Arten Arbeit (ADR 0066): Arbeit am Bild (run(), parallel_for()), auf die jemand im
+// selben Bild wartet, und Hintergrund (run_background()) wie Laden und Streaming. Worker nehmen
+// Hintergrund erst, wenn sie keine Arbeit am Bild finden, und nur background_limit von ihnen
+// zugleich. Was ein Hintergrundjob startet, ist wieder Hintergrund. Ein laufender Job wird nicht
+// unterbrochen: Hintergrundjobs sollen höchstens wenige Millisekunden dauern und sich sonst neu
+// einreihen. Ohne Worker ist beides gleich.
 //
 // Jeder Worker und der erzeugende Thread haben eine eigene Deque: Neue Jobs landen vorne in der
 // eigenen Deque, untätige Threads stehlen hinten bei anderen. Jobs aus anderen Threads landen in
 // einer gemeinsamen Warteschlange. Ohne Arbeit schlafen die Worker.
 //
-// run() und wait() dürfen aus jedem Thread aufgerufen werden, auch aus Jobs heraus. wait()
+// Alle Funktionen dürfen aus jedem Thread aufgerufen werden, auch aus Jobs heraus. wait()
 // blockiert nicht, sondern arbeitet andere Jobs ab. Der Destruktor arbeitet alle offenen Jobs ab.
+// Wirft ein Job eine Ausnahme, endet das Programm.
 class JobSystem {
 public:
     explicit JobSystem(const JobSystemDesc& desc = {});
@@ -79,19 +94,22 @@ public:
     JobSystem(const JobSystem&) = delete;
     JobSystem& operator=(const JobSystem&) = delete;
 
-    // Startet function als Job. Mit counter lässt sich auf das Ende warten.
+    // Startet function als Job am Bild, in einem Hintergrundjob als Hintergrund. Mit counter lässt
+    // sich auf das Ende warten.
     template <typename F>
     void run(F&& function, Counter* counter = nullptr) {
-        detail::Job* job = allocate_job();
-        job->function.emplace(std::forward<F>(function));
-        job->counter = counter;
-        if (counter != nullptr) {
-            counter->value_.fetch_add(1, std::memory_order_relaxed);
-        }
-        submit(job);
+        start(std::forward<F>(function), counter, in_background());
     }
 
-    // Arbeitet Jobs ab, bis counter null ist.
+    // Startet function als Hintergrundjob.
+    template <typename F>
+    void run_background(F&& function, Counter* counter = nullptr) {
+        start(std::forward<F>(function), counter, true);
+    }
+
+    // Arbeitet Jobs ab, bis counter null ist: Arbeit am Bild und die Hintergrundjobs dieses
+    // Zählers, nie fremden Hintergrund. Solange jemand außerhalb des Hintergrunds auf
+    // Hintergrundjobs wartet (Laden beim Start, Beenden), dürfen alle Worker dort rechnen.
     void wait(const Counter& counter);
 
     // Ruft function(begin, end) für Teilbereiche von [0, count) auf, jeder höchstens grain groß,
@@ -107,10 +125,31 @@ public:
     [[nodiscard]] u32 worker_count() const noexcept {
         return worker_count_;
     }
+    [[nodiscard]] u32 background_limit() const noexcept {
+        return background_limit_;
+    }
 
 private:
     template <typename F>
-    void split(usize begin, usize end, usize grain, F& function, Counter& counter) {
+    void start(F&& function, Counter* counter, bool background) {
+        detail::Job* job = allocate_job();
+        job->function.emplace(std::forward<F>(function));
+        job->counter = counter;
+        // Ohne Worker nähme niemand Hintergrundjobs, auf die keiner wartet.
+        job->background = background && worker_count_ > 0;
+        if (counter != nullptr) {
+            if (job->background) {
+                counter->background_.store(true, std::memory_order_relaxed);
+            }
+            counter->value_.fetch_add(1, std::memory_order_relaxed);
+        }
+        submit(job);
+    }
+
+    // noexcept: Eine Ausnahme darf parallel_for() nicht verlassen, solange andere Teile noch
+    // laufen; sie benutzen counter und function vom Stack des Aufrufers.
+    template <typename F>
+    void split(usize begin, usize end, usize grain, F& function, Counter& counter) noexcept {
         while (end - begin > grain) {
             const usize middle = begin + (end - begin) / 2;
             run([this, middle, end, grain, &function,
@@ -131,8 +170,26 @@ private:
     [[nodiscard]] detail::Job* allocate_job();
     void free_job(detail::Job* job, u32 slot) noexcept;
     void submit(detail::Job* job);
+    void submit_background(detail::Job* job);
+    void signal() noexcept;
     void execute(detail::Job* job, u32 slot) noexcept;
+    // Arbeit am Bild.
     [[nodiscard]] detail::Job* find_job(u32 slot);
+
+    [[nodiscard]] bool in_background() const noexcept;
+    // Der älteste Hintergrundjob, wenn die Obergrenze es zulässt. Belegt einen Platz, bis
+    // release_background() ihn freigibt.
+    [[nodiscard]] detail::Job* take_background();
+    void release_background();
+    // Ein Hintergrundjob von counter (nullptr: irgendeiner), an der Obergrenze vorbei.
+    [[nodiscard]] detail::Job* take_background_of(const Counter* counter);
+    [[nodiscard]] u32 background_places() const noexcept;
+    void lift_background_limit() noexcept;
+
+    void finish_all();
+    // Was ein Worker als Nächstes tut, und es tun.
+    [[nodiscard]] detail::Job* next_job(u32 slot);
+    void work_on(detail::Job* job, u32 slot);
     void worker_main(u32 slot);
 
     u32 worker_count_ = 0;
@@ -145,13 +202,22 @@ private:
     // Größe der gemeinsamen Warteschlange, damit find_job() ohne Sperre nachsehen kann.
     std::atomic<usize> injection_size_{0};
 
-    // Aufwecken: Jede neue Arbeit erhöht epoch_; schlafende Worker warten auf eine Änderung.
-    std::atomic<u32> epoch_{0};
+    // Hintergrund: Größe der Schlange und belegte Plätze, geschrieben unter ihrer Sperre, damit
+    // Worker ohne Sperre nachsehen können. background_waiters_ zählt Threads in wait(), die die
+    // Obergrenze aufheben. Eigene Cache-Zeile, weil sich die Werte mit jedem Job ändern.
+    u32 background_limit_ = 1;
+    alignas(64) std::atomic<usize> background_queued_{0};
+    std::atomic<u32> background_running_{0};
+    std::atomic<u32> background_waiters_{0};
+
+    // Aufwecken: Jede neue Arbeit erhöht epoch_; schlafende Worker warten auf eine Änderung. Auf
+    // einer eigenen Cache-Zeile: Was darüber steht, liest jeder Thread für jeden Job.
+    alignas(64) std::atomic<u32> epoch_{0};
     std::atomic<u32> sleeping_{0};
     std::atomic<bool> stop_{false};
 
     // Zustand des erzeugenden Threads vor dem Konstruktor, wird im Destruktor wiederhergestellt.
-    const JobSystem* previous_system_ = nullptr;
+    alignas(64) const JobSystem* previous_system_ = nullptr;
     u32 previous_slot_ = 0;
 };
 

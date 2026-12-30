@@ -21,7 +21,8 @@ Hintergrund laden. Läuft ohne GPU; den Upload macht der Renderer.
 **Abhängigkeiten:** `math`, `meshlet`, `jobs`; privat `filesystem`, `serialize`. fastgltf nur in
 `gltf_fastgltf.cpp`, stb_image und KTX nur in ihren Adaptern.
 
-**Threading:** `read()` läuft auf dem Job-System, `finish()` und alle `Handle`s nur im Hauptthread.
+**Threading:** `read()` läuft als Hintergrundjob
+([ADR 0066](../adr/0066-background-jobs.md)), `finish()` und alle `Handle`s nur im Hauptthread.
 
 **Fallstricke**
 

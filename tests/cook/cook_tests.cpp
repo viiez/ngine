@@ -1,6 +1,7 @@
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/matchers/catch_matchers_floating_point.hpp>
 
+#include <atomic>
 #include <chrono>
 #include <cmath>
 #include <cstddef>
@@ -376,6 +377,37 @@ TEST_CASE("Cooking everything in the background reports progress", "[cook]") {
         cooking.cancel();
     }
     CHECK(cache.model_current(database->find_path("crate.gltf")->id));
+}
+
+TEST_CASE("Cooking in the background lets other background jobs in between", "[cook]") {
+    const TempDir dir;
+    for (const char* name : {"crate.gltf", "crate.bin", "crate.png"}) {
+        copy(filesystem::join(NGINE_ASSET_SOURCE_DIR "/models", name), dir.file(name));
+    }
+    copy(filesystem::join(NGINE_ASSET_SOURCE_DIR "/models", "crate.gltf"), dir.file("second.gltf"));
+    auto database = asset::AssetDatabase::open(dir.path());
+    REQUIRE(database);
+    const asset::AssetCache cache{asset::default_cache_dir(database->root())};
+    jobs::JobSystem jobs{{.worker_count = 1}};
+
+    // Der einzige Worker ist belegt, bis beide Jobs in der Schlange stehen: erst das Kochen, dann
+    // ein fremder. Der kommt nach dem ersten Modell an die Reihe, nicht nach allen.
+    std::atomic<bool> release{false};
+    jobs.run_background([&release] { release.wait(false); });
+    cook::BackgroundCook cooking{jobs, *database, cache, {.textures = {.uastc_level = 0}}};
+    std::atomic<usize> finished{0};
+    jobs::Counter other;
+    jobs.run_background([&] { finished = cooking.progress().finished; }, &other);
+    release = true;
+    release.notify_all();
+    const auto deadline = std::chrono::steady_clock::now() + std::chrono::minutes{5};
+    while (!cooking.done() && std::chrono::steady_clock::now() < deadline) {
+        std::this_thread::sleep_for(std::chrono::milliseconds{5});
+    }
+    REQUIRE(cooking.done());
+    REQUIRE(other.done());
+    CHECK(cooking.report().cooked == 2);
+    CHECK(finished == 1);
 }
 
 TEST_CASE("Cooking everything includes the textures of terrain material tables", "[cook]") {
