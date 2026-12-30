@@ -45,7 +45,7 @@ python3 tools/module_map/generate.py
 | [`ngine.profile`](profile.md) | Profiling-Zonen und GPU-Zeitleisten (Tracy), CPU-Zeit je Abschnitt und Bildzeiten für den Benchmark | Core | – | 15 | 582 (8) | – | 12 | `sections.cpp` (121) |
 | [`ngine.net`](net.md) | Transport über UDP (GameNetworkingSockets) | Laufzeit | – | 2 | 527 (2) | – | 4 | `transport_gns.cpp` (402) |
 | [`ngine.meshlet`](meshlet.md) | Meshlets ohne GPU | Daten | `math` | 4 | 361 (2) | – | 6 | `meshlet.cpp` (281) |
-| [`ngine.memory`](memory.md) | Allokatoren mit Budget (`std::pmr`) | Core | – | 2 | 321 (6) | – | 5 | `pool.cppm` (106) |
+| [`ngine.memory`](memory.md) | Pool für Objekte, Verbuchung von Speicher je Kategorie | Core | – | 2 | 321 (6) | – | 5 | `pool.cppm` (106) |
 | [`ngine.shader_compiler`](shader_compiler.md) | Slang zur Laufzeit (Hot Reload) | Plattform und RHI | `rhi`, `filesystem`¹ | 0 | 184 (2) | – | 3 | `compiler.cpp` (144) |
 
 ¹ nur privat gebunden (nicht Teil der Schnittstelle). „Genutzt von“ zählt Module der Engine, nicht die Apps. `core` und `profile` nutzt fast jedes Modul; sie fehlen in der Spalte.
