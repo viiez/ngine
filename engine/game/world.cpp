@@ -54,13 +54,13 @@ GameWorld::GameWorld(GameWorldDesc desc)
       resources_{std::make_unique<asset::ResourceManager>(desc.database, jobs_)},
       prefabs_{*resources_}, simulation_{world_, *jobs_}, shapes_{desc.database, desc.cache},
       physics_{world_, *jobs_}, database_{desc.database}, terrain_materials_{desc.database},
-      vegetation_{desc.database}, deterministic_{desc.deterministic} {
+      vegetation_{desc.database}, wait_for_terrain_{desc.deterministic} {
     animation::register_loaders(*resources_, desc.cache);
     animation::register_graph_loader(*resources_);
     animation_ = std::make_unique<animation::AnimationSystem>(*resources_, jobs_);
     animation_->set_events(&events_);
     physics_.set_terrain_materials(terrain_materials_.table());
-    physics_.set_wait_for_terrain(deterministic_);
+    physics_.set_wait_for_terrain(desc.deterministic);
     physics_.set_wait_for_rebuilds(false);
     physics_.set_shape_source(shapes_.source());
     // Tageszeit (R6.4, NAT-03): Die Uhr zählt im festen Schritt, damit Server und Spiel ohne
@@ -247,7 +247,7 @@ u32 GameWorld::update(f64 dt) {
     (void)world::update_transforms(world_);
     (void)terrain::update_terrains(
         world_, *jobs_,
-        {.wait = deterministic_, .wait_for_edits = false, .vegetation = &vegetation_.table()});
+        {.wait = wait_for_terrain_, .wait_for_edits = false, .vegetation = &vegetation_.table()});
     const u32 steps = simulation_.advance(dt);
     update_animation(dt);
     return steps;
