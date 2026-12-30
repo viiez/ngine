@@ -23,6 +23,8 @@ Registry, `GetLogicalProcessorInformationEx()`, `IsProcessorFeaturePresent()` un
 - Plattformcode gehört nur hierher und in andere Adapter; kein `#ifdef _WIN32` außerhalb.
 - `platform` kennt keine Vulkan-Typen: `Window::create_vulkan_surface()` nimmt die Instanz als
   `void*` und gibt die Oberfläche als Zahl zurück; die RHI legt damit ihre Swapchain an.
+- Linke und rechte Umschalttaste (ebenso Strg, Alt, Enter) haben dieselbe `Key`-Kennung. `HeldKeys`
+  zählt sie: Das Fenster meldet sie erst als losgelassen, wenn keine mehr gehalten ist.
 - Windows nennt in der Registry auch Windows 11 „Windows 10“; `system_info()` erkennt es am Build
   ab 22000. Der Arbeitsspeicher ist der nutzbare (Linux `MemTotal`, Windows `ullTotalPhys`), etwas
   weniger als eingebaut.

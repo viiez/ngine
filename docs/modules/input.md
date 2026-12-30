@@ -15,16 +15,24 @@ Skripte fragen nur Aktionen ab, nie Tasten.
 
 **Abhängigkeiten:** `core`, `platform` (Ereignisse), `reflect`; privat `filesystem` und `serialize`.
 
+**Threading:** Kein gemeinsamer Zustand; eine `ActionState` gehört einem Thread (heute dem
+Hauptthread, auf dem Server je Spieler eine).
+
 **Fallstricke**
 
+- Die tote Zone eines Sticks gilt für seinen ganzen Ausschlag, wenn beide Achsen dieselbe
+  `Axis2`-Aktion speisen; bei einzelnen Achsen und Triggern für die Achse.
 - Mehrere Quellen einer Achse addieren sich; zwei gedrückte Tasten derselben Aktion zählen nicht
   doppelt.
-- Eine neue Belegung zur Laufzeit lässt gehaltene Tasten gehalten.
+- Eine neue Belegung zur Laufzeit lässt gehaltene Tasten gehalten; gleichnamige Aktionen derselben
+  Art behalten ihren Stand.
+- Flanken für die feste Simulation warten auf `end_fixed_step()`. Wer die Simulation anhält, ruft es
+  einmal pro Bild selbst, sonst wirkt ein Druck aus der Pause beim Weiterspielen.
 - Im Netz gehen die Aktionen nach ihrem Index an den Server: `ActionMap::hash()` muss auf beiden Seiten
   gleich sein ([apps.md](apps.md)).
 - Aktionen gehen über das Netz als Eingaben der Clients (`ngine.replication`), nicht als Tasten.
 
-**Tests:** `tests/input/` (9 Testfälle, `[input]`), auch mit der Belegung aus den Assets.
+**Tests:** `tests/input/` (15 Testfälle, `[input]`), auch mit der Belegung aus den Assets.
 
 ## Verlauf
 
