@@ -24,10 +24,17 @@ export namespace ngine::filesystem {
 [[nodiscard]] Result<std::vector<std::byte>> read_file(std::string_view path);
 [[nodiscard]] Result<std::string> read_text(std::string_view path);
 
+// Wann der Inhalt auf dem Datenträger sein muss. Yes wartet darauf, bevor die alte Datei ersetzt
+// wird; auch ein Stromausfall lässt dann die alte oder die neue Fassung zurück. No ist für Dateien,
+// die sich neu erzeugen lassen (Cache): Dort darf nach einem Stromausfall eine leere Datei stehen.
+enum class Sync : u8 { No, Yes };
+
 // Schreibt erst in eine temporäre Datei daneben und benennt sie dann um. Ein Absturz mitten im
 // Schreiben hinterlässt so die alte Datei statt einer halben. Fehlende Ordner werden angelegt.
-[[nodiscard]] Result<void> write_file(std::string_view path, std::span<const std::byte> data);
-[[nodiscard]] Result<void> write_text(std::string_view path, std::string_view text);
+[[nodiscard]] Result<void> write_file(std::string_view path, std::span<const std::byte> data,
+                                      Sync sync = Sync::Yes);
+[[nodiscard]] Result<void> write_text(std::string_view path, std::string_view text,
+                                      Sync sync = Sync::Yes);
 
 [[nodiscard]] bool exists(std::string_view path) noexcept;
 [[nodiscard]] bool is_directory(std::string_view path) noexcept;

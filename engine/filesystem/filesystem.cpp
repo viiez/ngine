@@ -100,7 +100,7 @@ Result<std::string> read_text(std::string_view path) {
     return read_into<std::string>(path);
 }
 
-Result<void> write_file(std::string_view path, std::span<const std::byte> data) {
+Result<void> write_file(std::string_view path, std::span<const std::byte> data, Sync sync) {
     const fs::path target = to_path(path);
     std::error_code ec;
     if (target.has_parent_path()) {
@@ -127,6 +127,14 @@ Result<void> write_file(std::string_view path, std::span<const std::byte> data) 
         }
     }
 
+    if (sync == Sync::Yes) {
+        // Ohne das darf das Dateisystem den neuen Namen vor dem Inhalt speichern.
+        if (auto synced = platform_sync(path_to_utf8(temporary), false); !synced) {
+            fs::remove(temporary, ec);
+            return std::unexpected(std::format("Writing to '{}' failed: {}", path, synced.error()));
+        }
+    }
+
     // Ersetzt eine vorhandene Datei, auch unter Windows (MoveFileEx mit REPLACE_EXISTING).
     fs::rename(temporary, target, ec);
     if (ec) {
@@ -134,11 +142,18 @@ Result<void> write_file(std::string_view path, std::span<const std::byte> data) 
         fs::remove(temporary, ignored);
         return std::unexpected(error_text("Rename to", path, ec));
     }
+    if (sync == Sync::Yes) {
+        // Der neue Name steht im Ordner, nicht in der Datei.
+        const fs::path folder = target.has_parent_path() ? target.parent_path() : fs::path{"."};
+        if (auto synced = platform_sync(path_to_utf8(folder), true); !synced) {
+            return std::unexpected(std::format("Folder for '{}': {}", path, synced.error()));
+        }
+    }
     return {};
 }
 
-Result<void> write_text(std::string_view path, std::string_view text) {
-    return write_file(path, std::as_bytes(std::span{text.data(), text.size()}));
+Result<void> write_text(std::string_view path, std::string_view text, Sync sync) {
+    return write_file(path, std::as_bytes(std::span{text.data(), text.size()}), sync);
 }
 
 bool exists(std::string_view path) noexcept {

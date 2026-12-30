@@ -34,7 +34,8 @@ Terrains, während `update_terrains()` wartet oder im Hintergrund auf eigenen Ko
 - Terrain-Änderungen sind nicht neu zu erzeugen. `load_terrain_deltas()` überspringt beschädigte
   Regionen mit einem Fehler im Log und scheitert nur, wenn eine Datei nicht zu lesen ist; dann lädt
   auch die Szene nicht. `save_terrain_deltas()` überschreibt oder löscht nie eine Datei, die es nicht
-  lesen kann, sondern benennt sie in `.damaged` um.
+  lesen kann, sondern benennt sie in `.damaged` um. Lässt sich der Ordner nicht auflisten, scheitert
+  das Speichern, denn alte Regionen kämen beim Laden zurück.
 - Ein Terrain nutzt nur die Position seiner Entity; Drehung und Skalierung wirken nicht.
 
 **Tests:** `tests/terrain/` (11 Testfälle, `[terrain]`, auch unter ThreadSanitizer).

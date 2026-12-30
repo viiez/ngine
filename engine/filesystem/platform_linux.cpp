@@ -1,5 +1,6 @@
 module;
 
+#include <fcntl.h>
 #include <unistd.h>
 
 #include <array>
@@ -36,6 +37,27 @@ std::expected<std::string, std::string> platform_executable_path() {
                                std::strerror(errno));
     }
     return std::string{buffer.data(), static_cast<std::size_t>(length)};
+}
+
+// fsync() wirkt auf die Datei, nicht auf den Deskriptor: Es schreibt auch, was über einen anderen
+// geschrieben wurde. Ordner lassen sich genauso behandeln.
+std::expected<void, std::string> platform_sync(const std::string& path, bool folder) {
+    // NOLINTNEXTLINE(cppcoreguidelines-pro-type-vararg): open() gibt es nur so.
+    const int file = open(path.c_str(), O_RDONLY | O_CLOEXEC | (folder ? O_DIRECTORY : 0));
+    if (file < 0) {
+        return std::unexpected(std::string{std::strerror(errno)});
+    }
+    int result = 0;
+    do {
+        result = fsync(file);
+    } while (result != 0 && errno == EINTR);
+    const int error = result != 0 ? errno : 0;
+    close(file);
+    // EINVAL: Dieses Dateisystem kann es nicht (z. B. manche Netzlaufwerke); dann eben ohne.
+    if (error != 0 && error != EINVAL) {
+        return std::unexpected(std::string{std::strerror(error)});
+    }
+    return {};
 }
 
 } // namespace ngine::filesystem

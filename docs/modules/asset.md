@@ -26,7 +26,8 @@ Hintergrund laden. Läuft ohne GPU; den Upload macht der Renderer.
 **Fallstricke**
 
 - `.meta`-Dateien gehören ins Repository und wandern beim Verschieben mit; fehlt eine, legt die
-  Datenbank eine neue Kennung an, und Verweise darauf brechen.
+  Datenbank eine neue Kennung an, und Verweise darauf brechen. Ist sie da, aber nicht lesbar, bleibt
+  die bekannte Kennung; ohne bekannte fehlt das Asset, bis die Datei wieder lesbar ist.
 - Der Cache gekochter Modelle braucht die Quellen für die Stempel (TD-35): Ein Spiel ohne
   `assets/` kann noch nicht nur aus gekochten Dateien starten. Quellen neben dem Cache (im
   Ordner, in dem `.cache` liegt) stehen relativ in den gekochten Dateien; der Asset-Ordner samt
@@ -45,7 +46,7 @@ Hintergrund laden. Läuft ohne GPU; den Upload macht der Renderer.
 - KTX-Software 4.4.2 verliert Speicher, wenn ein KTX2-Kopf kaputt ist: `decode_ktx2()` prüft die
   Kennung deshalb selbst, den Rest unterdrückt `cmake/lsan.supp` (TD-104).
 
-**Tests:** `tests/asset/` (25 Testfälle, `[asset]`).
+**Tests:** `tests/asset/` (26 Testfälle, `[asset]`).
 
 ## Verlauf
 
