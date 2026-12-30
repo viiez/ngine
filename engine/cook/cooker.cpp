@@ -150,14 +150,29 @@ Result<asset::CookedImage> cook_image(std::string_view source, bool srgb,
     return cooked;
 }
 
+namespace {
+
+// Die Kodierung der Bilder startet eigene Threads am Job-System vorbei, ohne Angabe auf allen
+// Kernen. Neben Editor und Spiel nur auf der Hälfte.
+CookSettings beside_frames(CookSettings settings) {
+    if (settings.textures.threads == 0) {
+        settings.textures.threads = std::max(1u, std::thread::hardware_concurrency() / 2);
+    }
+    return settings;
+}
+
+} // namespace
+
 asset::ImageCooker image_cooker(CookSettings settings) {
-    return [settings](std::string_view source, bool srgb) {
+    return [settings = beside_frames(settings)](std::string_view source, bool srgb) {
         return cook_image(source, srgb, settings);
     };
 }
 
 asset::ModelCooker model_cooker(CookSettings settings) {
-    return [settings](std::string_view source) { return cook_model(source, settings); };
+    return [settings = beside_frames(settings)](std::string_view source) {
+        return cook_model(source, settings);
+    };
 }
 
 namespace {
@@ -311,44 +326,42 @@ BackgroundCook::BackgroundCook(jobs::JobSystem& jobs, const asset::AssetDatabase
     state.cache = &cache;
     state.force = force;
     state.start = std::chrono::steady_clock::now();
-    // Die Kodierung der Bilder nutzt sonst alle Kerne.
-    if (settings.textures.threads == 0) {
-        settings.textures.threads = std::max(1u, std::thread::hardware_concurrency() / 2);
+    state.settings = beside_frames(settings);
+    jobs.run_background([shared = state_, &jobs] { cook_next(shared, jobs, 0); }, &state.counter);
+}
+
+// Kocht ein Modell bzw. eine Textur und reiht sich für das nächste neu ein, damit Streaming und
+// Laden dazwischen an die Reihe kommen.
+void BackgroundCook::cook_next(const std::shared_ptr<State>& shared, jobs::JobSystem& jobs,
+                               usize index) {
+    NGINE_PROFILE_ZONE("cook::BackgroundCook");
+    State& s = *shared;
+    if (index < s.items.size() && !s.cancelled.load(std::memory_order_relaxed)) {
+        std::string error;
+        const CookOutcome outcome = cook_one(s.items[index], *s.cache, s.settings, s.force, error);
+        {
+            const std::scoped_lock lock{s.mutex};
+            switch (outcome) {
+            case CookOutcome::cooked: ++s.report.cooked; break;
+            case CookOutcome::current: ++s.report.current; break;
+            case CookOutcome::failed:
+                ++s.report.failed;
+                s.report.errors.push_back(std::move(error));
+                break;
+            }
+        }
+        if (outcome == CookOutcome::failed) {
+            s.failed.fetch_add(1, std::memory_order_relaxed);
+        }
+        s.finished.fetch_add(1, std::memory_order_release);
+        jobs.run([shared, &jobs, index] { cook_next(shared, jobs, index + 1); }, &s.counter);
+        return;
     }
-    state.settings = std::move(settings);
-    jobs.run(
-        [shared = state_] {
-            NGINE_PROFILE_ZONE("cook::BackgroundCook");
-            State& s = *shared;
-            for (const CookItem& item : s.items) {
-                if (s.cancelled.load(std::memory_order_relaxed)) {
-                    break;
-                }
-                std::string error;
-                const CookOutcome outcome = cook_one(item, *s.cache, s.settings, s.force, error);
-                {
-                    const std::scoped_lock lock{s.mutex};
-                    switch (outcome) {
-                    case CookOutcome::cooked: ++s.report.cooked; break;
-                    case CookOutcome::current: ++s.report.current; break;
-                    case CookOutcome::failed:
-                        ++s.report.failed;
-                        s.report.errors.push_back(std::move(error));
-                        break;
-                    }
-                }
-                if (outcome == CookOutcome::failed) {
-                    s.failed.fetch_add(1, std::memory_order_relaxed);
-                }
-                s.finished.fetch_add(1, std::memory_order_release);
-            }
-            {
-                const std::scoped_lock lock{s.mutex};
-                s.report.seconds = seconds_since(s.start);
-            }
-            s.done.store(true, std::memory_order_release);
-        },
-        &state.counter);
+    {
+        const std::scoped_lock lock{s.mutex};
+        s.report.seconds = seconds_since(s.start);
+    }
+    s.done.store(true, std::memory_order_release);
 }
 
 BackgroundCook::~BackgroundCook() {

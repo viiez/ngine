@@ -47,11 +47,11 @@ asset::Image atlas_image(u32 size, const std::vector<u8>& pixels) {
     return image;
 }
 
-// Startet function als Job, ohne JobSystem gleich hier.
+// Startet function als Hintergrundjob, ohne JobSystem gleich hier.
 template <typename F>
 void run_job(jobs::JobSystem* jobs, F&& function) {
     if (jobs != nullptr) {
-        jobs->run(std::forward<F>(function));
+        jobs->run_background(std::forward<F>(function));
     } else {
         function();
     }

@@ -14,8 +14,10 @@ namespace detail {
 
 struct Entry {
     u64 id = 0;
-    // Leer, sobald abgemeldet; aufgeräumt wird, wenn gerade nichts zugestellt wird.
     std::unique_ptr<Handler> handler;
+    // Abgemeldete bekommen nichts mehr. Zerstört werden sie erst, wenn gerade nichts zugestellt
+    // wird: Vielleicht läuft genau dieser Empfänger und meldet sich selbst ab.
+    bool active = true;
 };
 
 struct BusState {
@@ -33,7 +35,7 @@ struct BusState {
         }
         for (Entry& entry : it->second) {
             if (entry.id == id) {
-                entry.handler.reset();
+                entry.active = false;
                 dirty = true;
             }
         }
@@ -44,10 +46,18 @@ struct BusState {
         if (delivering > 0 || !dirty) {
             return;
         }
-        for (auto& [key, entries] : handlers) {
-            std::erase_if(entries, [](const Entry& entry) { return entry.handler == nullptr; });
-        }
         dirty = false;
+        // Erst aus den Listen nehmen, dann zerstören: Ein Empfänger kann selbst Anmeldungen halten,
+        // deren Abmelden wieder hier landet.
+        std::vector<std::unique_ptr<Handler>> retired;
+        for (auto& [key, entries] : handlers) {
+            for (Entry& entry : entries) {
+                if (!entry.active) {
+                    retired.push_back(std::move(entry.handler));
+                }
+            }
+            std::erase_if(entries, [](const Entry& entry) { return !entry.active; });
+        }
     }
 };
 
@@ -106,9 +116,9 @@ void EventBus::deliver(EventKey key, const void* event) {
     // dieses Ereignis nicht mehr.
     const usize count = it->second.size();
     for (usize i = 0; i < count; ++i) {
-        detail::Handler* handler = state->handlers[key][i].handler.get();
-        if (handler != nullptr) {
-            handler->call(event);
+        const detail::Entry& entry = state->handlers[key][i];
+        if (entry.active) {
+            entry.handler->call(event);
         }
     }
     --state->delivering;
@@ -142,8 +152,8 @@ usize EventBus::subscribers(EventKey key) const noexcept {
     if (it == state_->handlers.end()) {
         return 0;
     }
-    return static_cast<usize>(std::ranges::count_if(
-        it->second, [](const detail::Entry& entry) { return entry.handler != nullptr; }));
+    return static_cast<usize>(
+        std::ranges::count_if(it->second, [](const detail::Entry& entry) { return entry.active; }));
 }
 
 } // namespace ngine::events

@@ -5,6 +5,7 @@
 #include <filesystem>
 #include <random>
 #include <string>
+#include <system_error>
 #include <thread>
 #include <vector>
 
@@ -131,6 +132,15 @@ TEST_CASE("Reading a missing file reports an error", "[filesystem]") {
     CHECK(result.error().find("does-not-exist.txt") != std::string::npos);
 }
 
+TEST_CASE("Reading a directory reports an error instead of throwing", "[filesystem]") {
+    const TempDir dir;
+    REQUIRE(filesystem::create_directories(dir.file("folder")));
+    const auto bytes = filesystem::read_file(dir.file("folder"));
+    REQUIRE_FALSE(bytes);
+    CHECK(bytes.error().find("is a folder") != std::string::npos);
+    CHECK_FALSE(filesystem::read_text(dir.file("folder")));
+}
+
 TEST_CASE("Paths with non-ASCII characters work", "[filesystem]") {
     const TempDir dir;
     // UTF-8 für "Größe/Übung.txt"; unter Windows darf daraus kein Codepage-Salat werden.
@@ -166,6 +176,10 @@ TEST_CASE("Paths normalize to absolute forward-slash form", "[filesystem]") {
     CHECK(filesystem::file_name(base + "/b/c.TXT") == "c.TXT");
     CHECK(filesystem::extension(base + "/b/c.TXT") == ".txt");
     CHECK(filesystem::parent_path(base + "/b/c.txt") == base + "/b");
+    // Zwei Punkte am Anfang eines Namens führen nicht nach oben.
+    CHECK(filesystem::relative(base + "/..b/c.txt", base) == "..b/c.txt");
+    CHECK(filesystem::relative(base, base + "/b").empty());
+    CHECK(filesystem::relative(base + "/c", base + "/b").empty());
 }
 
 TEST_CASE("Directories list recursively, sorted and without hidden entries", "[filesystem]") {
@@ -184,6 +198,50 @@ TEST_CASE("Directories list recursively, sorted and without hidden entries", "[f
     CHECK((*entries)[2].path == "b.txt");
     CHECK((*entries)[2].size == 2);
     CHECK_FALSE(filesystem::list_directory(dir.file("missing"), true));
+}
+
+#ifndef _WIN32
+// Unter Windows brauchen symbolische Links besondere Rechte.
+TEST_CASE("Listing survives links that point to themselves", "[filesystem]") {
+    const TempDir dir;
+    REQUIRE(filesystem::write_text(dir.file("a.txt"), "a"));
+    std::filesystem::create_symlink("loop", dir.file("loop"));
+    std::filesystem::create_symlink(".loop", dir.file(".loop"));
+    const auto entries = filesystem::list_directory(dir.path(), true);
+    REQUIRE(entries);
+    REQUIRE(entries->size() == 1);
+    CHECK((*entries)[0].path == "a.txt");
+}
+#endif
+
+TEST_CASE("Unreadable folders are listed as unreadable", "[filesystem]") {
+    const TempDir dir;
+    REQUIRE(filesystem::write_text(dir.file("a.txt"), "a"));
+    REQUIRE(filesystem::write_text(dir.file("locked/b.txt"), "b"));
+    filesystem::FileWatcher watcher{dir.path()};
+    CHECK(watcher.scan().empty());
+
+    namespace fs = std::filesystem;
+    fs::permissions(dir.file("locked"), fs::perms::none);
+    std::error_code ec;
+    const fs::directory_iterator probe{dir.file("locked"), ec};
+    if (!ec) {
+        fs::permissions(dir.file("locked"), fs::perms::owner_all);
+        SKIP("This user may read every folder (root) or the system ignores the permission");
+    }
+    const auto entries = filesystem::list_directory(dir.path(), true);
+    const auto events = watcher.scan();
+    const auto text = filesystem::read_text(dir.file("locked/b.txt"));
+    fs::permissions(dir.file("locked"), fs::perms::owner_all);
+
+    REQUIRE(entries);
+    REQUIRE(entries->size() == 2);
+    CHECK((*entries)[1].path == "locked");
+    CHECK((*entries)[1].unreadable);
+    // Was darin liegt, ist nicht weg.
+    CHECK(events.empty());
+    REQUIRE_FALSE(text);
+    CHECK(text.error().find("does not exist") == std::string::npos);
 }
 
 TEST_CASE("Executable directory exists", "[filesystem]") {
@@ -227,4 +285,54 @@ TEST_CASE("File watcher on a missing directory stays quiet", "[filesystem]") {
     filesystem::FileWatcher watcher{dir.file("missing")};
     CHECK(watcher.scan().empty());
     CHECK(watcher.scan().empty());
+}
+
+TEST_CASE("File watcher keeps its state while the directory is gone", "[filesystem]") {
+    using filesystem::FileChange;
+    const TempDir dir;
+    REQUIRE(filesystem::write_text(dir.file("assets/a.txt"), "a"));
+    REQUIRE(filesystem::write_text(dir.file("assets/b.txt"), "b"));
+    filesystem::FileWatcher watcher{dir.file("assets")};
+    CHECK(watcher.scan().empty());
+
+    REQUIRE(filesystem::rename(dir.file("assets"), dir.file("moved")));
+    CHECK(watcher.scan().empty());
+    REQUIRE(filesystem::remove(dir.file("moved/b.txt")));
+    REQUIRE(filesystem::rename(dir.file("moved"), dir.file("assets")));
+    const auto events = watcher.scan();
+    REQUIRE(events.size() == 1);
+    CHECK(events[0].path == filesystem::normalize(dir.file("assets/b.txt")));
+    CHECK(events[0].change == FileChange::Removed);
+}
+
+TEST_CASE("File watcher ignores folders that vanish while it lists", "[filesystem]") {
+    const TempDir dir;
+    constexpr u32 files = 50;
+    for (u32 i = 0; i < files; ++i) {
+        REQUIRE(filesystem::write_text(dir.file("keep/" + std::to_string(i) + ".txt"), "x"));
+    }
+    filesystem::FileWatcher watcher{dir.path()};
+    CHECK(watcher.scan().empty());
+
+    std::atomic<bool> stop{false};
+    std::jthread churn{[&] {
+        while (!stop) {
+            for (u32 i = 0; i < 20; ++i) {
+                static_cast<void>(
+                    filesystem::create_directories(dir.file("churn" + std::to_string(i))));
+            }
+            for (u32 i = 0; i < 20; ++i) {
+                static_cast<void>(filesystem::remove(dir.file("churn" + std::to_string(i))));
+            }
+        }
+    }};
+    usize events = 0;
+    usize failed = 0;
+    for (u32 round = 0; round < 1000; ++round) {
+        events += watcher.scan().size();
+        failed += filesystem::list_directory(dir.path(), true).has_value() ? 0 : 1;
+    }
+    stop = true;
+    CHECK(events == 0);
+    CHECK(failed == 0);
 }

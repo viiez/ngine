@@ -62,7 +62,8 @@ struct CookSettings {
 // Kocht eine Bilddatei zu KTX2 mit Mip-Stufen und BC7 (R4.3, Texturen des Terrains).
 [[nodiscard]] Result<asset::CookedImage> cook_image(std::string_view source, bool srgb,
                                                     const CookSettings& settings = {});
-// cook_image() für register_loaders().
+// cook_image() für register_loaders(). Lädt neben dem laufenden Bild: Ohne Angabe in settings
+// kodieren höchstens halb so viele Threads, wie es Kerne gibt; ebenso model_cooker().
 [[nodiscard]] asset::ImageCooker image_cooker(CookSettings settings = {});
 
 // cook_model() als Funktion für den Ressourcen-Manager bzw. register_loaders().
@@ -92,11 +93,11 @@ struct CookProgress {
     usize failed = 0;
 };
 
-// Kocht wie cook_all(), aber im Hintergrund über das Job-System (TD-34): ein Job, der die Modelle
-// nacheinander kocht, die Bilder mit höchstens der Hälfte der Kerne, damit Editor und Treiber
-// genug Rechenzeit behalten (Erkenntnis aus R3.3). Die Liste der Modelle entsteht beim Start; die
-// Datenbank darf sich danach ändern, cache muss das Kochen überleben. Der Destruktor bricht ab und
-// wartet auf das Modell, das gerade kocht.
+// Kocht wie cook_all(), aber im Hintergrund über das Job-System (TD-34): ein Hintergrundjob je
+// Modell, einer nach dem anderen, die Bilder mit höchstens der Hälfte der Kerne, damit Editor und
+// Treiber genug Rechenzeit behalten (Erkenntnis aus R3.3). Die Liste der Modelle entsteht beim
+// Start; die Datenbank darf sich danach ändern, cache muss das Kochen überleben. Der Destruktor
+// bricht ab und wartet auf das Modell, das gerade kocht.
 class BackgroundCook {
 public:
     BackgroundCook(jobs::JobSystem& jobs, const asset::AssetDatabase& database,
@@ -115,6 +116,8 @@ public:
 private:
     // Zustand mit Sperre in cooker.cpp, damit die Schnittstelle kein <mutex> braucht.
     struct State;
+    // Kocht Eintrag index und startet danach einen Job für den nächsten.
+    static void cook_next(const std::shared_ptr<State>& shared, jobs::JobSystem& jobs, usize index);
     std::shared_ptr<State> state_;
     jobs::JobSystem* jobs_;
 };

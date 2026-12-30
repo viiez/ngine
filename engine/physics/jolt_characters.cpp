@@ -346,13 +346,8 @@ void PhysicsWorld::Impl::move_character(u64 entity, CharacterRecord& record, f32
         const math::DVec3 position = from_jolt(after);
         if (!record.has_parent) {
             transform->position = position;
-        } else {
-            const u64 parent = world->parent(entity);
-            const math::Affine global =
-                math::Affine::from(position, transform->rotation, {1.0f, 1.0f, 1.0f});
-            transform->position =
-                math::decompose(math::inverse(world::world_affine(*world, parent)) * global)
-                    .translation;
+        } else if (const auto local = local_pose(entity, position, transform->rotation)) {
+            transform->position = local->translation;
         }
         world->modified(entity, transform_id);
         record.transform = *transform;
@@ -395,8 +390,8 @@ bool PhysicsWorld::set_character(u64 entity, const CharacterSnapshot& snapshot) 
     }
     CharacterRecord& record = found->second;
     JPH::CharacterVirtual& character = *record.character;
-    const CharacterBodyFilter body_filter{
-        &impl.loose_proxies, CharacterBodyFilter::light_share * record.settings.mass};
+    const CharacterBodyFilter body_filter{&impl.loose_proxies,
+                                          CharacterBodyFilter::light_share * record.settings.mass};
     const JPH::ShapeFilter shape_filter;
     const JPH::BroadPhaseLayerFilter& broad =
         impl.system->GetDefaultBroadPhaseLayerFilter(object_layer(PhysicsLayer::Character));
@@ -419,13 +414,8 @@ bool PhysicsWorld::set_character(u64 entity, const CharacterSnapshot& snapshot) 
         static_cast<world::Transform*>(impl.world->get_mut(entity, impl.transform_id));
     if (!record.has_parent) {
         transform->position = snapshot.position;
-    } else {
-        const u64 parent = impl.world->parent(entity);
-        const math::Affine global =
-            math::Affine::from(snapshot.position, transform->rotation, {1.0f, 1.0f, 1.0f});
-        transform->position =
-            math::decompose(math::inverse(world::world_affine(*impl.world, parent)) * global)
-                .translation;
+    } else if (const auto local = impl.local_pose(entity, snapshot.position, transform->rotation)) {
+        transform->position = local->translation;
     }
     impl.world->modified(entity, impl.transform_id);
     record.transform = *transform;

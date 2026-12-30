@@ -27,9 +27,11 @@ Prefabs und Voxel-Werkzeuge. Alles ist ohne Fenster testbar; `ngine.editor_ui` u
 
 - Befehle verweisen über `EntityId`, nicht über Kennungen der Welt; nur so überstehen sie Löschen
   und Wiederherstellen.
+- Unter ein Elternteil mit einer Skalierung von 0 lässt sich nichts mit Weltlage umhängen
+  (`reparent()` meldet einen Fehler); verschieben lässt sich ein Kind darunter auch nicht.
 - Nachziehen geänderter Prefabs ändert die Welt außerhalb des Verlaufs (TD-33).
 
-**Tests:** `tests/edit/` (37 Testfälle, `[edit]`).
+**Tests:** `tests/edit/` (40 Testfälle, `[edit]`).
 
 ## Verlauf
 

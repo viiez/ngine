@@ -9,7 +9,7 @@ dann einen Fehler, damit Server und Tests ohne Fenster laufen (PLAT-03).
 | Partition | Inhalt |
 | --- | --- |
 | `:window` | `Window` mit `WindowDesc` und `Extent`; Ereignisse als `Event` (Variante): Tasten nach Scancode (`Key`), Texteingabe, Fokus, Maus mit relativem Modus, `Cursor`, Gamepad (`GamepadButton`, `GamepadAxis` nach dem Xbox-Schema) |
-| `:process` | `run_process(programm, argumente, ordner)` mit `ProcessResult` (Exit-Code, Ausgabe); nutzt das Skriptsystem zum Bauen mit `dotnet` |
+| `:process` | `run_process(programm, argumente, ordner)` mit `ProcessResult` (Exit-Code, Ausgabe); wartet auf das Programm, nicht auf Prozesse, die es zurücklässt; nutzt das Skriptsystem zum Bauen mit `dotnet` |
 | `:system` | `system_info()` mit `SystemInfo` (seit R7.2): `CpuInfo` (Modell, Kerne, Threads, SIMD-Befehlssätze aus `simd_feature_names`: sse4.2, avx, avx2, avx512f, neon, sve), Arbeitsspeicher, Name und Version des Betriebssystems. Für den Bericht des Benchmarks und später die empfohlenen Einstellungen (PLAT-08); die GPU beschreibt `rhi::Capabilities`. Dazu `process_memory()` mit `ProcessMemory`: belegter Arbeitsspeicher des Prozesses jetzt und an der Spitze (Linux `VmRSS` und `VmHWM` aus `/proc/self/status`, Windows `GetProcessMemoryInfo()`) |
 
 **Abhängigkeiten:** `core`; SDL3 nur in `window_sdl.cpp`, ohne SDL3 `window_null.cpp`. Angaben
@@ -23,13 +23,15 @@ Registry, `GetLogicalProcessorInformationEx()`, `IsProcessorFeaturePresent()` un
 - Plattformcode gehört nur hierher und in andere Adapter; kein `#ifdef _WIN32` außerhalb.
 - `platform` kennt keine Vulkan-Typen: `Window::create_vulkan_surface()` nimmt die Instanz als
   `void*` und gibt die Oberfläche als Zahl zurück; die RHI legt damit ihre Swapchain an.
+- Linke und rechte Umschalttaste (ebenso Strg, Alt, Enter) haben dieselbe `Key`-Kennung. `HeldKeys`
+  zählt sie: Das Fenster meldet sie erst als losgelassen, wenn keine mehr gehalten ist.
 - Windows nennt in der Registry auch Windows 11 „Windows 10“; `system_info()` erkennt es am Build
   ab 22000. Der Arbeitsspeicher ist der nutzbare (Linux `MemTotal`, Windows `ullTotalPhys`), etwas
   weniger als eingebaut.
 - In Containern und VMs nennt `/proc/cpuinfo` die CPU des Wirts; Kerne zählen dann alle des Wirts,
   die der Prozess sieht.
 
-**Tests:** `tests/platform/` (5 Testfälle, `[platform]`): Prozesse; Auswertung von `cpuinfo`
+**Tests:** `tests/platform/` (10 Testfälle, `[platform]`): Prozesse; Auswertung von `cpuinfo`
 (x86 und ARM), `meminfo`, `os-release` und `/proc/self/status` gegen Beispiele; `system_info()`
 und `process_memory()` des laufenden Rechners sind plausibel. Das Fenster prüft nur die CI
 mit Xvfb.

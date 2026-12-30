@@ -90,7 +90,8 @@ std::expected<std::shared_ptr<FileSink>, std::string> FileSink::create(std::stri
     }
     std::FILE* file = detail::open_log_file(utf8_path);
     if (file == nullptr) {
-        return std::unexpected(std::format("Cannot create log file: {}", utf8_path));
+        return std::unexpected(
+            std::format("Cannot create log file (missing rights or in use): {}", utf8_path));
     }
     return std::shared_ptr<FileSink>{new FileSink{file}};
 }
@@ -102,9 +103,15 @@ FileSink::~FileSink() {
 void FileSink::write(const Record& record) {
     std::string line = format_line(record);
     line += '\n';
-    std::fwrite(line.data(), 1, line.size(), file_);
-    if (record.level >= Level::Error) {
-        std::fflush(file_);
+    const bool written =
+        std::fwrite(line.data(), 1, line.size(), file_) == line.size() && std::fflush(file_) == 0;
+    if (!written && !failed_) {
+        // Nicht über das Log: Das ruft gerade diesen Sink auf.
+        failed_ = true;
+        std::fputs("Log file cannot be written, messages are missing in it\n", stderr);
+    }
+    if (!written) {
+        std::clearerr(file_);
     }
 }
 

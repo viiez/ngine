@@ -2,6 +2,7 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include <atomic>
+#include <chrono>
 
 import ngine.core;
 import ngine.jobs;
@@ -10,6 +11,16 @@ import ngine.jobs;
 // zählen. Alle Kerne, wie im Spiel.
 
 using namespace ngine;
+
+namespace {
+
+void spin(std::chrono::microseconds duration) {
+    const auto end = std::chrono::steady_clock::now() + duration;
+    while (std::chrono::steady_clock::now() < end) {
+    }
+}
+
+} // namespace
 
 TEST_CASE("Jobs", "[jobs]") {
     jobs::JobSystem jobs;
@@ -46,4 +57,40 @@ TEST_CASE("Jobs", "[jobs]") {
     };
 
     REQUIRE(ran.load() >= count);
+}
+
+// Was ein Bild unter Hintergrundlast länger braucht (ADR 0066): 64 Teile zu 20 us, daneben dauernd
+// acht Hintergrundjobs zu 3 ms. Ein laufender Job wird nicht unterbrochen, seine Kerne fehlen dem
+// Bild; mehr als die Obergrenze sollen es nicht sein.
+TEST_CASE("Jobs under background load", "[jobs]") {
+    jobs::JobSystem jobs;
+    const auto frame = [&jobs] {
+        jobs.parallel_for(64, 1, [](usize, usize) { spin(std::chrono::microseconds{20}); });
+    };
+    BENCHMARK("Frame of 64 parts, 20 us each") {
+        frame();
+    };
+
+    std::atomic<bool> stop{false};
+    jobs::Counter counter;
+    struct Load {
+        jobs::JobSystem& jobs;
+        std::atomic<bool>& stop;
+        jobs::Counter& counter;
+        void operator()() const {
+            spin(std::chrono::milliseconds{3});
+            if (!stop) {
+                jobs.run_background(*this, &counter);
+            }
+        }
+    };
+    for (int i = 0; i < 8; ++i) {
+        jobs.run_background(Load{jobs, stop, counter}, &counter);
+    }
+    BENCHMARK("Same frame with 8 background jobs open") {
+        frame();
+    };
+    stop = true;
+    jobs.wait(counter);
+    REQUIRE(counter.done());
 }

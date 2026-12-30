@@ -115,11 +115,19 @@ struct Quat {
     return {(m[2].x + m[0].z) / s, (m[2].y + m[1].z) / s, 0.25f * s, (m[0].y - m[1].x) / s};
 }
 
-// Drehung, die -z auf forward und y möglichst auf up abbildet (Blickrichtung einer Kamera).
-// forward darf nicht parallel zu up sein.
+// Drehung, die -z auf forward und y möglichst auf up abbildet (Blickrichtung einer Kamera). Ist
+// forward parallel zu up, zeigt y zu der Achse, die am weitesten von forward weg liegt.
 [[nodiscard]] inline Quat look_rotation(Vec3 forward, Vec3 up) noexcept {
     const Vec3 back = -normalize(forward);
-    const Vec3 right = normalize(cross(up, back));
+    Vec3 right = cross(normalize(up), back);
+    if (length_squared(right) < 1e-10f) {
+        const Vec3 off{std::abs(back.x), std::abs(back.y), std::abs(back.z)};
+        const Vec3 other = off.z <= off.x && off.z <= off.y ? Vec3{0.0f, 0.0f, -1.0f}
+                           : off.x <= off.y                 ? Vec3{1.0f, 0.0f, 0.0f}
+                                                            : Vec3{0.0f, 1.0f, 0.0f};
+        right = cross(other, back);
+    }
+    right = normalize(right);
     const Vec3 true_up = cross(back, right);
     return to_quat(Mat3::from_columns(right, true_up, back));
 }
@@ -132,11 +140,14 @@ struct Quat {
 }
 
 // Umkehrung von from_euler(): pitch in [-pi/2, pi/2], yaw und roll in [-pi, pi]. Bei pitch nahe
-// ±pi/2 (Gimbal Lock) ist roll 0.
+// ±pi/2 (Gimbal Lock) ist roll 0. Der Sinus allein ist dort zu flach (asin() verliert bis zu ein
+// Grad), deshalb kommt pitch aus Sinus und Kosinus; unter der Schranke bestünden yaw und roll nur
+// noch aus Rundungsfehlern.
 [[nodiscard]] inline Vec3 to_euler(Quat q) noexcept {
     const Mat3 m = to_mat3(normalize(q));
-    const f32 pitch = std::asin(clamp(-m[2].y, -1.0f, 1.0f));
-    if (std::abs(m[2].y) < 0.9999999f) {
+    const f32 cos_pitch = std::sqrt(m[2].x * m[2].x + m[2].z * m[2].z);
+    const f32 pitch = std::atan2(-m[2].y, cos_pitch);
+    if (cos_pitch > 3e-4f) {
         return {pitch, std::atan2(m[2].x, m[2].z), std::atan2(m[0].y, m[1].y)};
     }
     return {pitch, std::atan2(-m[0].z, m[0].x), 0.0f};
