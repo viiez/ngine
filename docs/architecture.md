@@ -83,7 +83,8 @@ flowchart LR
   und wartet, bevor es weitergeht. Kein Job hält eine Referenz in die Welt über das Ende seiner Phase hinaus.
 - **Hintergrundarbeit** (Meshing, Laden, Backen) läuft in Jobs mit eigener Schlange und liefert ein fertiges
   Ergebnis, das der Hauptthread übernimmt. Kein Bild wartet darauf
-  ([ADR 0066](adr/0066-background-jobs.md), kommt mit R7.4).
+  ([ADR 0066](adr/0066-background-jobs.md)). Wo Server und Host doch auf Terrain und Kollision warten, ist es
+  Arbeit am Bild.
 - **Simulation und Zeichnen gehören zum selben Bild.** Beides gleichzeitig zu rechnen, kostet ein Bild Latenz
   und eine Kopie der Welt; bei 1,1 ms auf dem Hauptthread gibt es dafür keinen Anlass.
 - **Unverändertes kostet nichts.** Die Welt sagt je Tabelle, was sich geändert hat; Renderer, Physik und

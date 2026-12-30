@@ -8,6 +8,7 @@ add_executable(ngine_tests
     core/types_tests.cpp
     filesystem/filesystem_tests.cpp
     input/input_tests.cpp
+    jobs/background_tests.cpp
     jobs/deque_tests.cpp
     jobs/job_system_tests.cpp
     jobs/task_graph_tests.cpp
