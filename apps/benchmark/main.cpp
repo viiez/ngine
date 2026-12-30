@@ -58,12 +58,14 @@ import ngine.asset;
 import ngine.core;
 import ngine.filesystem;
 import ngine.platform;
+import ngine.profile;
 import ngine.render;
 import ngine.rhi;
 import ngine.rhi.vulkan;
 import ngine.serialize;
 import app.command_line;
 import app.paths;
+import benchmark.heap;
 import benchmark.compare;
 import benchmark.display;
 import benchmark.host_run;
@@ -770,6 +772,7 @@ int run(std::span<char*> args) {
 
 int main(int argc, char** argv) {
     log_unhandled_exceptions();
+    profile::set_allocation_counter(&benchmark::thread_allocations);
     // Ausnahmen (z. B. kein Speicher) enden mit Meldung statt mit std::terminate.
     try {
         return run(std::span{argv, static_cast<usize>(argc)});

@@ -16,7 +16,7 @@ add_executable(ngine_tests
     math/math_tests.cpp
     math/math_oracle_tests.cpp
     memory/allocator_tests.cpp
-    memory/budget_tests.cpp
+    memory/usage_tests.cpp
     profile/profile_tests.cpp
     profile/frames_tests.cpp
     profile/sections_tests.cpp

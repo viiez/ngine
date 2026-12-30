@@ -20,6 +20,7 @@ namespace {
 struct Slot {
     std::atomic<u64> ns{0};
     std::atomic<u32> calls{0};
+    std::atomic<u64> allocations{0};
 };
 
 // Feste Plätze statt Container, die wachsen: Messen und Lesen laufen ohne Sperre. Namen werden
@@ -36,6 +37,8 @@ Registry& registry() {
     static Registry instance;
     return instance;
 }
+
+std::atomic<AllocationCounter> allocation_counter{nullptr};
 
 } // namespace
 
@@ -84,13 +87,23 @@ u64 now_ns() noexcept {
                                 .count());
 }
 
-void add_section_time(SectionId id, u64 ns) noexcept {
+void set_allocation_counter(AllocationCounter counter) noexcept {
+    allocation_counter.store(counter, std::memory_order_relaxed);
+}
+
+u64 thread_allocations() noexcept {
+    const AllocationCounter counter = allocation_counter.load(std::memory_order_relaxed);
+    return counter != nullptr ? counter() : 0;
+}
+
+void add_section_time(SectionId id, u64 ns, u64 allocations) noexcept {
     if (id >= max_sections) {
         return;
     }
     Slot& slot = registry().slots[id];
     slot.ns.fetch_add(ns, std::memory_order_relaxed);
     slot.calls.fetch_add(1, std::memory_order_relaxed);
+    slot.allocations.fetch_add(allocations, std::memory_order_relaxed);
 }
 
 u32 take_section_times(std::span<SectionTime> out) noexcept {
@@ -100,6 +113,7 @@ u32 take_section_times(std::span<SectionTime> out) noexcept {
     for (u32 i = 0; i < count; ++i) {
         out[i].ns = r.slots[i].ns.exchange(0, std::memory_order_relaxed);
         out[i].calls = r.slots[i].calls.exchange(0, std::memory_order_relaxed);
+        out[i].allocations = r.slots[i].allocations.exchange(0, std::memory_order_relaxed);
     }
     return count;
 }

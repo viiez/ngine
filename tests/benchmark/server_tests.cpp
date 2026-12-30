@@ -44,9 +44,9 @@ benchmark::Run run_of(f64 ms, f64 longest, f64 players) {
     run.frame_ms.assign(20, ms);
     run.frame_ms.back() = longest;
     // Je Tick zwei Abschnitte; der Ausreißer kommt vom Terrain, sonst ist die Physik am teuersten.
-    run.cpu = {.names = {"Physics", "Terrain"}, .ms = {}};
+    run.cpu = {.names = {"Physics", "Terrain"}, .values = {}};
     for (const f64 tick : run.frame_ms) {
-        run.cpu.ms.insert(run.cpu.ms.end(), {ms / 2.0, tick - ms});
+        run.cpu.values.insert(run.cpu.values.end(), {ms / 2.0, tick - ms});
     }
     run.reached = players;
     run.net = benchmark::NetLoad{.to_player = 20.0 * 1024.0,

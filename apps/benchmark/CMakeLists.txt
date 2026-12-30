@@ -17,13 +17,13 @@ if(NOT MSVC)
 endif()
 
 # Das Programm: Welt der Szene, Fenster und Läufe mit GPU, Server mit Bots ohne GPU, Spiel als Host.
-add_executable(ngine_benchmark main.cpp)
+add_executable(ngine_benchmark main.cpp heap_counter.cpp)
 target_sources(ngine_benchmark PRIVATE FILE_SET CXX_MODULES FILES
     scene_world.cppm workload.cppm display.cppm runner.cppm server_run.cppm
-    host_run.cppm)
+    host_run.cppm heap.cppm)
 target_link_libraries(ngine_benchmark PRIVATE
     ngine_benchmark_core ngine::animation ngine::asset ngine::audio ngine::core ngine::editor_ui
-    ngine::filesystem ngine::input ngine::jobs ngine::math ngine::net ngine::physics ngine::platform
+    ngine::filesystem ngine::input ngine::jobs ngine::math ngine::memory ngine::net ngine::physics ngine::platform
     ngine::profile ngine::reflect ngine::render ngine::replication ngine::rhi ngine::rhi_vulkan ngine::scene
     ngine::script ngine::serialize ngine::terrain ngine::voxel ngine::world ngine::game ngine_app_common)
 ngine_set_compiler_options(ngine_benchmark)
