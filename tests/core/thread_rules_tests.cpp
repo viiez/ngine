@@ -150,7 +150,7 @@ TEST_CASE("Systems read components of other entities without a report", "[world]
     std::atomic<int> missing{0};
     world::Schedule schedule{world};
     for (const char* name : {"first", "second", "third", "fourth"}) {
-        schedule.add(
+        schedule.add<const world::Name>(
             name, [&](const world::Name&) { missing += target.get<Health>() == nullptr ? 1 : 0; });
     }
     CHECK_FALSE(reported_here([&] { schedule.run(jobs); }));
