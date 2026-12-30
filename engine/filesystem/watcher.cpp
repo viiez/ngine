@@ -1,5 +1,6 @@
 module;
 
+#include <algorithm>
 #include <chrono>
 #include <map>
 #include <string>
@@ -38,12 +39,20 @@ std::vector<FileEvent> FileWatcher::poll() {
 }
 
 std::vector<FileEvent> FileWatcher::scan() {
+    const auto entries = list_directory(root_, true);
+    if (!entries) {
+        // Der Ordner fehlt oder lässt sich gerade nicht lesen (verschoben, Netzlaufwerk weg). Das
+        // heißt nicht, dass jede Datei gelöscht ist: Der bekannte Stand gilt weiter.
+        first_ = false;
+        return {};
+    }
     std::map<std::string, Stamp> current;
-    if (auto entries = list_directory(root_, true)) {
-        for (const FileEntry& entry : *entries) {
-            if (!entry.directory && !ignored(entry.path)) {
-                current.emplace(root_ + "/" + entry.path, Stamp{entry.size, entry.modified});
-            }
+    std::vector<std::string> unreadable;
+    for (const FileEntry& entry : *entries) {
+        if (entry.unreadable) {
+            unreadable.push_back(root_ + "/" + entry.path + "/");
+        } else if (!entry.directory && !ignored(entry.path)) {
+            current.emplace(root_ + "/" + entry.path, Stamp{entry.size, entry.modified});
         }
     }
     std::vector<FileEvent> events;
@@ -71,8 +80,11 @@ std::vector<FileEvent> FileWatcher::scan() {
     }
     pending_ = std::move(pending);
     for (auto it = known_.begin(); it != known_.end();) {
-        if (!current.contains(it->first)) {
-            events.push_back({it->first, FileChange::Removed});
+        const std::string& path = it->first;
+        if (!current.contains(path) &&
+            std::ranges::none_of(
+                unreadable, [&](const std::string& folder) { return path.starts_with(folder); })) {
+            events.push_back({path, FileChange::Removed});
             it = known_.erase(it);
         } else {
             ++it;

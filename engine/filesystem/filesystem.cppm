@@ -24,10 +24,17 @@ export namespace ngine::filesystem {
 [[nodiscard]] Result<std::vector<std::byte>> read_file(std::string_view path);
 [[nodiscard]] Result<std::string> read_text(std::string_view path);
 
+// Wann der Inhalt auf dem Datenträger sein muss. Yes wartet darauf, bevor die alte Datei ersetzt
+// wird; auch ein Stromausfall lässt dann die alte oder die neue Fassung zurück. No ist für Dateien,
+// die sich neu erzeugen lassen (Cache): Dort darf nach einem Stromausfall eine leere Datei stehen.
+enum class Sync : u8 { No, Yes };
+
 // Schreibt erst in eine temporäre Datei daneben und benennt sie dann um. Ein Absturz mitten im
 // Schreiben hinterlässt so die alte Datei statt einer halben. Fehlende Ordner werden angelegt.
-[[nodiscard]] Result<void> write_file(std::string_view path, std::span<const std::byte> data);
-[[nodiscard]] Result<void> write_text(std::string_view path, std::string_view text);
+[[nodiscard]] Result<void> write_file(std::string_view path, std::span<const std::byte> data,
+                                      Sync sync = Sync::Yes);
+[[nodiscard]] Result<void> write_text(std::string_view path, std::string_view text,
+                                      Sync sync = Sync::Yes);
 
 [[nodiscard]] bool exists(std::string_view path) noexcept;
 [[nodiscard]] bool is_directory(std::string_view path) noexcept;
@@ -59,10 +66,15 @@ struct FileEntry {
     u64 size = 0;
     // Zeit der letzten Änderung in Ticks der Dateiuhr; nur zum Vergleichen gedacht.
     i64 modified = 0;
+    // Ordner, der sich nicht auflisten ließ (z. B. fehlende Rechte): Sein Inhalt fehlt in der
+    // Liste, ist aber nicht weg.
+    bool unreadable = false;
 };
 
 // Einträge eines Ordners, sortiert nach Pfad. recursive: auch alle Unterordner; Ordner und
-// Dateien, deren Name mit einem Punkt beginnt (.git), fehlen dann.
+// Dateien, deren Name mit einem Punkt beginnt (.git), fehlen dann. Was während des Auflistens
+// verschwindet, fehlt ohne Fehler; ein Unterordner, der sich nicht lesen lässt, ist als unreadable
+// markiert. Ein Fehler kommt nur, wenn sich path selbst nicht auflisten lässt.
 [[nodiscard]] Result<std::vector<FileEntry>> list_directory(std::string_view path,
                                                             bool recursive = false);
 // Größe und Änderungszeit einer Datei, nichts wenn es sie nicht gibt.

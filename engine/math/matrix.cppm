@@ -1,6 +1,8 @@
 module;
 
 #include <array>
+#include <cmath>
+#include <optional>
 
 export module ngine.math:matrix;
 
@@ -118,7 +120,7 @@ template <typename T>
 }
 
 // Umkehrmatrix über die Adjunkte. Bei einer singulären Matrix (Determinante 0) ist das Ergebnis
-// unendlich oder NaN; wer das erwarten muss, prüft determinant() vorher.
+// unendlich oder NaN; wer das erwarten muss, nimmt try_inverse().
 template <typename T>
 [[nodiscard]] constexpr TMat3<T> inverse(const TMat3<T>& m) noexcept {
     // Die Zeilen der Umkehrmatrix sind die Kreuzprodukte der Spalten, geteilt durch die
@@ -128,6 +130,24 @@ template <typename T>
     const TVec3<T> r2 = cross(m[0], m[1]);
     const T inv_det = T{1} / dot(m[0], r0);
     return transpose(TMat3<T>::from_columns(r0, r1, r2)) * inv_det;
+}
+
+// Umkehrmatrix oder nichts, wenn es keine gibt: Skalierung 0 auf mindestens einer Achse (auch in
+// einem Elternteil) oder NaN. Gemessen wird das Volumen der Spalten im Verhältnis zu ihren Längen,
+// denn bei gedrehten Matrizen ergibt eine Null nach dem Runden nicht mehr genau Determinante 0.
+template <typename T>
+[[nodiscard]] inline std::optional<TMat3<T>> try_inverse(const TMat3<T>& m) noexcept {
+    const T volume = std::abs(dot(normalize(m[0]), cross(normalize(m[1]), normalize(m[2]))));
+    if (!(volume > static_cast<T>(1e-6))) {
+        return std::nullopt;
+    }
+    const TMat3<T> result = inverse(m);
+    // Sehr kleine Skalierungen (unter etwa 1e-12) laufen beim Teilen über.
+    if (!std::isfinite(dot(result[0], result[0]) + dot(result[1], result[1]) +
+                       dot(result[2], result[2]))) {
+        return std::nullopt;
+    }
+    return result;
 }
 
 template <typename T>

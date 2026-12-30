@@ -107,13 +107,30 @@ std::expected<ProcessResult, std::string> run_process(std::string_view program,
         return std::unexpected(std::format("Cannot start {}: {}", program, error));
     }
 
+    // Bis zum Ende der Ausgabe lesen. Hält sie ein zurückgelassener Prozess offen, zählt das Ende
+    // des Programms: Dann nur noch holen, was schon da ist.
+    constexpr DWORD check_ms = 10;
     ProcessResult result;
     std::array<char, 4096> buffer{};
-    DWORD count = 0;
-    while (ReadFile(read_end, buffer.data(), static_cast<DWORD>(buffer.size()), &count, nullptr) !=
-               FALSE &&
-           count > 0) {
-        result.output.append(buffer.data(), count);
+    for (;;) {
+        const bool ended = WaitForSingleObject(process.hProcess, 0) == WAIT_OBJECT_0;
+        DWORD available = 0;
+        if (PeekNamedPipe(read_end, nullptr, 0, nullptr, &available, nullptr) == FALSE) {
+            // Niemand hält die Ausgabe mehr offen.
+            break;
+        }
+        if (available > 0) {
+            DWORD count = 0;
+            if (ReadFile(read_end, buffer.data(), static_cast<DWORD>(buffer.size()), &count,
+                         nullptr) == FALSE) {
+                break;
+            }
+            result.output.append(buffer.data(), count);
+        } else if (ended) {
+            break;
+        } else {
+            WaitForSingleObject(process.hProcess, check_ms);
+        }
     }
     CloseHandle(read_end);
     WaitForSingleObject(process.hProcess, INFINITE);

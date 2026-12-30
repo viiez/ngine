@@ -36,6 +36,7 @@ import app.scripting;
 import app.model_scene;
 
 int main(int argc, char** argv) {
+    ngine::log_unhandled_exceptions();
     const sandbox::Options options =
         sandbox::parse_options(std::span{argv, static_cast<std::size_t>(argc)});
 
