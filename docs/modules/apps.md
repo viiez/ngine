@@ -134,8 +134,8 @@ flowchart LR
 - **Anforderungen auf dem Heap** (R7.4): `heap_counter.cpp` ersetzt `operator new`, nur in `ngine_benchmark`, und
   zählt je Thread. Der Bericht nennt die Zahl je Frame über alle Threads samt flecs (`allocations`), mit `--detail`
   auch den Median je Abschnitt (`section_allocations_median`, ohne flecs). Nicht gezählt ist `malloc()` in
-  C-Bibliotheken, Jolt und DLLs. Null ist kein Ziel; die Zahl soll nur nicht mit den Entities wachsen
-  ([Architektur](../architecture.md)).
+  C-Bibliotheken, Jolt und DLLs; mit einem Sanitizer zählt nur flecs. Null ist kein Ziel;
+  die Zahl soll nur nicht mit den Entities wachsen ([Architektur](../architecture.md)).
 - **Stresstests** (`assets/benchmark/stress/`): eine Szene mit dem Zusatz `stress`, die eine Last in
   Stufen steigert. Der Bericht zeigt je Stufe Bildzeit (Median, p99, längster Frame), Hauptthread,
   GPU-Zeit, den teuersten Pass und Abschnitt, was von der Last ankam, und bis zu welcher Last das

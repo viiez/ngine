@@ -5,6 +5,9 @@
 //
 // Die übrigen Formen (new[], nothrow, delete[]) rufen nach dem Standard diese hier auf. malloc() in
 // C-Bibliotheken und in DLLs bleibt ungezählt.
+//
+// Mit einem Sanitizer (NGINE_COUNT_HEAP=0) ersetzt schon dessen Laufzeit operator new und prüft
+// damit; die Zähler bleiben dann bei null.
 #include <algorithm>
 #include <array>
 #include <atomic>
@@ -35,13 +38,6 @@ Counter& counter() noexcept {
     return *own_counter;
 }
 
-void* checked(void* memory) {
-    if (memory == nullptr) {
-        throw std::bad_alloc{};
-    }
-    return memory;
-}
-
 } // namespace
 
 extern "C" std::uint64_t ngine_thread_allocations() noexcept {
@@ -56,6 +52,19 @@ extern "C" std::uint64_t ngine_process_allocations() noexcept {
     }
     return sum;
 }
+
+#if NGINE_COUNT_HEAP
+
+namespace {
+
+void* checked(void* memory) {
+    if (memory == nullptr) {
+        throw std::bad_alloc{};
+    }
+    return memory;
+}
+
+} // namespace
 
 void* operator new(std::size_t size) {
     counter().value.fetch_add(1, std::memory_order_relaxed);
@@ -93,3 +102,5 @@ void operator delete(void* memory, std::align_val_t /*alignment*/) noexcept {
 void operator delete(void* memory, std::size_t /*size*/, std::align_val_t alignment) noexcept {
     operator delete(memory, alignment);
 }
+
+#endif
