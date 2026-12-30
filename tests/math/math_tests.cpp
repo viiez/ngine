@@ -1,5 +1,7 @@
 #include <catch2/catch_test_macros.hpp>
 
+#include <algorithm>
+#include <cmath>
 #include <limits>
 
 import ngine.core;
@@ -58,6 +60,33 @@ TEST_CASE("Euler angles round trip in yaw, pitch, roll order", "[math]") {
     // Gimbal Lock: pitch 90 Grad, roll geht in yaw auf, die Drehung bleibt gleich.
     const Quat locked = from_euler({radians(90.0f), radians(30.0f), radians(20.0f)});
     CHECK(near(from_euler(to_euler(locked)), locked, 1e-5f));
+}
+
+TEST_CASE("Euler angles keep rotations near the poles", "[math]") {
+    // Winkel zwischen zwei Drehungen; near(Quat, Quat) ist bei kleinen Winkeln zu grob.
+    const auto angle_between = [](Quat a, Quat b) {
+        const Quat d = conjugate(normalize(a)) * normalize(b);
+        return 2.0f * std::atan2(length(Vec3{d.x, d.y, d.z}), std::abs(d.w));
+    };
+    f32 worst = 0.0f;
+    for (const f32 side : {-1.0f, 1.0f}) {
+        for (const f32 off : {0.0f, 1e-7f, 1e-6f, 1e-5f, 1e-4f, 3e-4f, 1e-3f, 1e-2f}) {
+            for (i32 yaw = -170; yaw <= 170; yaw += 20) {
+                for (i32 roll = -170; roll <= 170; roll += 20) {
+                    const Quat q =
+                        from_euler({side * (pi * 0.5f - off), radians(static_cast<f32>(yaw)),
+                                    radians(static_cast<f32>(roll))});
+                    worst = std::max(worst, angle_between(q, from_euler(to_euler(q))));
+                }
+            }
+        }
+    }
+    CHECK(worst < radians(0.1f));
+    // Pol, auf sieben bzw. sechs Stellen gerundet wie in glTF und JSON.
+    for (const Quat q : {Quat{-0.0581186f, 0.7047142f, -0.7047142f, -0.0581186f},
+                         Quat{0.0035000f, 0.7070980f, -0.7070980f, 0.0035000f}}) {
+        CHECK(angle_between(q, from_euler(to_euler(q))) < radians(0.1f));
+    }
 }
 
 TEST_CASE("look_rotation points minus z along the view direction", "[math]") {

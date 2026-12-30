@@ -132,11 +132,14 @@ struct Quat {
 }
 
 // Umkehrung von from_euler(): pitch in [-pi/2, pi/2], yaw und roll in [-pi, pi]. Bei pitch nahe
-// ±pi/2 (Gimbal Lock) ist roll 0.
+// ±pi/2 (Gimbal Lock) ist roll 0. Der Sinus allein ist dort zu flach (asin() verliert bis zu ein
+// Grad), deshalb kommt pitch aus Sinus und Kosinus; unter der Schranke bestünden yaw und roll nur
+// noch aus Rundungsfehlern.
 [[nodiscard]] inline Vec3 to_euler(Quat q) noexcept {
     const Mat3 m = to_mat3(normalize(q));
-    const f32 pitch = std::asin(clamp(-m[2].y, -1.0f, 1.0f));
-    if (std::abs(m[2].y) < 0.9999999f) {
+    const f32 cos_pitch = std::sqrt(m[2].x * m[2].x + m[2].z * m[2].z);
+    const f32 pitch = std::atan2(-m[2].y, cos_pitch);
+    if (cos_pitch > 3e-4f) {
         return {pitch, std::atan2(m[2].x, m[2].z), std::atan2(m[0].y, m[1].y)};
     }
     return {pitch, std::atan2(-m[0].z, m[0].x), 0.0f};
