@@ -1094,6 +1094,7 @@ export [[nodiscard]] std::string to_markdown(const Report& report) {
             gpu_memory = std::max(gpu_memory, run.gpu_memory_bytes);
         }
         std::vector<f64> allocations;
+        allocations.reserve(scene.runs.size());
         for (const Run& run : scene.runs) {
             allocations.push_back(aggregate(run.allocations, Aggregate::Median, false));
         }
