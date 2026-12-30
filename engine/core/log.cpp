@@ -9,6 +9,7 @@ module;
 #include <format>
 #include <memory>
 #include <mutex>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <system_error>
@@ -56,6 +57,16 @@ std::string_view to_string(Level level) noexcept {
     case Level::Off: return "off";
     }
     return "unknown";
+}
+
+std::optional<Level> parse_level(std::string_view name) noexcept {
+    for (u8 i = 0; i <= static_cast<u8>(Level::Off); ++i) {
+        const auto level = static_cast<Level>(i);
+        if (to_string(level) == name) {
+            return level;
+        }
+    }
+    return std::nullopt;
 }
 
 std::string format_line(const Record& record) {

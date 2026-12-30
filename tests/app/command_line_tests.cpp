@@ -56,6 +56,17 @@ TEST_CASE("CommandLine reads flags and values", "[app]") {
     CHECK(frames == u64{300});
 }
 
+TEST_CASE("CommandLine sets the log level", "[app]") {
+    const log::Level before = log::level();
+    app::CommandLine cli;
+    cli.log_level();
+    CHECK(parse(cli, {"--log-level", "debug"}).empty());
+    CHECK(log::level() == log::Level::Debug);
+    CHECK(parse(cli, {"--log-level", "loud"}).size() == 1);
+    CHECK(log::level() == log::Level::Debug);
+    log::set_level(before);
+}
+
 TEST_CASE("CommandLine reports unknown options and bad values", "[app]") {
     u32 seed = 1;
     std::optional<std::string> scene;

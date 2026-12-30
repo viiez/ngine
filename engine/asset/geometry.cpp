@@ -14,6 +14,7 @@ namespace ngine::asset {
 
 namespace {
 
+using math::pi;
 using math::Vec2;
 using math::Vec3;
 
@@ -90,7 +91,6 @@ void generate_tangents(std::span<Vertex> vertices, std::span<const u32> indices)
 Primitive make_sphere(f32 radius, u32 segments, u32 rings) {
     segments = segments < 3 ? 3 : segments;
     rings = rings < 2 ? 2 : rings;
-    constexpr f32 pi = 3.14159265358979f;
     Primitive sphere;
     // Eine Spalte mehr als Segmente: Die Naht hat doppelte Eckpunkte mit u = 0 und u = 1.
     for (u32 ring = 0; ring <= rings; ++ring) {

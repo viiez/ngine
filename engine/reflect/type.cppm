@@ -20,12 +20,7 @@ export namespace ngine::reflect {
 using TypeId = u64;
 
 [[nodiscard]] constexpr TypeId type_id(std::string_view name) noexcept {
-    u64 hash = 14695981039346656037ull;
-    for (const char c : name) {
-        hash ^= static_cast<u8>(c);
-        hash *= 1099511628211ull;
-    }
-    return hash;
+    return Fnv1a{}.add(name).value();
 }
 
 // Grundarten von Typen. Ganz- und Gleitkommazahlen unterscheiden sich nur in der Größe; Enums
@@ -235,7 +230,7 @@ template <Reflectable T>
 // Offset eines Feldes aus einem Zeiger auf ein Datenelement. offsetof() nimmt keine Zeiger auf
 // Elemente; deshalb wird ein Objekt erzeugt und die Adressen verglichen.
 template <typename T, typename M>
-[[nodiscard]] usize offset_of(M T::*member) {
+[[nodiscard]] usize offset_of(M T::* member) {
     const T object{};
     const auto* base = reinterpret_cast<const std::byte*>(std::addressof(object));
     const auto* field = reinterpret_cast<const std::byte*>(std::addressof(object.*member));

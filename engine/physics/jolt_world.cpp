@@ -849,21 +849,17 @@ u64 checksum(world::World& world) {
             entries.push_back(Entry{.entity = entity.id(), .transform = transform, .body = body});
         });
     std::ranges::sort(entries, {}, &Entry::entity);
-    u64 hash = 14695981039346656037ull;
-    const auto feed = [&hash](const void* data, usize size) {
-        const auto* bytes = static_cast<const unsigned char*>(data);
-        for (usize i = 0; i < size; ++i) {
-            hash ^= bytes[i];
-            hash *= 1099511628211ull;
-        }
+    Fnv1a hash;
+    const auto feed = [&hash]<typename T>(const T& value) {
+        hash.add(std::as_bytes(std::span{&value, 1}));
     };
     for (const Entry& entry : entries) {
-        feed(&entry.transform.position, sizeof(entry.transform.position));
-        feed(&entry.transform.rotation, sizeof(entry.transform.rotation));
-        feed(&entry.body.linear_velocity, sizeof(entry.body.linear_velocity));
-        feed(&entry.body.angular_velocity, sizeof(entry.body.angular_velocity));
+        feed(entry.transform.position);
+        feed(entry.transform.rotation);
+        feed(entry.body.linear_velocity);
+        feed(entry.body.angular_velocity);
     }
-    return hash;
+    return hash.value();
 }
 
 } // namespace ngine::physics

@@ -3,7 +3,6 @@ module;
 #include <algorithm>
 #include <charconv>
 #include <cmath>
-#include <numbers>
 #include <optional>
 #include <string_view>
 #include <system_error>
@@ -19,17 +18,12 @@ namespace ngine::scene {
 
 namespace {
 
+using math::pi;
+using math::smoothstep;
 using math::Vec3;
-
-constexpr f32 pi = std::numbers::pi_v<f32>;
 
 // Neigung der Erdachse in Bogenmaß.
 constexpr f32 axial_tilt = 23.44f * pi / 180.0f;
-
-f32 smoothstep(f32 edge0, f32 edge1, f32 x) noexcept {
-    const f32 t = std::clamp((x - edge0) / (edge1 - edge0), 0.0f, 1.0f);
-    return t * t * (3.0f - 2.0f * t);
-}
 
 // Richtung eines Himmelskörpers mit Stundenwinkel hour_angle und Deklination declination für
 // die Breite latitude, gedreht um north: x Osten, y oben, -z Norden.

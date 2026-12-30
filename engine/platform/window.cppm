@@ -228,7 +228,6 @@ public:
     [[nodiscard]] std::vector<Event> poll_events();
 
     [[nodiscard]] Extent framebuffer_size() const;
-    [[nodiscard]] bool minimized() const;
 
     // Relativer Mausmodus: Der Zeiger verschwindet und bleibt im Fenster, MouseMoved meldet nur
     // noch Bewegungen (für eine Kamera, die man mit der Maus dreht).

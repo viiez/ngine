@@ -1,6 +1,5 @@
 module;
 
-#include <numbers>
 #include <optional>
 #include <string_view>
 
@@ -29,7 +28,7 @@ struct TimeOfDay {
     // Tag im Jahr (1 bis 365) für die Höhe der Sonne über das Jahr; 172 ist Sommeranfang.
     u32 day_of_year = 172;
     // Geographische Breite im Bogenmaß (Norden positiv).
-    f32 latitude = 50.0f * std::numbers::pi_v<f32> / 180.0f;
+    f32 latitude = math::radians(50.0f);
     // Drehung der Himmelsrichtungen um die Hochachse im Bogenmaß: 0 heißt Norden bei -z, Osten bei
     // +x.
     f32 north = 0.0f;

@@ -8,7 +8,6 @@ module;
 #include <format>
 #include <initializer_list>
 #include <memory>
-#include <numbers>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -375,9 +374,9 @@ void add_fire_and_traces(world::World& world, const app::PlaygroundLayout& layou
     });
     if (first_box) {
         world.create("Blood on crate")
-            .set(world::Transform{
-                .position = {-0.5, -0.05, 0.0},
-                .rotation = math::angle_axis(0.5f * std::numbers::pi_v<f32>, {0.0f, 0.0f, 1.0f})})
+            .set(
+                world::Transform{.position = {-0.5, -0.05, 0.0},
+                                 .rotation = math::angle_axis(0.5f * math::pi, {0.0f, 0.0f, 1.0f})})
             .set(scene::Decal{.shape = scene::DecalShape::Blood,
                               .size = {0.8f, 0.4f, 0.75f},
                               .color = {0.55f, 0.02f, 0.02f},
@@ -420,8 +419,7 @@ void add_fire_and_traces(world::World& world, const app::PlaygroundLayout& layou
         }
         world.create(std::format("Footprint {}", i + 1))
             .set(world::Transform{.position = position,
-                                  .rotation =
-                                      yaw(static_cast<f32>(heading) + std::numbers::pi_v<f32>)})
+                                  .rotation = yaw(static_cast<f32>(heading) + math::pi)})
             .set(scene::Decal{.shape = scene::DecalShape::Footprint,
                               .size = {0.16f, on_platform ? 0.5f : 2.4f, 0.34f},
                               .color = on_platform ? math::Vec3{0.25f, 0.05f, 0.04f}

@@ -2,7 +2,6 @@ module;
 
 #include <algorithm>
 #include <cmath>
-#include <numbers>
 
 module ngine.audio;
 
@@ -41,7 +40,7 @@ f32 attenuation(f32 distance, f32 min_distance, f32 max_distance, Rolloff rollof
 }
 
 PanGains equal_power_pan(f32 pan) noexcept {
-    const f32 angle = (std::clamp(pan, -1.0f, 1.0f) + 1.0f) * (std::numbers::pi_v<f32> * 0.25f);
+    const f32 angle = (std::clamp(pan, -1.0f, 1.0f) + 1.0f) * (math::pi * 0.25f);
     return PanGains{.left = std::cos(angle), .right = std::sin(angle)};
 }
 

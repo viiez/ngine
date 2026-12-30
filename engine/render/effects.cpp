@@ -25,6 +25,7 @@ namespace ngine::render {
 
 namespace {
 
+using math::smoothstep;
 using math::Vec2;
 using math::Vec3;
 using math::Vec4;
@@ -45,11 +46,6 @@ f32 random01(u32 seed, u32 index) {
 
 f32 saturate(f32 x) {
     return std::clamp(x, 0.0f, 1.0f);
-}
-
-f32 smoothstep(f32 edge0, f32 edge1, f32 x) {
-    const f32 t = saturate((x - edge0) / (edge1 - edge0));
-    return t * t * (3.0f - 2.0f * t);
 }
 
 // Wertrauschen in [0, 1] auf einem ganzzahligen Gitter mit weicher Interpolation.
@@ -722,7 +718,7 @@ asset::Image make_lens_dirt(u32 size, u32 seed) {
     };
     std::vector<Spot> spots;
     for (u32 i = 0; i < 48; ++i) {
-        const f32 angle = random01(seed, i * 7u + 3u) * 3.14159265f;
+        const f32 angle = random01(seed, i * 7u + 3u) * math::pi;
         const bool streak = i % 6 == 0;
         spots.push_back({.center = {random01(seed, i * 7u) * 2.0f - 1.0f,
                                     random01(seed, i * 7u + 1u) * 2.0f - 1.0f},

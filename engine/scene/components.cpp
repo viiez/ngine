@@ -3,6 +3,7 @@ module ngine.scene;
 
 import ngine.core;
 import ngine.asset;
+import ngine.math;
 import ngine.reflect;
 import ngine.terrain;
 
@@ -176,7 +177,7 @@ void register_types(reflect::TypeRegistry& types) {
             .range(0.0, 1.0, 0.01)
             .field("spread_angle", &ParticleEmitter::spread_angle)
             .hint(reflect::Hint::Angle)
-            .range(0.0, 3.14159265358979, 0.005)
+            .range(0.0, math::pi_f64, 0.005)
             .field("radius", &ParticleEmitter::radius)
             .range(0.0, 100.0, 0.01)
             .field("size_start", &ParticleEmitter::size_start)
@@ -241,7 +242,7 @@ void register_types(reflect::TypeRegistry& types) {
             .range(-1.0, 1.0, 0.01)
             .field("angle_fade", &Decal::angle_fade)
             .hint(reflect::Hint::Angle)
-            .range(0.0, 3.14159265358979, 0.005)
+            .range(0.0, math::pi_f64, 0.005)
             .field("rotation", &Decal::rotation)
             .hint(reflect::Hint::Angle);
     }

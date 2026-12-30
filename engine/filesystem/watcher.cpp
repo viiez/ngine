@@ -93,4 +93,14 @@ std::vector<FileEvent> FileWatcher::scan() {
     return events;
 }
 
+WatchedFile::WatchedFile(std::string_view path, f64 interval_seconds)
+    : path_{normalize(path)}, watcher_{parent_path(path_), interval_seconds} {
+    (void)watcher_.scan();
+}
+
+bool WatchedFile::poll() {
+    const auto events = watcher_.poll();
+    return std::ranges::any_of(events, [&](const FileEvent& event) { return event.path == path_; });
+}
+
 } // namespace ngine::filesystem

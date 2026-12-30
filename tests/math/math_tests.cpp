@@ -38,6 +38,15 @@ TEST_CASE("Vector operations", "[math]") {
     CHECK(xyz(extend(a, 4.0f)) == a);
 }
 
+TEST_CASE("smoothstep rises between its edges", "[math]") {
+    CHECK(smoothstep(1.0f, 3.0f, 0.0f) == 0.0f);
+    CHECK(smoothstep(1.0f, 3.0f, 2.0f) == 0.5f);
+    CHECK(smoothstep(1.0f, 3.0f, 4.0f) == 1.0f);
+    // Vertauschte Grenzen: fällt statt zu steigen.
+    CHECK(smoothstep(3.0f, 1.0f, 0.0f) == 1.0f);
+    CHECK(smoothstep(3.0f, 1.0f, 4.0f) == 0.0f);
+}
+
 TEST_CASE("Quaternions rotate counter clockwise around their axis", "[math]") {
     const Quat q = angle_axis(radians(90.0f), Vec3{0, 1, 0});
     // Rechtshändig: +x dreht um +y auf -z.

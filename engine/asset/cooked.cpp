@@ -473,12 +473,7 @@ TextureData texture_from_image(const Image& image, bool srgb, bool mipmaps) {
 }
 
 u64 content_hash(std::span<const std::byte> data) noexcept {
-    u64 hash = 14695981039346656037ull;
-    for (const std::byte b : data) {
-        hash ^= std::to_integer<u64>(b);
-        hash *= 1099511628211ull;
-    }
-    return hash;
+    return Fnv1a{}.add(data).value();
 }
 
 Result<SourceStamp> stamp_file(std::string_view path) {

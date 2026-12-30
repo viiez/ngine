@@ -9,7 +9,6 @@ module;
 #include <cstddef>
 #include <format>
 #include <memory>
-#include <numbers>
 #include <optional>
 #include <span>
 #include <string>
@@ -26,6 +25,7 @@ export module sandbox.net_demo;
 
 import ngine.core;
 import ngine.jobs;
+import ngine.math;
 import ngine.net;
 import ngine.profile;
 import ngine.reflect;
@@ -126,7 +126,7 @@ public:
                 .set(Position{})
                 .set(Orbit{.radius = 3.0f + static_cast<f32>(i % 8),
                            .speed = 0.5f + static_cast<f32>(i % 5) * 0.25f,
-                           .angle = static_cast<f32>(i) * 2.0f * std::numbers::pi_v<f32> /
+                           .angle = static_cast<f32>(i) * 2.0f * math::pi /
                                     static_cast<f32>(orbit_count)});
         }
         simulation_.add<Orbit, Position>("Circular orbits",

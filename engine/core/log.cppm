@@ -6,6 +6,7 @@ module;
 #include <expected>
 #include <format>
 #include <memory>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -21,6 +22,8 @@ export namespace ngine::log {
 enum class Level : std::uint8_t { Trace, Debug, Info, Warn, Error, Fatal, Off };
 
 [[nodiscard]] std::string_view to_string(Level level) noexcept;
+// Umkehrung von to_string(), leer bei unbekanntem Namen.
+[[nodiscard]] std::optional<Level> parse_level(std::string_view name) noexcept;
 
 struct Record {
     Level level;

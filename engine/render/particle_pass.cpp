@@ -257,7 +257,7 @@ detail::ParticleFrame RendererCore::prepare_particles(world::World& world, const
         g.position = math::extend(math::to_f32(candidate.transform.translation - frame_anchor),
                                   std::max(e.radius, 0.0f) * scale);
         g.axis = math::extend(up_length > 1e-6f ? up / up_length : Vec3{0.0f, 1.0f, 0.0f},
-                              std::clamp(e.spread_angle, 0.0f, 3.14159265f));
+                              std::clamp(e.spread_angle, 0.0f, math::pi));
         g.motion = {e.speed, std::clamp(e.speed_spread, 0.0f, 1.0f), e.gravity,
                     std::max(e.drag, 0.0f)};
         g.life = {std::max(e.lifetime, 0.01f), std::clamp(e.lifetime_spread, 0.0f, 1.0f), e.wind,

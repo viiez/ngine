@@ -17,25 +17,16 @@ VegetationLibrary::VegetationLibrary(const asset::AssetDatabase* database) {
     const asset::AssetInfo* info =
         database != nullptr ? database->find_path(vegetation_path) : nullptr;
     if (info != nullptr) {
-        path_ = filesystem::normalize(info->file);
-        watcher_.emplace(filesystem::parent_path(path_));
-        (void)watcher_->scan();
+        file_.emplace(info->file);
     }
     table_ = load();
 }
 
 bool VegetationLibrary::poll() {
-    if (!watcher_) {
+    if (!file_ || !file_->poll()) {
         return false;
     }
-    bool changed = false;
-    for (const filesystem::FileEvent& event : watcher_->poll()) {
-        changed = changed || filesystem::normalize(event.path) == path_;
-    }
-    if (!changed) {
-        return false;
-    }
-    auto table = terrain::load_vegetation_file(path_);
+    auto table = terrain::load_vegetation_file(file_->path());
     if (!table) {
         log::warn("Vegetation: {}", table.error());
         return false;
@@ -49,10 +40,10 @@ bool VegetationLibrary::poll() {
 }
 
 terrain::VegetationTable VegetationLibrary::load() const {
-    if (!path_.empty()) {
-        auto table = terrain::load_vegetation_file(path_);
+    if (file_) {
+        auto table = terrain::load_vegetation_file(file_->path());
         if (table) {
-            log::info("Vegetation from {} ({} kinds)", path_, table->kinds.size());
+            log::info("Vegetation from {} ({} kinds)", file_->path(), table->kinds.size());
             return *std::move(table);
         }
         log::warn("Vegetation: {}; using the built-in table", table.error());

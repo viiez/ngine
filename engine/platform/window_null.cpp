@@ -31,9 +31,6 @@ std::vector<Event> Window::poll_events() {
 Extent Window::framebuffer_size() const {
     return {};
 }
-bool Window::minimized() const {
-    return false;
-}
 void Window::set_relative_mouse(bool /*enabled*/) {}
 void Window::set_cursor(Cursor /*cursor*/) {}
 void Window::set_text_input(bool /*enabled*/) {}
