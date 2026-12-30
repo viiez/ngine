@@ -42,6 +42,7 @@ void Window::set_clipboard_text(const std::string& /*text*/) {}
 f32 Window::display_scale() const {
     return 1.0f;
 }
+// NOLINTNEXTLINE(performance-unnecessary-value-param): Signatur wie in window_sdl.cpp.
 void Window::set_redraw_callback(std::function<void(Extent framebuffer)> /*callback*/) {}
 std::vector<const char*> Window::vulkan_instance_extensions() const {
     return {};
