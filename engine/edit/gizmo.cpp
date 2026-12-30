@@ -235,9 +235,11 @@ std::optional<world::Transform> Gizmo::drag_to(Drag& drag, const math::Ray& ray)
             }
         }
         // Verschiebung in der Welt, umgerechnet in die Achsen des Elternteils.
-        const DVec3 moved = drag.direction * delta;
-        result.position =
-            drag.start.position + math::to_f64(math::inverse(drag.parent.linear)) * moved;
+        const auto to_parent = math::try_inverse(drag.parent.linear);
+        if (!to_parent) {
+            return std::nullopt;
+        }
+        result.position = drag.start.position + math::to_f64(*to_parent) * (drag.direction * delta);
         drag.value = delta;
         break;
     }
@@ -262,9 +264,15 @@ std::optional<world::Transform> Gizmo::drag_to(Drag& drag, const math::Ray& ray)
         const math::Quat turn =
             math::angle_axis(static_cast<f32>(angle), math::to_f32(drag.direction));
         // Drehung in der Welt, in die Achsen des Elternteils übersetzt.
-        const math::Quat parent = math::decompose(drag.parent).rotation;
-        result.rotation =
-            math::normalize(math::inverse(parent) * turn * parent * drag.start.rotation);
+        const math::Decomposed parent = math::decompose(drag.parent);
+        math::Quat local_turn = math::inverse(parent.rotation) * turn * parent.rotation;
+        if (parent.scale.x < 0.0f) {
+            // Ein gespiegeltes Elternteil (Spiegelung an x, siehe decompose()) kehrt den Drehsinn
+            // um: Die Achse spiegelt sich an x, der Winkel bekommt das andere Vorzeichen.
+            local_turn.y = -local_turn.y;
+            local_turn.z = -local_turn.z;
+        }
+        result.rotation = math::normalize(local_turn * drag.start.rotation);
         drag.value = static_cast<f64>(math::degrees(static_cast<f32>(angle)));
         break;
     }

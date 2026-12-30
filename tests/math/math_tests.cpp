@@ -1,5 +1,9 @@
 #include <catch2/catch_test_macros.hpp>
 
+#include <algorithm>
+#include <cmath>
+#include <limits>
+
 import ngine.core;
 import ngine.math;
 
@@ -58,12 +62,49 @@ TEST_CASE("Euler angles round trip in yaw, pitch, roll order", "[math]") {
     CHECK(near(from_euler(to_euler(locked)), locked, 1e-5f));
 }
 
+TEST_CASE("Euler angles keep rotations near the poles", "[math]") {
+    // Winkel zwischen zwei Drehungen; near(Quat, Quat) ist bei kleinen Winkeln zu grob.
+    const auto angle_between = [](Quat a, Quat b) {
+        const Quat d = conjugate(normalize(a)) * normalize(b);
+        return 2.0f * std::atan2(length(Vec3{d.x, d.y, d.z}), std::abs(d.w));
+    };
+    f32 worst = 0.0f;
+    for (const f32 side : {-1.0f, 1.0f}) {
+        for (const f32 off : {0.0f, 1e-7f, 1e-6f, 1e-5f, 1e-4f, 3e-4f, 1e-3f, 1e-2f}) {
+            for (i32 yaw = -170; yaw <= 170; yaw += 20) {
+                for (i32 roll = -170; roll <= 170; roll += 20) {
+                    const Quat q =
+                        from_euler({side * (pi * 0.5f - off), radians(static_cast<f32>(yaw)),
+                                    radians(static_cast<f32>(roll))});
+                    worst = std::max(worst, angle_between(q, from_euler(to_euler(q))));
+                }
+            }
+        }
+    }
+    CHECK(worst < radians(0.1f));
+    // Pol, auf sieben bzw. sechs Stellen gerundet wie in glTF und JSON.
+    for (const Quat q : {Quat{-0.0581186f, 0.7047142f, -0.7047142f, -0.0581186f},
+                         Quat{0.0035000f, 0.7070980f, -0.7070980f, 0.0035000f}}) {
+        CHECK(angle_between(q, from_euler(to_euler(q))) < radians(0.1f));
+    }
+}
+
 TEST_CASE("look_rotation points minus z along the view direction", "[math]") {
     const Vec3 forward = normalize(Vec3{1, -1, -1});
     const Quat q = look_rotation(forward, Vec3{0, 1, 0});
     CHECK(near(q * Vec3{0, 0, -1}, forward, 1e-5f));
     // Die rechte Hand bleibt waagerecht.
     CHECK(near((q * Vec3{1, 0, 0}).y, 0.0f, 1e-5f));
+}
+
+TEST_CASE("look_rotation works along the up axis", "[math]") {
+    for (const Vec3 up : {Vec3{0, 1, 0}, Vec3{1, 0, 0}, normalize(Vec3{1, 2, 3})}) {
+        for (const f32 side : {-1.0f, 1.0f}) {
+            const Quat q = look_rotation(up * side, up);
+            CHECK(near(dot(q, q), 1.0f, 1e-5f));
+            CHECK(near(q * Vec3{0, 0, -1}, up * side, 1e-5f));
+        }
+    }
 }
 
 TEST_CASE("compose scales, then rotates, then translates", "[math]") {
@@ -143,6 +184,55 @@ TEST_CASE("decompose recovers translation, rotation and scale", "[math]") {
     CHECK(near(Affine::from(m.translation, m.rotation, m.scale), mirrored, 1e-5f, 1e-9));
 }
 
+TEST_CASE("decompose keeps the rotation when one axis has a scale of zero", "[math]") {
+    const Quat rotation = angle_axis(0.7f, normalize(Vec3{1, 2, 3}));
+    for (const Vec3 scale : {Vec3{0, 2, 3}, Vec3{2, 0, 3}, Vec3{2, 3, 0}}) {
+        const Decomposed d = decompose(Affine::from(DVec3{1.0, 2.0, 3.0}, rotation, scale));
+        CHECK(near(d.rotation, rotation, 1e-6f));
+        CHECK(near(d.scale, scale, 1e-5f));
+    }
+    // Die Null im Elternteil: Die Lage lässt sich nur annähern, bleibt aber eine Drehung.
+    for (const Vec3 scale : {Vec3{0, 1, 1}, Vec3{1, 0, 1}, Vec3{1, 1, 0}}) {
+        const Affine flat = Affine::from({}, quat_identity(), scale);
+        for (i32 degrees = 0; degrees < 360; degrees += 15) {
+            const f32 angle = radians(static_cast<f32>(degrees));
+            for (const Vec3 axis : {Vec3{1, 0, 0}, Vec3{0, 1, 0}, Vec3{0, 0, 1}}) {
+                const Affine child = Affine::from({}, angle_axis(angle, axis), Vec3{1, 1, 1});
+                const Quat q = decompose(flat * child).rotation;
+                CHECK(near(dot(q, q), 1.0f, 1e-4f));
+                CHECK(near(determinant(to_mat3(q)), 1.0f, 1e-3f));
+            }
+        }
+    }
+    // Von zwei Achsen bleibt zu wenig übrig.
+    const Decomposed line = decompose(Affine::from(DVec3{}, rotation, Vec3{0, 0, 2}));
+    CHECK(line.rotation == Quat{});
+    CHECK(near(line.scale, Vec3{0, 0, 2}, 1e-5f));
+}
+
+TEST_CASE("try_inverse refuses matrices without an inverse", "[math]") {
+    const Quat rotation = angle_axis(0.7f, normalize(Vec3{1, 2, 3}));
+    const DVec3 translation{4.0, 5.0, 6.0};
+    // Winzige und sehr ungleiche Skalierungen sind umkehrbar.
+    for (const Vec3 scale :
+         {Vec3{2, 2, 2}, Vec3{1e-6f, 1e-6f, 1e-6f}, Vec3{1000, 1, 1e-3f}, Vec3{-1, 1, 1}}) {
+        const Affine a = Affine::from(translation, rotation, scale);
+        const auto inverted = try_inverse(a);
+        REQUIRE(inverted.has_value());
+        CHECK(near(*inverted * a, Affine{}, 1e-3f, 1e-3));
+    }
+    for (const Vec3 scale : {Vec3{0, 0, 0}, Vec3{0, 1, 1}, Vec3{1, 0, 1}, Vec3{1, 1, 0}}) {
+        CHECK_FALSE(try_inverse(Affine::from(translation, rotation, scale)).has_value());
+        // Die Null im Elternteil: Beim Kind ist keine Spalte null, die Determinante ist nur noch
+        // Rundungsfehler.
+        const Affine parent = Affine::from({}, quat_identity(), scale);
+        const Affine child = Affine::from({}, rotation, Vec3{1, 1, 1});
+        CHECK_FALSE(try_inverse(parent * child).has_value());
+    }
+    const f32 nan = std::numeric_limits<f32>::quiet_NaN();
+    CHECK_FALSE(try_inverse(Affine::from(translation, rotation, Vec3{1, nan, 1})).has_value());
+}
+
 TEST_CASE("Rays find closest points, planes and spheres", "[math]") {
     const Ray ray{.origin = DVec3{0.0, 0.0, 10.0}, .direction = DVec3{0.0, 0.0, -1.0}};
     CHECK(near(ray.at(4.0), DVec3{0.0, 0.0, 6.0}, 0.0));
@@ -160,6 +250,17 @@ TEST_CASE("Rays find closest points, planes and spheres", "[math]") {
     const RayClosest segment = closest_to_segment(ray, DVec3{2.0, 0.0, 0.0}, DVec3{3.0, 0.0, 0.0});
     CHECK(near(segment.line_t, 0.0, 1e-12));
     CHECK(near(segment.distance, 2.0, 1e-12));
+
+    // Parallel zum Strahl, der auf halber Strecke beginnt: Es zählt der Abstand der Geraden.
+    for (const f64 side : {-1.0, 1.0}) {
+        const RayClosest along = closest_to_segment(ray, DVec3{3.0, 0.0, 10.0 + 5.0 * side},
+                                                    DVec3{3.0, 0.0, 10.0 - 5.0 * side});
+        CHECK(near(along.distance, 3.0, 1e-12));
+    }
+    // Ganz hinter dem Strahl: das nähere Ende.
+    const RayClosest behind = closest_to_segment(ray, DVec3{0.0, 0.0, 14.0}, DVec3{0.0, 0.0, 12.0});
+    CHECK(near(behind.distance, 2.0, 1e-12));
+    CHECK(near(behind.line_t, 2.0, 1e-12));
 
     const auto plane = intersect_plane(ray, DVec3{0.0, 0.0, 2.0}, DVec3{0.0, 0.0, 1.0});
     REQUIRE(plane.has_value());

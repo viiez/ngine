@@ -264,6 +264,36 @@ TEST_CASE("Rotate gizmo turns around the ring axis and snaps to the angle step",
     CHECK(f.document.history().undo_label() == "Rotate");
 }
 
+TEST_CASE("Rotate gizmo turns the right way under a mirrored parent", "[edit][gizmo]") {
+    for (const Vec3 mirror : {Vec3{-1.0f, 1.0f, 1.0f}, Vec3{1.0f, -1.0f, 1.0f},
+                              Vec3{1.0f, 1.0f, -1.0f}, Vec3{-1.0f, -1.0f, -1.0f}}) {
+        Fixture f;
+        const edit::EntityId parent = f.add("Mirror");
+        const edit::EntityId id = f.add("Child", parent);
+        f.set_transform(parent, world::Transform{.rotation = math::angle_axis(
+                                                     0.5f, math::normalize(Vec3{1, 2, 3})),
+                                                 .scale = mirror});
+        f.set_transform(id, world::Transform{.rotation = math::angle_axis(0.4f, {1, 0, 0})});
+        const math::Affine before = world::world_affine(f.world, f.document.entity_of(id));
+
+        const edit::ViewCamera camera = front_camera();
+        edit::Gizmo gizmo;
+        gizmo.mode = edit::GizmoMode::Rotate;
+        gizmo.snap.enabled = true;
+        const auto frame = gizmo.frame(f.document, id, camera);
+        REQUIRE(frame.has_value());
+        const f64 r = frame->size;
+        const f64 a = math::radians(30.0f);
+        drag(gizmo, f, id, camera, pixel_of(camera, DVec3{r, 0.0, 0.0}),
+             pixel_of(camera, DVec3{r * std::cos(a), r * std::sin(a), 0.0}));
+
+        const math::Affine turn = math::Affine::from(
+            {}, math::angle_axis(math::radians(30.0f), {0, 0, 1}), Vec3{1, 1, 1});
+        const math::Affine after = world::world_affine(f.world, f.document.entity_of(id));
+        CHECK(math::near(after, turn * before, 1e-5f, 1e-9));
+    }
+}
+
 TEST_CASE("Scale gizmo scales one axis or all axes", "[edit][gizmo]") {
     Fixture f;
     const edit::EntityId id = f.add("Crate");
@@ -333,6 +363,33 @@ TEST_CASE("Reparenting keeps the world transform and undo restores the local one
 
     // Ohne keep_world bleibt die lokale Lage wie in R2.2.
     REQUIRE(f.document.execute(edit::reparent(child, parent, false)));
+    CHECK(f.transform(child).position == original.position);
+}
+
+TEST_CASE("A parent with a scale of zero accepts no world transform", "[edit][transform]") {
+    Fixture f;
+    const edit::EntityId flat = f.add("Flat");
+    const edit::EntityId child = f.add("Child");
+    f.set_transform(flat, world::Transform{.scale = Vec3{1.0f, 0.0f, 1.0f}});
+    const world::Transform original{.position = DVec3{0.2, 0.0, 0.0}};
+    f.set_transform(child, original);
+
+    // Umhängen mit Weltlage geht nicht und ändert nichts, ohne Weltlage geht es.
+    const auto rejected = f.document.execute(edit::reparent(child, flat));
+    REQUIRE_FALSE(rejected);
+    CHECK(rejected.error().find("scale of 0") != std::string::npos);
+    CHECK(f.world.parent(f.document.entity_of(child)) == 0);
+    CHECK(f.transform(child).position == original.position);
+    REQUIRE(f.document.execute(edit::reparent(child, flat, false)));
+
+    // Ziehen lässt das Kind, wo es ist.
+    const edit::ViewCamera camera = front_camera();
+    edit::Gizmo gizmo;
+    const auto frame = gizmo.frame(f.document, child, camera);
+    REQUIRE(frame.has_value());
+    const DVec3 start = frame->origin + DVec3{frame->size * 0.6, 0.0, 0.0};
+    drag(gizmo, f, child, camera, pixel_of(camera, start),
+         pixel_of(camera, start + DVec3{1.0, 0.0, 0.0}));
     CHECK(f.transform(child).position == original.position);
 }
 
