@@ -2,7 +2,7 @@ if(CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
     # GCC und Clang übergeben Jolts DVec3 mit AVX verschieden (ADR 0067); das fiele erst als Absturz
     # auf.
     message(FATAL_ERROR "The port of Jolt (cmake/vcpkg-ports/joltphysics) builds with Clang. "
-        "To build NGine with GCC, remove NGINE_COMPILER from its portfile.cmake and this check.")
+        "To build NGine with GCC, remove NGINE_TOOLCHAIN from its portfile.cmake and this check.")
 endif()
 
 find_package(Jolt CONFIG REQUIRED)
