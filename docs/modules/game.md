@@ -126,7 +126,9 @@ flowchart LR
   Schnappschüsse. Dedizierter Server, Listen-Server und Tests nutzen sie.
 - **`game::ListenServer`:** eigene `GameWorld` (gefüllt von `load`, z. B. mit Spielplatz, Szene oder
   Sicherung des Editors), Session und `transport()` für `NetClient::connect_local()`; `advance(dt)` rechnet
-  pro Bild des Hosts bis zu vier Server-Bilder.
+  pro Bild des Hosts bis zu vier Server-Bilder. Auf das Terrain wartet er nur im ersten Bild
+  (`GameWorld::set_wait_for_terrain()`), danach lädt es im Hintergrund, sonst stünde das Bild des Hosts
+  (TD-117). Figuren und Körper halten an, solange unter ihnen die Form fehlt.
 - **Skript-Domänen:** `ScriptRuntime::create_domain(role)` und `select_domain()`; jedes
   `ScriptSystem` wählt vor jedem Aufruf in .NET seine Domäne. Rollen: `Local` alle Klassen,
   `Server` Klassen ohne `[Client]`, `Client` Klassen mit `[Client]` oder `[Everywhere]`. Bauen und

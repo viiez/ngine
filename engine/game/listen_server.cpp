@@ -45,6 +45,7 @@ ListenServer::create(ListenServerDesc desc) {
     // Das erste Bild wartet auf Terrain und Kollision um die Figuren; erst danach nimmt der
     // Server Clients an (wie der dedizierte Server).
     server->session_->frame();
+    game.set_wait_for_terrain(false);
     if (desc.port) {
         if (auto bound = server->session_->listen(*desc.port); !bound) {
             return std::unexpected(bound.error());

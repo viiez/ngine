@@ -266,6 +266,43 @@ TEST_CASE("Client session predicts its figure and gives the world back", "[game]
     CHECK(sky.get<scene::TimeOfDay>()->hours > 6.01);
 }
 
+TEST_CASE("Listen server waits for terrain only in its first frame", "[game][net]") {
+    // Endloses Terrain um eine Entity, die weit springt: Das Bild des Hosts darf nicht warten, bis
+    // alles um den neuen Ort steht (TD-117). Auf dem Notebook hielt es bis zu 0,4 s an.
+    world::Entity terrain;
+    world::Entity observer;
+    const auto load = [&](game::GameWorld& game) -> std::expected<math::DVec3, std::string> {
+        terrain = game.world().create("Terrain");
+        terrain.set(terrain::Terrain{.size_y = 2,
+                                     .shape = terrain::TerrainShape::Flat,
+                                     .seed = 3,
+                                     .ground = 10.0f,
+                                     .streaming = true,
+                                     .view_distance = 200.0f});
+        observer = game.world().create("Observer");
+        observer.set(world::Transform{.position = {0.0, 11.0, 0.0}})
+            .set(terrain::TerrainObserver{});
+        return math::DVec3{0.0, 11.0, 0.0};
+    };
+    auto created = game::ListenServer::create({.load = load});
+    REQUIRE(created);
+    game::ListenServer& host = **created;
+    // Abstand der Beobachter zum Ort, um den das Terrain steht.
+    const auto lag = [&] { return terrain.get<terrain::TerrainState>()->data->stats.stream.lag; };
+    CHECK(lag() == 0.0);
+
+    observer.get_mut<world::Transform>()->position.x = 1000.0;
+    observer.modified<world::Transform>();
+    CHECK(host.advance(1.0 / 60.0) == 1);
+    CHECK(lag() > 0.0);
+    // Im Hintergrund kommt es nach.
+    for (int i = 0; i < 2000 && lag() > 0.0; ++i) {
+        (void)host.advance(1.0 / 60.0);
+        std::this_thread::sleep_for(std::chrono::milliseconds{5});
+    }
+    CHECK(lag() == 0.0);
+}
+
 TEST_CASE("Client session reports a server that is gone", "[game][net]") {
     auto created = game::ListenServer::create({.load = small_world});
     REQUIRE(created);

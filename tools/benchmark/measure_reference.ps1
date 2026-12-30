@@ -71,7 +71,7 @@ $steps = @(
         Arguments = '--preset "1080p High" --quality ultra --warmup 20 --runs 2 --detail' },
     @{ Name = '17-1440p-high-upscaled'; Exe = $benchmark; Minutes = 6; Text = '1440p High, upscaled'
         Arguments = '--preset "1440p Ultra" --quality high --scene-scale 0.67 --warmup 20 --runs 2 --detail' },
-    @{ Name = '18-host'; Exe = $benchmark; Minutes = 6; Text = 'Hosting a game with scripts, sound and up to 16 players'
+    @{ Name = '18-host'; Exe = $benchmark; Minutes = 5; Text = 'Hosting a game with scripts, sound and up to 16 players'
         Arguments = '--host all --warmup 20 --detail' }
 )
 $steps = @($steps | Where-Object {
@@ -92,6 +92,11 @@ function Invoke-Step([string]$Exe, [string]$Arguments, [string]$Name) {
         -RedirectStandardError (Join-Path $folder "$Name.err.log")
     return $process.ExitCode
 }
+
+# dotnet build (Skripte des Hosts) ließe sonst seinen Compiler-Server zehn Minuten weiterlaufen, und
+# Start-Process -Wait wartet auch auf solche Nachkommen.
+$env:UseSharedCompilation = 'false'
+$env:MSBUILDDISABLENODEREUSE = '1'
 
 $label = 'measurement-' + (Get-Date -Format 'yyyy-MM-dd_HH-mm')
 $folder = Join-Path $Package $label
