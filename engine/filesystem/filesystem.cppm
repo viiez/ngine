@@ -59,10 +59,15 @@ struct FileEntry {
     u64 size = 0;
     // Zeit der letzten Änderung in Ticks der Dateiuhr; nur zum Vergleichen gedacht.
     i64 modified = 0;
+    // Ordner, der sich nicht auflisten ließ (z. B. fehlende Rechte): Sein Inhalt fehlt in der
+    // Liste, ist aber nicht weg.
+    bool unreadable = false;
 };
 
 // Einträge eines Ordners, sortiert nach Pfad. recursive: auch alle Unterordner; Ordner und
-// Dateien, deren Name mit einem Punkt beginnt (.git), fehlen dann.
+// Dateien, deren Name mit einem Punkt beginnt (.git), fehlen dann. Was während des Auflistens
+// verschwindet, fehlt ohne Fehler; ein Unterordner, der sich nicht lesen lässt, ist als unreadable
+// markiert. Ein Fehler kommt nur, wenn sich path selbst nicht auflisten lässt.
 [[nodiscard]] Result<std::vector<FileEntry>> list_directory(std::string_view path,
                                                             bool recursive = false);
 // Größe und Änderungszeit einer Datei, nichts wenn es sie nicht gibt.

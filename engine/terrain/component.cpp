@@ -611,21 +611,23 @@ Result<void> save_terrain_deltas(const world::World& world, std::string_view sce
         }
         // Regionen, in denen es keine Deltas mehr gibt, verschwinden. Unlesbare bleiben: Ihre
         // Deltas sind beim Laden nicht in die Welt gekommen.
-        if (auto listed = filesystem::list_directory(folder)) {
-            for (const filesystem::FileEntry& file : *listed) {
-                const auto region = voxel::parse_region_file_name(file.path);
-                if (file.directory || !region || written.contains(file.path)) {
-                    continue;
+        const auto listed = filesystem::list_directory(folder);
+        if (!listed) {
+            return std::unexpected(listed.error());
+        }
+        for (const filesystem::FileEntry& file : *listed) {
+            const auto region = voxel::parse_region_file_name(file.path);
+            if (file.directory || !region || written.contains(file.path)) {
+                continue;
+            }
+            const std::string path = filesystem::join(folder, file.path);
+            if (is_region_readable(path, *region)) {
+                // Bliebe die Datei liegen, kämen ihre Deltas beim nächsten Laden zurück.
+                if (auto result = filesystem::remove(path); !result) {
+                    return result;
                 }
-                const std::string path = filesystem::join(folder, file.path);
-                if (is_region_readable(path, *region)) {
-                    // Bliebe die Datei liegen, kämen ihre Deltas beim nächsten Laden zurück.
-                    if (auto result = filesystem::remove(path); !result) {
-                        return result;
-                    }
-                } else {
-                    log::warn("Terrain deltas: {} cannot be read and stays as it is", path);
-                }
+            } else {
+                log::warn("Terrain deltas: {} cannot be read and stays as it is", path);
             }
         }
         log::info("Terrain deltas saved: {} chunks in {} regions, {:.1f} KiB ({})", count,

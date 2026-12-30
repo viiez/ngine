@@ -8,6 +8,7 @@ module;
 #include <filesystem>
 #include <format>
 #include <fstream>
+#include <functional>
 #include <optional>
 #include <random>
 #include <span>
@@ -50,12 +51,21 @@ std::string temporary_suffix() {
 template <typename Container>
 Result<Container> read_into(std::string_view path) {
     const fs::path native = to_path(path);
+    std::error_code status_ec;
+    if (fs::is_directory(native, status_ec)) {
+        // Unter Linux lässt sich ein Ordner öffnen und nennt eine unsinnige Größe.
+        return std::unexpected(std::format("Cannot read file '{}': it is a folder", path));
+    }
     std::ifstream file{native, std::ios::binary | std::ios::ate};
     if (!file) {
+        // Vor allem fehlende Rechte sind etwas anderes als eine fehlende Datei.
         std::error_code ec;
-        const bool found = fs::exists(native, ec);
-        return std::unexpected(found ? std::format("Cannot open file '{}'", path)
-                                     : std::format("File '{}' does not exist", path));
+        const fs::file_status state = fs::status(native, ec);
+        if (state.type() == fs::file_type::not_found) {
+            return std::unexpected(std::format("File '{}' does not exist", path));
+        }
+        return std::unexpected(ec ? error_text("Cannot open file", path, ec)
+                                  : std::format("Cannot open file '{}'", path));
     }
     const std::streamoff size = file.tellg();
     if (size < 0) {
@@ -203,7 +213,7 @@ std::string relative(std::string_view path, std::string_view base) {
         return {};
     }
     std::string text = generic_utf8(result);
-    if (text == "." || text.starts_with("..")) {
+    if (text == "." || text == ".." || text.starts_with("../")) {
         return {};
     }
     return text;
@@ -236,49 +246,80 @@ bool hidden(const fs::path& name) {
     return !text.empty() && text.front() == u8'.';
 }
 
+// Zwischen Auflisten und Abfragen gelöscht, oder ein Link ohne Ziel bzw. auf sich selbst: Den
+// Eintrag gibt es für uns nicht. Andere Fehler (Rechte, Datenträger) sagen das nicht.
+bool gone(const std::error_code& ec) {
+    return ec == std::errc::no_such_file_or_directory || ec == std::errc::not_a_directory ||
+           ec == std::errc::too_many_symbolic_link_levels;
+}
+
 } // namespace
 
 Result<std::vector<FileEntry>> list_directory(std::string_view path, bool recursive) {
     const fs::path root = to_path(path);
-    std::error_code ec;
-    if (!fs::is_directory(root, ec)) {
-        return std::unexpected(std::format("Folder '{}' does not exist", path));
-    }
     std::vector<FileEntry> entries;
-    const auto add = [&](const fs::directory_entry& entry) {
+    // Unterordner, die noch zu lesen sind: Index in entries. Eigene Liste statt
+    // recursive_directory_iterator, weil der beim ersten Fehler die ganze Suche beendet.
+    std::vector<usize> folders;
+    const auto add = [&](const fs::directory_entry& entry) -> std::error_code {
         FileEntry file;
         file.path = generic_utf8(entry.path().lexically_relative(root));
-        std::error_code status_ec;
-        file.directory = entry.is_directory(status_ec);
-        if (!file.directory) {
-            file.size = static_cast<u64>(entry.file_size(status_ec));
-            if (status_ec) {
-                return;
+        std::error_code ec;
+        const fs::file_status state = entry.status(ec);
+        file.directory = fs::is_directory(state);
+        if (!ec && !file.directory) {
+            file.size = static_cast<u64>(entry.file_size(ec));
+            if (ec && !gone(ec) && !fs::is_regular_file(state)) {
+                // Geräte und Sockets haben keine Größe.
+                return {};
             }
         }
-        file.modified = ticks(entry.last_write_time(status_ec));
+        if (!ec) {
+            file.modified = ticks(entry.last_write_time(ec));
+        }
+        if (ec) {
+            return gone(ec) ? std::error_code{} : ec;
+        }
+        // Links auf Ordner stehen in der Liste, ihr Inhalt nicht: Sie könnten im Kreis führen.
+        std::error_code ignored;
+        if (recursive && file.directory && !entry.is_symlink(ignored)) {
+            folders.push_back(entries.size());
+        }
         entries.push_back(std::move(file));
+        return {};
     };
-    if (recursive) {
-        fs::recursive_directory_iterator it{root, fs::directory_options::skip_permission_denied,
-                                            ec};
-        for (; !ec && it != fs::recursive_directory_iterator{}; it.increment(ec)) {
-            if (hidden(it->path())) {
-                if (it->is_directory()) {
-                    it.disable_recursion_pending();
-                }
+    const auto list = [&](const fs::path& folder) {
+        std::error_code ec;
+        std::error_code failed;
+        for (fs::directory_iterator it{folder, ec}; !ec && it != fs::directory_iterator{};
+             it.increment(ec)) {
+            if (recursive && hidden(it->path())) {
                 continue;
             }
-            add(*it);
+            if (const std::error_code entry_ec = add(*it)) {
+                failed = entry_ec;
+            }
         }
-    } else {
-        for (fs::directory_iterator it{root, ec}; !ec && it != fs::directory_iterator{};
-             it.increment(ec)) {
-            add(*it);
+        return ec ? ec : failed;
+    };
+
+    if (const std::error_code ec = list(root)) {
+        return std::unexpected(gone(ec) ? std::format("Folder '{}' does not exist", path)
+                                        : error_text("Folder", path, ec));
+    }
+    std::vector<usize> vanished;
+    while (!folders.empty()) {
+        const usize index = folders.back();
+        folders.pop_back();
+        if (const std::error_code ec = list(root / to_path(entries[index].path)); gone(ec)) {
+            vanished.push_back(index);
+        } else if (ec) {
+            entries[index].unreadable = true;
         }
     }
-    if (ec) {
-        return std::unexpected(error_text("Folder", path, ec));
+    std::ranges::sort(vanished, std::greater{});
+    for (const usize index : vanished) {
+        entries.erase(entries.begin() + static_cast<std::ptrdiff_t>(index));
     }
     std::ranges::sort(entries, {}, &FileEntry::path);
     return entries;
