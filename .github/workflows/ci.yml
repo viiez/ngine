@@ -290,7 +290,7 @@ jobs:
             seed=$(( (GITHUB_RUN_ID + run) % 4294967296 ))
             pids=()
             for shard in $(seq 0 $((shards - 1))); do
-              "$tests" "[jobs],[memory],[profile],[world],[terrain],[scene],[voxel],[physics],[audio],[animation],[game]~[net]" \
+              "$tests" "[jobs],[memory],[profile],[world],[terrain],[scene],[voxel],[physics],[audio],[animation],[asset]~[gpu],[cook],[game]~[net]" \
                 --rng-seed "$seed" --shard-count "$shards" --shard-index "$shard" \
                 > "$RUNNER_TEMP/tsan-$shard.log" 2>&1 &
               pids+=("$!")

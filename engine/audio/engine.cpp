@@ -38,6 +38,7 @@ AudioEngine::AudioEngine(const AudioOptions& options)
 }
 
 AudioEngine::~AudioEngine() {
+    owner_.check("AudioEngine");
     // Erst das Gerät anhalten, dann den Strom-Thread: Danach liest niemand mehr die Daten der
     // Stimmen.
     device_.reset();
@@ -70,6 +71,7 @@ const AudioEngine::Slot* AudioEngine::find(Voice voice) const noexcept {
 }
 
 Voice AudioEngine::play(const Sound& sound, const PlayParams& params) {
+    owner_.check("AudioEngine");
     if (free_.empty()) {
         return {};
     }
@@ -115,18 +117,21 @@ Voice AudioEngine::play(const Sound& sound, const PlayParams& params) {
 }
 
 void AudioEngine::set(Voice voice, const VoiceMix& mix) {
+    owner_.check("AudioEngine");
     if (find(voice) != nullptr) {
         mixer_->send(MixerCommand{.type = CommandType::Update, .slot = voice.slot, .mix = mix});
     }
 }
 
 void AudioEngine::stop(Voice voice, f32 fade) {
+    owner_.check("AudioEngine");
     if (find(voice) != nullptr) {
         mixer_->send(MixerCommand{.type = CommandType::Stop, .slot = voice.slot, .fade = fade});
     }
 }
 
 void AudioEngine::stop_all(f32 fade) {
+    owner_.check("AudioEngine");
     for (u32 index = 0; index < max_voices; ++index) {
         if (slots_[index].used) {
             mixer_->send(MixerCommand{.type = CommandType::Stop, .slot = index, .fade = fade});
@@ -135,6 +140,7 @@ void AudioEngine::stop_all(f32 fade) {
 }
 
 bool AudioEngine::playing(Voice voice) const noexcept {
+    owner_.check("AudioEngine");
     return find(voice) != nullptr;
 }
 
@@ -145,20 +151,24 @@ void AudioEngine::send_bus(AudioBus bus) {
 }
 
 void AudioEngine::set_bus_volume(AudioBus bus, f32 volume) {
+    owner_.check("AudioEngine");
     volume_[bus_index(bus) % bus_count] = std::clamp(volume, 0.0f, 4.0f);
     send_bus(bus);
 }
 
 f32 AudioEngine::bus_volume(AudioBus bus) const noexcept {
+    owner_.check("AudioEngine");
     return volume_[bus_index(bus) % bus_count];
 }
 
 void AudioEngine::set_bus_muted(AudioBus bus, bool muted) {
+    owner_.check("AudioEngine");
     muted_[bus_index(bus) % bus_count] = muted;
     send_bus(bus);
 }
 
 bool AudioEngine::bus_muted(AudioBus bus) const noexcept {
+    owner_.check("AudioEngine");
     return muted_[bus_index(bus) % bus_count];
 }
 
@@ -179,6 +189,7 @@ void AudioEngine::release(u32 index) {
 }
 
 void AudioEngine::update() {
+    owner_.check("AudioEngine");
     MixerEvent event;
     while (mixer_->poll(event)) {
         if (event.type == EventType::Finished && event.slot < max_voices) {
@@ -188,6 +199,7 @@ void AudioEngine::update() {
 }
 
 AudioStats AudioEngine::stats() {
+    owner_.check("AudioEngine");
     return AudioStats{.mixer = mixer_->stats(), .streams = streamer_->stats(), .voices = used_};
 }
 

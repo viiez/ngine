@@ -17,11 +17,13 @@ target_sources(ngine_core
             log.cppm
             console.cppm
             events.cppm
+            thread.cppm
             "${CMAKE_CURRENT_BINARY_DIR}/version.cppm"
     PRIVATE
         check.cpp
         log.cpp
-        events.cpp)
+        events.cpp
+        thread.cpp)
 # Plattformcode für die Konsole (UTF-8 unter Windows).
 if(WIN32)
     target_sources(ngine_core PRIVATE console_windows.cpp)

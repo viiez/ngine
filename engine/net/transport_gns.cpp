@@ -67,11 +67,21 @@ void debug_output(ESteamNetworkingSocketsDebugOutputType type, const char* messa
     }
 }
 
+// Thread aller Transporte. poll() ruft die Rückrufe der ganzen Bibliothek auf, auch die anderer
+// Transporte; eine Prüfung je Transport sähe das nicht.
+ThreadOwner library_owner;
+
+void check_thread() {
+    library_owner.check("net::Transport");
+}
+
 Result<void> acquire_library() {
     const std::scoped_lock lock{library_mutex};
     if (library_users++ > 0) {
+        check_thread();
         return {};
     }
+    library_owner.take();
     SteamNetworkingErrMsg error{};
     if (!GameNetworkingSockets_Init(nullptr, error)) {
         library_users = 0;
@@ -114,6 +124,7 @@ struct Transport::Impl {
         if (sockets == nullptr) {
             return;
         }
+        check_thread();
         for (const HSteamNetConnection connection : open) {
             sockets->CloseConnection(connection, 0, "Transport closed", false);
         }
@@ -221,6 +232,7 @@ Transport::Transport(std::unique_ptr<Impl> impl) : impl_{std::move(impl)} {
 Transport::~Transport() = default;
 
 Result<u16> Transport::listen(u16 port, ListenOn on) {
+    check_thread();
     if (impl_->listen_socket != k_HSteamListenSocket_Invalid) {
         return std::unexpected("The transport is already listening");
     }
@@ -258,6 +270,7 @@ Result<u16> Transport::listen(u16 port, ListenOn on) {
 }
 
 Result<ConnectionId> Transport::connect(std::string_view address) {
+    check_thread();
     SteamNetworkingIPAddr target{};
     const std::string text{address};
     if (!target.ParseString(text.c_str()) || target.m_port == 0) {
@@ -275,6 +288,7 @@ Result<ConnectionId> Transport::connect(std::string_view address) {
 }
 
 Result<ConnectionId> Transport::connect_local(Transport& server, bool loopback) {
+    check_thread();
     if (&server == this) {
         return std::unexpected("A transport cannot connect to itself");
     }
@@ -307,6 +321,7 @@ Result<ConnectionId> Transport::connect_local(Transport& server, bool loopback) 
 }
 
 bool Transport::send(ConnectionId connection, std::span<const std::byte> data, Delivery delivery) {
+    check_thread();
     if (!impl_->connected.contains(connection)) {
         return false;
     }
@@ -323,6 +338,7 @@ bool Transport::send(ConnectionId connection, std::span<const std::byte> data, D
 }
 
 void Transport::disconnect(ConnectionId connection) {
+    check_thread();
     const bool was_open = impl_->open.erase(connection) > 0;
     const bool was_connected = impl_->connected.erase(connection) > 0;
     if (was_open || was_connected) {
@@ -333,6 +349,7 @@ void Transport::disconnect(ConnectionId connection) {
 
 void Transport::poll(std::vector<Event>& events) {
     NGINE_PROFILE_ZONE("net::Transport::poll");
+    check_thread();
     // Rückrufe laufen hier, synchron in diesem Thread; sie können auch Verbindungen anderer
     // Transporte im Prozess betreffen und landen dann in deren pending.
     impl_->sockets->RunCallbacks();
@@ -365,12 +382,14 @@ void Transport::poll(std::vector<Event>& events) {
 }
 
 std::vector<ConnectionId> Transport::connections() const {
+    check_thread();
     std::vector<ConnectionId> result{impl_->connected.begin(), impl_->connected.end()};
     std::ranges::sort(result);
     return result;
 }
 
 ConnectionStats Transport::stats(ConnectionId connection) const {
+    check_thread();
     SteamNetConnectionRealTimeStatus_t status{};
     if (impl_->sockets->GetConnectionRealTimeStatus(connection, &status, 0, nullptr) !=
         k_EResultOK) {

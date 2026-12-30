@@ -271,6 +271,7 @@ void JobSystem::execute(detail::Job* job, u32 slot) noexcept {
     const bool outer = std::exchange(tls_background, job->background);
     {
         NGINE_PROFILE_ZONE("Job");
+        const JobScope scope;
         job->function();
     }
     job->function.reset();

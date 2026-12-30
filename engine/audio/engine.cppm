@@ -16,7 +16,7 @@ import :sound;
 
 // Audio im Hauptthread (AUD-01): besitzt Mixer, Gerät und Strom-Thread, vergibt die Plätze der
 // Stimmen und hält die Daten jeder Stimme, bis der Mixer sie als beendet meldet. Nur im
-// Hauptthread benutzen.
+// Hauptthread benutzen; der Debug-Build prüft es.
 export namespace ngine::audio {
 
 enum class DeviceMode : u8 {
@@ -104,6 +104,7 @@ private:
     std::array<f32, bus_count> volume_{};
     std::array<bool, bus_count> muted_{};
     u32 used_ = 0;
+    ThreadOwner owner_;
 };
 
 } // namespace ngine::audio
