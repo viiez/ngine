@@ -1,11 +1,14 @@
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/matchers/catch_matchers_floating_point.hpp>
 
+#include <algorithm>
+#include <cmath>
 #include <string>
 #include <vector>
 
 import ngine.core;
 import ngine.input;
+import ngine.math;
 import ngine.platform;
 
 using namespace ngine;
@@ -97,9 +100,53 @@ TEST_CASE("Move combines WASD and stick with dead zone and limit", "[input]") {
     frame(state, 0.016f, ev::GamepadAdded{1, "Pad"},
           ev::GamepadAxisMoved{1, platform::GamepadAxis::LeftX, 0.1f},
           ev::GamepadAxisMoved{1, platform::GamepadAxis::LeftY, 0.6f});
-    // 0,1 liegt in der toten Zone (0,2), 0,6 wird auf (0,6 - 0,2) / 0,8 = 0,5 skaliert.
+    // Die tote Zone (0,2) gilt für den ganzen Stick: Er ist um l = 0,608 ausgelenkt, davon bleiben
+    // (l - 0,2) / 0,8 = 0,51 in unveränderter Richtung.
+    CHECK_THAT(state.value("move").x, WithinAbs(0.083902, 1e-5));
+    CHECK_THAT(state.value("move").y, WithinAbs(0.503408, 1e-5));
+}
+
+TEST_CASE("Sticks keep their direction and reach full speed in every direction", "[input]") {
+    input::ActionState state{input::ActionMap::standard()};
+    frame(state, 0.016f, ev::GamepadAdded{1, "Pad"});
+    for (i32 degrees = 0; degrees < 360; degrees += 5) {
+        const f32 angle = math::radians(static_cast<f32>(degrees));
+        for (const f32 deflection : {0.1f, 0.19f, 0.3f, 0.6f, 1.0f}) {
+            const f32 x = deflection * std::cos(angle);
+            const f32 y = deflection * std::sin(angle);
+            frame(state, 0.016f, ev::GamepadAxisMoved{1, platform::GamepadAxis::LeftX, x},
+                  ev::GamepadAxisMoved{1, platform::GamepadAxis::LeftY, y});
+            const input::ActionValue& move = state.value("move");
+            const f32 expected = std::max((deflection - 0.2f) / 0.8f, 0.0f);
+            CHECK_THAT(move.x, WithinAbs(expected * std::cos(angle), 1e-5));
+            CHECK_THAT(move.y, WithinAbs(expected * std::sin(angle), 1e-5));
+        }
+    }
+    // Zwei Gamepads: Es zählt der stärker ausgelenkte Stick ganz, nicht je Achse ein anderer.
+    frame(state, 0.016f, ev::GamepadAdded{2, "Pad"},
+          ev::GamepadAxisMoved{1, platform::GamepadAxis::LeftX, 0.6f},
+          ev::GamepadAxisMoved{1, platform::GamepadAxis::LeftY, 0.0f},
+          ev::GamepadAxisMoved{2, platform::GamepadAxis::LeftY, 1.0f});
     CHECK(state.value("move").x == 0.0f);
-    CHECK_THAT(state.value("move").y, WithinAbs(0.5, 1e-5));
+    CHECK(state.value("move").y == 1.0f);
+}
+
+TEST_CASE("Triggers and single stick axes have their own dead zone", "[input]") {
+    input::ActionMap map;
+    REQUIRE(map.add({.name = "steer",
+                     .kind = input::ActionKind::Axis,
+                     .bindings = {{.source = "Gamepad.LeftX"}}}));
+    REQUIRE(map.add({.name = "throttle",
+                     .kind = input::ActionKind::Axis2,
+                     .bindings = {{.source = "Gamepad.RightTrigger"}}}));
+    input::ActionState state{std::move(map)};
+    // Wer nur eine Achse nutzt, bekommt von der anderen nichts ab.
+    frame(state, 0.016f, ev::GamepadAdded{1, "Pad"},
+          ev::GamepadAxisMoved{1, platform::GamepadAxis::LeftX, 0.1f},
+          ev::GamepadAxisMoved{1, platform::GamepadAxis::LeftY, 1.0f},
+          ev::GamepadAxisMoved{1, platform::GamepadAxis::RightTrigger, 0.6f});
+    CHECK(state.value("steer").x == 0.0f);
+    CHECK_THAT(state.value("throttle").x, WithinAbs(0.5, 1e-5));
 }
 
 TEST_CASE("Look from mouse is per frame, from stick per second", "[input]") {

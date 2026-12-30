@@ -111,13 +111,23 @@ std::optional<Source> parse_source(std::string_view text) {
     return std::nullopt;
 }
 
-f32 apply_dead_zone(f32 value, f32 dead_zone) noexcept {
-    const f32 magnitude = std::abs(value);
-    if (magnitude <= dead_zone || dead_zone >= 1.0f) {
+// Ausschlag ab 0 ohne die tote Zone, neu skaliert auf 0 bis 1.
+f32 apply_dead_zone(f32 deflection, f32 dead_zone) noexcept {
+    if (deflection <= dead_zone || dead_zone >= 1.0f) {
         return 0.0f;
     }
-    const f32 scaled = std::min((magnitude - dead_zone) / (1.0f - dead_zone), 1.0f);
-    return value < 0.0f ? -scaled : scaled;
+    return std::min((deflection - dead_zone) / (1.0f - dead_zone), 1.0f);
+}
+
+// Die andere Achse desselben Sticks; nichts bei Triggern.
+std::optional<u8> other_stick_axis(u8 axis) noexcept {
+    switch (static_cast<platform::GamepadAxis>(axis)) {
+    case platform::GamepadAxis::LeftX: return static_cast<u8>(platform::GamepadAxis::LeftY);
+    case platform::GamepadAxis::LeftY: return static_cast<u8>(platform::GamepadAxis::LeftX);
+    case platform::GamepadAxis::RightX: return static_cast<u8>(platform::GamepadAxis::RightY);
+    case platform::GamepadAxis::RightY: return static_cast<u8>(platform::GamepadAxis::RightX);
+    default: return std::nullopt;
+    }
 }
 
 const ActionValue empty_value{};
@@ -425,7 +435,32 @@ void ActionState::release_all() {
     }
 }
 
-f32 ActionState::source_value(const Source& source, const Action& action) const noexcept {
+f32 ActionState::pad_axis_value(usize action, u8 axis) const noexcept {
+    const Action& desc = map_.actions()[action];
+    const auto& sources = map_.sources(action);
+    std::optional<u8> other = other_stick_axis(axis);
+    if (other &&
+        (desc.kind != ActionKind::Axis2 || std::ranges::none_of(sources, [&](const Source& source) {
+             return source.device == Device::GamepadAxis && source.code == *other;
+         }))) {
+        other.reset();
+    }
+    // Bei mehreren Gamepads zählt das mit dem stärksten Ausschlag.
+    f32 strongest = 0.0f;
+    f32 result = 0.0f;
+    for (const Gamepad& pad : gamepads_) {
+        const f32 value = pad.axes[axis];
+        const f32 deflection = other ? std::hypot(value, pad.axes[*other]) : std::abs(value);
+        if (deflection > strongest) {
+            strongest = deflection;
+            result = value / deflection * apply_dead_zone(deflection, desc.dead_zone);
+        }
+    }
+    return result;
+}
+
+f32 ActionState::source_value(usize action, usize index) const noexcept {
+    const Source& source = map_.sources(action)[index];
     switch (source.device) {
     case Device::Key: return keys_.test(source.code) ? 1.0f : 0.0f;
     case Device::MouseButton: return mouse_.test(source.code) ? 1.0f : 0.0f;
@@ -437,17 +472,7 @@ f32 ActionState::source_value(const Source& source, const Action& action) const 
             }
         }
         return 0.0f;
-    case Device::GamepadAxis: {
-        // Bei mehreren Gamepads zählt der stärkste Ausschlag.
-        f32 strongest = 0.0f;
-        for (const Gamepad& pad : gamepads_) {
-            const f32 value = apply_dead_zone(pad.axes[source.code], action.dead_zone);
-            if (std::abs(value) > std::abs(strongest)) {
-                strongest = value;
-            }
-        }
-        return strongest;
-    }
+    case Device::GamepadAxis: return pad_axis_value(action, source.code);
     }
     return 0.0f;
 }
@@ -471,7 +496,7 @@ void ActionState::end_frame(f32 dt) {
         bool had_press = false;
         for (usize s = 0; s < sources.size(); ++s) {
             const Binding& binding = action.bindings[s];
-            f32 value = source_value(sources[s], action) * binding.scale;
+            f32 value = source_value(i, s) * binding.scale;
             if (binding.per_second) {
                 value *= dt;
             }

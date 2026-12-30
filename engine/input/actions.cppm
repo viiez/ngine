@@ -49,7 +49,8 @@ struct Action {
     std::string name;
     ActionKind kind = ActionKind::Button;
     // Tote Zone für Sticks und Trigger (0 bis 1): Werte darunter zählen als 0, darüber wird neu
-    // auf 0 bis 1 skaliert.
+    // auf 0 bis 1 skaliert. Speist ein Stick mit beiden Achsen eine Axis2-Aktion, zählt sein
+    // Ausschlag als Ganzes; die Richtung bleibt.
     f32 dead_zone = 0.2f;
     // Faktor auf den Wert der ganzen Aktion.
     f32 sensitivity = 1.0f;
@@ -204,8 +205,8 @@ private:
         std::array<f32, pad_axis_count> axes{};
     };
 
-    [[nodiscard]] f32 source_value(const ActionMap::Source& source,
-                                   const Action& action) const noexcept;
+    [[nodiscard]] f32 source_value(usize action, usize source) const noexcept;
+    [[nodiscard]] f32 pad_axis_value(usize action, u8 axis) const noexcept;
     [[nodiscard]] bool source_pressed(const ActionMap::Source& source) const noexcept;
     Gamepad* gamepad(u32 id) noexcept;
 
