@@ -3,6 +3,7 @@ find_package(Catch2 3 REQUIRED)
 find_package(glm CONFIG REQUIRED)
 
 add_executable(ngine_tests
+    core/cpu_check_tests.cpp
     core/log_tests.cpp
     core/events_tests.cpp
     core/thread_rules_tests.cpp
@@ -97,6 +98,7 @@ target_link_libraries(ngine_tests PRIVATE
     ngine::serialize ngine::world ngine::terrain ngine::scene ngine::asset ngine::meshlet ngine::voxel ngine::script ngine::game ngine::net ngine::replication ngine::rhi ngine::rhi_vulkan ngine::render ngine::shaders ngine::editor_ui ngine::edit ngine::shader_compiler ngine::cook ngine::input ngine::platform ngine::physics ngine::audio ngine::animation
     Catch2::Catch2WithMain glm::glm-header-only)
 ngine_set_compiler_options(ngine_tests)
+ngine_check_cpu_at_start(ngine_tests)
 # Gemeinsamer Code der Anwendungen; nur wenn apps/common gebaut wird.
 if(TARGET ngine_app_common)
     target_sources(ngine_tests PRIVATE app/bots_tests.cpp app/command_line_tests.cpp

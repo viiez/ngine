@@ -8,6 +8,18 @@ vcpkg_from_github(
     HEAD_REF master
 )
 
+# NGine: immer statisch. Als DLL liefen Jolts Konstruktoren mit AVX2, bevor das Programm die CPU
+# prüfen kann (engine/cpu_check).
+vcpkg_check_linkage(ONLY_STATIC_LIBRARY)
+
+# NGine (ADR 0067): unter Linux mit Clang wie die Engine. vcpkg nähme den Compiler des Systems, GCC.
+# Mit AVX übergeben GCC und Clang DVec3 verschieden, die Physik stürzte beim ersten Aufruf ab.
+set(NGINE_COMPILER "")
+if(VCPKG_TARGET_IS_LINUX)
+    find_program(NGINE_CLANG NAMES clang++-20 clang++ REQUIRED)
+    set(NGINE_COMPILER "-DCMAKE_CXX_COMPILER=${NGINE_CLANG}")
+endif()
+
 string(COMPARE EQUAL "${VCPKG_CRT_LINKAGE}" "static" USE_STATIC_CRT)
 
 vcpkg_check_features(OUT_FEATURE_OPTIONS FEATURE_OPTIONS
@@ -28,18 +40,17 @@ vcpkg_cmake_configure(
         -DCROSS_PLATFORM_DETERMINISTIC=OFF
         # NGine (ADR 0045): Positionen in doppelter Genauigkeit wie Transform::position.
         -DDOUBLE_PRECISION=ON
-        # NGine: keine öffentlichen Befehlssatz-Schalter (-mavx2, /arch:AVX2). Sie gingen an alle
-        # Ziele über, die Jolt nutzen, und passten nicht zu den Moduldateien der übrigen Engine;
-        # Jolt rechnet dann mit SSE2, das jede x86-64-CPU kann.
-        -DUSE_SSE4_1=OFF
-        -DUSE_SSE4_2=OFF
-        -DUSE_AVX=OFF
-        -DUSE_AVX2=OFF
+        # NGine (ADR 0067): derselbe Befehlssatz wie die Engine, x86-64-v3. Jolts Header wählen
+        # danach die Form ihrer Typen, die Schalter müssen also zur Engine passen.
+        -DUSE_SSE4_1=ON
+        -DUSE_SSE4_2=ON
+        -DUSE_AVX=ON
+        -DUSE_AVX2=ON
         -DUSE_AVX512=OFF
-        -DUSE_LZCNT=OFF
-        -DUSE_TZCNT=OFF
-        -DUSE_F16C=OFF
-        -DUSE_FMADD=OFF
+        -DUSE_LZCNT=ON
+        -DUSE_TZCNT=ON
+        -DUSE_F16C=ON
+        -DUSE_FMADD=ON
         # NGine: Definitionen, die nur für die Konfigurationen Debug und Release gesetzt werden,
         # passen nicht zu RelWithDebInfo der Engine; deshalb aus.
         -DFLOATING_POINT_EXCEPTIONS_ENABLED=OFF
@@ -51,6 +62,7 @@ vcpkg_cmake_configure(
         -DJPH_USE_VK=OFF
         -DJPH_USE_MTL=OFF
         ${FEATURE_OPTIONS}
+        ${NGINE_COMPILER}
     OPTIONS_RELEASE
         -DGENERATE_DEBUG_SYMBOLS=OFF
 )
@@ -61,26 +73,5 @@ vcpkg_fixup_pkgconfig()
 
 file(REMOVE_RECURSE "${CURRENT_PACKAGES_DIR}/debug/include")
 vcpkg_cmake_config_fixup(PACKAGE_NAME Jolt CONFIG_PATH "lib/cmake/Jolt")
-
-# Als DLL (Triplet x64-windows) schreibt der Port die Definitionen in Core.h. NGine: ohne
-# JPH_FLOATING_POINT_EXCEPTIONS_ENABLED, weil die Bibliothek ohne gebaut ist; sonst schlägt
-# VerifyJoltVersionID() beim Start fehl.
-if(VCPKG_LIBRARY_LINKAGE STREQUAL "dynamic")
-    vcpkg_replace_string(
-        "${CURRENT_PACKAGES_DIR}/include/Jolt/Core/Core.h"
-        "#pragma once"
-        [=[#pragma once
-
-#ifndef JPH_SHARED_LIBRARY
-#define JPH_SHARED_LIBRARY
-#endif
-#ifndef JPH_USE_CPU_COMPUTE
-#define JPH_USE_CPU_COMPUTE
-#endif
-#ifndef JPH_OBJECT_STREAM
-#define JPH_OBJECT_STREAM
-#endif]=]
-    )
-endif()
 
 vcpkg_install_copyright(FILE_LIST "${SOURCE_PATH}/LICENSE")

@@ -10,6 +10,7 @@ target_link_libraries(ngine_editor PRIVATE
     ngine::world ngine::terrain ngine::scene ngine::asset ngine::rhi ngine::rhi_vulkan ngine::render ngine::platform
     ngine::editor_ui ngine::shader_compiler ngine::cook ngine::input ngine::script ngine::audio ngine::animation ngine::game ngine_app_common)
 ngine_set_compiler_options(ngine_editor)
+ngine_check_cpu_at_start(ngine_editor)
 ngine_copy_slang_runtime(ngine_editor)
 # NGine.Scripting neben den Editor; die Spiel-Skripte baut er selbst (R4.4).
 if(NGINE_WITH_DOTNET)

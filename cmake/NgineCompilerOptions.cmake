@@ -24,3 +24,10 @@ function(ngine_set_compiler_options target)
         endif()
     endif()
 endfunction()
+
+# Bindet die Prüfung der CPU ein (engine/cpu_check, ADR 0067): Auf einem Rechner ohne x86-64-v3 endet
+# das Programm mit einer verständlichen Meldung statt mit einem Absturz. Für jedes Programm.
+# Aufruf: ngine_check_cpu_at_start(<target>)
+function(ngine_check_cpu_at_start target)
+    target_link_libraries(${target} PRIVATE ngine_cpu_check)
+endfunction()

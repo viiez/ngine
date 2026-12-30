@@ -122,6 +122,7 @@ Höhle, Nacht, Tal.
 | Pfad | Inhalt |
 | --- | --- |
 | `engine/<system>/` | Ein Engine-System |
+| `engine/cpu_check/` | Prüfung der CPU vor allem anderen, kein Modul ([ADR 0067](adr/0067-x86-64-v3-baseline.md)) |
 | `apps/sandbox/` | Testanwendung, an der jede Iteration sichtbar wird ([Anwendungen](modules/apps.md)) |
 | `apps/editor/` | Editor ab R2.1 ([Anwendungen](modules/apps.md)) |
 | `apps/common/` | Gemeinsamer Code von Sandbox, Editor und Benchmark: Inhalt der Sandbox, Szene mit Renderer, Bots, Kommandozeile ([Anwendungen](modules/apps.md)) |

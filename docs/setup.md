@@ -1067,4 +1067,6 @@ sind: beim Konfigurieren `-DVCPKG_MANIFEST_FEATURES=validation` angeben und `VK_
 | `Layer VK_LAYER_KHRONOS_validation uses API version 1.3 which is older …` | Nur eine Warnung: Die Validation Layers von Ubuntu 24.04 kennen Vulkan 1.4 noch nicht. Sie prüfen trotzdem. |
 | „Vulkan validation layers are not installed“ | Nur eine Warnung. Linux: `vulkan-validationlayers`; Windows: Vulkan SDK. |
 | clangd zeigt Fehler bei `import ngine.…` | Einmal bauen, damit die Moduldateien existieren, dann „clangd: Restart language server“. |
+| `NGine needs a CPU with AVX2, FMA and BMI2` | Die CPU ist älter als Intel Haswell (2013) oder AMD Zen (2017), oder die virtuelle Maschine reicht den Befehlssatz nicht durch (QEMU/KVM: `-cpu host`). Nachstellen unter Linux: `qemu-x86_64 -cpu Nehalem <Programm>` aus dem Paket `qemu-user`. |
+| `The port of Jolt … builds with Clang` | Bau mit GCC: Jolt und Engine brauchen denselben Compiler ([ADR 0067](adr/0067-x86-64-v3-baseline.md)). |
 | Nach einem Preset- oder Werkzeugwechsel seltsame Fehler | „CMake: Delete Cache and Reconfigure“ oder `build/<preset>` löschen. |
