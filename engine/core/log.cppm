@@ -57,7 +57,7 @@ public:
 class FileSink final : public Sink {
 public:
     // Legt die Datei neu an (ein vorhandener Inhalt geht verloren), fehlende Ordner auch. Der Pfad
-    // ist UTF-8.
+    // ist UTF-8. Schreibt schon jemand in die Datei (zweite Instanz), ist das ein Fehler.
     [[nodiscard]] static std::expected<std::shared_ptr<FileSink>, std::string>
     create(std::string_view path);
     ~FileSink() override;

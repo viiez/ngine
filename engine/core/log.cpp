@@ -90,7 +90,8 @@ std::expected<std::shared_ptr<FileSink>, std::string> FileSink::create(std::stri
     }
     std::FILE* file = detail::open_log_file(utf8_path);
     if (file == nullptr) {
-        return std::unexpected(std::format("Cannot create log file: {}", utf8_path));
+        return std::unexpected(
+            std::format("Cannot create log file (missing rights or in use): {}", utf8_path));
     }
     return std::shared_ptr<FileSink>{new FileSink{file}};
 }
