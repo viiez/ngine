@@ -14,10 +14,17 @@ vcpkg_check_linkage(ONLY_STATIC_LIBRARY)
 
 # NGine (ADR 0067): unter Linux mit Clang wie die Engine. vcpkg nähme den Compiler des Systems, GCC.
 # Mit AVX übergeben GCC und Clang DVec3 verschieden, die Physik stürzte beim ersten Aufruf ab.
-set(NGINE_COMPILER "")
+set(NGINE_TOOLCHAIN "")
 if(VCPKG_TARGET_IS_LINUX)
     find_program(NGINE_CLANG NAMES clang++-20 clang++ REQUIRED)
-    set(NGINE_COMPILER "-DCMAKE_CXX_COMPILER=${NGINE_CLANG}")
+    set(NGINE_TOOLCHAIN "-DCMAKE_CXX_COMPILER=${NGINE_CLANG}")
+endif()
+
+# NGine (ADR 0067): Jolt.cmake setzt den Befehlssatz mit MSVC nur, wenn diese Variable gesetzt ist.
+# Das macht CMake nur beim Generator von Visual Studio, vcpkg baut mit Ninja. Ohne sie bliebe Jolt bei
+# SSE2 und passte beim Linken nicht zur Engine.
+if(VCPKG_TARGET_IS_WINDOWS)
+    set(NGINE_TOOLCHAIN "-DCMAKE_VS_PLATFORM_NAME=${VCPKG_TARGET_ARCHITECTURE}")
 endif()
 
 string(COMPARE EQUAL "${VCPKG_CRT_LINKAGE}" "static" USE_STATIC_CRT)
@@ -62,7 +69,7 @@ vcpkg_cmake_configure(
         -DJPH_USE_VK=OFF
         -DJPH_USE_MTL=OFF
         ${FEATURE_OPTIONS}
-        ${NGINE_COMPILER}
+        ${NGINE_TOOLCHAIN}
     OPTIONS_RELEASE
         -DGENERATE_DEBUG_SYMBOLS=OFF
 )

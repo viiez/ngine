@@ -28,7 +28,9 @@ gut doppelt so schnell (Messung im [Plan von R7.4](../iterations/R7.4-foundation
   deshalb nicht. Wer FMA will, schreibt es hin.
 - **Jolt mit demselben Befehlssatz und demselben Compiler.** Der Overlay-Port schaltet alles bis AVX2 und FMA ein und
   baut unter Linux mit Clang. vcpkg nähme sonst GCC, und mit AVX übergeben GCC und Clang `DVec3` verschieden: Die
-  Physik stürzt beim ersten Aufruf ab. `jolt.cppm` bricht den Bau ab, wenn die Schalter nicht passen.
+  Physik stürzt beim ersten Aufruf ab. Unter Windows setzt Jolt seine Schalter nur mit dem Generator von Visual
+  Studio; der Port gibt die Plattform deshalb mit Ninja selbst an. `jolt.cppm` bricht den Bau ab, wenn die Schalter
+  der Engine nicht passen.
 - **Prüfung vor allen Konstruktoren** (`engine/cpu_check`): Fehlt etwas, endet das Programm mit einer Meldung, die den
   Befehlssatz nennt. Die Datei ist als einzige für jede x86-64-CPU übersetzt und benutzt weder Module noch
   Standardbibliothek. Sie läuft unter Linux aus `.preinit_array`, unter Windows aus `.CRT$XI*`. Jolt ist auf beiden
