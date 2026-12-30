@@ -161,8 +161,16 @@ public:
     // Pfad im Dateisystem. Liefert die Zahl der Einträge.
     [[nodiscard]] std::expected<usize, std::string> load_scene(std::string_view path);
 
-    // Ein Bild ohne Fenster (--headless, Server): Transforms, Terrain (mit deterministic wartend
-    // auf alle Netze), feste Schritte der Spielschleife, fertig geladene Ressourcen und die
+    // Ob update() auf alle Netze des Terrains wartet; am Anfang wie deterministic. Der
+    // Listen-Server schaltet es nach seinem ersten Bild ab, denn das Warten stünde im Bild des
+    // Hosts. Figuren und Körper halten an, solange unter ihnen die Form fehlt; auf nahe Formen
+    // wartet die Physik weiter.
+    void set_wait_for_terrain(bool wait) noexcept {
+        wait_for_terrain_ = wait;
+    }
+
+    // Ein Bild ohne Fenster (--headless, Server): Transforms, Terrain (wartend, siehe
+    // set_wait_for_terrain()), feste Schritte der Spielschleife, fertig geladene Ressourcen und die
     // Automaten der Animation. Liefert die Zahl der festen Schritte.
     u32 update(f64 dt);
 
@@ -250,7 +258,7 @@ private:
     const asset::AssetDatabase* database_ = nullptr;
     TerrainMaterialLibrary terrain_materials_;
     VegetationLibrary vegetation_;
-    bool deterministic_ = false;
+    bool wait_for_terrain_ = false;
     // Zählt die Uhr der Tageszeit (R6.4); Clients nicht.
     bool clock_ = true;
     input::ActionState* actions_ = nullptr;

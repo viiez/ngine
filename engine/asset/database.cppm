@@ -103,8 +103,9 @@ struct DatabaseChanges {
 
 // Alle Assets unter einem Ordner (Asset-Wurzel). Fehlt einer Datei die .meta-Datei, legt die
 // Datenbank sie mit einer neuen Kennung an; doppelte Kennungen (kopierte .meta-Dateien) bekommen
-// eine neue. .meta-Dateien ohne Datei bleiben liegen und werden ignoriert, damit ein kurz
-// verschobenes Asset seine Kennung behält. Nur im Hauptthread benutzen.
+// eine neue. Lässt sich eine vorhandene .meta-Datei nicht lesen, behält das Asset seine bekannte
+// Kennung oder fehlt, bis es wieder geht. .meta-Dateien ohne Datei bleiben liegen und werden
+// ignoriert, damit ein kurz verschobenes Asset seine Kennung behält. Nur im Hauptthread benutzen.
 class AssetDatabase {
 public:
     AssetDatabase() = default;

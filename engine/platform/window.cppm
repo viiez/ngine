@@ -1,5 +1,6 @@
 module;
 
+#include <array>
 #include <expected>
 #include <functional>
 #include <memory>
@@ -188,6 +189,28 @@ using Event = std::variant<event::Quit, event::Resized, event::KeyPressed, event
                            event::MouseWheel, event::TextInput, event::FocusChanged,
                            event::GamepadAdded, event::GamepadRemoved, event::GamepadButtonPressed,
                            event::GamepadButtonReleased, event::GamepadAxisMoved>;
+
+// Mehrere Tasten der Tastatur können dieselbe Key-Kennung haben (linke und rechte Umschalttaste,
+// Enter im Ziffernblock). HeldKeys zählt sie, damit Window sie wie eine einzige meldet: gedrückt
+// mit der ersten, losgelassen mit der letzten. Wiederholungen beim Halten gehören nicht hinein.
+class HeldKeys {
+public:
+    // Liefert, ob vorher keine Taste dieser Kennung gehalten war.
+    [[nodiscard]] bool press(Key key) noexcept {
+        return count_[static_cast<usize>(key)]++ == 0;
+    }
+    // Liefert, ob jetzt keine Taste dieser Kennung mehr gehalten ist.
+    [[nodiscard]] bool release(Key key) noexcept {
+        u8& count = count_[static_cast<usize>(key)];
+        if (count > 0) {
+            --count;
+        }
+        return count == 0;
+    }
+
+private:
+    std::array<u8, static_cast<usize>(Key::Count)> count_{};
+};
 
 // Ein Fenster mit Eingabe. Ohne SDL3 (NGINE_WITH_WINDOW=OFF) liefert create() einen Fehler; die
 // Typen der Ereignisse gibt es trotzdem, damit ngine.input und Tests ohne Fenster bauen.

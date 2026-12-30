@@ -1,6 +1,7 @@
 module;
 
 #include <fcntl.h>
+#include <poll.h>
 #include <spawn.h>
 #include <sys/wait.h>
 #include <unistd.h>
@@ -57,9 +58,32 @@ std::expected<ProcessResult, std::string> run_process(std::string_view program,
             std::format("Cannot start {}: {}", program, std::generic_category().message(spawned)));
     }
 
+    // Bis zum Ende der Ausgabe lesen. Hält sie ein zurückgelassener Prozess offen, zählt das Ende
+    // des Programms: Dann nur noch holen, was schon da ist.
+    constexpr int check_ms = 50;
     ProcessResult result;
     std::array<char, 4096> buffer{};
+    int status = 0;
+    pid_t reaped = 0;
+    int wait_error = 0;
+    const auto wait = [&](int flags) {
+        do {
+            reaped = waitpid(pid, &status, flags);
+        } while (reaped < 0 && errno == EINTR);
+        wait_error = reaped < 0 ? errno : 0;
+    };
     for (;;) {
+        if (reaped == 0) {
+            wait(WNOHANG);
+        }
+        pollfd readable{.fd = pipe_fds[0], .events = POLLIN, .revents = 0};
+        const int ready = poll(&readable, 1, reaped == 0 ? check_ms : 0);
+        if (ready == 0 && reaped != 0) {
+            break;
+        }
+        if (ready <= 0) {
+            continue;
+        }
         const ssize_t count = read(pipe_fds[0], buffer.data(), buffer.size());
         if (count > 0) {
             result.output.append(buffer.data(), static_cast<usize>(count));
@@ -68,9 +92,12 @@ std::expected<ProcessResult, std::string> run_process(std::string_view program,
         }
     }
     close(pipe_fds[0]);
-
-    int status = 0;
-    while (waitpid(pid, &status, 0) < 0 && errno == EINTR) {
+    if (reaped == 0) {
+        wait(0);
+    }
+    if (reaped < 0) {
+        return std::unexpected(std::format("{} ran, but its exit code is lost: {}", program,
+                                           std::generic_category().message(wait_error)));
     }
     if (WIFEXITED(status)) {
         result.exit_code = WEXITSTATUS(status);

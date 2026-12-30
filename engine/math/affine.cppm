@@ -1,6 +1,7 @@
 module;
 
 #include <cmath>
+#include <optional>
 
 export module ngine.math:affine;
 
@@ -54,6 +55,15 @@ struct Affine {
     return Affine{.linear = linear, .translation = -(to_f64(linear) * a.translation)};
 }
 
+// Umkehrung oder nichts, wenn es keine gibt (Skalierung 0); siehe try_inverse(TMat3).
+[[nodiscard]] inline std::optional<Affine> try_inverse(const Affine& a) noexcept {
+    const std::optional<Mat3> linear = try_inverse(a.linear);
+    if (!linear) {
+        return std::nullopt;
+    }
+    return Affine{.linear = *linear, .translation = -(to_f64(*linear) * a.translation)};
+}
+
 // Verschiebung, Drehung und Skalierung einer Affine, so dass Affine::from() sie wieder ergibt.
 // Eine Scherung (nur bei ungleichmäßiger Skalierung eines gedrehten Elternteils) geht verloren:
 // Die Drehung entsteht aus den orthonormierten Spalten. Eine Spiegelung landet in scale.x.
@@ -72,12 +82,24 @@ struct Decomposed {
         scale.x = -scale.x;
         x = -x;
     }
-    // Gram-Schmidt: x bleibt, y wird senkrecht zu x, z senkrecht zu beiden.
+    // Gram-Schmidt: x bleibt, y wird senkrecht zu x, z senkrecht zu beiden. Fehlt eine Richtung
+    // (Skalierung 0, auch in einem Elternteil), ergeben die beiden anderen die Drehung.
+    const auto perpendicular = [](Vec3 v, Vec3 axis) {
+        const Vec3 unit = normalize(v);
+        const Vec3 rest = unit - axis * dot(axis, unit);
+        // Darunter ist es nur noch Rundungsfehler.
+        return length_squared(rest) > 1e-10f ? normalize(rest) : Vec3{};
+    };
     x = normalize(x);
-    y = normalize(y - x * dot(x, y));
+    y = perpendicular(y, x);
+    if (length_squared(x) == 0.0f) {
+        x = cross(y, perpendicular(z, y));
+    } else if (length_squared(y) == 0.0f) {
+        y = cross(perpendicular(z, x), x);
+    }
     z = cross(x, y);
     if (length_squared(x) == 0.0f || length_squared(y) == 0.0f) {
-        // Entartet (Skalierung 0): Drehung lässt sich nicht bestimmen.
+        // Zwei Richtungen fehlen: Drehung lässt sich nicht bestimmen.
         return Decomposed{.translation = a.translation, .rotation = Quat{}, .scale = scale};
     }
     return Decomposed{.translation = a.translation,

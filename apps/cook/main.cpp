@@ -57,6 +57,7 @@ Options parse_options(std::span<char*> args) {
 } // namespace
 
 int main(int argc, char** argv) {
+    log_unhandled_exceptions();
     const Options options = parse_options(std::span{argv, static_cast<std::size_t>(argc)});
     const auto root = options.assets ? options.assets : app::find_upwards("assets");
     if (!root) {

@@ -6,6 +6,7 @@ module;
 #include <array>
 #include <cmath>
 #include <cstddef>
+#include <optional>
 #include <span>
 #include <string_view>
 #include <unordered_map>
@@ -86,15 +87,18 @@ u32 RendererCore::collect_decals(world::World& world, math::DVec3 origin,
             if (!decal.active || !(decal.opacity > 0.0f)) {
                 return;
             }
-            const GpuDecal gpu = make_gpu_decal(transform.value, decal, origin);
-            const Vec3 center{gpu.bounds.x, gpu.bounds.y, gpu.bounds.z};
+            const std::optional<GpuDecal> gpu = make_gpu_decal(transform.value, decal, origin);
+            if (!gpu) {
+                return;
+            }
+            const Vec3 center{gpu->bounds.x, gpu->bounds.y, gpu->bounds.z};
             // Nur, was den Stumpf der Kamera berührt.
             for (const Vec4& plane : planes) {
-                if (math::dot(Vec3{plane.x, plane.y, plane.z}, center) + plane.w < -gpu.bounds.w) {
+                if (math::dot(Vec3{plane.x, plane.y, plane.z}, center) + plane.w < -gpu->bounds.w) {
                     return;
                 }
             }
-            found.push_back({.decal = gpu, .distance = math::length(center) - gpu.bounds.w});
+            found.push_back({.decal = *gpu, .distance = math::length(center) - gpu->bounds.w});
         });
     if (found.empty()) {
         return 0;

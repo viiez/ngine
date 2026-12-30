@@ -155,3 +155,51 @@ TEST_CASE("FileSink writes formatted lines into a file", "[core][log]") {
     file.close();
     std::filesystem::remove_all(dir);
 }
+
+TEST_CASE("FileSink has every line in the file before the program ends", "[core][log]") {
+    const auto path = std::filesystem::temp_directory_path() / "ngine-log-crash.log";
+    const auto utf8 = path.u8string();
+    auto sink = ngine::log::FileSink::create(
+        std::string_view{reinterpret_cast<const char*>(utf8.data()), utf8.size()});
+    REQUIRE(sink);
+    (*sink)->write(record(ngine::log::Level::Info, "Last words"));
+    CHECK_FALSE((*sink)->failed());
+
+    // Die Datei ist noch offen, wie nach einem Absturz ohne Destruktoren.
+    std::ifstream file{path, std::ios::binary};
+    std::string line;
+    std::getline(file, line);
+    CHECK(line == "[     1.500] [info ] Last words");
+    file.close();
+    sink->reset();
+    std::filesystem::remove(path);
+}
+
+TEST_CASE("A second FileSink leaves the log of the first one alone", "[core][log]") {
+    const auto path = std::filesystem::temp_directory_path() / "ngine-log-second.log";
+    const auto utf8 = path.u8string();
+    const std::string_view name{reinterpret_cast<const char*>(utf8.data()), utf8.size()};
+    auto first = ngine::log::FileSink::create(name);
+    REQUIRE(first);
+    (*first)->write(record(ngine::log::Level::Info, "First"));
+
+    const auto second = ngine::log::FileSink::create(name);
+    REQUIRE_FALSE(second);
+    CHECK(second.error().find("in use") != std::string::npos);
+    CHECK(std::filesystem::file_size(path) > 0);
+
+    // Nach dem Ende der ersten geht es wieder, mit leerer Datei.
+    first->reset();
+    CHECK(ngine::log::FileSink::create(name).has_value());
+    CHECK(std::filesystem::file_size(path) == 0);
+    std::filesystem::remove(path);
+}
+
+#ifdef __linux__
+TEST_CASE("FileSink notices a full disk", "[core][log]") {
+    auto sink = ngine::log::FileSink::create("/dev/full");
+    REQUIRE(sink);
+    (*sink)->write(record(ngine::log::Level::Info, "Nowhere to go"));
+    CHECK((*sink)->failed());
+}
+#endif
