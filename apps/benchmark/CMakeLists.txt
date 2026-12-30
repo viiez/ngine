@@ -27,6 +27,8 @@ target_link_libraries(ngine_benchmark PRIVATE
     ngine::profile ngine::reflect ngine::render ngine::replication ngine::rhi ngine::rhi_vulkan ngine::scene
     ngine::script ngine::serialize ngine::terrain ngine::voxel ngine::world ngine::game ngine_app_common)
 ngine_set_compiler_options(ngine_benchmark)
+# Sanitizer ersetzen operator new selbst, zwei Fassungen lassen sich nicht linken (heap_counter.cpp).
+target_compile_definitions(ngine_benchmark PRIVATE NGINE_COUNT_HEAP=$<IF:$<BOOL:${NGINE_SANITIZER}>,0,1>)
 # Skripte des Hosts; ohne .NET misst er ohne sie.
 if(NGINE_WITH_DOTNET)
     ngine_copy_dotnet_assemblies(ngine_benchmark DEPENDS ngine_script_managed)
