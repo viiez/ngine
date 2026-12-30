@@ -174,6 +174,32 @@ TEST_CASE("decompose recovers translation, rotation and scale", "[math]") {
     CHECK(near(Affine::from(m.translation, m.rotation, m.scale), mirrored, 1e-5f, 1e-9));
 }
 
+TEST_CASE("decompose keeps the rotation when one axis has a scale of zero", "[math]") {
+    const Quat rotation = angle_axis(0.7f, normalize(Vec3{1, 2, 3}));
+    for (const Vec3 scale : {Vec3{0, 2, 3}, Vec3{2, 0, 3}, Vec3{2, 3, 0}}) {
+        const Decomposed d = decompose(Affine::from(DVec3{1.0, 2.0, 3.0}, rotation, scale));
+        CHECK(near(d.rotation, rotation, 1e-6f));
+        CHECK(near(d.scale, scale, 1e-5f));
+    }
+    // Die Null im Elternteil: Die Lage lässt sich nur annähern, bleibt aber eine Drehung.
+    for (const Vec3 scale : {Vec3{0, 1, 1}, Vec3{1, 0, 1}, Vec3{1, 1, 0}}) {
+        const Affine flat = Affine::from({}, quat_identity(), scale);
+        for (i32 degrees = 0; degrees < 360; degrees += 15) {
+            const f32 angle = radians(static_cast<f32>(degrees));
+            for (const Vec3 axis : {Vec3{1, 0, 0}, Vec3{0, 1, 0}, Vec3{0, 0, 1}}) {
+                const Affine child = Affine::from({}, angle_axis(angle, axis), Vec3{1, 1, 1});
+                const Quat q = decompose(flat * child).rotation;
+                CHECK(near(dot(q, q), 1.0f, 1e-4f));
+                CHECK(near(determinant(to_mat3(q)), 1.0f, 1e-3f));
+            }
+        }
+    }
+    // Von zwei Achsen bleibt zu wenig übrig.
+    const Decomposed line = decompose(Affine::from(DVec3{}, rotation, Vec3{0, 0, 2}));
+    CHECK(line.rotation == Quat{});
+    CHECK(near(line.scale, Vec3{0, 0, 2}, 1e-5f));
+}
+
 TEST_CASE("try_inverse refuses matrices without an inverse", "[math]") {
     const Quat rotation = angle_axis(0.7f, normalize(Vec3{1, 2, 3}));
     const DVec3 translation{4.0, 5.0, 6.0};
