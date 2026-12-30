@@ -31,6 +31,7 @@ struct Window::Impl {
     std::function<void(Extent)> redraw;
     // Offene Gamepads nach ihrer Kennung bei SDL (SDL_JoystickID).
     std::map<u32, SDL_Gamepad*> gamepads;
+    HeldKeys held_keys;
     bool watching = false;
     bool gamepad_subsystem = false;
 
@@ -237,12 +238,16 @@ std::vector<Event> Window::poll_events() {
                                                 static_cast<u32>(sdl_event.window.data2)}});
             break;
         case SDL_EVENT_KEY_DOWN:
-            if (!sdl_event.key.repeat) {
-                events.emplace_back(event::KeyPressed{to_key(sdl_event.key.scancode)});
+            if (const Key key = to_key(sdl_event.key.scancode);
+                !sdl_event.key.repeat && impl_->held_keys.press(key)) {
+                events.emplace_back(event::KeyPressed{key});
             }
             break;
         case SDL_EVENT_KEY_UP:
-            events.emplace_back(event::KeyReleased{to_key(sdl_event.key.scancode)});
+            // Verliert das Fenster den Fokus, meldet SDL alle gehaltenen Tasten als losgelassen.
+            if (const Key key = to_key(sdl_event.key.scancode); impl_->held_keys.release(key)) {
+                events.emplace_back(event::KeyReleased{key});
+            }
             break;
         case SDL_EVENT_MOUSE_MOTION:
             events.emplace_back(event::MouseMoved{

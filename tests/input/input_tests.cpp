@@ -303,3 +303,17 @@ TEST_CASE("Action values from outside replace devices and collect edges", "[inpu
     CHECK_FALSE(server.released("jump"));
     CHECK(server.values().size() == client.values().size());
 }
+
+TEST_CASE("Two keys with the same name are up when both are up", "[input]") {
+    // Linke und rechte Umschalttaste sind beide Key::Shift.
+    platform::HeldKeys held;
+    CHECK(held.press(platform::Key::Shift));
+    CHECK_FALSE(held.press(platform::Key::Shift));
+    CHECK(held.press(platform::Key::Ctrl));
+    CHECK_FALSE(held.release(platform::Key::Shift));
+    CHECK(held.release(platform::Key::Ctrl));
+    CHECK(held.release(platform::Key::Shift));
+    // Schon gehalten, als das Fenster entstand: Loslassen zählt trotzdem.
+    CHECK(held.release(platform::Key::Shift));
+    CHECK(held.press(platform::Key::Shift));
+}
