@@ -147,14 +147,14 @@ TEST_CASE("Systems read components of other entities without a report", "[world]
     // erst die Systeme nach.
     const world::ComponentId health = world.component(*types.find<Health>());
     static_cast<void>(world.ensure(target.id(), health));
-    std::atomic<int> missing{0};
+    std::atomic<int> found{0};
     world::Schedule schedule{world};
     for (const char* name : {"first", "second", "third", "fourth"}) {
         schedule.add<const world::Name>(
-            name, [&](const world::Name&) { missing += target.get<Health>() == nullptr ? 1 : 0; });
+            name, [&](const world::Name&) { found += target.get<Health>() != nullptr ? 1 : 0; });
     }
     CHECK_FALSE(reported_here([&] { schedule.run(jobs); }));
-    CHECK(missing == 4);
+    CHECK(found == 4);
 }
 
 TEST_CASE("The resource manager reports access from other threads and jobs", "[asset][jobs]") {
