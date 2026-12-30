@@ -74,7 +74,8 @@ enum class ListenOn : u8 {
 inline constexpr usize max_message_size = usize{512} << 10;
 
 // Ein Endpunkt: Server (listen) oder Client (connect), auch beides. Mehrere Transporte im selben
-// Prozess sind erlaubt (Listen-Server, Tests). Gehört einem Thread.
+// Prozess sind erlaubt (Listen-Server, Tests). Alle zusammen gehören einem Thread, dem des ersten:
+// poll() arbeitet auch die Ereignisse der anderen ab. Der Debug-Build prüft es.
 class Transport {
 public:
     [[nodiscard]] static Result<std::unique_ptr<Transport>> create();

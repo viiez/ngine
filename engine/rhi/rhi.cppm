@@ -638,9 +638,9 @@ struct Frame {
     std::span<const u64> timestamps;
 };
 
-// Ein Device darf nur von einem Thread zugleich benutzt werden. Ressourcen dürfen jederzeit
-// zerstört werden, auch wenn ein Frame im Flug sie noch benutzt: Das Device gibt sie erst frei,
-// wenn die GPU damit fertig ist.
+// Ein Device gehört dem Thread, der es erzeugt, samt seiner Ressourcen; der Debug-Build prüft es.
+// Ressourcen dürfen in diesem Thread jederzeit zerstört werden, auch wenn ein Frame im Flug sie
+// noch benutzt: Das Device gibt sie erst frei, wenn die GPU damit fertig ist.
 class Device {
 public:
     Device() = default;

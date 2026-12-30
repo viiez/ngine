@@ -13,7 +13,8 @@ mit `ConnectionStats`; `simulate()` mit `NetworkConditions` für Latenz und Verl
 
 **Abhängigkeiten:** `core`, privat `profile`. GameNetworkingSockets nur in `transport_gns.cpp`.
 
-**Threading:** Ein `Transport` gehört einem Thread. Mehrere Transporte im selben Prozess sind
+**Threading:** Alle Transporte eines Prozesses gehören dem Thread, der den ersten angelegt hat; der
+Debug-Build prüft das (`ThreadOwner`, TD-118). Mehrere Transporte im selben Prozess sind
 erlaubt (Listen-Server, Tests), aber alle im selben Thread: `poll()` ruft die Rückrufe der Bibliothek
 für den ganzen Prozess auf, also auch für die anderen Transporte.
 
