@@ -235,9 +235,11 @@ std::optional<world::Transform> Gizmo::drag_to(Drag& drag, const math::Ray& ray)
             }
         }
         // Verschiebung in der Welt, umgerechnet in die Achsen des Elternteils.
-        const DVec3 moved = drag.direction * delta;
-        result.position =
-            drag.start.position + math::to_f64(math::inverse(drag.parent.linear)) * moved;
+        const auto to_parent = math::try_inverse(drag.parent.linear);
+        if (!to_parent) {
+            return std::nullopt;
+        }
+        result.position = drag.start.position + math::to_f64(*to_parent) * (drag.direction * delta);
         drag.value = delta;
         break;
     }

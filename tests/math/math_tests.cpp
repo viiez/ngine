@@ -1,5 +1,7 @@
 #include <catch2/catch_test_macros.hpp>
 
+#include <limits>
+
 import ngine.core;
 import ngine.math;
 
@@ -141,6 +143,29 @@ TEST_CASE("decompose recovers translation, rotation and scale", "[math]") {
     const Decomposed m = decompose(mirrored);
     CHECK(m.scale.x < 0.0f);
     CHECK(near(Affine::from(m.translation, m.rotation, m.scale), mirrored, 1e-5f, 1e-9));
+}
+
+TEST_CASE("try_inverse refuses matrices without an inverse", "[math]") {
+    const Quat rotation = angle_axis(0.7f, normalize(Vec3{1, 2, 3}));
+    const DVec3 translation{4.0, 5.0, 6.0};
+    // Winzige und sehr ungleiche Skalierungen sind umkehrbar.
+    for (const Vec3 scale :
+         {Vec3{2, 2, 2}, Vec3{1e-6f, 1e-6f, 1e-6f}, Vec3{1000, 1, 1e-3f}, Vec3{-1, 1, 1}}) {
+        const Affine a = Affine::from(translation, rotation, scale);
+        const auto inverted = try_inverse(a);
+        REQUIRE(inverted.has_value());
+        CHECK(near(*inverted * a, Affine{}, 1e-3f, 1e-3));
+    }
+    for (const Vec3 scale : {Vec3{0, 0, 0}, Vec3{0, 1, 1}, Vec3{1, 0, 1}, Vec3{1, 1, 0}}) {
+        CHECK_FALSE(try_inverse(Affine::from(translation, rotation, scale)).has_value());
+        // Die Null im Elternteil: Beim Kind ist keine Spalte null, die Determinante ist nur noch
+        // Rundungsfehler.
+        const Affine parent = Affine::from({}, quat_identity(), scale);
+        const Affine child = Affine::from({}, rotation, Vec3{1, 1, 1});
+        CHECK_FALSE(try_inverse(parent * child).has_value());
+    }
+    const f32 nan = std::numeric_limits<f32>::quiet_NaN();
+    CHECK_FALSE(try_inverse(Affine::from(translation, rotation, Vec3{1, nan, 1})).has_value());
 }
 
 TEST_CASE("Rays find closest points, planes and spheres", "[math]") {

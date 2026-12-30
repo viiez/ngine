@@ -336,6 +336,33 @@ TEST_CASE("Reparenting keeps the world transform and undo restores the local one
     CHECK(f.transform(child).position == original.position);
 }
 
+TEST_CASE("A parent with a scale of zero accepts no world transform", "[edit][transform]") {
+    Fixture f;
+    const edit::EntityId flat = f.add("Flat");
+    const edit::EntityId child = f.add("Child");
+    f.set_transform(flat, world::Transform{.scale = Vec3{1.0f, 0.0f, 1.0f}});
+    const world::Transform original{.position = DVec3{0.2, 0.0, 0.0}};
+    f.set_transform(child, original);
+
+    // Umhängen mit Weltlage geht nicht und ändert nichts, ohne Weltlage geht es.
+    const auto rejected = f.document.execute(edit::reparent(child, flat));
+    REQUIRE_FALSE(rejected);
+    CHECK(rejected.error().find("scale of 0") != std::string::npos);
+    CHECK(f.world.parent(f.document.entity_of(child)) == 0);
+    CHECK(f.transform(child).position == original.position);
+    REQUIRE(f.document.execute(edit::reparent(child, flat, false)));
+
+    // Ziehen lässt das Kind, wo es ist.
+    const edit::ViewCamera camera = front_camera();
+    edit::Gizmo gizmo;
+    const auto frame = gizmo.frame(f.document, child, camera);
+    REQUIRE(frame.has_value());
+    const DVec3 start = frame->origin + DVec3{frame->size * 0.6, 0.0, 0.0};
+    drag(gizmo, f, child, camera, pixel_of(camera, start),
+         pixel_of(camera, start + DVec3{1.0, 0.0, 0.0}));
+    CHECK(f.transform(child).position == original.position);
+}
+
 TEST_CASE("Play and stop restore the world bit for bit", "[edit][play]") {
     Fixture f;
     const edit::EntityId root = f.add("Root");

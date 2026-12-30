@@ -1,6 +1,7 @@
 module;
 
 #include <cmath>
+#include <optional>
 
 export module ngine.math:affine;
 
@@ -52,6 +53,15 @@ struct Affine {
 [[nodiscard]] constexpr Affine inverse(const Affine& a) noexcept {
     const Mat3 linear = inverse(a.linear);
     return Affine{.linear = linear, .translation = -(to_f64(linear) * a.translation)};
+}
+
+// Umkehrung oder nichts, wenn es keine gibt (Skalierung 0); siehe try_inverse(TMat3).
+[[nodiscard]] inline std::optional<Affine> try_inverse(const Affine& a) noexcept {
+    const std::optional<Mat3> linear = try_inverse(a.linear);
+    if (!linear) {
+        return std::nullopt;
+    }
+    return Affine{.linear = *linear, .translation = -(to_f64(*linear) * a.translation)};
 }
 
 // Verschiebung, Drehung und Skalierung einer Affine, so dass Affine::from() sie wieder ergibt.
