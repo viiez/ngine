@@ -88,7 +88,7 @@ ctest --preset linux-clang-debug --parallel 4
   Presets `linux-clang-benchmark` und `windows-msvc-benchmark` oder Artefakt der CI. Einzelheiten in
   [apps.md](docs/modules/apps.md#benchmark-r72).
 - ThreadSanitizer: Preset `linux-clang-tsan`, Tests
-  `[jobs],[memory],[profile],[world],[terrain],[scene],[voxel],[physics],[audio],[animation],[asset],[cook],[game]~[net]`.
+  `[jobs],[memory],[profile],[world],[terrain],[scene],[voxel],[physics],[audio],[animation],[asset]~[gpu],[cook],[game]~[net]`.
 - AddressSanitizer und UBSan: Preset `linux-clang-asan` (Tests ohne GPU), auf demselben Build
   Fuzzing (`tools/fuzz/run.sh`) und clang-tidy (`tools/analysis/clang_tidy.sh`; ein Fund in
   einer geänderten Zeile bricht den PR, Fehlalarm mit `NOLINTNEXTLINE(prüfung)` und Grund);
