@@ -3,7 +3,7 @@
 - **Status:** angenommen; ersetzt aus [ADR 0015](0015-own-job-system.md) nur den Plan eigener Threads für
   Streaming und E/A
 - **Datum:** 2026-12-26; `wait()` und Obergrenze präzisiert mit der Umsetzung am 2026-12-30
-  ([R7.4](../iterations/R7.4-foundation.md), J2 und J5)
+  ([R7.4](../iterations/R7.4-foundation.md), J2 und J5), Vorrang des Hauptthreads ergänzt am 2026-12-31
 
 ## Kontext
 
@@ -30,6 +30,8 @@ wenn Hintergrundarbeit eine eigene Schlange hat (Befunde L5, L6 in
 - **Wer im selben Bild wartet, startet die Arbeit als Arbeit am Bild.** Das betrifft etwa den
   dedizierten Server, der auf Terrain und Kollision wartet.
 - **Danach nutzen Sandbox und Editor alle Kerne,** wie Server und Benchmark.
+- **Der Hauptthread hat Vorrang vor den Workern, und wer wartet, schläft.** Ohne beides nimmt Windows dem
+  Hauptthread den Kern für bis zu eine Zeitscheibe weg, sobald alle Kerne belegt sind.
 
 ## Konsequenzen
 
@@ -43,6 +45,23 @@ wenn Hintergrundarbeit eine eigene Schlange hat (Befunde L5, L6 in
   Millisekunden und reiht sich danach hinten neu ein, wie das Meshing. Ausnahme ist das Kochen: Ein Modell ist ein
   Job und belegt so lange einen Platz.
 - Unter dauernder Last hinkt das Terrain eher nach als das Bild. Der Stresstest mit schnellem Flug misst beides.
+- Vorrang und Schlafen, gemessen auf einem Notebook (i7-13620H, 16 Threads, Windows 11), 15 Worker, Host mit 1, 4 und 8
+  Spielern, rund 11 000 Bilder je Zeile. Das Gerät wechselte zwischen zwei Leistungsstufen, belastbar sind deshalb nur
+  große Unterschiede:
+
+  | Hauptthread | Bilder mit Hauptthread über 12 ms | längstes | längste Pause in `wait()` |
+  | --- | --- | --- | --- |
+  | gleicher Rang, `yield()` (vorher; zwei Läufe) | 28 und 33 | 33 ms | 2 ms |
+  | gleicher Rang, schläft | 65 | 36 ms | 6 ms |
+  | Vorrang, `yield()` | 14 | 28 ms | 24,5 ms |
+  | **Vorrang, schläft** | 10 | 22 ms | 6 ms |
+
+  Im schnellen Flug verschwinden die Bilder mit einem Hauptthread über 8 ms mit dem Vorrang ganz (vorher 13 und 19 von
+  12 600). Schlafen allein hilft nicht, aber mit Vorrang gibt `yield()` den Kern am längsten weg.
+- Unter Linux gibt es den Vorrang nicht, weil er besondere Rechte bräuchte. Ob er dort fehlt, ist nicht gemessen.
+- Weniger Worker entlasten den Hauptthread weiter, dafür hinkt das Terrain nach: mit 9 statt 15 Workern im schnellen
+  Flug 1,5 statt 2,0 ms im Median und 10,8 statt 7,9 m Rückstand. Es bleibt bei allen Kernen; mit den Schleifen des
+  Renderers (R7.6) wird neu gemessen.
 - Mehr Fälle im heikelsten Code der Engine: Stresstests und ThreadSanitizer decken beide Arten und die
   Obergrenze ab.
 
@@ -51,5 +70,7 @@ wenn Hintergrundarbeit eine eigene Schlange hat (Befunde L5, L6 in
 - **Eigene Threads für Hintergrundarbeit** (Plan aus ADR 0015): einfache Trennung, aber zusammen mehr Threads als
   Kerne; das Betriebssystem entscheidet dann, wer das Bild aufhält. Ohne Bilder im Leerlauf (Server, Kochen)
   blieben die Worker ungenutzt.
+- **Worker mit niedrigerer Priorität statt Vorrang für den Hauptthread:** gleich gut gemessen, aber dann verdrängen
+  andere Programme die Worker, auf die das Bild wartet.
 - **Prioritäten für jeden Job:** mehr Stufen, als wir brauchen. Heute gibt es genau zwei Arten von Arbeit.
 - **Fibers:** lösen das Warten in Jobs, nicht den Vorrang; die Gründe aus ADR 0015 gelten weiter.

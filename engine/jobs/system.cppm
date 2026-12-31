@@ -85,8 +85,8 @@ struct JobSystemDesc {
 // einer gemeinsamen Warteschlange. Ohne Arbeit schlafen die Worker.
 //
 // Alle Funktionen dürfen aus jedem Thread aufgerufen werden, auch aus Jobs heraus. wait()
-// blockiert nicht, sondern arbeitet andere Jobs ab. Der Destruktor arbeitet alle offenen Jobs ab.
-// Wirft ein Job eine Ausnahme, endet das Programm.
+// arbeitet andere Jobs ab und schläft erst, wenn es keine findet. Der Destruktor arbeitet alle
+// offenen Jobs ab. Wirft ein Job eine Ausnahme, endet das Programm.
 class JobSystem {
 public:
     explicit JobSystem(const JobSystemDesc& desc = {});
@@ -130,6 +130,9 @@ public:
     }
 
 private:
+    // Zählt eigene Schritte mit (TaskGraph::run()).
+    friend class TaskGraph;
+
     template <typename F>
     void start(F&& function, Counter* counter, bool background) {
         detail::Job* job = allocate_job();
@@ -173,6 +176,13 @@ private:
     void submit_background(detail::Job* job);
     void signal() noexcept;
     void execute(detail::Job* job, u32 slot) noexcept;
+    // Zieht eins ab und weckt, wer auf null wartet. Danach darf der Aufrufer counter nicht mehr
+    // anfassen: Der Wartende kann ihn sofort zerstören.
+    void finish(Counter& counter) noexcept;
+
+    // Ein Job, bei dem wait() mithelfen darf.
+    [[nodiscard]] detail::Job* find_job_for(const Counter& counter, u32 slot);
+    void wake_waiting() noexcept;
     // Arbeit am Bild.
     [[nodiscard]] detail::Job* find_job(u32 slot);
 
@@ -215,6 +225,12 @@ private:
     alignas(64) std::atomic<u32> epoch_{0};
     std::atomic<u32> sleeping_{0};
     std::atomic<bool> stop_{false};
+
+    // Dasselbe für Threads, die in wait() schlafen. Getrennt von den Workern: Ein Wartender darf
+    // fremden Hintergrund nicht nehmen; weckte signal() ihn statt eines Workers, bliebe der Job
+    // liegen.
+    alignas(64) std::atomic<u32> waiting_epoch_{0};
+    std::atomic<u32> waiting_{0};
 
     // Zustand des erzeugenden Threads vor dem Konstruktor, wird im Destruktor wiederhergestellt.
     alignas(64) const JobSystem* previous_system_ = nullptr;
