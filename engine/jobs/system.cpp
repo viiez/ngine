@@ -4,6 +4,8 @@ module;
 
 #include <algorithm>
 #include <atomic>
+#include <chrono>
+#include <cstdlib>
 #include <deque>
 #include <format>
 #include <memory>
@@ -12,6 +14,15 @@ module;
 #include <thread>
 #include <utility>
 #include <vector>
+
+#if defined(_WIN32)
+#define WIN32_LEAN_AND_MEAN
+#define NOMINMAX
+#include <windows.h>
+#else
+#include <sys/resource.h>
+#include <unistd.h>
+#endif
 
 module ngine.jobs;
 
@@ -57,11 +68,57 @@ thread_local bool tls_background = false;
 // Wie oft ein Worker ohne Arbeit weitersucht, bevor er schläft.
 constexpr int spin_count = 64;
 
+// Messung R7.4: Varianten über die Umgebung.
+std::string setting(const char* name) {
+#if defined(_WIN32)
+    char buffer[64] = {};
+    const DWORD size = GetEnvironmentVariableA(name, buffer, sizeof(buffer));
+    return size > 0 && size < sizeof(buffer) ? std::string{buffer} : std::string{};
+#else
+    const char* value = std::getenv(name);
+    return value != nullptr ? std::string{value} : std::string{};
+#endif
+}
+
+void lower_priority() noexcept {
+#if defined(_WIN32)
+    SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_BELOW_NORMAL);
+#else
+    static_cast<void>(setpriority(PRIO_PROCESS, static_cast<id_t>(gettid()), 5));
+#endif
+}
+
+void raise_priority() noexcept {
+#if defined(_WIN32)
+    SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_ABOVE_NORMAL);
+#endif
+}
+
+thread_local WaitStats tls_wait_stats;
+
+f64 ms_since(std::chrono::steady_clock::time_point start) {
+    return std::chrono::duration<f64, std::milli>(std::chrono::steady_clock::now() - start).count();
+}
+
 } // namespace
+
+WaitStats take_wait_stats() noexcept {
+    return std::exchange(tls_wait_stats, {});
+}
 
 JobSystem::JobSystem(const JobSystemDesc& desc) {
     const u32 cores = std::max(1u, std::thread::hardware_concurrency());
     worker_count_ = desc.worker_count.value_or(std::max(1u, cores - 1));
+    if (const std::string value = setting("NGINE_JOB_WORKERS"); !value.empty()) {
+        worker_count_ = static_cast<u32>(std::max(0, std::atoi(value.c_str())));
+    }
+    sleep_in_wait_ = setting("NGINE_JOB_WAIT") == "sleep";
+    const std::string priority = setting("NGINE_JOB_PRIORITY");
+    if (priority == "main-high") {
+        raise_priority();
+    }
+    log::info("Job system: {} workers, {} while waiting, priority {}", worker_count_,
+              sleep_in_wait_ ? "sleeps" : "yields", priority.empty() ? "normal" : priority);
     external_slot_ = worker_count_ + 1;
     background_limit_ = std::clamp(desc.background_limit.value_or((worker_count_ + 1) / 2), 1u,
                                    std::max(1u, worker_count_));
@@ -235,9 +292,11 @@ void JobSystem::submit_background(detail::Job* job) {
         background_queued_.store(shared_->background.size(), std::memory_order_seq_cst);
         place = background_running_.load(std::memory_order_relaxed) < background_places();
     }
-    // Ohne freien Platz wecken nur, wer den nächsten freigibt.
+    // Ohne freien Platz wecken nur, wer den nächsten freigibt, und wer auf diesen Job wartet.
     if (place) {
         signal();
+    } else {
+        wake_waiters();
     }
 }
 
@@ -264,6 +323,15 @@ void JobSystem::signal() noexcept {
     if (sleeping_.load(std::memory_order_seq_cst) > 0) {
         epoch_.notify_one();
     }
+    wake_waiters();
+}
+
+void JobSystem::wake_waiters() noexcept {
+    // Wie bei signal(): Zusammen mit waiters_ in sleep_until_change() geht nichts verloren.
+    if (waiters_.load(std::memory_order_seq_cst) > 0) {
+        waiters_epoch_.fetch_add(1, std::memory_order_seq_cst);
+        waiters_epoch_.notify_all();
+    }
 }
 
 void JobSystem::execute(detail::Job* job, u32 slot) noexcept {
@@ -279,8 +347,8 @@ void JobSystem::execute(detail::Job* job, u32 slot) noexcept {
     Counter* counter = job->counter;
     free_job(job, slot);
     // Danach darf der Job den Zähler nicht mehr anfassen: Der Wartende kann ihn sofort zerstören.
-    if (counter != nullptr) {
-        counter->value_.fetch_sub(1, std::memory_order_release);
+    if (counter != nullptr && counter->value_.fetch_sub(1, std::memory_order_seq_cst) == 1) {
+        wake_waiters();
     }
 }
 
@@ -318,32 +386,71 @@ void JobSystem::wait(const Counter& counter) {
     const u32 slot = current_slot();
     bool lifted = false;
     int idle = 0;
+    std::chrono::steady_clock::time_point idle_start;
     while (!counter.done()) {
-        // Erst die eigenen Hintergrundjobs: Ist die Obergrenze erreicht, nimmt sie sonst keiner,
-        // und es bliebe für immer beim Warten. Fremde bleiben liegen, sie würden das Warten
-        // verlängern.
-        detail::Job* job = nullptr;
-        if (counter.background_.load(std::memory_order_relaxed)) {
-            if (!lifted && !in_background()) {
-                lift_background_limit();
-                lifted = true;
+        if (!lifted && counter.background_.load(std::memory_order_relaxed) && !in_background()) {
+            lift_background_limit();
+            lifted = true;
+        }
+        if (detail::Job* job = job_while_waiting(counter, slot)) {
+            if (idle > 0) {
+                tls_wait_stats.longest_idle_ms =
+                    std::max(tls_wait_stats.longest_idle_ms, ms_since(idle_start));
             }
-            job = take_background_of(&counter);
-        }
-        if (job == nullptr) {
-            job = find_job(slot);
-        }
-        if (job != nullptr) {
             execute(job, slot);
             idle = 0;
-        } else if (++idle > spin_count) {
-            // Die fehlenden Jobs laufen woanders; Rechenzeit abgeben statt heiß zu warten.
+            continue;
+        }
+        if (idle == 0) {
+            idle_start = std::chrono::steady_clock::now();
+        }
+        if (++idle <= (sleep_in_wait_ ? 4 * spin_count : spin_count)) {
+            continue;
+        }
+        // Die fehlenden Jobs laufen woanders; Rechenzeit abgeben statt heiß zu warten.
+        const auto pause = std::chrono::steady_clock::now();
+        if (sleep_in_wait_) {
+            sleep_until_change(counter);
+        } else {
             std::this_thread::yield();
         }
+        tls_wait_stats.longest_pause_ms =
+            std::max(tls_wait_stats.longest_pause_ms, ms_since(pause));
+    }
+    if (idle > 0) {
+        tls_wait_stats.longest_idle_ms =
+            std::max(tls_wait_stats.longest_idle_ms, ms_since(idle_start));
     }
     if (lifted) {
         background_waiters_.fetch_sub(1, std::memory_order_seq_cst);
     }
+}
+
+// Erst die eigenen Hintergrundjobs: Ist die Obergrenze erreicht, nimmt sie sonst keiner, und es
+// bliebe für immer beim Warten. Fremde bleiben liegen, sie würden das Warten verlängern.
+detail::Job* JobSystem::job_while_waiting(const Counter& counter, u32 slot) {
+    if (counter.background_.load(std::memory_order_relaxed)) {
+        if (detail::Job* job = take_background_of(&counter)) {
+            return job;
+        }
+    }
+    return find_job(slot);
+}
+
+void JobSystem::sleep_until_change(const Counter& counter) {
+    // Erst anmelden, dann den Stand merken und nochmals suchen, wie worker_main().
+    waiters_.fetch_add(1, std::memory_order_seq_cst);
+    const u32 epoch = waiters_epoch_.load(std::memory_order_seq_cst);
+    const u32 slot = current_slot();
+    if (detail::Job* job = job_while_waiting(counter, slot)) {
+        waiters_.fetch_sub(1, std::memory_order_seq_cst);
+        execute(job, slot);
+        return;
+    }
+    if (counter.value_.load(std::memory_order_seq_cst) != 0) {
+        waiters_epoch_.wait(epoch, std::memory_order_seq_cst);
+    }
+    waiters_.fetch_sub(1, std::memory_order_seq_cst);
 }
 
 void JobSystem::finish_all() {
@@ -377,6 +484,9 @@ void JobSystem::worker_main(u32 slot) {
     tls_system = this;
     tls_slot = slot;
     profile::set_thread_name(std::format("Worker {}", slot).c_str());
+    if (setting("NGINE_JOB_PRIORITY") == "workers-low") {
+        lower_priority();
+    }
 
     int idle = 0;
     while (true) {

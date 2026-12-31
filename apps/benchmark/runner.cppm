@@ -13,6 +13,16 @@ module;
 #include <utility>
 #include <vector>
 
+#if defined(_WIN32)
+#define WIN32_LEAN_AND_MEAN
+#define NOMINMAX
+#include <windows.h>
+
+#include <intrin.h>
+#else
+#include <ctime>
+#endif
+
 // Läufe mit GPU (R7.2): aufwärmen und messen, was ein Subject rechnet und zeichnet. Das ist eine
 // Szene mit Kameraflug (run_scene()) oder ein Spiel als Host (benchmark.host_run). Jeder Frame:
 //
@@ -38,6 +48,7 @@ export module benchmark.runner;
 
 import ngine.asset;
 import ngine.core;
+import ngine.jobs;
 import ngine.platform;
 import ngine.profile;
 import ngine.render;
@@ -74,6 +85,51 @@ export struct RunConfig {
 };
 
 export using Clock = std::chrono::steady_clock;
+
+// Messung R7.4: Wie lange lief der Hauptthread in einem Abschnitt wirklich auf einem Kern?
+struct CoreTime {
+    f64 wall_ms = 0.0;
+    f64 core_ms = 0.0;
+};
+
+class CoreClock {
+public:
+    CoreClock() : wall_{Clock::now()}, cycles_{cycles()}, tsc_{tsc()} {}
+
+    [[nodiscard]] CoreTime elapsed() const {
+        const f64 wall = std::chrono::duration<f64, std::milli>(Clock::now() - wall_).count();
+        const u64 ran = cycles() - cycles_;
+        const u64 passed = tsc() - tsc_;
+        return {wall, passed > 0 ? wall * static_cast<f64>(ran) / static_cast<f64>(passed) : wall};
+    }
+
+private:
+#if defined(_WIN32)
+    static u64 cycles() {
+        ULONG64 value = 0;
+        QueryThreadCycleTime(GetCurrentThread(), &value);
+        return value;
+    }
+    static u64 tsc() {
+        return __rdtsc();
+    }
+#else
+    static u64 cycles() {
+        timespec value{};
+        clock_gettime(CLOCK_THREAD_CPUTIME_ID, &value);
+        return static_cast<u64>(value.tv_sec) * 1'000'000'000u + static_cast<u64>(value.tv_nsec);
+    }
+    static u64 tsc() {
+        timespec value{};
+        clock_gettime(CLOCK_MONOTONIC, &value);
+        return static_cast<u64>(value.tv_sec) * 1'000'000'000u + static_cast<u64>(value.tv_nsec);
+    }
+#endif
+
+    Clock::time_point wall_;
+    u64 cycles_ = 0;
+    u64 tsc_ = 0;
+};
 
 export [[nodiscard]] f64 ms_since(Clock::time_point start, Clock::time_point end = Clock::now()) {
     return std::chrono::duration<f64, std::milli>(end - start).count();
@@ -359,7 +415,10 @@ run_subject(rhi::Device& device, Display* display, Subject& subject, const Subje
             begun_run = ticket.run;
             start = Clock::now();
         }
+        static_cast<void>(jobs::take_wait_stats());
+        const CoreClock update_clock;
         const auto updated = subject.update(time);
+        const CoreTime update_time = update_clock.elapsed();
         if (!updated) {
             return abort(updated.error());
         }
@@ -387,7 +446,10 @@ run_subject(rhi::Device& device, Display* display, Subject& subject, const Subje
         gpu_results.collect(frame->index, profiler);
         gpu_results.submit(frame->index, ticket,
                            updated->excluded_ms + std::exchange(pause_ms, 0.0));
+        const CoreClock render_clock;
         render_frame(*frame, time, static_cast<f32>(last_total_ms / 1000.0));
+        const CoreTime render_time = render_clock.elapsed();
+        const jobs::WaitStats waits = jobs::take_wait_stats();
         const u32 section_count = profile::take_section_times(sections);
         const u64 allocations_before = std::exchange(allocations, process_allocations());
         const auto end = Clock::now();
@@ -401,6 +463,21 @@ run_subject(rhi::Device& device, Display* display, Subject& subject, const Subje
             recorder.add_frame(updated->pose, std::span{sections}.first(section_count),
                                allocations - allocations_before);
             recorder.add_wait(updated->excluded_ms);
+            const f64 main_ms = update_time.wall_ms - updated->excluded_ms + render_time.wall_ms;
+            if (main_ms > 8.0) {
+                std::string text = std::format(
+                    "STALL run {} frame {} main {:.1f} | update {:.1f} on core {:.1f} | render "
+                    "{:.1f} on core {:.1f} | excluded {:.1f} | wait idle {:.1f} pause {:.1f} |",
+                    ticket.run, recorder.frames(), main_ms, update_time.wall_ms,
+                    update_time.core_ms, render_time.wall_ms, render_time.core_ms,
+                    updated->excluded_ms, waits.longest_idle_ms, waits.longest_pause_ms);
+                for (u32 i = 0; i < section_count; ++i) {
+                    if (const f64 ms = static_cast<f64>(sections[i].ns) * 1e-6; ms > 3.0) {
+                        text += std::format(" {} {:.1f}", profile::section_name(i), ms);
+                    }
+                }
+                log::info("{}", text);
+            }
             recorder.add_main_thread(last_total_ms - updated->excluded_ms - gpu_wait_ms);
             recorder.note_terrain_lag(updated->terrain_lag_m);
             recorder.note_reached(subject.reached());

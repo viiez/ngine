@@ -62,6 +62,15 @@ private:
     std::atomic<bool> background_{false};
 };
 
+// Messung R7.4: was der aufrufende Thread seit dem letzten Aufruf in wait() ohne Arbeit verbrachte.
+struct WaitStats {
+    // Längste Zeit am Stück, bis der letzte fremde Job fertig war.
+    f64 longest_idle_ms = 0.0;
+    // Längste einzelne Abgabe des Kerns (yield bzw. Schlaf).
+    f64 longest_pause_ms = 0.0;
+};
+[[nodiscard]] WaitStats take_wait_stats() noexcept;
+
 struct JobSystemDesc {
     // Anzahl der Worker-Threads. Ohne Angabe: ein Thread pro Kern, abzüglich des Threads, der
     // das JobSystem erzeugt (er arbeitet beim Warten mit). 0 heißt: alles läuft beim Warten.
@@ -173,6 +182,10 @@ private:
     void submit_background(detail::Job* job);
     void signal() noexcept;
     void execute(detail::Job* job, u32 slot) noexcept;
+    // Schläft, bis ein Zähler null wird oder neue Arbeit kommt.
+    void sleep_until_change(const Counter& counter);
+    void wake_waiters() noexcept;
+    [[nodiscard]] detail::Job* job_while_waiting(const Counter& counter, u32 slot);
     // Arbeit am Bild.
     [[nodiscard]] detail::Job* find_job(u32 slot);
 
@@ -215,6 +228,11 @@ private:
     alignas(64) std::atomic<u32> epoch_{0};
     std::atomic<u32> sleeping_{0};
     std::atomic<bool> stop_{false};
+    // Wer in wait() schläft. Eigene Zahl, damit signal() nicht statt eines Workers einen Wartenden
+    // weckt, der den Job nicht nehmen darf.
+    alignas(64) std::atomic<u32> waiters_{0};
+    std::atomic<u32> waiters_epoch_{0};
+    bool sleep_in_wait_ = false;
 
     // Zustand des erzeugenden Threads vor dem Konstruktor, wird im Destruktor wiederhergestellt.
     alignas(64) const JobSystem* previous_system_ = nullptr;
