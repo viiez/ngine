@@ -46,7 +46,11 @@ flowchart LR
   Hintergrundjobs, ruht so lange die Obergrenze (Laden beim Start, Beenden).
 - Findet `wait()` nichts, sucht es kurz weiter und schläft dann, bis der Zähler null ist oder neue
   Arbeit kommt. Es gibt den Kern nicht mit `yield()` ab: Unter Windows bekommt der Thread ihn dann
-  erst nach bis zu einer Zeitscheibe zurück (rund 31 ms), auch wenn der letzte Job gleich fertig ist.
+  erst nach bis zu einer Zeitscheibe zurück (gemessen bis 24,5 ms), auch wenn der letzte Job gleich
+  fertig ist.
+- Mit einem Worker je Kern konkurriert der Hauptthread mit ihnen um die Kerne. Die Programme geben ihm
+  deshalb Vorrang (`platform::prioritize_this_thread()` in `main()`), sonst verdrängt Windows ihn mitten im
+  Bild. Messung in [ADR 0066](../adr/0066-background-jobs.md#konsequenzen).
 - Schlafende Threads wachen über Zähler auf, Worker über `epoch_`, Wartende über `waiting_epoch_`.
   Zwei sind nötig, weil ein Wartender fremden Hintergrund nicht nehmen darf: Weckte `signal()` ihn
   statt eines Workers, bliebe der Job liegen.

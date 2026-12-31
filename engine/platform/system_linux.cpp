@@ -39,4 +39,8 @@ ProcessMemory process_memory() {
     return detail::parse_process_status(read_text("/proc/self/status"));
 }
 
+bool prioritize_this_thread() noexcept {
+    return false;
+}
+
 } // namespace ngine::platform

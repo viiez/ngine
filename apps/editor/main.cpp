@@ -966,6 +966,7 @@ int run(const Options& options, const std::shared_ptr<log::RingSink>& log_ring) 
 
 int main(int argc, char** argv) {
     ngine::log_unhandled_exceptions();
+    ngine::platform::prioritize_this_thread();
     // Die Konsole des Editors sieht alles ab dem Start.
     const auto log_ring = std::make_shared<ngine::log::RingSink>(4000);
     ngine::log::add_sink(log_ring);

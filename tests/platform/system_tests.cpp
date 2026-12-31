@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <string>
+#include <thread>
 #include <vector>
 
 import ngine.core;
@@ -103,4 +104,15 @@ TEST_CASE("Process memory is parsed and plausible", "[platform]") {
     CHECK(memory.resident_bytes > 0);
     CHECK(memory.peak_resident_bytes >= memory.resident_bytes);
     CHECK(memory.resident_bytes < platform::system_info().memory_bytes);
+}
+
+TEST_CASE("Only Windows gives a thread priority without special rights", "[platform]") {
+    // In einem eigenen Thread, damit die anderen Tests normal weiterlaufen.
+    bool granted = false;
+    std::thread{[&] { granted = platform::prioritize_this_thread(); }}.join();
+#ifdef _WIN32
+    CHECK(granted);
+#else
+    CHECK_FALSE(granted);
+#endif
 }
