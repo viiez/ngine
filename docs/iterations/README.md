@@ -55,6 +55,7 @@ entsteht vor dem ersten PR, das Review nach dem letzten Merge.
 | [R7.1](R7.1-inventory-tools-ci.md) | Konstruktion | Bestandsaufnahme, Werkzeuge und CI | abgeschlossen |
 | [R7.2](R7.2-benchmark.md) | Konstruktion | Benchmark | abgeschlossen |
 | [R7.3](R7.3-architecture-review.md) | Konstruktion | Architektur-Review und Zielbild | abgeschlossen |
+| [R7.4](R7.4-foundation.md) | Konstruktion | Fundament | abgeschlossen |
 
 ## Vorlage
 
