@@ -1,11 +1,14 @@
 #include <catch2/catch_test_macros.hpp>
 
+#include <cstddef>
 #include <cstdlib>
+#include <cstring>
 #include <expected>
 #include <filesystem>
 #include <memory>
 #include <optional>
 #include <random>
+#include <span>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -84,6 +87,20 @@ module farbe_teil;
 public float3 teil_farbe() { return float3(1.0, 0.5, 0.25); }
 )";
 
+// Befehle für den Rest vorzeichenbehafteter Zahlen in SPIR-V: OpSRem (138) und OpSMod (139). Nach
+// fünf Wörtern Kopf trägt jeder Befehl seine Länge in Wörtern oben und seine Nummer unten.
+usize signed_remainders(std::span<const u32> spirv) {
+    usize found = 0;
+    for (usize at = 5; at < spirv.size();) {
+        const u32 opcode = spirv[at] & 0xFFFFu;
+        const u32 length = spirv[at] >> 16;
+        REQUIRE(length > 0);
+        found += opcode == 138 || opcode == 139 ? 1 : 0;
+        at += length;
+    }
+    return found;
+}
+
 } // namespace
 
 TEST_CASE("Slang compiles a shader with imports to SPIR-V at runtime", "[shader]") {
@@ -123,6 +140,40 @@ TEST_CASE("Slang reports errors with file and line", "[shader]") {
     REQUIRE(filesystem::write_text(dir.file("empty.slang"), "float3 nothing() { return 0; }\n"));
     CHECK_FALSE(
         compiler().compile(dir.file("empty.slang"), "fragment_main", rhi::ShaderStage::Fragment));
+}
+
+TEST_CASE("No built-in shader takes the remainder of signed numbers", "[shader]") {
+    // Vulkan lässt das Ergebnis von OpSRem und OpSMod mit negativen Zahlen offen: Auf der RTX 4060
+    // kam deshalb kein Licht aus den Probes an, im Software-Renderer schon. Also rechnen Shader den
+    // Rest nur ohne Vorzeichen (wie probe_slot() in gi.slang).
+    const TempDir dir;
+    REQUIRE(filesystem::write_text(dir.file("signed.slang"), R"(
+[shader("fragment")]
+float4 fragment_main(nointerpolation int2 v : V) : SV_Target { return float4(v.x % v.y); }
+)"));
+    const auto negative =
+        compiler().compile(dir.file("signed.slang"), "fragment_main", rhi::ShaderStage::Fragment);
+    REQUIRE(negative);
+    CHECK(signed_remainders(*negative) == 1);
+
+    const auto files = filesystem::list_directory(NGINE_SHADER_SPIRV_DIR);
+    REQUIRE(files);
+    usize checked = 0;
+    for (const filesystem::FileEntry& entry : *files) {
+        if (filesystem::extension(entry.path) != ".spv") {
+            continue;
+        }
+        const auto bytes =
+            filesystem::read_file(filesystem::join(NGINE_SHADER_SPIRV_DIR, entry.path));
+        REQUIRE(bytes);
+        std::vector<u32> words(bytes->size() / sizeof(u32));
+        std::memcpy(words.data(), bytes->data(), words.size() * sizeof(u32));
+        INFO(entry.path);
+        REQUIRE(words.size() > 5);
+        CHECK(signed_remainders(words) == 0);
+        ++checked;
+    }
+    CHECK(checked >= 75);
 }
 
 TEST_CASE("Renderer reloads its shaders from source and keeps them on errors",

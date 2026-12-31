@@ -16,10 +16,15 @@ Raytracing, Denoiser, Partikel und Kameraeffekte. Die Kommentare nennen die Push
 - Die Push Constants eines Shaders müssen zu den Structs im Renderer passen (meist
   `render::detail`); der Compiler prüft das nicht. Tests über lavapipe und die Validation Layers
   finden Abweichungen.
+- Kein `%` auf `int`: Vulkan lässt das Ergebnis von `OpSRem` und `OpSMod` mit negativen Zahlen offen
+  ([Vulkan, Anhang „Vulkan Environment for SPIR-V“](https://registry.khronos.org/vulkan/specs/1.3/html/chap37.html)).
+  Zellen der Welt sind oft negativ; `probe_slot()` in `gi.slang` zeigt den Weg ohne Vorzeichen. Der
+  Software-Renderer rechnet wie C++, der Fehler fällt also nur auf mancher GPU auf (R7.4).
 - Hot Reload übersetzt dieselben Dateien zur Laufzeit (`ngine.shader_compiler`).
 - Mit rund 7 400 Zeilen Slang ist das Modul der zweitgrößte Teil des Renderers.
 
-**Tests:** keine eigenen; jeder Shader läuft in den Tests des Renderers (`[gpu]`).
+**Tests:** Jeder Shader läuft in den Tests des Renderers (`[gpu]`). Ohne GPU prüft ein Test in
+`tests/shader_compiler/`, dass kein eingebauter Shader den Rest vorzeichenbehafteter Zahlen nimmt.
 
 ## Verlauf
 

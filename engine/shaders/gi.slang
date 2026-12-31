@@ -37,10 +37,16 @@ float3 octahedral_decode(float2 p)
     return normalize(n);
 }
 
-// Platz einer Zelle der Welt im ringförmigen Speicher je Achse.
+// Platz einer Zelle der Welt im ringförmigen Speicher je Achse (immer 0 bis Zahl − 1).
+// Mit Absicht ohne % auf negativen Zahlen: Vulkan lässt das Ergebnis von OpSRem dann offen. Auf der
+// RTX 4060 passte deshalb keine Probe zu ihrer Zelle, und das indirekte Licht fehlte (R7.4).
+// ~cell ist −cell − 1, hier also nie negativ.
 int3 probe_slot(int3 cell, int3 counts)
 {
-    return ((cell % counts) + counts) % counts;
+    let size = uint3(counts);
+    let negative = cell < 0;
+    let rest = uint3(select(negative, ~cell, cell)) % size;
+    return int3(select(negative, size - 1 - rest, rest));
 }
 
 uint probe_linear(int3 slot, int3 counts, uint cascade)
