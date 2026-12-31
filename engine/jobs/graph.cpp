@@ -58,7 +58,7 @@ void TaskGraph::run(JobSystem& jobs, Counter& counter) {
             schedule(jobs, counter, id);
         }
     }
-    counter.value_.fetch_sub(1, std::memory_order_release);
+    jobs.finish(counter);
 }
 
 void TaskGraph::run_and_wait(JobSystem& jobs) {

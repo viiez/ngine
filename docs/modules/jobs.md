@@ -44,7 +44,12 @@ flowchart LR
 - `wait()` arbeitet selbst Jobs ab, bis der Zähler null ist: Arbeit am Bild und die Hintergrundjobs
   dieses Zählers, nie fremden Hintergrund. Wartet ein Thread außerhalb des Hintergrunds auf
   Hintergrundjobs, ruht so lange die Obergrenze (Laden beim Start, Beenden).
-- Schlafende Worker wachen über einen Zähler (`epoch_`) auf, wenn neue Arbeit kommt.
+- Findet `wait()` nichts, sucht es kurz weiter und schläft dann, bis der Zähler null ist oder neue
+  Arbeit kommt. Es gibt den Kern nicht mit `yield()` ab: Unter Windows bekommt der Thread ihn dann
+  erst nach bis zu einer Zeitscheibe zurück (rund 31 ms), auch wenn der letzte Job gleich fertig ist.
+- Schlafende Threads wachen über Zähler auf, Worker über `epoch_`, Wartende über `waiting_epoch_`.
+  Zwei sind nötig, weil ein Wartender fremden Hintergrund nicht nehmen darf: Weckte `signal()` ihn
+  statt eines Workers, bliebe der Job liegen.
 - `parallel_for()` halbiert den Bereich rekursiv, damit sich die Teile beim Stehlen verteilen.
 
 **Abhängigkeiten:** `core`, privat `memory` und `profile`.
@@ -66,7 +71,7 @@ flowchart LR
 - `parallel_for()` hält die Funktion per Referenz; sie lebt bis zum Ende des Aufrufs, weil er wartet.
 - Ein Job liegt im Pool des Threads, der ihn angelegt hat, und kehrt dorthin zurück.
 
-**Tests:** `tests/jobs/` (24 Testfälle, `[jobs]`, auch unter ThreadSanitizer): Deque, Jobs, Graph,
+**Tests:** `tests/jobs/` (26 Testfälle, `[jobs]`, auch unter ThreadSanitizer): Deque, Jobs, Graph,
 Hintergrund mit 0, 1 und vielen Workern. Messungen: `ngine_bench "[jobs]"`, auch ein Bild unter
 Hintergrundlast.
 

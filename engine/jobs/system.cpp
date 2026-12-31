@@ -56,6 +56,8 @@ thread_local bool tls_background = false;
 
 // Wie oft ein Worker ohne Arbeit weitersucht, bevor er schläft.
 constexpr int spin_count = 64;
+// Wie oft wait() weitersucht, bevor es schläft. Länger, weil das Aufwecken das Bild verlängert.
+constexpr int wait_spin_count = 256;
 
 } // namespace
 
@@ -235,9 +237,12 @@ void JobSystem::submit_background(detail::Job* job) {
         background_queued_.store(shared_->background.size(), std::memory_order_seq_cst);
         place = background_running_.load(std::memory_order_relaxed) < background_places();
     }
-    // Ohne freien Platz wecken nur, wer den nächsten freigibt.
+    // Ohne freien Platz weckt erst, wer den nächsten freigibt, einen Worker. Wer auf den Job
+    // wartet, darf ihn schon jetzt nehmen.
     if (place) {
         signal();
+    } else {
+        wake_waiting();
     }
 }
 
@@ -264,6 +269,21 @@ void JobSystem::signal() noexcept {
     if (sleeping_.load(std::memory_order_seq_cst) > 0) {
         epoch_.notify_one();
     }
+    wake_waiting();
+}
+
+void JobSystem::wake_waiting() noexcept {
+    // Wie bei signal(): Mit waiting_ in wait() (beides seq_cst) geht kein Wecksignal verloren.
+    if (waiting_.load(std::memory_order_seq_cst) > 0) {
+        waiting_epoch_.fetch_add(1, std::memory_order_seq_cst);
+        waiting_epoch_.notify_all();
+    }
+}
+
+void JobSystem::finish(Counter& counter) noexcept {
+    if (counter.value_.fetch_sub(1, std::memory_order_seq_cst) == 1) {
+        wake_waiting();
+    }
 }
 
 void JobSystem::execute(detail::Job* job, u32 slot) noexcept {
@@ -278,9 +298,8 @@ void JobSystem::execute(detail::Job* job, u32 slot) noexcept {
     tls_background = outer;
     Counter* counter = job->counter;
     free_job(job, slot);
-    // Danach darf der Job den Zähler nicht mehr anfassen: Der Wartende kann ihn sofort zerstören.
     if (counter != nullptr) {
-        counter->value_.fetch_sub(1, std::memory_order_release);
+        finish(*counter);
     }
 }
 
@@ -319,31 +338,48 @@ void JobSystem::wait(const Counter& counter) {
     bool lifted = false;
     int idle = 0;
     while (!counter.done()) {
-        // Erst die eigenen Hintergrundjobs: Ist die Obergrenze erreicht, nimmt sie sonst keiner,
-        // und es bliebe für immer beim Warten. Fremde bleiben liegen, sie würden das Warten
-        // verlängern.
-        detail::Job* job = nullptr;
-        if (counter.background_.load(std::memory_order_relaxed)) {
-            if (!lifted && !in_background()) {
-                lift_background_limit();
-                lifted = true;
-            }
-            job = take_background_of(&counter);
+        if (!lifted && counter.background_.load(std::memory_order_relaxed) && !in_background()) {
+            lift_background_limit();
+            lifted = true;
         }
-        if (job == nullptr) {
-            job = find_job(slot);
-        }
-        if (job != nullptr) {
+        if (detail::Job* job = find_job_for(counter, slot)) {
             execute(job, slot);
             idle = 0;
-        } else if (++idle > spin_count) {
-            // Die fehlenden Jobs laufen woanders; Rechenzeit abgeben statt heiß zu warten.
-            std::this_thread::yield();
+            continue;
         }
+        if (++idle < wait_spin_count) {
+            continue;
+        }
+
+        // Die fehlenden Jobs laufen woanders: schlafen, bis der Zähler null ist oder neue Arbeit
+        // kommt. Nicht yield(): Windows gibt den Kern damit für bis zu eine Zeitscheibe ab (rund
+        // 31 ms), auch wenn der letzte Job gleich fertig ist. Reihenfolge wie in worker_main().
+        waiting_.fetch_add(1, std::memory_order_seq_cst);
+        const u32 epoch = waiting_epoch_.load(std::memory_order_seq_cst);
+        detail::Job* job = find_job_for(counter, slot);
+        if (job == nullptr && counter.value_.load(std::memory_order_seq_cst) != 0) {
+            waiting_epoch_.wait(epoch, std::memory_order_seq_cst);
+        }
+        waiting_.fetch_sub(1, std::memory_order_seq_cst);
+        if (job != nullptr) {
+            execute(job, slot);
+        }
+        idle = 0;
     }
     if (lifted) {
         background_waiters_.fetch_sub(1, std::memory_order_seq_cst);
     }
+}
+
+detail::Job* JobSystem::find_job_for(const Counter& counter, u32 slot) {
+    // Erst die eigenen Hintergrundjobs: Ist die Obergrenze erreicht, nimmt sie sonst keiner, und es
+    // bliebe für immer beim Warten. Fremde bleiben liegen, sie würden das Warten verlängern.
+    if (counter.background_.load(std::memory_order_relaxed)) {
+        if (detail::Job* job = take_background_of(&counter)) {
+            return job;
+        }
+    }
+    return find_job(slot);
 }
 
 void JobSystem::finish_all() {
