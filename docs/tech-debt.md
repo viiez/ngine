@@ -54,6 +54,7 @@ mit einem Auslöser akzeptieren.
 | TD-122 | Unter Last verfehlt der Hauptthread die 4 ms aus Q6: 5 000 Körper 14,9 ms, 500 Figuren 6,3 ms, 60 Eingriffe ins Terrain je Sekunde 5,6 ms (PC; Objekte siehe TD-81) | Bis R7.2 gab es keine Messung unter Last | Je Last der Weg in [R7.3](iterations/R7.3-architecture-review.md#was-für-q6-fehlt) | R7.6 bis R7.8 |
 | TD-123 | Die Sandbox liest die Eingaben, bevor sie auf die GPU wartet; hängt die Grafikkarte hinterher, sind sie beim Simulieren so alt wie die Wartezeit (Rest von F8) | Umstellen ändert das Gefühl der Steuerung; ob es etwas bringt, zeigt nur eine Messung auf dem Referenz-PC | Erst messen (Zeit von der Eingabe bis zum Bild), dann nach dem Warten lesen | R7.11 |
 | TD-124 | ThreadSanitizer lässt `[script]`, `[net]` und `[replication]` aus (Rest von Befund S7) | .NET und GameNetworkingSockets sind ohne ThreadSanitizer gebaut, ihre eigenen Threads könnten Fehlalarme melden; ausprobiert hat das noch niemand | Je Gruppe ausprobieren: aufnehmen oder den Grund hier festhalten | R7.9, R7.10 |
+| TD-125 | Beim Host steht der Hauptthread auch mit Vorrang noch in etwa jedem tausendsten Bild 5 bis 20 ms still, außerhalb von `wait()`, vor allem in `Server::send_snapshot()`, `PhysicsWorld::step()` und `Renderer::add_passes()` (Notebook, [R7.4](iterations/R7.4-foundation.md#bild-und-hauptthread)) | Vermutlich hält ein verdrängter Thread eine Sperre, die der Hauptthread braucht (GameNetworkingSockets, Heap, Treiber); belegt ist das nicht | Mit Kontextwechseln in Tracy oder ETW messen, wer die Sperre hält, dann diesen Weg ohne Sperre bauen | R7.10 |
 
 ## Akzeptiert, mit Auslöser
 
@@ -88,7 +89,7 @@ Bewusst so gelassen. Tritt der Auslöser ein, wandert der Eintrag nach oben und 
 
 | ID | Was | Wann |
 | --- | --- | --- |
-| TD-116 | Arbeit am Bild und Hintergrundarbeit teilten sich die Schlangen des Job-Systems, Sandbox und Editor liefen deshalb fest mit zwei Workern: `run_background()` hat eine eigene Schlange mit Obergrenze ([ADR 0066](adr/0066-background-jobs.md)), alle Programme nutzen alle Kerne | @@DATUM@@, R7.4 |
+| TD-116 | Arbeit am Bild und Hintergrundarbeit teilten sich die Schlangen des Job-Systems, Sandbox und Editor liefen deshalb fest mit zwei Workern: `run_background()` hat eine eigene Schlange mit Obergrenze ([ADR 0066](adr/0066-background-jobs.md)), alle Programme nutzen alle Kerne, und der Hauptthread hat Vorrang vor den Workern | 2026-12-31, R7.4 |
 | TD-118 | Wem Welt, Gerät, Ressourcen, Transport und Audio gehören, stand nur in der Doku: Der Debug-Build prüft es (`ThreadOwner`), jede Modulseite des Fundaments sagt etwas zu Threads, `[asset]` und `[cook]` laufen unter ThreadSanitizer. `[script]`, `[net]` und `[replication]` bleiben außen vor (TD-124) | 2026-12-30, R7.4 |
 | TD-119 | Niemand zählte Anforderungen auf dem Heap, und mehrere Allokatoren hatten keinen Nutzer: Der Benchmark zählt sie je Bild und je Abschnitt, `ngine.memory` enthält nur noch den Pool für Jobs und die Verbuchung je Kategorie | 2026-12-30, R7.4 |
 | TD-96 | Ausreißer bis 77 ms auf dem Flug der Voxel-Demo, Ursache nicht untersucht. Im Benchmark kommen sie nicht mehr vor: Keiner von 58 192 Frames des schnellen Flugs dauert über 15,5 ms ([R7.2](iterations/R7.2-benchmark.md#schritt-6-ist-stand)). Welche Änderung sie beseitigt hat, ist nicht gemessen | 2026-12-25, R7.2 |

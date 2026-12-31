@@ -26,7 +26,7 @@ eine Komponente.
 | CORE-02 | Logging | Stufen, austauschbare Sinks, Konsole | A1 | fertig |
 | CORE-03 | Versionsinfo | Engine-Name und Version aus CMake | A1 | fertig |
 | CORE-04 | Prüfungen | `ngine::verify()` bricht mit Meldung, Datei und Zeile ab | A2 | fertig |
-| CORE-05 | Job-System | Tasks mit Abhängigkeiten auf allen Kernen: Work-Stealing, `Counter`, `TaskGraph`, `parallel_for` ([ADR 0015](adr/0015-own-job-system.md)); seit R7.4 eigene Schlange für Hintergrundarbeit mit Obergrenze, `run_background()` ([ADR 0066](adr/0066-background-jobs.md)) | A3 / R7.4 | fertig |
+| CORE-05 | Job-System | Tasks mit Abhängigkeiten auf allen Kernen: Work-Stealing, `Counter`, `TaskGraph`, `parallel_for` ([ADR 0015](adr/0015-own-job-system.md)); seit R7.4 eigene Schlange für Hintergrundarbeit mit Obergrenze, `run_background()`, und Vorrang des Hauptthreads unter Windows ([ADR 0066](adr/0066-background-jobs.md)) | A3 / R7.4 | fertig |
 | CORE-06 | Speicher | Pool-Allokator für Jobs und Verbuchung je Kategorie (`ngine.memory`); Frame- und Linear-Allokator und Budgets sind seit R7.4 fort, weil sie niemand nutzte | A3 / R7.4 | fertig |
 | CORE-07 | Profiling | Tracy-Zonen für CPU (A3) und GPU (pro Pass des Render-Graphs über Zeitstempel, `render::GpuProfiler`, R1.3), Thread-Namen, Plots; seit R7.2 ohne Tracy CPU-Zeit je Abschnitt (jedes ECS-System, Physik, Terrain, Renderer) und Statistik der Bildzeiten, im Benchmark auch die Anforderungen auf dem Heap (R7.4) | A3 / R1.3 / R7.2 | fertig |
 | CORE-08 | Reflection | Typinformationen für Editor, Speichern, Netzwerk und C#: `ngine.reflect` mit Builder-API ([ADR 0018](adr/0018-own-reflection.md)); Enums, Arrays und Entity-Verweise folgen bei Bedarf | A4 | fertig |
