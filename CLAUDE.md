@@ -121,6 +121,8 @@ ctest --preset linux-clang-debug --parallel 4
 - Fachsprache im Code ist Englisch: Bezeichner, Dateien, Ordner, Assets, Schalter und ihre Werte, Log
   und Fehlermeldungen, Testnamen, Oberfläche, CI. Deutsch sind `docs/`, Commits und PRs; Kommentare in
   einer der beiden Sprachen.
+- Arbeit, auf die kein Bild wartet, startet `run_background()` statt `run()` (ADR 0066), in Stücken von
+  wenigen Millisekunden. Objekte, die einem Thread gehören, prüfen das mit `ThreadOwner`.
 - Keine nackten `new`/`delete`; Besitz über `std::unique_ptr`/`std::shared_ptr` oder Handles.
 - Keine Warnungen (CI mit `NGINE_WARNINGS_AS_ERRORS=ON`). Formatierung mit `.clang-format`.
 - Testnamen (`TEST_CASE`) nur ASCII: ctest gibt sie unter Windows sonst falsch kodiert weiter.

@@ -277,6 +277,8 @@ Ergebnis.
      wachen weiter. Jolt bekommt dieselben Schalter (TD-48).
    - **Eigene dünne SIMD-Schicht** in `ngine.math` (Typen für 4 und 8 Lanes über Intrinsics) statt
      einer Bibliothek wie Highway, die vieles über Makros steuert.
+   - **Stand nach R7.4:** Befehlssatz und SIMD-Schicht kommen erst mit dem ersten Code, der davon messbar schneller wird
+     ([SIMD-Schicht](R7.4-foundation.md#zur-abstimmung), [Befehlssatz](R7.4-foundation.md#befehlssatz-x86-64-v3)).
    - **Struct of Arrays in heißen Pfaden** (Transforms, Culling, Animation, Abgleich mit der Physik),
      geprüft je Modul vom Agenten für Low-Level-Leistung.
 6. **Umgang mit Befunden:** was sofort umgebaut wird, was als Schuld mit Frist kommt, was bis

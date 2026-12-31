@@ -46,7 +46,7 @@ sein Plan ist abgestimmt (20. und 21.12.2026). R7.1 (Bestandsaufnahme, Werkzeuge
 und R7.3 (Architektur-Review und Zielbild) sind abgeschlossen; der
 [Ist-Stand](iterations/R7.2-benchmark.md#review) auf dem Referenz-PC liegt auf Hoch um 2,4 bis 4,4 ms über
 dem Ziel von 8 ms. Seit dem [Umzug](iterations/R7.3-architecture-review.md#umzug) stehen die Module nach
-[ADR 0064](adr/0064-layers-and-module-cut.md); als Nächstes beginnt R7.4 (Fundament).
+[ADR 0064](adr/0064-layers-and-module-cut.md); R7.4 (Fundament) ist abgeschlossen, als Nächstes folgt R7.5.
 
 ## Phasen und Iterationen
 
