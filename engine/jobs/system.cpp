@@ -75,6 +75,8 @@ std::string setting(const char* name) {
     const DWORD size = GetEnvironmentVariableA(name, buffer, sizeof(buffer));
     return size > 0 && size < sizeof(buffer) ? std::string{buffer} : std::string{};
 #else
+    // Beim Anlegen des Job-Systems, bevor es Worker gibt; niemand ändert die Umgebung.
+    // NOLINTNEXTLINE(concurrency-mt-unsafe)
     const char* value = std::getenv(name);
     return value != nullptr ? std::string{value} : std::string{};
 #endif
