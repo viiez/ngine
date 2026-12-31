@@ -80,8 +80,9 @@ ProbeAt probe_at(ProbeGrid* grid, uint u)
     let per_cascade = probes_in_cascade(grid);
     probe.linear = grid.update.z + u * grid.update.y;
     probe.cascade = probe.linear / per_cascade;
-    let local = int(probe.linear % per_cascade);
-    probe.slot = int3(local % counts.x, (local / counts.x) % counts.y, local / (counts.x * counts.y));
+    let local = probe.linear % per_cascade;
+    let size = grid.counts.xyz;
+    probe.slot = int3(uint3(local % size.x, (local / size.x) % size.y, local / (size.x * size.y)));
     let cascade = grid.cascades[probe.cascade];
     let index = probe_grid_index(cascade, probe.slot, counts);
     probe.cell = cascade.cell.xyz + index;

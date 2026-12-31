@@ -41,12 +41,12 @@ python3 tools/module_map/generate.py
 | [`ngine.input`](input.md) | Eingabe als Aktionen | Plattform und RHI | `platform`, `reflect`, `filesystem`¹, `serialize`¹ | 3 | 873 (3) | – | 15 | `actions.cpp` (609) |
 | [`ngine.filesystem`](filesystem.md) | Dateien atomar lesen und schreiben, Benutzerordner | Plattform und RHI | – | 11 | 829 (7) | – | 20 | `filesystem.cpp` (385) |
 | [`ngine.reflect`](reflect.md) | Typinformationen und Registry der Komponenten | Core | – | 13 | 760 (4) | – | 9 | `registry.cpp` (276) |
-| [`ngine.shaders`](shaders.md) | Eingebaute Slang-Shader als SPIR-V | Plattform und RHI | `rhi` | 2 | 677 (1) | 7 440 | 0 | `shaders.cppm` (677) |
+| [`ngine.shaders`](shaders.md) | Eingebaute Slang-Shader als SPIR-V | Plattform und RHI | `rhi` | 2 | 677 (1) | 7 447 | 0 | `shaders.cppm` (677) |
 | [`ngine.profile`](profile.md) | Profiling-Zonen und GPU-Zeitleisten (Tracy), CPU-Zeit je Abschnitt und Bildzeiten für den Benchmark | Core | – | 15 | 582 (8) | – | 12 | `sections.cpp` (121) |
 | [`ngine.net`](net.md) | Transport über UDP (GameNetworkingSockets) | Laufzeit | – | 2 | 527 (2) | – | 4 | `transport_gns.cpp` (402) |
 | [`ngine.meshlet`](meshlet.md) | Meshlets ohne GPU | Daten | `math` | 4 | 361 (2) | – | 6 | `meshlet.cpp` (281) |
 | [`ngine.memory`](memory.md) | Pool für Objekte, Verbuchung von Speicher je Kategorie | Core | – | 2 | 321 (6) | – | 5 | `pool.cppm` (106) |
-| [`ngine.shader_compiler`](shader_compiler.md) | Slang zur Laufzeit (Hot Reload) | Plattform und RHI | `rhi`, `filesystem`¹ | 0 | 184 (2) | – | 3 | `compiler.cpp` (144) |
+| [`ngine.shader_compiler`](shader_compiler.md) | Slang zur Laufzeit (Hot Reload) | Plattform und RHI | `rhi`, `filesystem`¹ | 0 | 184 (2) | – | 4 | `compiler.cpp` (144) |
 
 ¹ nur privat gebunden (nicht Teil der Schnittstelle). „Genutzt von“ zählt Module der Engine, nicht die Apps. `core` und `profile` nutzt fast jedes Modul; sie fehlen in der Spalte.
 
@@ -60,7 +60,7 @@ python3 tools/module_map/generate.py
 | [`apps/editor`](apps.md) | Editor | 4 421 (16) | – | 0 | `main.cpp` (983) |
 | [`apps/sandbox`](apps.md) | Testanwendung | 3 451 (13) | 48 | 0 | `options.cppm` (525) |
 
-**Summe:** 91 618 Zeilen C++, 7 440 Zeilen Slang, 2 559 Zeilen C#, 771 Testfälle.
+**Summe:** 91 618 Zeilen C++, 7 447 Zeilen Slang, 2 559 Zeilen C#, 772 Testfälle.
 
 ### Größte Dateien
 

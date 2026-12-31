@@ -120,9 +120,9 @@ if(TARGET ngine_benchmark_core)
         PROPERTIES
         COMPILE_DEFINITIONS "NGINE_BENCHMARK_ASSETS=\"${PROJECT_SOURCE_DIR}/assets/benchmark\"")
 endif()
-# Quellen der Renderer-Shader für den Test des Hot Reload (R2.4).
+# Quellen der Renderer-Shader für den Test des Hot Reload (R2.4), dazu die beim Bauen übersetzten.
 set_source_files_properties(shader_compiler/shader_compiler_tests.cpp PROPERTIES
-    COMPILE_DEFINITIONS "NGINE_SHADER_SOURCE_DIR=\"${PROJECT_SOURCE_DIR}/engine/shaders\"")
+    COMPILE_DEFINITIONS "NGINE_SHADER_SOURCE_DIR=\"${PROJECT_SOURCE_DIR}/engine/shaders\";NGINE_SHADER_SPIRV_DIR=\"${PROJECT_BINARY_DIR}/engine/shaders\"")
 ngine_copy_slang_runtime(ngine_tests)
 # Beispiel-Assets für den Test des Ladens über Asset-IDs.
 set_source_files_properties(render/renderer_tests.cpp cook/cook_tests.cpp input/input_tests.cpp
