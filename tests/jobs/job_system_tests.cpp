@@ -128,6 +128,37 @@ TEST_CASE("Jobs can be submitted from foreign threads", "[jobs]") {
     CHECK(count.load() == 2000);
 }
 
+TEST_CASE("A sleeping waiter wakes up for new work", "[jobs]") {
+    // Der einzige Worker wartet auf einen Job, den nur der wartende Thread nehmen kann.
+    jobs::JobSystem system{{.worker_count = 1}};
+    std::atomic<bool> started{false};
+    std::atomic<bool> helped{false};
+    std::atomic<bool> timed_out{false};
+    jobs::Counter counter;
+    system.run(
+        [&] {
+            started = true;
+            // Lange genug, dass wait() schläft.
+            std::this_thread::sleep_for(std::chrono::milliseconds{20});
+            system.run([&] { helped = true; });
+            const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds{10};
+            while (!helped) {
+                if (std::chrono::steady_clock::now() > deadline) {
+                    timed_out = true;
+                    return;
+                }
+                std::this_thread::yield();
+            }
+        },
+        &counter);
+    while (!started) {
+        std::this_thread::yield();
+    }
+    system.wait(counter);
+    CHECK(helped);
+    CHECK_FALSE(timed_out);
+}
+
 TEST_CASE("parallel_for covers the range exactly once", "[jobs]") {
     jobs::JobSystem system{{.worker_count = 3}};
     std::vector<int> hits(10'007, 0);

@@ -338,8 +338,9 @@ private:
     friend class Schedule;
 
     void check_structural_change() const;
-    // Außerhalb der Systeme darf nur der Thread der Welt an ihre Daten.
-    void check_access() const {
+    // Außerhalb der Systeme darf nur der Thread der Welt an ihre Daten. constexpr wie
+    // ThreadOwner::check(), damit im Release kein Aufruf bleibt.
+    constexpr void check_access() const {
         if (!running_systems_) {
             owner_.check("World");
         }

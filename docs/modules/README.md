@@ -28,15 +28,15 @@ python3 tools/module_map/generate.py
 | [`ngine.edit`](edit.md) | Editor-Logik ohne UI: Dokument, Verlauf, Befehle | Werkzeuge | `math`, `reflect`, `world`, `terrain`, `scene`, `serialize`¹ | 0 | 2 965 (16) | – | 41 | `commands.cpp` (654) |
 | [`ngine.scene`](scene.md) | Was eine Szene zeigt (Kamera, Lichter, Tageszeit), Szenen und Prefabs als Datei | Welt | `math`, `reflect`, `serialize`, `asset`, `world`, `terrain`¹, `filesystem`¹ | 4 | 2 905 (9) | – | 29 | `prefab.cpp` (928) |
 | [`ngine.audio`](audio.md) | Eigener Mixer, Klänge im Raum (miniaudio) | Laufzeit | `math`, `reflect`, `asset`, `world`, `filesystem`¹, `serialize`¹ | 2 | 2 882 (23) | – | 22 | `mixer.cpp` (454) |
-| [`ngine.world`](world.md) | ECS (flecs), Hierarchie, Systeme, Spielschleife | Welt | `math`, `reflect`, `jobs`, `memory`¹ | 10 | 2 291 (12) | – | 34 | `world.cpp` (704) |
+| [`ngine.world`](world.md) | ECS (flecs), Hierarchie, Systeme, Spielschleife | Welt | `math`, `reflect`, `jobs`, `memory`¹ | 10 | 2 292 (12) | – | 34 | `world.cpp` (704) |
 | [`ngine.editor_ui`](editor_ui.md) | Editor-UI über Dear ImGui | Werkzeuge | `rhi`, `render`, `shaders`¹ | 0 | 1 953 (11) | – | 9 | `widgets.cpp` (574) |
 | [`ngine.animation`](animation.md) | Skelette, Clips, Automat, Skinning | Laufzeit | `math`, `reflect`, `jobs`, `asset`, `world`, `filesystem`¹, `serialize`¹ | 3 | 1 788 (11) | – | 9 | `system.cpp` (378) |
 | [`ngine.terrain`](terrain.md) | Voxel-Terrain als Komponente: Streaming, Deltas, Materialien, Vegetation | Welt | `math`, `reflect`, `jobs`, `voxel`, `world`, `filesystem`¹, `serialize`¹ | 8 | 1 642 (7) | – | 11 | `component.cpp` (734) |
-| [`ngine.platform`](platform.md) | Fenster und Ereignisse (SDL3), Prozesse, Angaben zur Hardware | Plattform und RHI | – | 2 | 1 463 (11) | – | 10 | `window_sdl.cpp` (425) |
+| [`ngine.platform`](platform.md) | Fenster und Ereignisse (SDL3), Prozesse, Angaben zur Hardware | Plattform und RHI | – | 2 | 1 478 (11) | – | 11 | `window_sdl.cpp` (425) |
 | [`ngine.serialize`](serialize.md) | JSON und Binärformat, auch für reflektierte Typen | Core | `reflect` | 9 | 1 378 (8) | – | 19 | `json_parse.cpp` (371) |
-| [`ngine.core`](core.md) | Zahlentypen, Log, Prüfungen, Version, Ereignisse | Core | – | 29 | 1 114 (15) | – | 29 | `log.cpp` (234) |
+| [`ngine.core`](core.md) | Zahlentypen, Log, Prüfungen, Version, Ereignisse | Core | – | 29 | 1 116 (15) | – | 29 | `log.cpp` (234) |
+| [`ngine.jobs`](jobs.md) | Job-System mit Work-Stealing, `TaskGraph`, `parallel_for` | Core | `memory`¹ | 9 | 1 050 (7) | – | 26 | `system.cpp` (448) |
 | [`ngine.math`](math.md) | Vektoren, Matrizen, Quaternionen, 64-Bit-Lagen | Core | – | 15 | 1 004 (8) | – | 20 | `vector.cppm` (274) |
-| [`ngine.jobs`](jobs.md) | Job-System mit Work-Stealing, `TaskGraph`, `parallel_for` | Core | `memory`¹ | 9 | 998 (7) | – | 24 | `system.cpp` (412) |
 | [`ngine.cook`](cook.md) | Kochen von Modellen und Texturen (Asset-Pipeline) | Werkzeuge | `asset`, `jobs`, `math`¹, `meshlet`¹, `filesystem`¹, `terrain`¹ | 0 | 890 (5) | – | 13 | `cooker.cpp` (391) |
 | [`ngine.input`](input.md) | Eingabe als Aktionen | Plattform und RHI | `platform`, `reflect`, `filesystem`¹, `serialize`¹ | 3 | 873 (3) | – | 15 | `actions.cpp` (609) |
 | [`ngine.filesystem`](filesystem.md) | Dateien atomar lesen und schreiben, Benutzerordner | Plattform und RHI | – | 11 | 829 (7) | – | 20 | `filesystem.cpp` (385) |
@@ -54,13 +54,13 @@ python3 tools/module_map/generate.py
 
 | Ordner | Aufgabe | C++ (Dateien) | C# | Tests | Größte Datei |
 | --- | --- | --- | --- | --- | --- |
-| [`apps/benchmark`](apps.md) | Benchmark `ngine_benchmark`: Szenen, Vorgaben, Läufe, Bericht, Vergleich | 6 557 (28) | – | 51 | `report.cppm` (1 113) |
+| [`apps/benchmark`](apps.md) | Benchmark `ngine_benchmark`: Szenen, Vorgaben, Läufe, Bericht, Vergleich | 6 558 (28) | – | 51 | `report.cppm` (1 113) |
 | [`apps/common`](apps.md) | Gemeinsamer Code der Anwendungen: Inhalt der Sandbox, Szene mit Renderer, Bots | 2 713 (11) | – | 12 | `model_scene.cppm` (973) |
 | [`apps/cook`](apps.md) | Kommandozeile `ngine_cook` | 84 (1) | – | 0 | `main.cpp` (84) |
-| [`apps/editor`](apps.md) | Editor | 4 420 (16) | – | 0 | `main.cpp` (982) |
-| [`apps/sandbox`](apps.md) | Testanwendung | 3 449 (13) | 48 | 0 | `options.cppm` (525) |
+| [`apps/editor`](apps.md) | Editor | 4 421 (16) | – | 0 | `main.cpp` (983) |
+| [`apps/sandbox`](apps.md) | Testanwendung | 3 451 (13) | 48 | 0 | `options.cppm` (525) |
 
-**Summe:** 91 544 Zeilen C++, 7 440 Zeilen Slang, 2 559 Zeilen C#, 768 Testfälle.
+**Summe:** 91 618 Zeilen C++, 7 440 Zeilen Slang, 2 559 Zeilen C#, 771 Testfälle.
 
 ### Größte Dateien
 
@@ -69,7 +69,7 @@ python3 tools/module_map/generate.py
 | `engine/render/renderer_detail.cppm` | 1 591 |
 | `engine/render/renderer.cpp` | 1 120 |
 | `apps/benchmark/report.cppm` | 1 113 |
-| `apps/editor/main.cpp` | 982 |
+| `apps/editor/main.cpp` | 983 |
 | `apps/common/model_scene.cppm` | 973 |
 | `engine/voxel/surface_nets.cpp` | 940 |
 | `engine/scene/prefab.cpp` | 928 |

@@ -34,8 +34,10 @@ public:
     void take() noexcept;
 
     // Meldet einen Zugriff von der falschen Stelle; what nennt das Objekt. Ohne
-    // set_thread_violation_handler() endet das Programm wie bei verify().
-    void check(std::string_view what) const {
+    // set_thread_violation_handler() endet das Programm wie bei verify(). constexpr, damit sie
+    // inline ist: In einem Modul ist das keine Funktion von selbst, und im Release bliebe sonst ein
+    // Aufruf, der nichts tut.
+    constexpr void check([[maybe_unused]] std::string_view what) const {
         if constexpr (thread_checks) {
             if (!here()) {
                 violation(what);

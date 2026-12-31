@@ -228,6 +228,33 @@ TEST_CASE("Waiting outside the background lifts the limit", "[jobs][background]"
     CHECK(overlap.most == 1);
 }
 
+TEST_CASE("A sleeping waiter wakes up for background jobs beyond the limit", "[jobs][background]") {
+    // Beide Plätze sind belegt; den dritten Job kann nur der wartende Thread nehmen.
+    jobs::JobSystem system{{.worker_count = 2, .background_limit = 2}};
+    std::atomic<int> running{0};
+    std::atomic<bool> helped{false};
+    jobs::Counter counter;
+    system.run_background(
+        [&] {
+            ++running;
+            CHECK(eventually([&] { return running == 2; }));
+            // Lange genug, dass wait() schläft.
+            std::this_thread::sleep_for(std::chrono::milliseconds{20});
+            system.run_background([&] { helped = true; }, &counter);
+            CHECK(eventually([&] { return helped.load(); }));
+        },
+        &counter);
+    system.run_background(
+        [&] {
+            ++running;
+            CHECK(eventually([&] { return helped.load(); }));
+        },
+        &counter);
+    CHECK(eventually([&] { return running == 2; }));
+    system.wait(counter);
+    CHECK(helped);
+}
+
 TEST_CASE("Destroying the job system finishes background jobs and their children",
           "[jobs][background]") {
     for (const u32 workers : {0u, 1u, 4u}) {

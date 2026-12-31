@@ -5,8 +5,8 @@ module;
 #include <vector>
 
 // Angaben zur Hardware und zum Betriebssystem (R7.2): für den Bericht des Benchmarks und später
-// für empfohlene Einstellungen (PLAT-08). Plattformcode steht in system_linux.cpp bzw.
-// system_windows.cpp; die Grafikkarte beschreibt rhi::Capabilities.
+// für empfohlene Einstellungen (PLAT-08). Dazu der Vorrang des Hauptthreads (R7.4). Plattformcode
+// steht in system_linux.cpp bzw. system_windows.cpp; die Grafikkarte beschreibt rhi::Capabilities.
 export module ngine.platform:system;
 
 import ngine.core;
@@ -49,6 +49,13 @@ struct ProcessMemory {
     u64 peak_resident_bytes = 0;
 };
 [[nodiscard]] ProcessMemory process_memory();
+
+// Der aufrufende Thread bekommt einen Kern vor allen Threads mit normaler Priorität, auch vor den
+// Workern des Job-Systems. Für den Hauptthread, als Erstes in main(): Sind alle Kerne belegt,
+// verdrängt Windows ihn sonst für bis zu eine Zeitscheibe (rund 31 ms), mitten im Bild. Liefert
+// false, wenn das System es nicht erlaubt; unter Linux immer, weil es dort besondere Rechte
+// bräuchte.
+bool prioritize_this_thread() noexcept;
 
 // Auswertung der Textdateien unter Linux (/proc/cpuinfo, /proc/meminfo, /etc/os-release). Ohne
 // Plattformcode, damit die Tests sie auf jedem System prüfen.

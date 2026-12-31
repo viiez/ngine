@@ -14,7 +14,7 @@ Spielwelt zusammen. Den Rahmen dafür (Spielwelt, Server, Client, Spielfigur) gi
 **Abhängigkeiten:** `apps/common` bindet `game` und fast alle Module darunter, dazu `render`; Sandbox und Editor darüber, der Editor
 zusätzlich `edit` und `editor_ui`.
 
-**Threading:** Hauptthread mit der Spielschleife (feste Schritte für die Simulation,
+**Threading:** Hauptthread mit Vorrang vor den Workern (`platform::prioritize_this_thread()`) und der Spielschleife (feste Schritte für die Simulation,
 [ADR 0044](../adr/0044-game-loop-phases-fixed-step-commands.md)); Systeme der Welt laufen im
 `JobSystem`. Der Transport von Server und Client gehört dem Hauptthread; beim Listen-Server
 verbindet sich der Host über eine Verbindung im Speicher wie jeder andere Client

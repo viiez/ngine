@@ -19,6 +19,7 @@
 import ngine.core;
 import ngine.filesystem;
 import ngine.net;
+import ngine.platform;
 import ngine.render;
 import sandbox.options;
 import sandbox.windowed;
@@ -37,6 +38,7 @@ import app.model_scene;
 
 int main(int argc, char** argv) {
     ngine::log_unhandled_exceptions();
+    ngine::platform::prioritize_this_thread();
     const sandbox::Options options =
         sandbox::parse_options(std::span{argv, static_cast<std::size_t>(argc)});
 

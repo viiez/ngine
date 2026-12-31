@@ -157,4 +157,8 @@ ProcessMemory process_memory() {
             .peak_resident_bytes = counters.PeakWorkingSetSize};
 }
 
+bool prioritize_this_thread() noexcept {
+    return SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_ABOVE_NORMAL) != 0;
+}
+
 } // namespace ngine::platform
