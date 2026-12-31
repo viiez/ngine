@@ -473,7 +473,9 @@ run_subject(rhi::Device& device, Display* display, Subject& subject, const Subje
                     updated->excluded_ms, waits.longest_idle_ms, waits.longest_pause_ms);
                 for (u32 i = 0; i < section_count; ++i) {
                     if (const f64 ms = static_cast<f64>(sections[i].ns) * 1e-6; ms > 3.0) {
-                        text += std::format(" {} {:.1f}", profile::section_name(i), ms);
+                        text += std::format(
+                            " {} {:.1f}", profile::section_name(static_cast<profile::SectionId>(i)),
+                            ms);
                     }
                 }
                 log::info("{}", text);
